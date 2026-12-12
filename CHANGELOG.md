@@ -1,5 +1,15 @@
 # Journal des modifications — Tessera Santé
 
+## 0.99.0 — 13 décembre 2026
+
+**Chiffrement post-quantique des clés des modules** (lot PQ-4, étape 2 ; fonction soumise à l'avis du responsable de la sécurité informatique, **livrée désactivée**).
+- Onglet « Validations » : « Chiffrement post-quantique hybride des clés (ECDH + ML-KEM-1024) ».
+- Activée : chaque clé personnelle créée (nouveau compte, mot de passe changé ou réinitialisé, « Tout renouveler », nouveau code de secours) reçoit une paire ML-KEM-1024 ; sa partie publique est attestée avec le coffre et couverte par les preuves de continuité ; sa graine est emballée avec la partie privée. Les clés des modules remises à un détenteur équipé le sont en enveloppes hybrides ; l'administrateur refait les anciennes.
+- Partie publique ML-KEM remplacée ou retirée hors de l'outil : signalée et bloquante pour l'administrateur.
+- Désactivée après usage : plus de nouvelle paire ; les existantes restent employées.
+- Messages et documents réservés à leurs destinataires : étape suivante.
+- Tests : `tests/post-quantique-trousseau.test.js`. Documentation : `docs/cryptographie.md` ; reste reporté (`docs/a-documenter.md`).
+
 ## 0.98.0 — 12 décembre 2026
 
 **Enveloppes post-quantiques hybrides, étape 1** (décision du porteur du 12 décembre 2026, lot PQ-4).

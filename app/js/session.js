@@ -15,6 +15,17 @@
   var T = socle('trousseau', './trousseau.js'), A = socle('attestation', './attestation.js');
   function SG() { return socle('signatures', './signatures.js'); }
   /**
+   * Chiffrement post-quantique (lot PQ-4, 0.99.0) : fonction soumise à avis « chiffrement-post-quantique » (responsable
+   * de la sécurité informatique), livrée désactivée. Activée : chaque clé personnelle créée reçoit une paire ML-KEM-1024
+   * (trousseau.js) ; les enveloppes destinées à ses détenteurs sont hybrides.
+   */
+  function pq(s) { var V = socle('validations', './validations.js'); return !!V && V.actif(config(s), 'chiffrement-post-quantique'); }
+  /** Paire ML-KEM de la session (null sans graine) ; partie privée à effacer après usage. */
+  function paireKEMSession(s) { return s.graineKEM ? C.paireKEM(s.graineKEM) : null; }
+  /** Paquet de la clé personnelle de la session : la graine ML-KEM est toujours gardée avec la partie privée. */
+  function paquetSession(s, ancre) { return C.paquet(s.privee8, ancre, ancre ? s.graineKEM : null); }
+  function poserGraine(s, graine) { if (s.graineKEM && s.graineKEM !== graine) s.graineKEM.fill(0); s.graineKEM = graine || null; }
+  /**
    * Module dont la session tient le journal : celui du registre des modules (contrat, modules.js). Sans registre
    * (tests qui ne chargent que le modèle), le modèle d'Isocont est lu comme un contrat.
    */
@@ -249,7 +260,10 @@
     var p = C.ouvrirPaquet(octets);
     s.ancre = p.ancre;
     s.controle = await controler(s, s.coffre);
-    installerTrousseau(s, await T.ouvrir(s.coffre, pour, await C.importerPrivee(p.prive8), s.controle.etat), p.prive8);
+    poserGraine(s, p.kem || null);
+    var kem = paireKEMSession(s);
+    try { installerTrousseau(s, await T.ouvrir(s.coffre, pour, await C.importerPrivee(p.prive8), s.controle.etat, kem), p.prive8); }
+    finally { if (kem) kem.prive.fill(0); }
     await ouvrirAttestation(s, s.coffre);
   }
 
@@ -487,7 +501,7 @@
   async function ancrerEmballage(s, emb, secret) {
     var ancre = await ancreSession(s);
     if (!ancre || !s.privee8 || !emb || emb.cle2) return;
-    var neuf = emb.methode === 'secours' ? await C.emballerCodeSecours(C.paquet(s.privee8, ancre), secret) : await C.emballerMotDePasse(C.paquet(s.privee8, ancre), secret, emb.iterations);
+    var neuf = emb.methode === 'secours' ? await C.emballerCodeSecours(paquetSession(s, ancre), secret) : await C.emballerMotDePasse(paquetSession(s, ancre), secret, emb.iterations);
     await s.modifierCoffre(async function (coffre) {
       var e = coffre.emballages.filter(function (x) { return x.id === emb.id; })[0];
       if (e) { e.sel = neuf.sel; e.iterations = neuf.iterations; e.cle = neuf.cle; }
@@ -574,8 +588,9 @@
     await s.modifierCoffre(async function (coffre, comptes) {
       if (comptes.some(function (x) { return x.login === d.login; })) throw new Error('L’identifiant « ' + d.login + ' » existe déjà.');
       comptes.push(compte); coffre.emballages.push(emb); coffre.agents[id] = { publique: publique };
+      if (typeof d.publique.kem === 'string') coffre.agents[id].kem = d.publique.kem;
       if (typeof d.publique.signature === 'string') { coffre.agents[id].sig = [{ p: d.publique.signature }]; retenirSignature(s, id, d.publique.signature); }
-      coffre.enveloppes = coffre.enveloppes.concat(await T.enveloppesPour(s.trousseau, coffre, id, cle, T.droitsDe(coffre, compte, aDroitPour(s))));
+      coffre.enveloppes = coffre.enveloppes.concat(await T.enveloppesPour(s.trousseau, coffre, id, { ecdh: cle, kem: coffre.agents[id].kem || null }, T.droitsDe(coffre, compte, aDroitPour(s))));
     });
     await clesMessagerieAJour(s);
     await s.tracer('CREATION', { login: d.login, roles: ['INTERVENANT'], services: d.services, finValidite: d.finValidite, demandePar: d.par });
@@ -589,11 +604,11 @@
   Session.prototype.demanderCompteIntervenant = async function (c) {
     var DL = socle('delegations', './delegations.js');
     if (!v2(this)) throw new Error('Coffre d’ancien format : demandez à l’administrateur de créer le compte.');
-    var paire = await C.nouvellePaire(), p8 = await C.exporterPrivee(paire.privateKey), ancre = await ancreSession(this);
+    var nk = await T.nouvelleCle(pq(this)), paire = nk.paire, p8 = nk.p8, ancre = await ancreSession(this);
     var sigIntervenant = SG() ? await SG().publiqueAgent(p8) : undefined;
-    var emb = await C.emballerMotDePasse(C.paquet(p8, ancre), c.motDePasse, c.aleatoire ? C.ITERATIONS_PROVISOIRE : undefined); p8.fill(0);
+    var emb = await C.emballerMotDePasse(C.paquet(p8, ancre, ancre ? nk.graine : null), c.motDePasse, c.aleatoire ? C.ITERATIONS_PROVISOIRE : undefined); p8.fill(0); if (nk.graine) nk.graine.fill(0);
     var d = { id: 'dc' + id8(), action: 'creer', etat: 'attente', login: String(c.login || '').trim().toLowerCase(), nom: String(c.nom || '').trim(), type: c.type, services: c.services || [], finValidite: c.finValidite,
-      publique: { publique: await C.exporterPublique(paire.publicKey), signature: sigIntervenant }, emb: emb, par: this.utilisateur.id, le: new Date().toISOString() };
+      publique: { publique: nk.publique, signature: sigIntervenant, kem: ancre && nk.kem ? nk.kem : undefined }, emb: emb, par: this.utilisateur.id, le: new Date().toISOString() };
     DL.controlerDemande(DL.demande(d), this.utilisateur, this.comptes || [], Date.now());
     var v = JSON.parse(JSON.stringify(config(this).comptesDemandes || { demandes: [] }));
     v.demandes = (v.demandes || []).concat([d]);
@@ -835,7 +850,8 @@
     if (controle.etat) retenirN(s, coffre, controle.etat.n);
     var identique = (coffre.attestation || {}).signature === (s.coffre.attestation || {}).signature && JSON.stringify(coffre.cles) === JSON.stringify(s.coffre.cles) && JSON.stringify((coffre.enveloppes || []).filter(function (e) { return e.pour === pour; }).map(function (e) { return e.cle + e.g; })) === JSON.stringify((s.coffre.enveloppes || []).filter(function (e) { return e.pour === pour; }).map(function (e) { return e.cle + e.g; }));
     if (identique) return true;
-    var t = await T.ouvrir(coffre, pour, await C.importerPrivee(s.privee8), controle.etat);
+    var kemC = paireKEMSession(s), t;
+    try { t = await T.ouvrir(coffre, pour, await C.importerPrivee(s.privee8), controle.etat, kemC); } finally { if (kemC) kemC.prive.fill(0); }
     if (!(await t[T.PLATEFORME].cle(t[T.PLATEFORME].courante))) {
       T.effacer(t); s.verrouiller();
       s.notifier({ source: 'verrou', message: 'Votre accès a été retiré ou vos clés ne sont plus à jour : reconnectez-vous ou adressez-vous à l’administrateur.' });
@@ -995,7 +1011,7 @@
 
   Session.prototype.verrouiller = function () {
     // Trousseau effacé de la mémoire (octets des clés et partie privée remis à zéro)
-    T.effacer(this.trousseau); if (this.privee8) this.privee8.fill(0); this.clesPerso = null; oublierSignature(this); this.nouvellesSignatures = null;
+    T.effacer(this.trousseau); if (this.privee8) this.privee8.fill(0); poserGraine(this, null); this.clesPerso = null; oublierSignature(this); this.nouvellesSignatures = null;
     this.clesMessages = null;   // clés des messages chiffrés ouverts (messagerie, 0.24.0)
     this.trousseau = null; this.privee8 = null; this.cleV1 = null; this.moduleChoisi = undefined;
     A.effacerCles(this.attest); this.attest = null; this.ancre = null; this.controle = null;
@@ -1014,7 +1030,7 @@
     if (!(await confronterTrousseau(this, coffre))) throw new Error('Session verrouillée : vos clés ont changé.');
     var avant = this.coffre, s = this, permis = (options && options.reparation) || [];
     this.coffre = coffre;
-    this.trousseauEnAttente = null; this.priveeEnAttente = null; this.attestEnAttente = null; this.ancreEnAttente = null;
+    this.trousseauEnAttente = null; this.priveeEnAttente = null; this.graineEnAttente = null; this.attestEnAttente = null; this.ancreEnAttente = null;
     var signe = null;
     try {
       await lireComptes(this);
@@ -1034,12 +1050,13 @@
       // Rien n'est installé : ni nouvelle génération, ni nouvelle clé maîtresse (aucune saisie chiffrée avec une clé perdue)
       if (this.trousseauEnAttente) T.effacer(this.trousseauEnAttente);
       if (this.priveeEnAttente) this.priveeEnAttente.fill(0);
+      if (this.graineEnAttente) this.graineEnAttente.fill(0);
       A.effacerCles(this.attestEnAttente);
-      this.trousseauEnAttente = null; this.priveeEnAttente = null; this.attestEnAttente = null; this.ancreEnAttente = null; this.coffre = avant;
+      this.trousseauEnAttente = null; this.priveeEnAttente = null; this.graineEnAttente = null; this.attestEnAttente = null; this.ancreEnAttente = null; this.coffre = avant;
       throw e;
     }
     if (this.trousseauEnAttente) { installerJeux(this, this.trousseauEnAttente); this.trousseauEnAttente = null; }
-    if (this.priveeEnAttente) { if (this.privee8) this.privee8.fill(0); this.privee8 = this.priveeEnAttente; this.priveeEnAttente = null; }
+    if (this.priveeEnAttente) { if (this.privee8) this.privee8.fill(0); this.privee8 = this.priveeEnAttente; this.priveeEnAttente = null; poserGraine(this, this.graineEnAttente); this.graineEnAttente = null; }
     if (this.attestEnAttente) { if (this.attest !== this.attestEnAttente) A.effacerCles(this.attest); this.attest = this.attestEnAttente; this.attestEnAttente = null; }
     if (this.ancreEnAttente) { this.ancre = this.ancreEnAttente; this.ancreEnAttente = null; }
     if (signe) { this.controle = { etat: signe, anomalies: [] }; retenirN(this, this.coffre, signe.n); }
@@ -1082,10 +1099,10 @@
       var agent = null, emb, ancre = v2(s) ? await ancreSession(s) : null;
       if (v2(s)) {
         // Paire et emballage préparés ici (calcul lent) ; enveloppes calculées sur le coffre relu, dans l'écriture
-        var paire = await C.nouvellePaire(), p8 = await C.exporterPrivee(paire.privateKey);
+        var nk = await T.nouvelleCle(pq(s) && !!ancre), p8 = nk.p8;
         var sigC = SG() ? await SG().publiqueAgent(p8) : null;
-        emb = await C.emballerMotDePasse(C.paquet(p8, ancre), c.motDePasse, it); p8.fill(0);
-        agent = { publique: await C.exporterPublique(paire.publicKey), cle: paire.publicKey, sig: sigC };
+        emb = await C.emballerMotDePasse(C.paquet(p8, ancre, nk.graine), c.motDePasse, it); p8.fill(0); if (nk.graine) nk.graine.fill(0);
+        agent = { publique: nk.publique, kem: nk.kem, cle: nk.paire.publicKey, sig: sigC };
       }
       else emb = await C.emballerMotDePasse(s.cleV1, c.motDePasse, it);
       emb.id = nouvelId(); emb.userId = id; emb.login = c.login;
@@ -1098,12 +1115,12 @@
       });
       prepares.forEach(function (p) {
         comptes.push(p.compte); coffre.emballages.push(p.emb);
-        if (p.agent) coffre.agents[p.compte.id] = { publique: p.agent.publique };
+        if (p.agent) coffre.agents[p.compte.id] = p.agent.kem ? { publique: p.agent.publique, kem: p.agent.kem } : { publique: p.agent.publique };
         if (p.agent && p.agent.sig) { coffre.agents[p.compte.id].sig = [{ p: p.agent.sig }]; retenirSignature(s, p.compte.id, p.agent.sig); }
       });
       for (var k = 0; k < prepares.length; k++) {
         var p = prepares[k];
-        if (p.agent) coffre.enveloppes = coffre.enveloppes.concat(await T.enveloppesPour(s.trousseau, coffre, p.compte.id, p.agent.cle, T.droitsDe(coffre, p.compte, aDroitPour(s))));
+        if (p.agent) coffre.enveloppes = coffre.enveloppes.concat(await T.enveloppesPour(s.trousseau, coffre, p.compte.id, { ecdh: p.agent.cle, kem: p.agent.kem }, T.droitsDe(coffre, p.compte, aDroitPour(s))));
       }
     });
     await clesMessagerieAJour(this);
@@ -1173,12 +1190,12 @@
         (coffre.enveloppes || []).forEach(function (e) { if (e.pour === userId && e.g !== 'm') tenues[e.cle] = true; });
         var a = await T.nouvelAgent(s.trousseau, coffre, c, motDePasse, it, function (nom, compte) {
           return regle(nom, compte) && (maitre ? !!(tenues[nom] || ok(userId, nom)) : !!s.trousseau[nom]);
-        }, ancre);
+        }, ancre, pq(s) && !!ancre);
         var ancien = coffre.agents[userId], preuves;
         // Clé personnelle créée par l'agent lui-même (sans les clés d'attestation) : preuve de continuité pour
         // l'administrateur, tirée de son ancienne partie privée (0.5.0)
         if (!provisoire && !attestateur(s) && ancien && s.privee8 && s.controle && s.controle.etat && s.controle.etat.temoin) {
-          preuves = (ancien.preuves || []).concat([await A.preuve(s.privee8, ancien.publique, s.controle.etat.temoin, userId, a.publique)]);
+          preuves = (ancien.preuves || []).concat([await A.preuve(s.privee8, ancien.publique, s.controle.etat.temoin, userId, a.publique, a.kem)]);
         }
         // Clé de signature tirée de la nouvelle clé personnelle : posée par l'administrateur (attestée), ou reliée par
         // l'agent à sa clé précédente (lien signé, vérifiable par tous)
@@ -1188,10 +1205,10 @@
           if (ancK && userId === idSignature(s)) sigs.push(await SG().lien(ancK, userId, sigN));
           else { sigs.push({ p: sigN }); if (maitre) retenirSignature(s, userId, sigN); }
         }
-        if (provisoire) a.privee8.fill(0); else s.priveeEnAttente = a.privee8;   // installée après l'écriture du coffre
+        if (provisoire) { a.privee8.fill(0); if (a.graine) a.graine.fill(0); } else { s.priveeEnAttente = a.privee8; s.graineEnAttente = a.graine; }   // installées après l'écriture du coffre
         emb = a.emballage;
         if (facteur) await C.surEmballer(emb, facteur);
-        coffre.agents[userId] = preuves ? { publique: a.publique, preuves: preuves } : { publique: a.publique };
+        coffre.agents[userId] = Object.assign({}, a.fiche, preuves ? { preuves: preuves } : {});
         if (sigs.length) coffre.agents[userId].sig = sigs;
         coffre.emballages = coffre.emballages.filter(function (e) { return e.userId !== userId; });   // clés de sécurité de l'ancienne paire
         coffre.enveloppes = coffre.enveloppes.filter(function (e) { return e.pour !== userId; }).concat(a.enveloppes);
@@ -1523,7 +1540,7 @@
     var soi = this.utilisateur.id !== 'secours';
     // Compte tenu au mot de passe et à la clé : une clé qui ouvrirait seule la session n'est pas permise
     if (soi && v2(this) && (this.connexionDouble || this.secondFacteurExigePour(this.utilisateur))) throw new Error('Votre compte se connecte par le mot de passe et une clé de sécurité : une clé qui ouvrirait seule la session n’est pas permise. Pour changer de clé, passez par « Changer mon mot de passe ».');
-    var emb = await C.emballerCleSecurite(v2(this) ? C.paquet(secret, await ancreSession(this)) : secret, this.utilisateur.login, libelle, politique(this).codeCle);
+    var emb = await C.emballerCleSecurite(v2(this) ? paquetSession(this, await ancreSession(this)) : secret, this.utilisateur.login, libelle, politique(this).codeCle);
     emb.id = 'k' + id8(); emb.userId = this.utilisateur.id === 'secours' ? null : this.utilisateur.id;
     await this.modifierCoffre(async function (coffre) { coffre.emballages.push(emb); });
     await this.tracer('CLE_AJOUT', { libelle: emb.libelle, rpId: emb.rpId });
@@ -1560,7 +1577,7 @@
     if (v2(this)) {
       // Nouvelle clé de secours : clés maîtresses réenveloppées ; l'ancien code et une YubiKey de secours n'ouvrent plus rien
       var ancre = await ancreSession(this);
-      await this.modifierCoffre(async function (coffre) { await T.nouveauSecours(s.trousseau, coffre, code, nouvelId(), ancre); }, { reparation: ['secours'] });
+      await this.modifierCoffre(async function (coffre) { await T.nouveauSecours(s.trousseau, coffre, code, nouvelId(), ancre, pq(s)); }, { reparation: ['secours'] });
     } else {
       var emb = await C.emballerCodeSecours(this.cleV1, code);
       emb.id = nouvelId(); emb.userId = null;
@@ -1636,7 +1653,7 @@
       Object.assign(cf, JSON.parse(JSON.stringify(choisi)));
       cf.rev = rev; delete cf.archiveLe; delete cf.restaureLe;
       if (mien) {   // la partie privée de la session reste utilisable
-        cf.agents[moi] = { publique: mien.publique };
+        cf.agents[moi] = mien.kem ? { publique: mien.publique, kem: mien.kem } : { publique: mien.publique };
         cf.emballages = cf.emballages.filter(function (e) { return !(e.userId === userId && (userId || e.methode !== 'mdp')); }).concat(mesEmb);
       }
       comptes.splice.apply(comptes, [0, comptes.length].concat(comptesChoisis));
@@ -1668,11 +1685,11 @@
     var actifs = comptesPourClesAvec(this.comptes, config(this)).filter(function (c) { return c.actif; }), nouvelles = {}, provisoires = [];
     for (var k = 0; k < actifs.length; k++) {
       var c = actifs[k], lui = c.id === moi, mdp = lui ? motDePasse : C.nouveauMotDePasseProvisoire();
-      var p = await C.nouvellePaire(), p8 = await C.exporterPrivee(p.privateKey);
-      var emb = await C.emballerMotDePasse(C.paquet(p8, ancre), mdp, lui ? undefined : C.ITERATIONS_PROVISOIRE);
+      var nk = await T.nouvelleCle(pq(this)), p8 = nk.p8;
+      var emb = await C.emballerMotDePasse(C.paquet(p8, ancre, nk.graine), mdp, lui ? undefined : C.ITERATIONS_PROVISOIRE);
       emb.id = nouvelId(); emb.userId = c.id; emb.login = c.login;
-      nouvelles[c.id] = { publique: await C.exporterPublique(p.publicKey), emb: emb, p8: lui ? p8 : null, sig: SG() ? await SG().publiqueAgent(p8) : null };
-      if (!lui) { p8.fill(0); provisoires.push({ nom: c.nom, login: c.login, motDePasse: mdp, roles: c.roles, services: c.services || [], finValidite: c.finValidite || '' }); }
+      nouvelles[c.id] = { fiche: T.fiche(nk), emb: emb, p8: lui ? p8 : null, graine: lui ? nk.graine : null, sig: SG() ? await SG().publiqueAgent(p8) : null };
+      if (!lui) { p8.fill(0); if (nk.graine) nk.graine.fill(0); provisoires.push({ nom: c.nom, login: c.login, motDePasse: mdp, roles: c.roles, services: c.services || [], finValidite: c.finValidite || '' }); }
     }
     await this.modifierCoffre(async function (cf, comptes) {
       var manquants = comptesPourClesAvec(comptes, config(s)).filter(function (c) { return c.actif && !nouvelles[c.id]; });
@@ -1681,16 +1698,16 @@
       var tenuesAvant = (cf.enveloppes || []).filter(function (e) { return e.g !== 'm'; }).map(function (e) { return { id: e.pour, cle: e.cle }; });
       cf.agents = { secours: cf.agents.secours }; cf.emballages = []; cf.enveloppes = [];
       Object.keys(nouvelles).forEach(function (id) {
-        cf.agents[id] = { publique: nouvelles[id].publique }; cf.emballages.push(nouvelles[id].emb);
+        cf.agents[id] = nouvelles[id].fiche; cf.emballages.push(nouvelles[id].emb);
         if (nouvelles[id].sig) { cf.agents[id].sig = [{ p: nouvelles[id].sig }]; retenirSignature(s, id, nouvelles[id].sig); }
         var c = comptes.filter(function (x) { return x.id === id; })[0];
         if (c && id !== moi) c.mdpProvisoire = true;
       });
-      if (nouvelles[moi]) s.priveeEnAttente = nouvelles[moi].p8;
+      if (nouvelles[moi]) { s.priveeEnAttente = nouvelles[moi].p8; s.graineEnAttente = nouvelles[moi].graine; }
       s.attestEnAttente = cles; s.ancreEnAttente = ancre;
       var t = travail(s), depuis = await preparerRenouvellement(s, cf, t, h);
       await T.appliquerDroits(t, cf, comptesPourClesAvec(comptes, config(s)), aDroitPour(s), { tout: true, depuis: depuis, approuve: approbation(s, tenuesAvant) });
-      await T.nouveauSecours(t, cf, code, nouvelId(), ancre);
+      await T.nouveauSecours(t, cf, code, nouvelId(), ancre, pq(s));
       delete cf.restaureLe; cf.renouveleLe = cf.compromissionLe = new Date().toISOString();
     }, { reparation: ['absente', 'cles', 'restaure', 'ancienne', 'agents', 'secours'], nMin: h.n });
     await this.tracer('COMPROMISSION', { libelle: actifs.length + ' compte(s) : nouvelle clé personnelle', nbComptes: actifs.length });
