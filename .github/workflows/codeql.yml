@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Analyse automatique du code par CodeQL (0.97.0, lot PQ-7 de l'audit : avis de l'ANSSI du 4 décembre 2026 sur l'IA et
+# la cryptographie). Cherche les défauts de sécurité (injection dans la page, cryptographie mal employée, aléa faible…)
+# dans le JavaScript de l'application et dans les flux GitHub. Gratuit pour un dépôt public ; résultats dans l'onglet
+# « Security › Code scanning » du dépôt. Actions épinglées par empreinte de commit, comme les autres flux (0.74.0).
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'   # chaque lundi, pour les règles nouvelles de CodeQL
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        langage: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3   # v4.39.6
+        with:
+          languages: ${{ matrix.langage }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3   # v4.39.6
+        with:
+          category: /langage:${{ matrix.langage }}

@@ -34,3 +34,22 @@ Décisions du porteur du 12 décembre 2026 : tests faits au maximum sur GitHub p
 - `docs/architecture.md` (publication, trois versions) et kit (guide de mise à jour, adresses des versions) : une seule version publiée pour le moment.
 - Règle « Branches publiées » complétée par le porteur le 12 décembre 2026 : demande de fusion obligatoire (fusion par « squash » seulement, sans approbation exigée) et réussite des tâches « tests » et « ecrans » pour `main` (ainsi que `stable` et `beta`) ; parcours des écrans déplacé dans le flux `ecrans.yml` pour qu'une tâche sautée ne compte pas comme réussie.
 - `CHANGELOG.md` : entrée 0.96.1.
+
+## Version 0.97.0 — préparation au post-quantique (12 décembre 2026)
+
+Demande du porteur du 12 décembre 2026 : lots PQ-1, PQ-2 et PQ-7 de la fiche d'audit (section « Cryptographie, IA et menace quantique »), après l'avis de l'ANSSI du 4 décembre 2026.
+
+**Fichiers** : `app/js/crypto.js` (registre `ALGOS`, `algorithme`, `exiger`, `decouper` ; champ `alg` des enveloppes, `kdf` des emballages ; préfixe facultatif des parties publiques et signatures ; `ancreDe` tient compte d'un algorithme déclaré), `tests/crypto-agilite.test.js`, `docs/cryptographie.md` (nouveau), `SECURITY.md` (nouveau), `.github/workflows/codeql.yml` (nouveau), `CLAUDE.md` (tableau des documents de référence).
+
+**Décisions et comportements**
+- Algorithmes par défaut écrits sans préfixe : état attesté, ancres et signatures existantes inchangés ; les enveloppes et emballages créés à partir de 0.97.0 portent `alg` / `kdf` (ignorés par une version plus ancienne, qui les lit normalement).
+- Règle pour tout algorithme futur : identifiant lié aux données authentifiées et à la dérivation HKDF (pas de retour silencieux à un algorithme plus faible).
+- CodeQL : JavaScript et flux GitHub, requêtes « security-extended », actions épinglées.
+
+**À mettre à jour**
+- `docs/architecture.md` § 4 (trousseau) : identifiants d'algorithme, renvoi à `docs/cryptographie.md`.
+- `docs/fiche-technique.md` : inventaire cryptographique et CodeQL comme mécanismes « existants » ; plan post-quantique « à construire » ; renvoi vers `docs/cryptographie.md`.
+- Kit, fiche du responsable de la sécurité informatique (`kit/`) : solidité face à l'IA et au quantique, décision à prendre sur une bibliothèque post-quantique externe (conditions : `docs/cryptographie.md` § 5).
+- `docs/fiche-projet.md` : une phrase sur la préparation post-quantique (échéance ANSSI fin 2030).
+
+**Points à valider** : responsable de la sécurité informatique — plan de migration post-quantique et éventuelle exception au principe « aucune bibliothèque externe ».

@@ -20,6 +20,7 @@ Ce fichier rassemble les consignes du porteur du projet et les conventions de tr
 | `docs/evolutions-futures.md` | Pistes gardées pour plus tard : ne pas les développer sans demande du porteur |
 | `docs/historique-decisions.md` | Détail des décisions et réalisations des versions 0.21 à 0.69 (saisies, réglages, fichiers, points à valider) |
 | `docs/consignes-isocont.md` | Règles métier du module Isocont |
+| `docs/cryptographie.md` | Inventaire cryptographique : algorithmes, identifiants d'algorithme, solidité face à l'IA et au quantique, plan de migration (lots PQ) — à tenir à jour à chaque changement d'algorithme |
 
 ## 2. Données et sécurité (non négociable)
 
