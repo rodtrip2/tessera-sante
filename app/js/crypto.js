@@ -35,7 +35,8 @@
   // identifiant entre dans les données authentifiées et dans la dérivation (HKDF), pour qu'un identifiant retiré ou
   // changé ne puisse pas faire lire l'objet avec un algorithme plus faible.
   var ALGOS = {
-    enveloppe: { defaut: 'ecdh-p256', connus: ['ecdh-p256'] },
+    enveloppe: { defaut: 'ecdh-p256', connus: ['ecdh-p256', 'ecdh-p256+ml-kem-1024'] },
+    kem: { defaut: 'ml-kem-1024', connus: ['ml-kem-1024'] },
     kdf: { defaut: 'pbkdf2-sha256', connus: ['pbkdf2-sha256', 'hkdf-sha256'] },
     courbe: { defaut: 'p256', connus: ['p256'] },
     signature: { defaut: 'ecdsa-p256-sha256', connus: ['ecdsa-p256-sha256'] }
@@ -328,8 +329,8 @@
     partage.fill(0);
     return { alg: 'ecdh-p256', eph: await exporterPublique(eph.publicKey), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + contexte)) };
   }
-  async function ouvrirEnveloppe(env, privee, contexte) {
-    exiger('enveloppe', env.alg, 'ecdh-p256');
+  async function ouvrirEnveloppe(env, privee, contexte, kem) {
+    if (algorithme('enveloppe', env.alg) === HYBRIDE) return ouvrirEnveloppeHybride(env, privee, contexte, kem);
     var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(env.eph) }, privee, 256));
     var k = await cleHKDF(partage, deb64(env.sel), 'Tessera enveloppe ' + contexte);
     partage.fill(0);
@@ -352,6 +353,64 @@
     // Garde-fou : une clé entièrement nulle trahit des octets effacés par erreur ; jamais utilisée pour chiffrer
     if (!octets || octets.length !== 32 || octets.every(function (x) { return x === 0; })) throw new Error('Clé invalide (octets absents ou effacés).');
     return subtle.importKey('raw', octets, { name: 'AES-GCM' }, !!exportable, ['encrypt', 'decrypt']);
+  }
+
+  // ------------------------------------------------ Enveloppes hybrides ECDH + ML-KEM-1024 (lot PQ-4, 0.98.0)
+  // ML-KEM-1024 (FIPS 203) vient du seul fichier tiers de Tessera, app/vendor/noble-ml-kem-1024.js (version figée,
+  // empreinte vérifiée par tests/bibliotheque-pq.test.js), en attendant l'interface de chiffrement des navigateurs.
+  // Toujours en hybride : la clé de l'enveloppe est tirée des deux secrets (ECDH et ML-KEM) et de tout ce qui a été
+  // échangé ; tant que l'un des deux tient, l'enveloppe tient. Rien n'est stocké en plus côté agent hors la graine
+  // ML-KEM (64 octets) gardée avec sa partie privée dans le paquet emballé (« ANC2 »).
+  var HYBRIDE = 'ecdh-p256+ml-kem-1024';
+  function mlkem() {
+    var lib = (typeof self !== 'undefined' && self.noblePQ) || (typeof require === 'function' ? require('../vendor/noble-ml-kem-1024.js') : null);
+    if (!lib || !lib.ml_kem1024) throw new Error('Bibliothèque post-quantique absente (app/vendor/noble-ml-kem-1024.js).');
+    return lib.ml_kem1024;
+  }
+  /** Graine ML-KEM nouvelle (64 octets d'aléa) : clé personnelle d'un agent, clé de secours. */
+  function nouvelleGraineKEM() { return aleatoire(64); }
+  /** Graine ML-KEM tirée d'un secret (génération d'une clé de droit : paires de groupe de la messagerie). */
+  async function graineKEMDepuisOctets(octets, contexte) {
+    var base = await subtle.importKey('raw', octets, 'HKDF', false, ['deriveBits']);
+    return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('Tessera kem'), info: enc.encode(contexte) }, base, 512));
+  }
+  /** Paire ML-KEM-1024 d'une graine : { publique (base64), prive (octets, à effacer) }. Même graine, même paire. */
+  function paireKEM(graine) {
+    if (!(graine instanceof Uint8Array) || graine.length !== 64) throw new Error('Graine ML-KEM invalide.');
+    var k = mlkem().keygen(graine);
+    return { publique: b64(k.publicKey), prive: k.secretKey };
+  }
+  async function cleHybride(s1, s2, sel, contexte, transcription) {
+    var ikm = concat(s1, s2), base = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
+    ikm.fill(0);
+    var info = 'Tessera enveloppe|' + HYBRIDE + '|' + contexte + '|' + hex(await sha256(transcription));
+    return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: sel, info: enc.encode(info) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  /**
+   * Enveloppe hybride : comme `envelopper`, pour le détenteur d'une partie publique ECDH (`publique`, CryptoKey) et
+   * d'une partie publique ML-KEM-1024 (`publiqueKEM`, base64). La clé dépend des deux secrets, des parties publiques
+   * échangées, de l'algorithme et du contexte.
+   */
+  async function envelopperHybride(octets, publique, publiqueKEM, contexte) {
+    var pk = deb64(publiqueKEM);
+    if (pk.length !== 1568) throw new Error('Partie publique ML-KEM-1024 invalide.');
+    var eph = await nouvellePaire(), ephRaw = new Uint8Array(await subtle.exportKey('raw', eph.publicKey));
+    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publique }, eph.privateKey, 256));
+    var e = mlkem().encapsulate(pk), sel = aleatoire(16);
+    var k = await cleHybride(s1, e.sharedSecret, sel, contexte, concat(ephRaw, e.cipherText, pk));
+    s1.fill(0); e.sharedSecret.fill(0);
+    return { alg: HYBRIDE, eph: b64(ephRaw), kem: b64(e.cipherText), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + HYBRIDE + ':' + contexte)) };
+  }
+  /** `kem` : { publique (base64), prive (octets) }, la paire ML-KEM du destinataire. */
+  async function ouvrirEnveloppeHybride(env, privee, contexte, kem) {
+    if (!kem || !kem.prive || !kem.publique) throw new Error('Enveloppe post-quantique : clé ML-KEM du destinataire absente.');
+    var ephRaw = deb64(env.eph), ctk = deb64(env.kem), pk = deb64(kem.publique);
+    if (ctk.length !== 1568) throw new Error('Enveloppe post-quantique invalide.');
+    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(env.eph) }, privee, 256));
+    var s2 = mlkem().decapsulate(ctk, kem.prive);
+    var k = await cleHybride(s1, s2, deb64(env.sel), contexte, concat(ephRaw, ctk, pk));
+    s1.fill(0); s2.fill(0);
+    return dechiffrerOctets(k, deb64(env.ct), 'enveloppe:' + HYBRIDE + ':' + contexte);
   }
 
   // ------------------------------------------------ Attestation du coffre (0.5.0)
@@ -440,12 +499,25 @@
   }
   var MAGIC_ANCRE = enc.encode('ANC1');
   /** Partie privée et ancre réunies avant emballage ; `ancre` absente : partie privée seule (format 0.4). */
-  function paquet(prive8, ancre) {
+  var MAGIC_ANCRE2 = enc.encode('ANC2');
+  function paquet(prive8, ancre, graineKEM) {
+    if (graineKEM) {
+      // « ANC2 » (0.98.0) : ancre (32 octets), graine ML-KEM (64 octets), partie privée ECDH
+      if (!ancre || !(graineKEM instanceof Uint8Array) || graineKEM.length !== 64) throw new Error('Paquet post-quantique invalide.');
+      var a2 = new Uint8Array(ancre.match(/../g).map(function (x) { return parseInt(x, 16); }));
+      return concat(MAGIC_ANCRE2, a2, graineKEM, prive8);
+    }
     if (!ancre) return prive8;
     var a = new Uint8Array(ancre.match(/../g).map(function (x) { return parseInt(x, 16); }));
     return concat(MAGIC_ANCRE, a, prive8);
   }
   function ouvrirPaquet(octets) {
+    var marque2 = octets.length > 100 && MAGIC_ANCRE2.every(function (x, i) { return octets[i] === x; });
+    if (marque2) {
+      var r2 = { prive8: octets.slice(100), ancre: hex(octets.subarray(4, 36)), kem: octets.slice(36, 100) };
+      octets.fill(0);
+      return r2;
+    }
     var marque = octets.length > 36 && MAGIC_ANCRE.every(function (x, i) { return octets[i] === x; });
     if (!marque) return { prive8: octets, ancre: null };
     var r = { prive8: octets.slice(36), ancre: hex(octets.subarray(4, 36)) };
@@ -469,6 +541,7 @@
     chiffrerOctets: chiffrerOctets, dechiffrerOctets: dechiffrerOctets, generationFichier: generationFichier,
     nouvellePaire: nouvellePaire, exporterPublique: exporterPublique, importerPublique: importerPublique,
     exporterPrivee: exporterPrivee, importerPrivee: importerPrivee, envelopper: envelopper, ouvrirEnveloppe: ouvrirEnveloppe,
+    HYBRIDE: HYBRIDE, envelopperHybride: envelopperHybride, nouvelleGraineKEM: nouvelleGraineKEM, graineKEMDepuisOctets: graineKEMDepuisOctets, paireKEM: paireKEM,
     nouvelleMaitresse: nouvelleMaitresse, octetsGeneration: octetsGeneration, importerCleOctets: importerCleOctets,
     sha256: sha256, concat: concat, nouvellePaireSignature: nouvellePaireSignature, signer: signer, verifierSignature: verifierSignature, paireSignatureDepuisOctets: paireSignatureDepuisOctets, verifierSignatureRapide: verifierSignatureRapide,
     deriverOctets: deriverOctets, hmac: hmac, secretPartage: secretPartage, ancreDe: ancreDe, publiqueDePrivee: publiqueDePrivee, paireDepuisOctets: paireDepuisOctets, paquet: paquet, ouvrirPaquet: ouvrirPaquet
