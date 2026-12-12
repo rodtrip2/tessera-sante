@@ -18,7 +18,18 @@ Demande du porteur du 12 décembre 2026 : interface plus soignée et plus profes
 - En-tête : pastille aux initiales de l'agent, état de la synchronisation en pastille, boutons plus discrets ; une seule rangée sur un écran assez large.
 
 **À mettre à jour**
-- `CLAUDE.md` § 3 « Interface en fenêtres » et `docs/architecture.md` (décision du 7 novembre 2026 : « barre des modules en bas de l'écran ») : barre en bas ou à gauche au choix de l'agent.
+- `docs/architecture.md` (décision du 7 novembre 2026 : « barre des modules en bas de l'écran ») : barre en bas ou à gauche au choix de l'agent (`CLAUDE.md` § 3 déjà mis à jour).
 - `docs/architecture.md` (lot A, barre des favoris) et formation : menu et épinglage ouverts à tous, option de l'établissement limitée aux favoris par rôle ; nouvelles préférences d'affichage (export des réglages non concerné : préférence personnelle).
 - Kit : guide pratique IDE / AS et guides qui montrent l'écran (barre des modules, menu « Modules », « Plus › Affichage ») ; **régénérer les captures** (`python3 scripts/captures-guide-ide-as.py`) et les PDF.
 - `CHANGELOG.md` : entrée 0.96.0.
+
+## Version 0.96.1 — publication par demande de fusion, tests sur GitHub (12 décembre 2026)
+
+Décisions du porteur du 12 décembre 2026 : tests faits au maximum sur GitHub pour économiser les crédits ; « pour le moment », publication directe depuis `main`, chaque modification arrivant par une demande de fusion validée par le porteur en « Squash and merge » ; commits des branches toujours signés au nom du porteur ; la 0.96.0 publiée en production par la première demande de fusion.
+
+**Fichiers** : `.github/workflows/tests.yml` (tâche « ecrans » : parcours des écrans sur chaque demande de fusion, captures en artefact « captures-ecrans » gardées 14 jours), `.github/workflows/pages.yml` (production = `main` tant que la variable `PRODUCTION_DEPUIS_MAIN` ne vaut pas `non` ; pas d'approbation de l'environnement « publication-stable » dans ce mode), `CLAUDE.md` § 6 (procédure), réglages du dépôt (fusion par « Squash and merge » seulement, branche supprimée après la fusion, titre et description de la PR repris dans le commit).
+
+**À mettre à jour**
+- `docs/fiche-technique.md` (publication et garde-fous : constat S2 de l'audit, environnement « publication-stable ») : la validation de la demande de fusion par le porteur remplace l'approbation de l'environnement ; les branches `stable` et `beta` sont en sommeil ; la règle « signature vérifiée » de `main` est satisfaite par le commit de fusion signé par GitHub.
+- `docs/architecture.md` (publication, trois versions) et kit (guide de mise à jour, adresses des versions) : une seule version publiée pour le moment.
+- `CHANGELOG.md` : entrée 0.96.1.
