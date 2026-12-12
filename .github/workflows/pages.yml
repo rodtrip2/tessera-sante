@@ -17,6 +17,13 @@
 #   - les actions sont désignées par l'empreinte de leur commit (une étiquette peut être déplacée), les droits du
 #     jeton sont donnés tâche par tâche.
 #
+#
+# Production depuis main (décision du porteur du 12 décembre 2026, « pour le moment ») : chaque modification arrive
+# par une demande de fusion (PR) que le porteur valide en « Squash and merge » ; ce clic est son approbation, et la
+# racine du site (production) publie aussitôt l'état de main, comme …/beta/ et …/dev/. Les branches « stable » et
+# « beta », les étiquettes et l'approbation de l'environnement « publication-stable » ne servent plus tant que la
+# variable du dépôt PRODUCTION_DEPUIS_MAIN ne vaut pas « non » ; la mettre à « non » rétablit les trois versions.
+#
 # Mise en service (une seule fois, par le porteur) : Settings → Pages → Source « GitHub Actions », puis
 # Settings → Secrets and variables → Actions → Variables : PAGES_TROIS_VERSIONS = oui.
 # Tant que la variable n'existe pas, ce flux ne fait rien et la publication actuelle (branche main) continue.
@@ -72,10 +79,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DEPOT: ${{ github.repository }}
           SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          PRODUCTION_DEPUIS_MAIN: ${{ vars.PRODUCTION_DEPUIS_MAIN }}
         run: |
           set -euo pipefail
           git fetch --force --tags origin '+refs/heads/*:refs/remotes/origin/*'
           dev=$(git rev-parse origin/main)
+          production_main="${PRODUCTION_DEPUIS_MAIN:-oui}"
           # Version d’un état du dépôt (app/js/version.js), vide si illisible
           ver() { git show "$1:app/js/version.js" 2>/dev/null | sed -n "s/.*VERSION = '\([^']*\)'.*/\1/p" | head -1 || true; }
           plus_recent() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
@@ -85,6 +94,7 @@ jobs:
           bs=$(branche stable)
           if [ -n "$bs" ] && { [ -z "$stable" ] || plus_recent "$(ver "$bs")" "$(ver "$stable")"; }; then stable="$bs"; fi
           [ -n "$stable" ] || stable="$dev"          # aucune version stable : la racine reste l'état de main
+          [ "$production_main" = "non" ] || stable="$dev"   # production depuis main (validée par la PR)
           beta=$(git tag -l 'v*-beta.*' --sort=-v:refname | head -1 || true)
           bb=$(branche beta)
           if [ -n "$bb" ] && { [ -z "$beta" ] || plus_recent "$(ver "$bb")" "$(ver "$beta")"; }; then beta="$bb"; fi
@@ -102,6 +112,8 @@ jobs:
           publie=$(curl -fsS --max-time 20 "$SITE/versions-publiees.txt" || true)
           attendu_s="stable=$stable $(ver "$stable")"; attendu_b="beta=$beta $(ver "$beta")"
           if grep -qxF "$attendu_s" <<< "$publie" && grep -qxF "$attendu_b" <<< "$publie"; then changement=non; else changement=oui; fi
+          # Production depuis main : l'approbation est la validation de la demande de fusion par le porteur
+          [ "$production_main" = "non" ] || changement=non
           echo "changement=$changement" >> "$GITHUB_OUTPUT"
           echo "resume=$resume" >> "$GITHUB_OUTPUT"
           echo "### Versions à publier" >> "$GITHUB_STEP_SUMMARY"; echo "$resume" >> "$GITHUB_STEP_SUMMARY"

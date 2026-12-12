@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: EUPL-1.2
 # Tests de chaque branche et de chaque demande de fusion (0.74.0, constat S2 de l'audit du 15 novembre 2026).
 # La branche main est testée par le flux de publication (pages.yml), où les tests sont bloquants.
+# Parcours des écrans : flux à part (ecrans.yml), lancé seulement sur les demandes de fusion.
 name: Tests
 
 on:
   push:
     branches-ignore: [main, stable, beta]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
