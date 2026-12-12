@@ -1,0 +1,64 @@
+# Inventaire cryptographique de Tessera Santé
+
+*Version 0.97.0, 12 décembre 2026 (lot PQ-1 de l'audit du 15 novembre 2026). Destinataires : responsable de la sécurité informatique (RSSI), service informatique (DSI ou direction du numérique, selon l'établissement), relecteurs du code. À tenir à jour à chaque changement d'algorithme ou de paramètre.*
+
+## 1. Principes
+
+- **Web Crypto uniquement** : tous les calculs passent par l'interface de chiffrement du navigateur (`crypto.subtle`), mise en œuvre par le navigateur lui-même ; aucune bibliothèque de chiffrement externe n'est chargée (`app/js/crypto.js`).
+- Les calculs se font **sur le poste de l'agent** ; le partage réseau ne reçoit que des fichiers chiffrés et le coffre (parties publiques, enveloppes, emballages, état attesté).
+- **Crypto-agilité** (0.97.0, lot PQ-2) : chaque objet indique son algorithme (§ 4), pour en ajouter un sans rechiffrer l'existant ; un algorithme inconnu est refusé, jamais remplacé par un autre.
+- Aléa : `crypto.getRandomValues` pour toute clé, sel, vecteur d'initialisation, code de secours et mot de passe provisoire. `Math.random` ne sert qu'à des identifiants d'affichage ou de saisie, qui ne protègent rien.
+
+## 2. Inventaire
+
+| Usage | Algorithme et paramètres | Fichiers | Ce qui est protégé |
+| --- | --- | --- | --- |
+| Chiffrement des fichiers (journal, coffre, pièces, exports internes) | AES-GCM, clé de 256 bits, vecteur d'initialisation aléatoire de 96 bits, données authentifiées (nom du fichier, génération) ; en-têtes `SIC1` / `SIC2` | `crypto.js` (`chiffrerOctets`) | Confidentialité et intégrité de toutes les données |
+| Clés de droit (plateforme, chaque module, générations) | Clé maîtresse aléatoire de 256 bits ; générations tirées par HKDF-SHA-256 | `crypto.js` (`octetsGeneration`), `trousseau.js` | Un droit = une clé ; retrait d'un droit par nouvelle génération |
+| Clé personnelle de chaque agent, clé de secours | ECDH P-256 | `crypto.js`, `trousseau.js` | Remise des clés de droit |
+| Enveloppes (remise d'une clé à un agent, messages et documents réservés à leurs destinataires) | ECDH P-256 éphémère + HKDF-SHA-256 + AES-GCM 256, contexte lié (`alg` : `ecdh-p256`) | `crypto.js` (`envelopper`), `session.js`, `trousseau.js` | Clés de droit et clés de message en transit dans le coffre ou le journal |
+| Paires de groupe, de rôle, de service (messagerie) | ECDH P-256 tirée d'une génération de clé de droit (HKDF-SHA-256) | `crypto.js` (`paireDepuisOctets`) | Écrire à un groupe sans en être membre |
+| Mot de passe | PBKDF2-SHA-256, 600 000 itérations, sel aléatoire de 128 bits (`kdf` : `pbkdf2-sha256`) | `crypto.js` (`emballerMotDePasse`) | Partie privée de la clé personnelle |
+| Mot de passe provisoire (80 bits d'aléa), code de secours (100 bits) | PBKDF2-SHA-256, 100 000 itérations | `crypto.js` | Idem, clé de secours |
+| Clé de sécurité (second facteur) | Secret PRF de la clé (WebAuthn, extension PRF) + HKDF-SHA-256 (`kdf` : `hkdf-sha256`) ; seconde enveloppe autour de celle du mot de passe | `crypto.js` (`creerCleSecurite`, `surEmballer`) | Sans la clé, aucun essai de mot de passe possible sur une copie du coffre |
+| Attestation du coffre | ECDSA P-256 / SHA-256 ; ancre = SHA-256 de la clé publique, gardée dans chaque emballage | `attestation.js` | Parties publiques, générations, droits des comptes |
+| Droits des comptes dans l'état attesté | HMAC-SHA-256 (clé tirée de la clé d'attestation) | `attestation.js` | Rôles et services sans les écrire en clair |
+| Signature des saisies | ECDSA P-256 / SHA-256, paire tirée de la clé personnelle | `signatures.js` | Auteur de chaque saisie du journal |
+| Empreintes | SHA-256 | `module-documents.js`, `ui-documents.js`, `ui-clinique.js` ; `scripts/empreintes.mjs` | Intégrité des pièces jointes et de l'application publiée |
+| Publication | Commits signés, tests et empreintes bloquants, approbation ; analyse CodeQL (0.97.0) | `.github/workflows/` | Chaîne de publication |
+
+## 3. Solidité face aux menaces connues
+
+- **Intelligence artificielle** : l'avis de l'Agence nationale de la sécurité des systèmes d'information (ANSSI) du 4 décembre 2026 conclut que les travaux récents (réseaux euclidiens) n'ont pas d'effet pratique immédiat ; ils ne concernent ni AES ni les courbes elliptiques. Risques concrets retenus pour Tessera : essais de mots de passe plus rapides (réponse : règle renforcée des mots de passe, 600 000 itérations, second facteur exigible par rôle) et failles du code trouvées automatiquement (réponse : CodeQL, tests d'attaque, relecture extérieure).
+- **Ordinateur quantique** : AES-256 et SHA-256 restent solides. **ECDH et ECDSA (P-256 comme P-384) seront cassés.** Risque principal : une copie du coffre et du partage, gardée pour être ouverte plus tard (« récolter maintenant, déchiffrer plus tard ») ; les données de santé et les registres se conservent longtemps. Une signature, elle, ne peut être falsifiée qu'une fois un tel ordinateur disponible.
+- **Recommandations de la NSA (CNSA 2.0)** : non applicables à Tessera (systèmes de sécurité nationale américains) ; Tessera n'y est pas conforme (P-256, SHA-256 au lieu de ML-KEM-1024, ML-DSA-87, SHA-384). Référence retenue : l'ANSSI — hybridation post-quantique, migration des systèmes sensibles d'ici fin 2030, paramètres les plus élevés possibles, crypto-agilité.
+
+## 4. Identifiants d'algorithme (0.97.0)
+
+| Objet | Où est l'identifiant | Valeur actuelle | Objet d'avant 0.97.0 |
+| --- | --- | --- | --- |
+| Enveloppe | champ `alg` | `ecdh-p256` | sans champ : lu comme `ecdh-p256` |
+| Emballage (mot de passe, code de secours) | champ `kdf` | `pbkdf2-sha256` | sans champ : idem |
+| Emballage par clé de sécurité | champ `kdf` | `hkdf-sha256` | sans champ : idem |
+| Partie publique (texte) | préfixe facultatif `alg:` | aucun (`p256` par défaut) | inchangé |
+| Signature (texte) | préfixe facultatif `alg:` | aucun (`ecdsa-p256-sha256` par défaut) | inchangé |
+| Fichier chiffré | en-tête | `SIC1`, `SIC2` = AES-GCM 256 | inchangé |
+
+Les algorithmes par défaut s'écrivent **sans préfixe**, pour que l'état attesté, les ancres et les signatures existantes restent identiques. Un identifiant d'un autre usage est refusé (« algorithme inattendu »). **Règle pour tout algorithme ajouté** : son identifiant entre dans les données authentifiées et dans la dérivation HKDF, pour qu'un identifiant retiré ou modifié ne fasse pas lire l'objet avec un algorithme plus faible ; l'ancre d'une clé déclarée avec un autre algorithme inclut déjà son nom. Registre : `ALGOS` dans `app/js/crypto.js` ; tests : `tests/crypto-agilite.test.js`.
+
+## 5. Plan de migration (lots PQ, fiche d'audit)
+
+1. **Fait en 0.97.0** : identifiants d'algorithme (PQ-2), cet inventaire (PQ-1), analyse CodeQL (PQ-7).
+2. **P-384 et SHA-384** pour les nouvelles clés et signatures (PQ-3) : migration par une nouvelle génération et « Tout renouveler » ; gain classique seulement.
+3. **Enveloppes hybrides ECDH + ML-KEM-1024** (PQ-4), priorité post-quantique : secret final dérivé des deux ; une faiblesse de l'un ne fait pas tomber l'autre.
+4. **Signatures hybrides ECDSA + ML-DSA-87** (PQ-5) : attestation du coffre, puis saisies.
+5. **Argon2id** pour le mot de passe (PQ-6).
+
+**Décisions du porteur du 12 décembre 2026** : les enveloppes hybrides (étape 3) se feront **sans attendre l'interface du navigateur**, avec une bibliothèque externe, à ces conditions — fichier unique copié dans le dépôt, version figée, empreinte vérifiée par les tests, toujours en hybride, abandon au profit de l'interface du navigateur dès qu'elle est disponible ; exception au principe « aucune bibliothèque externe » soumise à l'avis du RSSI (fonction de l'onglet « Validations », livrée désactivée). Les signatures hybrides (étape 4) sont **mises de côté** : une signature ne peut être falsifiée qu'une fois l'ordinateur quantique disponible, pas rétroactivement. Argon2id (étape 5) attend l'interface du navigateur (en essai dans Chrome fin 2026). Échéance : fin 2030 au plus tard.
+
+## 6. Limites connues
+
+- L'administrateur détient techniquement toutes les clés ; la consultation tracée repose sur l'application, pas sur la cryptographie.
+- Les identifiants des comptes sont en clair dans le coffre (constat S9).
+- Les fichiers exportés en clair (CSV, PDF) sortent du coffre : purge à 31 jours et droits du dossier (constat S4).
+- Une copie du partage permet des essais de mots de passe hors ligne pour les comptes sans second facteur ; le rendre obligatoire (lot ANS-1) est mis de côté jusqu'aux évolutions du système d'information des établissements (décision du porteur du 12 décembre 2026).

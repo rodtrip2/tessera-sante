@@ -22,6 +22,44 @@
   var ITERATIONS_MDP = 600000;     // recommandation OWASP pour PBKDF2-SHA256
   var ITERATIONS_SECOURS = 100000; // code de secours : 100 bits d'aléa, moins d'itérations suffisent
 
+  // ------------------------------------------------ Algorithmes (crypto-agilité, lot PQ-2, 0.97.0)
+  // Chaque objet chiffré ou signé dit avec quel algorithme il l'a été, pour pouvoir en ajouter un (post-quantique
+  // hybride : lots PQ-3 à PQ-5, docs/cryptographie.md) sans rien rechiffrer ni casser la lecture de l'existant.
+  //   enveloppe  champ `alg` de chaque enveloppe ; absent (avant 0.97.0) : algorithme par défaut
+  //   kdf        champ `kdf` de chaque emballage (mot de passe, code de secours, clé de sécurité) ; absent : par défaut
+  //   courbe     parties publiques (texte) ; signature : signatures (texte) — préfixe facultatif « <alg>: » devant le
+  //              base64 (qui ne contient jamais « : ») ; sans préfixe : par défaut. Les algorithmes par défaut s'écrivent
+  //              sans préfixe : l'état attesté et les signatures existantes restent identiques.
+  //   fichiers   l'en-tête « SIC1 » / « SIC2 » désigne AES-GCM 256 ; un autre chiffrement aurait son propre en-tête.
+  // Un algorithme inconnu est refusé (jamais remplacé par celui par défaut). Règle pour tout algorithme ajouté : son
+  // identifiant entre dans les données authentifiées et dans la dérivation (HKDF), pour qu'un identifiant retiré ou
+  // changé ne puisse pas faire lire l'objet avec un algorithme plus faible.
+  var ALGOS = {
+    enveloppe: { defaut: 'ecdh-p256', connus: ['ecdh-p256'] },
+    kdf: { defaut: 'pbkdf2-sha256', connus: ['pbkdf2-sha256', 'hkdf-sha256'] },
+    courbe: { defaut: 'p256', connus: ['p256'] },
+    signature: { defaut: 'ecdsa-p256-sha256', connus: ['ecdsa-p256-sha256'] }
+  };
+  /** Algorithme d'un objet (`valeur` lue, absente : celui par défaut) ; un algorithme inconnu lève une erreur. */
+  function algorithme(famille, valeur, defaut) {
+    var f = ALGOS[famille];
+    if (!f) throw new Error('Famille d\'algorithmes inconnue : ' + famille + '.');
+    var a = valeur === undefined || valeur === null || valeur === '' ? (defaut || f.defaut) : valeur;
+    if (f.connus.indexOf(a) < 0) throw new Error('Algorithme inconnu (' + famille + ' : ' + a + ') : cet objet a été écrit par une version plus récente de Tessera.');
+    return a;
+  }
+  /** Exige l'algorithme `attendu` pour cet usage (un algorithme connu mais d'un autre usage est refusé aussi). */
+  function exiger(famille, valeur, attendu) {
+    var a = algorithme(famille, valeur, attendu);
+    if (a !== attendu) throw new Error('Algorithme inattendu (' + famille + ' : ' + a + ').');
+    return a;
+  }
+  /** Sépare le préfixe d'algorithme d'un texte (partie publique, signature) : { alg, b64 }. */
+  function decouper(famille, texte) {
+    var s = String(texte), i = s.indexOf(':');
+    return i < 0 ? { alg: algorithme(famille), b64: s } : { alg: algorithme(famille, s.slice(0, i)), b64: s.slice(i + 1) };
+  }
+
   function aleatoire(n) { return globalThis.crypto.getRandomValues(new Uint8Array(n)); }
 
   function b64(u8) {
@@ -118,10 +156,11 @@
   async function emballerMotDePasse(cleDonnees, motDePasse, iterations) {
     var sel = aleatoire(16), it = iterations || ITERATIONS_MDP;
     var k = await cleDepuisSecret(enc.encode(motDePasse.normalize('NFC')), sel, it);
-    return { methode: 'mdp', sel: b64(sel), iterations: it, cle: await emballer(cleDonnees, k) };
+    return { methode: 'mdp', kdf: 'pbkdf2-sha256', sel: b64(sel), iterations: it, cle: await emballer(cleDonnees, k) };
   }
 
   async function deballerMotDePasse(emb, motDePasse, brut) {
+    exiger('kdf', emb.kdf, 'pbkdf2-sha256');
     var k = await cleDepuisSecret(enc.encode(motDePasse.normalize('NFC')), deb64(emb.sel), emb.iterations);
     return deballer(emb.cle, k, brut);
   }
@@ -145,10 +184,11 @@
   async function emballerCodeSecours(cleDonnees, code) {
     var sel = aleatoire(16);
     var k = await cleDepuisSecret(enc.encode(normaliserCode(code)), sel, ITERATIONS_SECOURS);
-    return { methode: 'secours', sel: b64(sel), iterations: ITERATIONS_SECOURS, cle: await emballer(cleDonnees, k) };
+    return { methode: 'secours', kdf: 'pbkdf2-sha256', sel: b64(sel), iterations: ITERATIONS_SECOURS, cle: await emballer(cleDonnees, k) };
   }
 
   async function deballerCodeSecours(emb, code, brut) {
+    exiger('kdf', emb.kdf, 'pbkdf2-sha256');
     var k = await cleDepuisSecret(enc.encode(normaliserCode(code)), deb64(emb.sel), emb.iterations);
     return deballer(emb.cle, k, brut);
   }
@@ -187,7 +227,7 @@
   /** Enregistre une clé de sécurité et emballe la clé de données avec son secret PRF. */
   async function emballerCleSecurite(cleDonnees, identifiant, libelle, uv) {
     var f = await creerCleSecurite(identifiant, libelle, uv);
-    var emb = { methode: 'cle', idCredential: f.idCredential, selPRF: f.selPRF, sel: f.sel, libelle: f.libelle, rpId: f.rpId, cle: await emballer(cleDonnees, f.k) };
+    var emb = { methode: 'cle', kdf: 'hkdf-sha256', idCredential: f.idCredential, selPRF: f.selPRF, sel: f.sel, libelle: f.libelle, rpId: f.rpId, cle: await emballer(cleDonnees, f.k) };
     if (f.uv) emb.uv = true;
     return emb;
   }
@@ -222,6 +262,7 @@
     var idB64 = b64(res.idCredential);
     var cle = groupe.filter(function (e) { return e.idCredential === idB64; })[0];
     if (!cle) throw new Error('Clé non reconnue.');
+    exiger('kdf', cle.kdf, 'hkdf-sha256');
     return { cle: cle, k: await cleDepuisPRF(res.secret, deb64(cle.sel)) };
   }
 
@@ -256,7 +297,11 @@
   /** Clé personnelle d'un agent (ou clé de secours) : paire ECDH P-256. */
   async function nouvellePaire() { return subtle.generateKey(ECDH, true, ['deriveBits']); }
   async function exporterPublique(cle) { return b64(new Uint8Array(await subtle.exportKey('raw', cle))); }
-  async function importerPublique(texte) { return subtle.importKey('raw', deb64(texte), ECDH, true, []); }
+  async function importerPublique(texte) { var t = decouper('courbe', texte); exiger('courbe', t.alg, 'p256'); return subtle.importKey('raw', deb64(t.b64), ECDH, true, []); }
+  /** Partie publique ECDSA (texte, préfixe d'algorithme facultatif) → clé de vérification. */
+  async function importerPubliqueSignature(texte) { var t = decouper('courbe', texte); exiger('courbe', t.alg, 'p256'); return subtle.importKey('raw', deb64(t.b64), ECDSA, false, ['verify']); }
+  /** Signature (texte, préfixe facultatif) → octets ; l'algorithme doit être celui de la clé. */
+  function octetsSignature(texte) { var t = decouper('signature', texte); exiger('signature', t.alg, 'ecdsa-p256-sha256'); return deb64(t.b64); }
   /** Partie privée en octets (PKCS #8), pour l'emballer par un moyen de connexion ; à effacer après usage. */
   async function exporterPrivee(cle) { return new Uint8Array(await subtle.exportKey('pkcs8', cle)); }
   /** Partie privée importée non exportable : une fois ouverte, elle ne peut plus être recopiée depuis le navigateur. */
@@ -281,9 +326,10 @@
     var sel = aleatoire(16);
     var k = await cleHKDF(partage, sel, 'Tessera enveloppe ' + contexte);
     partage.fill(0);
-    return { eph: await exporterPublique(eph.publicKey), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + contexte)) };
+    return { alg: 'ecdh-p256', eph: await exporterPublique(eph.publicKey), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + contexte)) };
   }
   async function ouvrirEnveloppe(env, privee, contexte) {
+    exiger('enveloppe', env.alg, 'ecdh-p256');
     var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(env.eph) }, privee, 256));
     var k = await cleHKDF(partage, deb64(env.sel), 'Tessera enveloppe ' + contexte);
     partage.fill(0);
@@ -322,7 +368,7 @@
     return b64(new Uint8Array(await subtle.sign(SIGN, k, enc.encode(texte))));
   }
   async function verifierSignature(publique, texte, signature) {
-    try { var k = await subtle.importKey('raw', deb64(publique), ECDSA, false, ['verify']); return await subtle.verify(SIGN, k, deb64(signature), enc.encode(texte)); }
+    try { var k = await importerPubliqueSignature(publique); return await subtle.verify(SIGN, k, octetsSignature(signature), enc.encode(texte)); }
     catch (e) { return false; }
   }
   /** 32 octets dérivés d'un secret (HKDF-SHA-256), pour un usage nommé par `info`. */
@@ -382,12 +428,16 @@
   async function verifierSignatureRapide(publique, texte, signature) {
     try {
       var k = clesVerif.get(publique);
-      if (!k) { k = await subtle.importKey('raw', deb64(publique), ECDSA, false, ['verify']); if (clesVerif.size > 500) clesVerif.clear(); clesVerif.set(publique, k); }
-      return await subtle.verify(SIGN, k, deb64(signature), enc.encode(texte));
+      if (!k) { k = await importerPubliqueSignature(publique); if (clesVerif.size > 500) clesVerif.clear(); clesVerif.set(publique, k); }
+      return await subtle.verify(SIGN, k, octetsSignature(signature), enc.encode(texte));
     } catch (e) { return false; }
   }
   /** Ancre : empreinte de la clé publique d'attestation, gardée dans chaque emballage (protégée par le mot de passe). */
-  async function ancreDe(publique) { return hex(await sha256(deb64(publique))); }
+  async function ancreDe(publique) {
+    var t = decouper('courbe', publique), brut = deb64(t.b64);
+    // Algorithme par défaut : empreinte inchangée (ancres existantes) ; autre algorithme : son nom entre dans l'empreinte
+    return hex(await sha256(t.alg === ALGOS.courbe.defaut ? brut : concat(enc.encode(t.alg + ':'), brut)));
+  }
   var MAGIC_ANCRE = enc.encode('ANC1');
   /** Partie privée et ancre réunies avant emballage ; `ancre` absente : partie privée seule (format 0.4). */
   function paquet(prive8, ancre) {
@@ -409,6 +459,7 @@
 
   return {
     aleatoire: aleatoire, hex: hex, b64: b64, deb64: deb64,
+    ALGOS: ALGOS, algorithme: algorithme, decouper: decouper,
     nouvelleCleDonnees: nouvelleCleDonnees, exporterCle: exporterCle, importerCle: importerCle,
     chiffrerJSON: chiffrerJSON, dechiffrerJSON: dechiffrerJSON, cleUsagePersonnel: cleUsagePersonnel,
     emballerMotDePasse: emballerMotDePasse, deballerMotDePasse: deballerMotDePasse,

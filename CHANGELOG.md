@@ -1,5 +1,13 @@
 # Journal des modifications — Tessera Santé
 
+## 0.97.0 — 12 décembre 2026
+
+**Préparation au chiffrement post-quantique** (demande du porteur du 12 décembre 2026, lots PQ-1, PQ-2 et PQ-7 de l'audit, après l'avis de l'ANSSI du 4 décembre 2026 sur l'IA et la cryptographie).
+- **Identifiant d'algorithme** dans chaque enveloppe (`alg`) et chaque emballage (`kdf`) ; préfixe facultatif pour les parties publiques et les signatures. Les objets existants restent lisibles sans changement ; un algorithme inconnu ou d'un autre usage est refusé. Prépare l'ajout de P-384, puis de ML-KEM et ML-DSA en hybride, sans rechiffrer l'existant.
+- **Inventaire cryptographique** : `docs/cryptographie.md` ; politique de signalement des failles : `SECURITY.md`.
+- **Analyse automatique du code par CodeQL** sur chaque demande de fusion, sur `main` et chaque semaine (`.github/workflows/codeql.yml`).
+- Tests : `tests/crypto-agilite.test.js`. Documentation reportée (`docs/a-documenter.md`).
+
 ## 0.95.1 — 26 novembre 2026
 
 **Documentation mise à jour** (demande du porteur du 26 novembre 2026) pour les versions 0.89.0 à 0.95.0 : architecture (§ 7 decies, hébergement, plan, décisions), fiche technique (mécanismes du 23 au 26 novembre, installation et adaptations locales), fiche projet, évolutions futures (fichiers joints et synchronisation des agendas réalisés), guide de l'utilisateur (Mes tâches, Mon agenda, synchronisation, Documents), fiches du délégué à la protection des données, du responsable de la sécurité informatique et du service informatique, éléments RGPD, sommaire du kit ; PDF régénérés ; `docs/a-documenter.md` vidé (détail dans `docs/historique-decisions.md`). Version passée en stable.
