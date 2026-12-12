@@ -10,3 +10,8 @@ Le logiciel est fourni « en l'état », sans garantie (articles 7 et 8 de
 l'EUPL). Il ne constitue pas un dispositif médical et ne remplace ni le
 dossier patient informatisé, ni la prescription médicale, ni le jugement
 des professionnels.
+
+Composant tiers (0.98.0) : app/vendor/noble-ml-kem-1024.js reprend
+@noble/post-quantum 0.7.1 et ses dépendances @noble/hashes, @noble/curves
+et @noble/ciphers (© 2024 Paul Miller), sous licence MIT — voir
+app/vendor/LICENSE-noble-post-quantum.txt.

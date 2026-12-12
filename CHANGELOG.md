@@ -1,5 +1,13 @@
 # Journal des modifications — Tessera Santé
 
+## 0.98.0 — 12 décembre 2026
+
+**Enveloppes post-quantiques hybrides, étape 1** (décision du porteur du 12 décembre 2026, lot PQ-4).
+- Seul fichier tiers de Tessera : ML-KEM-1024 (`@noble/post-quantum` 0.7.1), version figée, `app/vendor/noble-ml-kem-1024.js`, reproductible par `scripts/bibliotheque-pq.sh`, empreinte vérifiée par les tests.
+- Enveloppes hybrides ECDH P-256 + ML-KEM-1024 (`alg` : `ecdh-p256+ml-kem-1024`) : clé tirée des deux secrets ; paires ML-KEM par graine ; paquet emballé `ANC2` gardant la graine avec la partie privée.
+- **Aucun changement pour les agents** : le trousseau n'emploie pas encore ces enveloppes (étape 2 : coffre, attestation, remise des clés, fonction soumise à l'avis du responsable de la sécurité informatique, livrée désactivée).
+- Tests : `tests/enveloppes-hybrides.test.js`. Documentation : `docs/cryptographie.md` ; reste reporté (`docs/a-documenter.md`).
+
 ## 0.97.0 — 12 décembre 2026
 
 **Préparation au chiffrement post-quantique** (demande du porteur du 12 décembre 2026, lots PQ-1, PQ-2 et PQ-7 de l'audit, après l'avis de l'ANSSI du 4 décembre 2026 sur l'IA et la cryptographie).

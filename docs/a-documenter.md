@@ -53,3 +53,18 @@ Demande du porteur du 12 décembre 2026 : lots PQ-1, PQ-2 et PQ-7 de la fiche d'
 - `docs/fiche-projet.md` : une phrase sur la préparation post-quantique (échéance ANSSI fin 2030).
 
 **Points à valider** : responsable de la sécurité informatique — plan de migration post-quantique et éventuelle exception au principe « aucune bibliothèque externe ».
+
+## Version 0.98.0 — enveloppes hybrides, étape 1 (12 décembre 2026)
+
+Décisions du porteur du 12 décembre 2026 : PQ-4 retenu avec une bibliothèque externe ; PQ-5 (signatures hybrides) et ANS-1 (second facteur obligatoire) mis de côté.
+
+**Fichiers** : `app/vendor/noble-ml-kem-1024.js` et `app/vendor/LICENSE-noble-post-quantum.txt` (nouveaux), `scripts/bibliotheque-pq.sh` (nouveau), `app/index.html` (chargement avant `crypto.js`), `app/js/crypto.js` (`envelopperHybride`, `ouvrirEnveloppe` avec paire ML-KEM, `paireKEM`, `nouvelleGraineKEM`, `graineKEMDepuisOctets`, paquet `ANC2`), `tests/enveloppes-hybrides.test.js`, `docs/cryptographie.md` (à jour).
+
+**À mettre à jour**
+- `docs/fiche-technique.md` : exception au principe « aucune bibliothèque externe » (conditions, empreinte, script), enveloppes hybrides « en cours » ; phrase « aucun script externe » à préciser (fichier tiers copié dans l'application, aucun chargement extérieur).
+- `docs/architecture.md` § 4 : enveloppes hybrides, paquet `ANC2`.
+- Page « À propos » éventuelle : mention du composant tiers sous licence MIT (déjà dans `NOTICE`).
+- Kit, fiche du responsable de la sécurité informatique : avis sur l'exception (bibliothèque non auditée de façon indépendante, emploi hybride).
+
+**Points à valider** : responsable de la sécurité informatique — fichier tiers ML-KEM et ses conditions (avant l'activation de l'étape 2).
+
