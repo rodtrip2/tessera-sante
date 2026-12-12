@@ -29,7 +29,7 @@
 
 ## 3. Solidité face aux menaces connues
 
-- **Intelligence artificielle** : l'avis de l'Agence nationale de la sécurité des systèmes d'information (ANSSI) du 4 décembre 2026 conclut que les travaux récents (réseaux euclidiens) n'ont pas d'effet pratique immédiat ; ils ne concernent ni AES ni les courbes elliptiques. Risques concrets retenus pour Tessera : essais de mots de passe plus rapides (réponse : règle renforcée des mots de passe, 600 000 itérations, second facteur — lot ANS-1) et failles du code trouvées automatiquement (réponse : CodeQL, tests d'attaque, relecture extérieure).
+- **Intelligence artificielle** : l'avis de l'Agence nationale de la sécurité des systèmes d'information (ANSSI) du 4 décembre 2026 conclut que les travaux récents (réseaux euclidiens) n'ont pas d'effet pratique immédiat ; ils ne concernent ni AES ni les courbes elliptiques. Risques concrets retenus pour Tessera : essais de mots de passe plus rapides (réponse : règle renforcée des mots de passe, 600 000 itérations, second facteur exigible par rôle) et failles du code trouvées automatiquement (réponse : CodeQL, tests d'attaque, relecture extérieure).
 - **Ordinateur quantique** : AES-256 et SHA-256 restent solides. **ECDH et ECDSA (P-256 comme P-384) seront cassés.** Risque principal : une copie du coffre et du partage, gardée pour être ouverte plus tard (« récolter maintenant, déchiffrer plus tard ») ; les données de santé et les registres se conservent longtemps. Une signature, elle, ne peut être falsifiée qu'une fois un tel ordinateur disponible.
 - **Recommandations de la NSA (CNSA 2.0)** : non applicables à Tessera (systèmes de sécurité nationale américains) ; Tessera n'y est pas conforme (P-256, SHA-256 au lieu de ML-KEM-1024, ML-DSA-87, SHA-384). Référence retenue : l'ANSSI — hybridation post-quantique, migration des systèmes sensibles d'ici fin 2030, paramètres les plus élevés possibles, crypto-agilité.
 
@@ -54,11 +54,11 @@ Les algorithmes par défaut s'écrivent **sans préfixe**, pour que l'état atte
 4. **Signatures hybrides ECDSA + ML-DSA-87** (PQ-5) : attestation du coffre, puis saisies.
 5. **Argon2id** pour le mot de passe (PQ-6).
 
-Les étapes 3 à 5 attendent que l'interface de chiffrement des navigateurs propose ces algorithmes (en essai dans Chrome fin 2026). **Décision en attente du porteur et du RSSI** : passer plus tôt en hybride avec une bibliothèque externe, à ces conditions — fichier unique copié dans le dépôt, version figée, empreinte vérifiée par les tests, toujours en hybride, abandon au profit de l'interface du navigateur dès qu'elle est disponible, exception au principe « aucune bibliothèque externe » soumise à l'avis du RSSI. Échéance : fin 2030 au plus tard.
+**Décisions du porteur du 12 décembre 2026** : les enveloppes hybrides (étape 3) se feront **sans attendre l'interface du navigateur**, avec une bibliothèque externe, à ces conditions — fichier unique copié dans le dépôt, version figée, empreinte vérifiée par les tests, toujours en hybride, abandon au profit de l'interface du navigateur dès qu'elle est disponible ; exception au principe « aucune bibliothèque externe » soumise à l'avis du RSSI (fonction de l'onglet « Validations », livrée désactivée). Les signatures hybrides (étape 4) sont **mises de côté** : une signature ne peut être falsifiée qu'une fois l'ordinateur quantique disponible, pas rétroactivement. Argon2id (étape 5) attend l'interface du navigateur (en essai dans Chrome fin 2026). Échéance : fin 2030 au plus tard.
 
 ## 6. Limites connues
 
 - L'administrateur détient techniquement toutes les clés ; la consultation tracée repose sur l'application, pas sur la cryptographie.
 - Les identifiants des comptes sont en clair dans le coffre (constat S9).
 - Les fichiers exportés en clair (CSV, PDF) sortent du coffre : purge à 31 jours et droits du dossier (constat S4).
-- Une copie du partage permet des essais de mots de passe hors ligne tant que le second facteur n'est pas exigé (lot ANS-1).
+- Une copie du partage permet des essais de mots de passe hors ligne pour les comptes sans second facteur ; le rendre obligatoire (lot ANS-1) est mis de côté jusqu'aux évolutions du système d'information des établissements (décision du porteur du 12 décembre 2026).
