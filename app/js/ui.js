@@ -283,6 +283,11 @@
     return App.session.mesServices().indexOf(m.service) >= 0;
   }
   function etablissement() { return config().etablissement || ''; }
+  /** Initiales affichées dans la pastille de l'agent connecté (0.96.0), sans la mention « (fictif) ». */
+  function initiales(nom) {
+    var m = String(nom || '').replace(/\([^)]*\)/g, ' ').trim().split(/[\s.'’-]+/).filter(Boolean);
+    return ((m[0] || '?').charAt(0) + (m.length > 1 ? m[m.length - 1].charAt(0) : '')).toUpperCase();
+  }
 
   function erreurDans(zone, e) {
     vider(zone);
@@ -950,38 +955,66 @@
   function boutonModule(f, temporaire) {
     var actif = f.id === App.fenetre, n = pastilleDe(f.id);
     var b = h('button', { type: 'button', class: 'bouton-module' + (actif ? ' actif' : '') + (temporaire ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: f.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (temporaire ? ' (non épinglé)' : ''), onclick: function () { ouvrirFenetre(f.id); } },
-      icone(f.id), h('span', { text: f.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
-    // Barre des favoris : clic droit sur un module épinglé = le désépingler (le menu « Modules » le garde)
-    if (BM.options(config()).active && !temporaire) b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); changerEpingles(BM.epingler(epinglesActuels(), f.id, false)); toast('« ' + f.libelle + ' » retiré de la barre : il reste dans le menu « Modules ».'); });
+      icone(f.id), h('span', { class: 'bouton-module-libelle', text: f.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
+    // Clic droit sur un module épinglé = le désépingler (le menu « Modules » le garde)
+    if (!temporaire) b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); changerEpingles(BM.epingler(epinglesActuels(), f.id, false)); toast('« ' + f.libelle + ' » retiré de la barre : il reste dans le menu « Modules ».'); });
     return b;
   }
   // ---------------------------------------------------------------- Barre des modules : favoris et menu (14 novembre 2026)
+  // 0.96.0 (12 décembre 2026) : menu et épinglage ouverts à tous ; barre en bas ou à gauche, rétractable
   var BM = SIC.barreModules;
   function epinglesActuels() {
     var s = App.session, prefs = (s && s.preferences) || {};
     return BM.epingles(config(), prefs.barreModules, s ? s.roles() : [], fenetres().map(function (f) { return f.id; }));
   }
   async function changerEpingles(l) { try { await App.session.enregistrerPreference('barreModules', l); } catch (e) { SIC.ui.alerte(e.message); } rendreContenu(); }
+  var NS_PIN = ['M9 3h6l-1 6 3 3v2H7v-2l3-3z', 'M12 14v7'];
+  function iconePunaise() {
+    var svg = document.createElementNS(NS_SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'icone-punaise'); svg.setAttribute('aria-hidden', 'true');
+    NS_PIN.forEach(function (d) { var p = document.createElementNS(NS_SVG, 'path'); p.setAttribute('d', d); svg.appendChild(p); });
+    return svg;
+  }
   function menuModules() {
-    var fs = fenetres(), zone = h('div', { class: 'pile menu-modules' }), q = h('input', { type: 'search', placeholder: 'Rechercher un module', 'aria-label': 'Rechercher un module' });
+    var fs = fenetres(), zone = h('div', { class: 'pile menu-modules' }), q = h('input', { type: 'search', class: 'menu-modules-recherche', placeholder: 'Rechercher un module', 'aria-label': 'Rechercher un module' });
+    var aff = affichageActuel(), dispo = h('div', { class: 'menu-modules-disposition' });
+    function majPref(cle, l) { return App.session.enregistrerPreference(cle, l).catch(function (e) { SIC.ui.alerte(e.message); }); }
+    function fermerEtOuvrir(id) { var d = document.querySelector('dialog[open]'); if (d) d.dispatchEvent(new Event('cancel')); setTimeout(function () { ouvrirFenetre(id); }, 0); }
+    function dessinerDisposition() {
+      vider(dispo);
+      dispo.appendChild(h('div', { class: 'segment', role: 'group', 'aria-label': 'Position de la barre des modules' }, AFFICHAGE.barre.map(function (x) {
+        return h('button', { type: 'button', class: 'segment-choix' + (aff.barre === x[0] ? ' actif' : ''), 'aria-pressed': aff.barre === x[0] ? 'true' : 'false', onclick: function () { aff.barre = x[0]; appliquerAffichage(aff); enregistrerAffichage(aff); dessinerDisposition(); dessiner(); } },
+          x[0] === 'bas' ? 'Barre en bas' : 'Barre à gauche');
+      })));
+      dispo.appendChild(caseRetractable(aff, function () { appliquerAffichage(aff); enregistrerAffichage(aff); }));
+    }
+    function ligne(f, ep) {
+      var oui = ep.indexOf(f.id) >= 0, n = pastilleDe(f.id), k = ep.indexOf(f.id), vertical = aff.barre === 'gauche';
+      return h('div', { class: 'menu-module' + (oui ? ' epingle' : '') + (f.id === App.fenetre ? ' ouvert' : '') },
+        h('button', { class: 'menu-module-nom', type: 'button', title: 'Ouvrir « ' + f.libelle + ' »', onclick: function () { fermerEtOuvrir(f.id); } },
+          h('span', { class: 'menu-module-icone' }, icone(f.id)), h('span', { class: 'menu-module-libelle', text: f.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null),
+        oui ? h('button', { class: 'btn petit icone-seule', type: 'button', title: vertical ? 'Monter' : 'Vers la gauche', 'aria-label': 'Déplacer « ' + f.libelle + ' » ' + (vertical ? 'vers le haut' : 'vers la gauche'), disabled: k === 0, onclick: async function () { await majPref('barreModules', BM.deplacer(ep, f.id, -1)); dessiner(); } }, vertical ? '▲' : '◀') : null,
+        oui ? h('button', { class: 'btn petit icone-seule', type: 'button', title: vertical ? 'Descendre' : 'Vers la droite', 'aria-label': 'Déplacer « ' + f.libelle + ' » ' + (vertical ? 'vers le bas' : 'vers la droite'), disabled: k === ep.length - 1, onclick: async function () { await majPref('barreModules', BM.deplacer(ep, f.id, 1)); dessiner(); } }, vertical ? '▼' : '▶') : null,
+        h('button', { class: 'btn petit bouton-punaise' + (oui ? ' actif' : ''), type: 'button', 'aria-pressed': oui ? 'true' : 'false', title: oui ? 'Retirer de la barre (le module reste dans ce menu)' : 'Garder ce module dans la barre', onclick: async function () { await majPref('barreModules', BM.epingler(ep, f.id, !oui)); dessiner(); } },
+          iconePunaise(), h('span', { text: oui ? 'Désépingler' : 'Épingler' })));
+    }
     function dessiner() {
       vider(zone);
       var ep = epinglesActuels(), texte = q.value.trim().toLowerCase();
-      fs.filter(function (f) { return !texte || f.libelle.toLowerCase().indexOf(texte) >= 0; }).forEach(function (f) {
-        var oui = ep.indexOf(f.id) >= 0, n = pastilleDe(f.id), k = ep.indexOf(f.id);
-        zone.appendChild(h('div', { class: 'menu-module' + (oui ? ' epingle' : '') },
-          h('button', { class: 'btn lien menu-module-nom', type: 'button', onclick: function () { var d = document.querySelector('dialog[open]'); if (d) d.dispatchEvent(new Event('cancel')); setTimeout(function () { ouvrirFenetre(f.id); }, 0); } }, icone(f.id), h('span', { text: f.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null),
-          h('div', { class: 'espace' }),
-          oui ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Déplacer « ' + f.libelle + ' » vers la gauche', disabled: k === 0, onclick: async function () { await App.session.enregistrerPreference('barreModules', BM.deplacer(ep, f.id, -1)); dessiner(); } }, '◀') : null,
-          oui ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Déplacer « ' + f.libelle + ' » vers la droite', disabled: k === ep.length - 1, onclick: async function () { await App.session.enregistrerPreference('barreModules', BM.deplacer(ep, f.id, 1)); dessiner(); } }, '▶') : null,
-          h('button', { class: 'btn petit' + (oui ? '' : ' primaire'), type: 'button', onclick: async function () { await App.session.enregistrerPreference('barreModules', BM.epingler(ep, f.id, !oui)); dessiner(); } }, oui ? 'Désépingler' : 'Épingler')));
-      });
+      var voit = function (f) { return !texte || f.libelle.toLowerCase().indexOf(texte) >= 0; };
+      var parId = {}; fs.forEach(function (f) { parId[f.id] = f; });
+      var epF = ep.map(function (id) { return parId[id]; }).filter(Boolean).filter(voit), autres = fs.filter(function (f) { return ep.indexOf(f.id) < 0 && voit(f); });
+      if (epF.length) zone.appendChild(h('section', { class: 'menu-modules-groupe' }, h('h3', {}, 'Épinglés dans la barre', h('small', { class: 'muted', text: ' · ' + epF.length })), h('div', { class: 'menu-modules-liste' }, epF.map(function (f) { return ligne(f, ep); }))));
+      if (autres.length) zone.appendChild(h('section', { class: 'menu-modules-groupe' }, h('h3', {}, 'Autres modules', h('small', { class: 'muted', text: ' · ' + autres.length })), h('div', { class: 'menu-modules-liste' }, autres.map(function (f) { return ligne(f, ep); }))));
+      if (!epF.length && !autres.length) zone.appendChild(h('p', { class: 'muted', text: 'Aucun module ne correspond à « ' + q.value.trim() + ' ».' }));
     }
     q.addEventListener('input', dessiner);
-    dessiner();
+    q.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var b = zone.querySelector('.menu-module-nom'); if (b) { ev.preventDefault(); b.click(); } } });
+    dessinerDisposition(); dessiner();
     return modale('Modules', h('div', { class: 'pile' }, q, zone,
-      h('small', { class: 'muted', text: 'Les modules épinglés restent dans la barre, dans l’ordre choisi ; les autres sont ici. Un clic droit sur un module de la barre le retire de la barre. Votre choix vous suit sur tous les postes.' })),
-      [{ texte: 'Revenir aux favoris proposés', action: async function () { await App.session.enregistrerPreference('barreModules', null); } }, { texte: 'Fermer' }], { focus: q });
+      h('section', { class: 'menu-modules-groupe' }, h('h3', { text: 'Disposition de la barre' }), dispo),
+      h('small', { class: 'muted', text: 'Les modules épinglés restent dans la barre, dans l’ordre choisi ; les autres sont ici. Un clic droit sur un module de la barre le retire de la barre. Vos choix vous suivent sur tous les postes.' })),
+      [{ texte: 'Revenir aux favoris proposés', action: async function () { await App.session.enregistrerPreference('barreModules', null); } }, { texte: 'Fermer' }], { focus: q, classe: 'dialog-modules' });
   }
   /** Réglage de l'établissement : barre des favoris (désactivée par défaut) et favoris proposés par rôle. */
   function panneauBarre() {
@@ -990,8 +1023,8 @@
     var lignes = roles.map(function (r) { return { r: r, champ: h('input', { type: 'text', value: (o.defauts[r.code] || []).join(', '), placeholder: 'tous ses modules', 'aria-label': 'Favoris proposés : ' + r.libelle }) }; });
     var codes = fenetres().map(function (f) { return f.id + ' (' + f.libelle + ')'; }).join(', ');
     return h('section', { class: 'panneau' }, h('h2', { text: 'Barre des modules' }),
-      h('label', { class: 'case' }, cb, ' Barre des favoris : chaque agent épingle ses modules ; les autres sont dans le menu « Modules »'),
-      h('p', { class: 'muted', text: 'Désactivée : la barre montre tous les modules de l’agent, comme avant. Favoris proposés par rôle, tant que l’agent n’a pas fait son propre choix (identifiants séparés par des virgules ; vide = tous ses modules). Identifiants : ' + codes + '.' }),
+      h('label', { class: 'case' }, cb, ' Proposer des favoris selon le rôle de l’agent'),
+      h('p', { class: 'muted', text: 'Chaque agent peut toujours épingler ses modules par le menu « Modules » et placer la barre en bas ou à gauche de l’écran. Désactivé : tant que l’agent n’a pas fait son choix, sa barre montre tous ses modules. Activé : elle montre les favoris proposés pour son rôle (identifiants séparés par des virgules ; vide = tous ses modules). Identifiants : ' + codes + '.' }),
       h('div', { class: 'table-wrap' }, h('table', {}, h('tbody', {}, lignes.map(function (l) { return h('tr', {}, h('td', { text: l.r.libelle }), h('td', {}, l.champ)); })))),
       boutonEnregistrer(async function () {
         var d = {};
@@ -1002,13 +1035,15 @@
   function barreModules() {
     var fs = fenetres();
     if (fs.length < 2) return null;
-    if (!BM || !BM.options(config()).active) return h('nav', { class: 'barre-modules', 'aria-label': 'Modules' }, fs.map(function (f) { return boutonModule(f, false); }));
     var ep = epinglesActuels(), parId = {}, pastilles = {};
     fs.forEach(function (f) { parId[f.id] = f; pastilles[f.id] = pastilleDe(f.id); });
     var n = BM.pastilleMenu(ep, pastilles);
-    var menu = h('button', { type: 'button', class: 'bouton-module bouton-menu-modules', title: 'Tous les modules' + (n ? ' — ' + n + ' information(s) dans les modules non épinglés' : ''), onclick: menuModules },
-      icone('module'), h('span', { text: 'Modules' }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
-    return h('nav', { class: 'barre-modules', 'aria-label': 'Modules' }, [menu].concat(BM.boutons(ep, App.fenetre).filter(function (x) { return parId[x.id]; }).map(function (x) { return boutonModule(parId[x.id], x.temporaire); })));
+    var menu = h('button', { type: 'button', class: 'bouton-module bouton-menu-modules', 'aria-haspopup': 'dialog', title: 'Tous les modules, épingler, disposition de la barre' + (n ? ' — ' + n + ' information(s) dans les modules non épinglés' : ''), onclick: menuModules },
+      icone('module'), h('span', { class: 'bouton-module-libelle', text: 'Modules' }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
+    var total = Object.keys(pastilles).reduce(function (t, k) { return t + (+pastilles[k] || 0); }, 0);
+    // Rétractation automatique (0.96.0) : poignée visible quand la barre est repliée, point rouge s'il y a des informations
+    return h('nav', { class: 'barre-modules' + (total ? ' avec-pastilles' : ''), 'aria-label': 'Modules' },
+      [h('span', { class: 'barre-poignee', 'aria-hidden': 'true' }), menu, h('span', { class: 'barre-separateur', 'aria-hidden': 'true' })].concat(BM.boutons(ep, App.fenetre).filter(function (x) { return parId[x.id]; }).map(function (x) { return boutonModule(parId[x.id], x.temporaire); })));
   }
   /** Fenêtre affichée : bandeau de titre et onglets propres au module. */
   function titreFenetre() {
@@ -1175,7 +1210,8 @@
     var age = s.derniereSynchro ? Math.round((maintenant - s.derniereSynchro) / 1000) : null;
     zoneEntete.appendChild(h('div', { class: 'entete-haut' }, marque(etablissement() || App.dossier.nom), h('div', { class: 'espace' }), mesSv.length ? selService : null,
       h('div', { class: 'statut-synchro', title: s.evts.length + ' saisies dans le journal' }, h('span', { class: 'point' }), age !== null ? 'Synchronisé' : '—'),
-      h('div', { class: 'utilisateur' }, h('b', { text: s.utilisateur.nom }), s.utilisateur.roles.map(function (r) { return droits().libRole(config(), r); }).join(' · ')),
+      h('div', { class: 'utilisateur-bloc' }, h('span', { class: 'avatar', 'aria-hidden': 'true', text: initiales(s.utilisateur.nom) }),
+        h('div', { class: 'utilisateur' }, h('b', { text: s.utilisateur.nom }), s.utilisateur.roles.map(function (r) { return droits().libRole(config(), r); }).join(' · '))),
       selApercu(s),
       SIC.ui.modaleRecherche && !anonyme ? h('button', { class: 'btn petit', type: 'button', title: 'Rechercher dans Tessera (Ctrl + K)', onclick: function () { SIC.ui.modaleRecherche(); } }, 'Rechercher') : null,
       // En-tête sur une seule rangée (0.79.0, constat E1 de l'audit) : actions moins fréquentes dans le menu « Plus »
@@ -1381,7 +1417,7 @@
   function modale(titre, contenu, boutons, options) {
     return new Promise(function (resoudre) {
       var zoneErr = h('div');
-      var d = h('dialog', { 'aria-label': titre, class: options && options.large ? 'large' : null });
+      var d = h('dialog', { 'aria-label': titre, class: [options && options.large ? 'large' : '', options && options.classe ? options.classe : ''].join(' ').trim() || null });
       function fermer(v) { d.close(); d.remove(); resoudre(v); rendreContenu(); }
       var pied = h('div', { class: 'pied' });
       boutons.forEach(function (b) {
@@ -2471,16 +2507,20 @@
   }
 
   // ---------------------------------------------------------------- Taille d'affichage et hauteur des lignes
-  var AFFICHAGE = { taille: [['normale', 'Normale'], ['grande', 'Grande'], ['tres-grande', 'Très grande']], lignes: [['compactes', 'Compactes'], ['normales', 'Normales'], ['aerees', 'Aérées'], ['tres-aerees', 'Très aérées']] };
+  var AFFICHAGE = { barre: [['bas', 'En bas de l’écran'], ['gauche', 'À gauche de l’écran']], taille: [['normale', 'Normale'], ['grande', 'Grande'], ['tres-grande', 'Très grande']], lignes: [['compactes', 'Compactes'], ['normales', 'Normales'], ['aerees', 'Aérées'], ['tres-aerees', 'Très aérées']] };
   function affichageActuel() {
     var p = {};
     try { p = JSON.parse(localStorage.getItem('sic-affichage') || '{}') || {}; } catch (e) { /* stockage indisponible */ }
     var a = (App.session && App.session.preferences && App.session.preferences.affichage) || p;
     var ok = function (liste, v, d) { return liste.some(function (x) { return x[0] === v; }) ? v : d; };
-    return { taille: ok(AFFICHAGE.taille, a.taille, 'normale'), lignes: ok(AFFICHAGE.lignes, a.lignes, 'normales') };
+    // Disposition de la barre des modules (0.96.0) : en bas ou à gauche, rétractation automatique
+    var b = SIC.barreModules ? SIC.barreModules.presentation(a) : { position: 'bas', retractable: false };
+    return { taille: ok(AFFICHAGE.taille, a.taille, 'normale'), lignes: ok(AFFICHAGE.lignes, a.lignes, 'normales'), barre: b.position, retractable: b.retractable };
   }
   function appliquerAffichage(a) {
     var r = document.documentElement;
+    r.classList.toggle('barre-gauche', a.barre === 'gauche');
+    r.classList.toggle('barre-retractable', a.retractable === true);
     AFFICHAGE.taille.forEach(function (x) { r.classList.toggle('taille-' + x[0], a.taille === x[0] && x[0] !== 'normale'); });
     AFFICHAGE.lignes.forEach(function (x) { r.classList.toggle('lignes-' + x[0], a.lignes === x[0] && x[0] !== 'normales'); });
     try { localStorage.setItem('sic-affichage', JSON.stringify(a)); } catch (e) { /* stockage indisponible */ }
@@ -2492,8 +2532,17 @@
       return h('label', {}, lib, sel);
     }
     modale('Affichage', h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Réglage de votre compte, sur tous les postes. Les impressions gardent leur taille habituelle.' }),
-      choix('taille', 'Taille du texte et des boutons'), choix('lignes', 'Hauteur des lignes des tableaux')),
-    [{ texte: 'Fermer', classe: 'primaire', action: async function () { if (App.session && App.session.utilisateur && !App.session.apercu) { try { await App.session.enregistrerPreference('affichage', a); } catch (e) { toast('Affichage appliqué sur ce poste ; il n’a pas pu être enregistré pour votre compte.'); } } } }]);
+      choix('taille', 'Taille du texte et des boutons'), choix('lignes', 'Hauteur des lignes des tableaux'),
+      choix('barre', 'Barre des modules'), caseRetractable(a, function () { appliquerAffichage(a); })),
+    [{ texte: 'Fermer', classe: 'primaire', action: function () { return enregistrerAffichage(a); } }]);
+  }
+  /** Case « rétractation automatique » de la barre des modules (0.96.0). */
+  function caseRetractable(a, apres) {
+    var cb = h('input', { type: 'checkbox', checked: a.retractable === true, onchange: function () { a.retractable = cb.checked; apres(); } });
+    return h('label', { class: 'case' }, cb, h('span', {}, 'Rétractation automatique de la barre des modules', h('small', { class: 'muted bloc', text: 'La barre se replie quand elle n’est pas utilisée et réapparaît au passage de la souris ou au clavier (touche Tab).' })));
+  }
+  async function enregistrerAffichage(a) {
+    if (App.session && App.session.utilisateur && !App.session.apercu) { try { await App.session.enregistrerPreference('affichage', a); } catch (e) { toast('Affichage appliqué sur ce poste ; il n’a pas pu être enregistré pour votre compte.'); } }
   }
   try { appliquerAffichage(affichageActuel()); } catch (e) { /* affichage par défaut */ }
   /**

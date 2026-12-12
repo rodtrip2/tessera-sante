@@ -16,9 +16,10 @@ test('Option désactivée par défaut ; favoris proposés selon le rôle, rempla
 });
 
 test('Épinglés : choix de l’agent, sinon favoris de ses rôles, sinon tous ses modules ; limités aux fenêtres ouvertes à l’agent', () => {
-  assert.deepEqual(B.epingles({}, null, ['IDE'], dispo), ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie']);
-  assert.deepEqual(B.epingles({}, null, ['IDE', 'SECRETAIRE'], dispo), ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie'], 'union sans doublon, suivi absent des fenêtres');
-  assert.deepEqual(B.epingles({}, null, ['CADRE'], dispo), dispo, 'rôle sans favoris : toute la barre');
+  const actif = { barreModules: { active: true } };
+  assert.deepEqual(B.epingles(actif, null, ['IDE'], dispo), ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie']);
+  assert.deepEqual(B.epingles(actif, null, ['IDE', 'SECRETAIRE'], dispo), ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie'], 'union sans doublon, suivi absent des fenêtres');
+  assert.deepEqual(B.epingles(actif, null, ['CADRE'], dispo), dispo, 'rôle sans favoris : toute la barre');
   assert.deepEqual(B.epingles({}, ['equipe', 'inconnu', 'agenda'], ['IDE'], dispo), ['equipe', 'agenda'], 'choix personnel, dans son ordre');
   assert.deepEqual(B.epingles({}, [], ['IDE'], dispo), [], 'liste personnelle vide : rien d’épinglé');
 });
@@ -35,4 +36,15 @@ test('Épingler, désépingler, réordonner ; pastille du menu', () => {
   assert.deepEqual(B.deplacer(['a1', 'b1', 'c1'], 'c1', -1), ['a1', 'c1', 'b1']);
   assert.deepEqual(B.deplacer(['a1', 'b1'], 'a1', -1), ['a1', 'b1'], 'déjà en tête');
   assert.equal(B.pastilleMenu(['agenda'], { agenda: 3, vehicules: 2, messagerie: 4 }), 6);
+});
+
+test('0.96.0 : favoris par rôle seulement si l’établissement les propose ; épinglage personnel toujours possible', () => {
+  assert.deepEqual(B.epingles({}, null, ['IDE'], dispo), dispo, 'option désactivée : tous les modules, comme avant');
+  assert.deepEqual(B.epingles({}, ['agenda', 'patients'], ['IDE'], dispo), ['agenda', 'patients'], 'option désactivée : choix de l’agent respecté');
+});
+
+test('0.96.0 : disposition de la barre (en bas ou à gauche, rétractation automatique), validée à la lecture', () => {
+  assert.deepEqual(B.presentation(), { position: 'bas', retractable: false }, 'par défaut : en bas, toujours visible');
+  assert.deepEqual(B.presentation({ barre: 'gauche', retractable: true }), { position: 'gauche', retractable: true });
+  assert.deepEqual(B.presentation({ barre: 'haut', retractable: 'oui' }), { position: 'bas', retractable: false }, 'valeurs inconnues écartées');
 });

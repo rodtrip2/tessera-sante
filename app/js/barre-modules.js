@@ -8,6 +8,11 @@
  * sont dans le menu « Modules » ; la fenêtre ouverte d'un module non épinglé apparaît dans la barre tant qu'elle est
  * ouverte ; la pastille du bouton « Modules » totalise celles des modules non épinglés. L'établissement propose des
  * favoris par défaut selon le rôle ; un rôle sans favoris proposés garde tous ses modules dans la barre.
+ *
+ * 0.96.0 (demande du porteur du 12 décembre 2026) : le menu « Modules » et l'épinglage sont ouverts à tous les agents ;
+ * l'option de l'établissement ne décide plus que des favoris proposés par rôle (désactivée : tous les modules de l'agent
+ * restent épinglés tant qu'il n'a pas fait son choix, comme avant). Disposition de la barre (préférence de l'agent) :
+ * en bas ou à gauche de l'écran, avec ou sans rétractation automatique.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -37,7 +42,7 @@
   function epingles(config, perso, roles, disponibles) {
     var dispo = liste(disponibles), choix = null;
     if (Array.isArray(perso)) choix = liste(perso);
-    else {
+    else if (options(config).active) {
       var o = options(config), union = [];
       (roles || []).forEach(function (r) { (o.defauts[r] || []).forEach(function (x) { if (union.indexOf(x) < 0) union.push(x); }); });
       choix = union.length ? union : null;
@@ -63,5 +68,14 @@
   function pastilleMenu(epingle, pastilles) {
     return Object.keys(pastilles || {}).reduce(function (s, id) { return s + (epingle.indexOf(id) < 0 ? (+pastilles[id] || 0) : 0); }, 0);
   }
-  return { DEFAUTS: DEFAUTS, options: options, epingles: epingles, boutons: boutons, epingler: epingler, deplacer: deplacer, pastilleMenu: pastilleMenu };
+  /**
+   * Disposition de la barre, préférence d'affichage de l'agent (`affichage.barre`, `affichage.retractable`) : en bas
+   * (par défaut, comme avant) ou à gauche ; rétractation automatique désactivée par défaut.
+   */
+  var POSITIONS = ['bas', 'gauche'];
+  function presentation(a) {
+    a = a && typeof a === 'object' ? a : {};
+    return { position: POSITIONS.indexOf(a.barre) >= 0 ? a.barre : 'bas', retractable: a.retractable === true };
+  }
+  return { DEFAUTS: DEFAUTS, POSITIONS: POSITIONS, presentation: presentation, options: options, epingles: epingles, boutons: boutons, epingler: epingler, deplacer: deplacer, pastilleMenu: pastilleMenu };
 });
