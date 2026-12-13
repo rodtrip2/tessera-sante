@@ -2684,7 +2684,7 @@
         try { var e = await C.dechiffrerJSON(jeux[i], octets, 'evt:' + nom); if (e && e.id + '.enc' === nom) return true; } catch (err) { /* autre clé */ }
       }
       return false;
-    });
+    }, await filtreEffacements(this));
     var charges = {};
     this.evts.forEach(function (e) { charges[e.id + '.enc'] = true; });
     var remis = new Set(rapport.remis.map(function (c) { return c.split('/').pop(); }));
@@ -2825,7 +2825,10 @@
     // 2. Marque d'effacement (avant toute suppression : un dossier de secours ne remettra pas ces fichiers)
     var supprimer = p.supprimer.slice();
     p.reecrire.forEach(function (x) { supprimer.push({ journal: x.journal, evt: x.lot }); });
-    await this.dossier.ecrireEffacement(id, { id: id, le: at, archive: cheminArchive, noms: supprimer.map(function (x) { return x.evt.id + '.enc'; }) });
+    // Marque signée par l'administrateur (0.109.0) : une marque glissée sur le partage par un agent est ignorée
+    var marqueEf = { v: 1, id: id, at: at, by: this.utilisateur.id, type: 'EFFACEMENT', le: at, archive: cheminArchive, noms: supprimer.map(function (x) { return x.evt.id + '.enc'; }) };
+    await signerSaisie(this, marqueEf);
+    await this.dossier.ecrireEffacement(id, marqueEf);
     // 3. Lots réécrits sans les saisies des patients échus (auteur et date de chaque saisie gardés)
     var reecrits = [];
     for (var i = 0; i < p.reecrire.length; i++) {
@@ -2864,6 +2867,29 @@
     await this.verifierIntegrite();
     return { archive: cheminArchive, code: code, patients: r.patients.length, objets: (r.objets || []).length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
   };
+
+  /**
+   * Filtre des marques d'effacement (tests d'attaque, 0.109.0) : une marque n'est suivie (fichiers supprimés du dossier de
+   * secours, jamais remis par une réparation) que si une prise d'acte de l'effacement figure au journal, écrite par un
+   * administrateur, ou si elle est signée par un administrateur attesté (effacement interrompu avant sa prise d'acte).
+   * Sans cela, un agent qui peut écrire sur le partage ferait supprimer des saisies du dossier de secours.
+   */
+  async function filtreEffacements(s) {
+    var ctx = v2(s) && SG() && s.coffre && !s.formation ? (await contexteSignatures(s)).ctx : null, ids = {};
+    function admin(e) { return !ctx || ctx.admins.indexOf(e.sg || e.by) >= 0; }
+    (s.evts || []).forEach(function (e) { if (e.type === 'INTEGRITE' && e.data && e.data.effacement && typeof e.data.effacement.id === 'string' && admin(e)) ids[e.data.effacement.id] = true; });
+    return async function (m) {
+      if (!m || typeof m.id !== 'string' || !Array.isArray(m.noms)) return false;
+      if (ids[m.id]) return true;
+      if (!ctx || m.type !== 'EFFACEMENT' || !m.sig || !admin(m)) return false;
+      return (await SG().verifierSaisie(m, ctx)) === 'ok';
+    };
+  }
+
+  /** Effacement d'un document attesté par le journal du module Documents (faux si ce poste n'en a pas la clé). */
+  function documentEfface(s) {
+    return function (id) { var st = s.etatModule ? s.etatModule('documents') : null; return !!(st && st.docs && st.docs[id] && st.docs[id].efface); };
+  }
 
   /** Ouvre une archive d'effacement (objet JSON lu par l'agent) avec son code : contenu déchiffré (conservation.contenuArchive). */
   Session.ouvrirArchiveEffacement = async function (archive, code) {
@@ -3339,7 +3365,8 @@
     options = options || {};
     if (!this.cle || !this.coffre) throw new Error('Session fermée.');
     await this.controlerMiroir(miroir);
-    var r = await this.dossier.synchroniserAvec(miroir, { type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '' });
+    var r = await this.dossier.synchroniserAvec(miroir, { type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '', filtreEffacements: await filtreEffacements(this), documentEfface: documentEfface(this) });
+    if (r.marquesRefusees.length) { try { await this.tracer('MIROIR', { libelle: r.marquesRefusees.length + ' marque(s) d’effacement non authentique(s) ignorée(s) (dossier « ' + miroir.nom + ' ») : aucune saisie supprimée' }); } catch (e) { /* trace facultative */ } }
     if (r.depuisAutre) {
       try { await this.tracer('MIROIR_REPRISE', { libelle: r.depuisAutre + ' fichier(s) repris du dossier de secours « ' + miroir.nom + ' »' }); } catch (e) { /* trace facultative */ }
       if (r.coffre === 'depuis') { this.coffre = await this.dossier.lireCoffre(); await lireComptes(this); }
