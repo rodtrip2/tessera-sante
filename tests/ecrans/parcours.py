@@ -1578,13 +1578,15 @@ with sync_playwright() as p:
     verifier(a.evaluate("SIC.ui.conservation.panneau().textContent.includes('Rechercher les données échues')"), 'conservation : rubrique de l’administration')
     echus = a.evaluate("SIC.ui.App.session.donneesEchues().patients.map(x => x.id).join(',')")
     verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
+    objets = a.evaluate("SIC.ui.App.session.donneesEchues().objets.map(x => x.module + ':' + x.id).join(',')")
+    verifier(objets == 'travaux:TR-ANC', 'conservation : élément des modules échu repéré (' + str(objets) + ')')
     ef = a.evaluate("""async () => { const s = SIC.ui.App.session; try { const r = await s.effacerEchues();
-      return { p: r.patients, f: r.fichiers, rw: r.reecrits, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
+      return { p: r.patients, f: r.fichiers, rw: r.reecrits, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10, obj: r.objets, travaux: !!((s.etatModule && s.etatModule('travaux') || {}).demandes || {})['TR-ANC'] }; }
       catch (e) { return { erreur: String(e && e.message || e), interruption: s.interruption, nbSocle: (s.evts || []).length, integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
     # La démonstration écrit ses saisies en lots : le patient échu est retiré d'un lot réécrit (pas de fichier à lui seul)
-    ok_ef = not ef.get('erreur') and ef['p'] == 1 and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
+    ok_ef = not ef.get('erreur') and ef['p'] == 1 and ef['obj'] == 1 and not ef['travaux'] and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
     if not ok_ef: print('    diagnostic effacement :', ef)
-    verifier(ok_ef, 'conservation : effacement fait (lot réécrit), archive écrite, aucune alerte d’intégrité')
+    verifier(ok_ef, 'conservation : patient et demande de travaux effacés (lot réécrit), archive écrite, aucune alerte d’intégrité')
     # Constats S5 / J8 et S9 de l'audit (0.104.0) : Trusted Types exigés par la page, identifiants masqués dans le coffre
     verifier(a.evaluate("(() => { try { document.createElement('div').innerHTML = '<b>x</b>'; return false; } catch (e) { return true; } })()"), 'Trusted Types : HTML refusé hors de la règle de l’application')
     # Ce refus volontaire est signalé dans la console : seul ce message attendu est retiré des erreurs du navigateur

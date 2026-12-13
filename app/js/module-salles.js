@@ -367,6 +367,8 @@
     icone: 'SB',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'organisation', libelle: 'Salles et bureaux (réservations, demandes, prêts, fermetures)', objets: { SALLE_RESERVATION: 'id', SALLE_DEMANDE: 'id', SALLE_DECISION: 'demande', SALLE_PRET: 'id', SALLE_FERMETURE: 'id' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['SALLE_DECISION'], services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { salles: controlerCadre } },
     vues: { onglets: [{ code: 'journee', libelle: 'Journée' }, { code: 'salle', libelle: 'Par salle' }, { code: 'mes', libelle: 'Mes réservations' },

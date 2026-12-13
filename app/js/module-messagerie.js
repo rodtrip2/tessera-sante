@@ -564,6 +564,8 @@
     icone: 'MS',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'messagerie', libelle: 'Messagerie (durée réglée dans le module)', mois: function (config) { return options(config).conservationMois; }, objets: { MESSAGE: 'id', MESSAGE_REPONSE: 'message', MESSAGE_LU: 'message', MESSAGE_RETRAIT: 'message', MESSAGE_ARCHIVE: 'message', MESSAGE_RELANCE: 'message', VOTE: 'message', SONDAGE_CLOTURE: 'message', CONSULTATION: 'message' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { messagerie: controlerCadre, etiquettesCommunes: controlerEtiquettes } },
     vues: { onglets: [{ code: 'recus', libelle: 'Reçus' }, { code: 'envoyes', libelle: 'Envoyés' }, { code: 'informations', libelle: 'Informations' }, { code: 'archives', libelle: 'Archives' },
