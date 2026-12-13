@@ -595,7 +595,7 @@
       U.vider(zG);
       gardes.forEach(function (g, i) {
         var lib = h('input', { type: 'text', maxlength: 60, value: g.libelle, 'aria-label': 'Type de garde', oninput: function () { g.libelle = lib.value; } });
-        var d = h('input', { type: 'time', value: g.debut, oninput: function () { g.debut = d.value; } }), f = h('input', { type: 'time', value: g.fin, oninput: function () { g.fin = f.value; } });
+        var d = h('input', { type: 'time', value: g.debut, 'aria-label': 'Début de la période', oninput: function () { g.debut = d.value; } }), f = h('input', { type: 'time', value: g.fin, 'aria-label': 'Fin de la période', oninput: function () { g.fin = f.value; } });
         var l = h('select', { 'aria-label': 'Lieu', onchange: function () { g.lieu = l.value; } }, lieuxChoix().map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === g.lieu }); }));
         zG.appendChild(h('tr', {}, h('td', {}, lib), h('td', {}, 'de ', d, ' à ', f, g.fin < g.debut ? h('small', { class: 'muted', text: ' (lendemain)' }) : null), h('td', {}, l), h('td', {}, bouton('Retirer', function () { gardes.splice(i, 1); dG(); }, 'petit danger'))));
       });
