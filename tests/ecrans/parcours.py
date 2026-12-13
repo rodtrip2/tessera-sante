@@ -1576,6 +1576,7 @@ with sync_playwright() as p:
     # Conservation des données (lot ANS-5, 0.103.0) : patient fictif sorti il y a plus de deux ans échu selon les durées
     # de la démonstration ; effacement réel dans le navigateur (archive, suppression des fichiers, aucune alerte d'intégrité)
     verifier(a.evaluate("SIC.ui.conservation.panneau().textContent.includes('Rechercher les données échues')"), 'conservation : rubrique de l’administration')
+    verifier(a.evaluate("(() => { const t = SIC.ui.conservation.panneau().textContent; return t.includes('Données du personnel') && t.includes('Heures supplémentaires et récupérations') && t.includes('Entretiens des agents'); })()"), 'conservation : durées des données du personnel')
     echus = a.evaluate("SIC.ui.App.session.donneesEchues().patients.map(x => x.id).join(',')")
     verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
     objets = a.evaluate("SIC.ui.App.session.donneesEchues().objets.map(x => x.module + ':' + x.id).join(',')")

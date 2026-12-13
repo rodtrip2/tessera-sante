@@ -295,6 +295,8 @@
     icone: 'HS',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, données du personnel, 0.106.0) : effacement par année civile close, une fois la durée passée
+    conservation: { categorie: 'heures', libelle: 'Heures supplémentaires et récupérations', parAnnee: true, objets: { HEURES_DECLARATION: 'id', HEURES_DECISION: 'declaration', HEURES_RECUP: 'id', HEURES_RECUP_DECISION: 'recup', HEURES_ANNULATION: 'objet', HEURES_ENREGISTREE: 'objet', HEURES_CORRECTION: function (d) { return d.agent && d.annee ? 'correction|' + d.agent + '|' + d.annee : null; } } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['HEURES_DECISION', 'HEURES_RECUP_DECISION', 'HEURES_ENREGISTREE', 'HEURES_CORRECTION'], services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [] },
     vues: { onglets: [{ code: 'mes-heures', libelle: 'Mes heures' }, { code: 'a-valider', libelle: 'À valider', droit: DECIDER.concat(['HEURES_ENREGISTREE']) }, { code: 'totaux', libelle: 'Totaux', droit: DECIDER.concat(['HEURES_ENREGISTREE']) }] },

@@ -266,6 +266,8 @@
     icone: 'EQ',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, données du personnel, 0.106.0) : effacement par année civile close, une fois la durée passée
+    conservation: { categorie: 'entretiens', libelle: 'Entretiens des agents', parAnnee: true, objets: { ENTRETIEN_AGENT: 'id', ENTRETIEN_AGENT_MAJ: 'id', ENTRETIEN_AGENT_SIGNATURE: 'id' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['ENTRETIEN_AGENT_SIGNATURE'], services: cibles },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { boitesMail: controlerBoites } },
     vues: { onglets: [{ code: 'annuaire', libelle: 'Annuaire' }, { code: 'referents', libelle: 'Référents' }, { code: 'ma-fiche', libelle: 'Ma fiche' }, { code: 'entretiens', libelle: 'Entretiens', visible: fonctionActive }, { code: 'prets', libelle: 'Prêts de droits' }, { code: 'medecins', libelle: 'Médecins', droit: 'COORDONNEES_MEDECIN' }] },

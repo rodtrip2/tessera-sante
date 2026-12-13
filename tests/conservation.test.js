@@ -31,9 +31,9 @@ function tousFichiers(rep, pref = '', res = []) {
 
 // ------------------------------------------------------------------ Règles (conservation.js)
 test('Durées non fixées par défaut ; bornes ; résumé', () => {
-  assert.deepEqual(CV.options({}), { patientsAns: 0, registreAns: 0, organisationMois: 0, auditsMois: 0, documentsMois: 0 });
+  assert.deepEqual(CV.options({}), { patientsAns: 0, registreAns: 0, organisationMois: 0, auditsMois: 0, documentsMois: 0, congesMois: 0, heuresMois: 0, formationsMois: 0, entretiensMois: 0 });
   assert.equal(CV.fixee({}), false);
-  assert.deepEqual(CV.options({ conservation: { patientsAns: '20', registreAns: 500, organisationMois: 24, auditsMois: 5000 } }), { patientsAns: 20, registreAns: 0, organisationMois: 24, auditsMois: 0, documentsMois: 0 });
+  assert.deepEqual(CV.options({ conservation: { patientsAns: '20', registreAns: 500, organisationMois: 24, auditsMois: 5000 } }), { patientsAns: 20, registreAns: 0, organisationMois: 24, auditsMois: 0, documentsMois: 0, congesMois: 0, heuresMois: 0, formationsMois: 0, entretiensMois: 0 });
   assert.deepEqual(CV.normaliser({ patientsAns: 0, registreAns: 3 }), { registreAns: 3 });
   assert.match(CV.resume({ patientsAns: 20 }), /20 ans.*non fixée/);
 });
@@ -133,6 +133,24 @@ test('Éléments des modules : dernière activité, répétition, objet exigé, 
   assert.equal(p.objets, 4);
   assert.deepEqual(CV.moisCategorie({ conservation: { organisationMois: 24 } }, 'organisation'), 24);
   assert.match(CV.resume({ organisationMois: 24, auditsMois: 18 }), /organisation : 2 ans ; audits : 18 mois ; documents : non fixée/);
+});
+
+test('Données du personnel : année civile close, clé calculée, droits de l’année', () => {
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  const e = (id, at, type, data) => ({ id, at, type, by: 'u1', data });
+  const js = [{ nom: 'modules/conges', evts: [
+    e('c1', Date.parse('2024-03-01T10:00:00Z'), 'CONGE', { id: 'C1', debut: '2024-03-04', fin: '2024-03-08' }),
+    e('c2', Date.parse('2024-03-02T10:00:00Z'), 'CONGE_DECISION', { conge: 'C1' }),
+    e('c3', Date.parse('2025-01-10T10:00:00Z'), 'CONGE', { id: 'C2', debut: '2025-01-13', fin: '2025-01-14' }),
+    e('d1', Date.parse('2024-01-05T10:00:00Z'), 'DROITS_CONGES', { agent: 'u2', annee: 2024, droits: {} }),
+    e('d2', Date.parse('2024-01-05T10:00:00Z'), 'DROITS_CONGES', { agent: 'u2', annee: 2025, droits: {} })] }];
+  const decls = [{ module: 'conges', categorie: 'conges', mois: 12, parAnnee: true, objets: { CONGE: 'id', CONGE_DECISION: 'conge',
+    DROITS_CONGES: (d) => (d.agent && d.annee ? 'droits|' + d.agent + '|' + d.annee : null) } }];
+  const r = CV.objetsEchus(js, decls, now);
+  // 2024 close depuis plus de 12 mois : effacée ; 2025 close depuis moins de 12 mois : gardée (droits 2025 aussi)
+  assert.deepEqual(r.objets.map((o) => o.id).sort(), ['C1', 'droits|u2|2024']);
+  assert.deepEqual(Object.keys(r.ids).sort(), ['c1', 'c2', 'd1']);
+  assert.ok(CV.CATEGORIES.filter((c) => c.personnel).map((c) => c.code).join() === 'conges,heures,formations,entretiens');
 });
 
 // ------------------------------------------------------------------ Effacement (session, dossier de secours)
