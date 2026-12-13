@@ -65,16 +65,31 @@ L'Agence nationale de la sécurité des systèmes d'information (ANSSI) a publi�
 - l'**activation** : à l'activation, chaque clé personnelle créée ensuite est équipée ; pour la meilleure protection, faire ensuite « Tout renouveler » (les clés remises avant en enveloppes classiques ont pu être copiées) ; coffre plus volumineux (environ 2,1 ko par enveloppe hybride) ;
 - ce qui reste **classique** : signatures des saisies et attestation du coffre (ECDSA ; signatures hybrides mises de côté par le porteur, une signature ne pouvant être falsifiée qu'une fois l'ordinateur quantique disponible) ; mot de passe (PBKDF2, en attendant Argon2id dans les navigateurs).
 
+**Courbe des nouvelles clés** (0.107.0 et 0.108.0, lot PQ-3) : réglage de l'administrateur (Réglages généraux, Sécurité et clés), **P-256 par défaut** ou P-384 avec signatures ECDSA SHA-384. Une clé passe en P-384 à sa recréation (mot de passe, nouveau compte, code de secours) ; « Tout renouveler » migre tout, clé de signature du coffre comprise. Rien n'est rechiffré ; HKDF et HMAC restent en SHA-256 ; deux clés de courbes différentes sont refusées. Gain face aux ordinateurs classiques seulement (le quantique relève du chiffrement hybride ci-dessus) ; calculs un peu plus longs.
+
 Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modules patients, en attendant les évolutions du système d'information des établissements (certains ne l'ont pas encore mis en place) ; il reste exigible par rôle (§ 6).
+
+## 4 ter. Mécanismes ajoutés le 13 décembre 2026 (versions 0.101 à 0.108)
+
+| Mécanisme | Ce qu'il apporte | Version |
+| --- | --- | --- |
+| **Traçabilité des consultations** (fonction `tracabilite-consultations`, **livrée désactivée**) | Qui a ouvert quel dossier, quand, depuis quel écran. Traces hors du journal, un fichier par lot, clé propre à chaque lot emballée pour les clés de lecture de l'établissement et de chaque service (hybride si le post-quantique est activé), lot signé, numérotation par agent (lot supprimé signalé) | 0.101 |
+| **Effacement des données échues** (fonction `effacement-donnees`, **livrée désactivée**) | Durées de conservation appliquées : contrôle d'intégrité préalable, archive chiffrée, fichiers supprimés avec leur empreinte SHA-256 déclarée au journal, prise d'acte d'intégrité (aucune fausse alerte), marque respectée par le dossier de secours, la réparation et la sauvegarde | 0.103 à 0.106 |
+| **Trusted Types** (`require-trusted-types-for 'script'`) | Aucune adresse de script ni HTML produit hors de la règle unique de l'application (`confiance.js`) : défense en profondeur contre l'injection | 0.104 |
+| **Identifiants masqués** | Le coffre ne montre plus la liste des identifiants (empreinte SHA-256 salée par coffre) | 0.104 |
+| **Essais limités sur chaque poste** | 5 essais libres, puis attente de 30 secondes doublée à chaque échec, 15 minutes au plus | 0.104 |
+| **Courbe P-384** | § 4 bis | 0.107, 0.108 |
 
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
 - **Hors du contrôle des droits à la lecture** : permissions qui dépendent de l'état du module, données ajoutées, contrôles fins (service visé, règles métier) ; ces saisies restent signées et nominatives.
 - **Bris de glace, limite « patients présents », lecture tracée d'un message chiffré** : garantis par l'application et la traçabilité, pas par la cryptographie.
-- **Métadonnées en clair** : identifiants de connexion dans `coffre.json`, auteur et dates des entretiens chiffrés, liste des détenteurs des clés maîtresses, participants des tâches et rendez-vous partagés.
+- **Métadonnées en clair** : auteur et dates des entretiens chiffrés, liste des détenteurs des clés maîtresses, participants des tâches et rendez-vous partagés.
 - **Dossier des données fixé** (`-Donnees`) : seule la copie installée par le script est concernée ; le navigateur n'ouvrant pas un chemin de lui-même, chaque agent désigne le dossier une fois par poste ; les droits Windows du partage restent la barrière.
-- **Essais de mot de passe** : non limités par l'application (pas de serveur) ; PBKDF2-SHA-256 600 000 itérations, règle renforcée et second facteur y répondent.
+- **Essais de mot de passe** : limités sur chaque poste depuis 0.104.0, mais contournables (autre poste, navigateur vidé) ; face à une copie du coffre, PBKDF2-SHA-256 600 000 itérations, règle renforcée et second facteur y répondent.
+- **Traçabilité des consultations** : garantie par l'application ; une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace ; traces en attente (20 secondes au plus) perdues si le navigateur est fermé brutalement.
+- **Effacement** : les sauvegardes, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
 - **Poste compromis** (enregistreur de frappe) et **exports ouverts sur un poste** : hors du périmètre de l'application.
 - **Second facteur** essayé avec l'authentificateur virtuel de Chrome ; essai avec une vraie clé à faire en recette.
 
@@ -93,7 +108,11 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Application hébergée sur le partage (sans serveur web) : code en lecture seule pour les agents, mise à jour par un compte dédié avec contrôle des empreintes (`mettre-a-jour-outil.ps1`), contrôle quotidien hors de l'application (`verifier-outil.ps1`), audit des écritures ; installation et mises à jour par `mettre-a-jour-tessera.cmd` (script et outils contrôlés par leurs empreintes) ; dossier des données fixé (guide d'installation, § 3 bis à 3 quater).
 - [ ] Chiffrement post-quantique hybride (fonction `chiffrement-post-quantique`, livrée désactivée) : exception du fichier tiers ML-KEM et ses conditions ; activation puis « Tout renouveler » (§ 4 bis).
 - [ ] Publication depuis `main` pour le moment (demande de fusion validée par le porteur, tests et parcours des écrans exigés, CodeQL) au lieu des versions stable et bêta approuvées.
-- [ ] Suites proposées : relecture extérieure du socle, tests d'attaque complémentaires, test de charge, en-tête `require-trusted-types-for 'script'`.
+- [ ] Traçabilité des consultations et effacement des données échues (fonctions livrées désactivées) : stockage, chiffrement et limites ci-dessus ; rotation des sauvegardes après un effacement.
+- [ ] Seuils des essais de connexion (5 essais, 30 secondes doublées, 15 minutes au plus).
+- [ ] Courbe des nouvelles clés : P-256 (défaut) ou P-384, et migration par « Tout renouveler ».
+- [ ] En-tête `Content-Security-Policy` servi par l'intranet, complété par `require-trusted-types-for 'script'; trusted-types tessera` (fiche technique, § 4).
+- [ ] Suites proposées : relecture extérieure du socle, tests d'attaque complémentaires, test de charge.
 
 ## 7. Documents de référence
 

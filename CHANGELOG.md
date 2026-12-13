@@ -1,5 +1,63 @@
 # Journal des modifications — Tessera Santé
 
+## 0.108.1 — 14 décembre 2026
+
+**Documentation à jour** des versions 0.101.0 à 0.108.0 : architecture (§ 3, § 4, § 7, nouveau § 7 duodecies, § 8, § 12), fiche technique, fiche projet, inventaire cryptographique, guides (installation, utilisateur, IDE / AS), fiches du délégué à la protection des données, du responsable de la sécurité informatique, des ressources humaines, de la direction des soins et de la commission médicale, de la direction juridique et des représentants du personnel ; `CLAUDE.md` § 7 (points à valider) ; `docs/a-documenter.md` vidé (détail dans `docs/historique-decisions.md`).
+
+## 0.108.0 — 13 décembre 2026
+
+**Courbe des nouvelles clés** (lot PQ-3, seconde partie).
+- Réglage de l'administrateur (*Réglages généraux → Sécurité et clés*) : **P-256 par défaut**, ou P-384 avec signatures ECDSA SHA-384 ; inscrit dans l'état attesté, tracé au journal.
+- Une clé ne change de courbe qu'à sa recréation (mot de passe, compte, code de secours) ; *Tout renouveler* passe tout en P-384, clé de signature du coffre comprise. Rien n'est rechiffré.
+- Témoin P-384 pour les preuves de continuité et les preuves des clés de signature, gardé une fois créé ; clé de signature des saisies sur la courbe de la clé personnelle.
+- Tests : `tests/courbe-p384-session.test.js`.
+
+## 0.107.0 — 13 décembre 2026
+
+**Briques P-384 du chiffrement** (lot PQ-3, première partie) : le module de chiffrement ne suppose plus la courbe P-256. Identifiants `p384`, `ecdsa-p384-sha384`, `ecdh-p384`, `ecdh-p384+ml-kem-1024` ; algorithme lié à la dérivation et aux données authentifiées ; deux clés de courbes différentes refusées. P-256 inchangé (valeur de référence vérifiée). Aucune clé P-384 créée à ce stade. Tests : `tests/courbes-p384.test.js`.
+
+## 0.106.0 — 13 décembre 2026
+
+**Conservation des données du personnel** (lot ANS-5, fin) : durées pour les congés et absences, les heures, les formations et les entretiens (« non fixée » par défaut) ; effacement par année civile close ; soldes annuels inchangés ; fiches des agents non concernées.
+
+## 0.105.0 — 13 décembre 2026
+
+**Conservation des éléments des modules** (lot ANS-5) : chaque module déclare ses saisies datées dans son contrat (`conservation`) ; durées pour l'organisation du service, les audits et les documents ; durées existantes (messagerie, contrôles, instantanés) rendues effaçantes ; un élément qui concerne un patient non échu est gardé ; un document rattaché à un patient suit le patient.
+
+## 0.104.0 — 13 décembre 2026
+
+**Petits points du pilote** (constats S5 / J8, S9, S11, F5 / Q5 de l'audit).
+- Formulation validée sur ce qui sort du réseau (kit, fiches, README).
+- **Trusted Types** : `require-trusted-types-for 'script'`, règle unique `confiance.js`.
+- **Identifiants masqués** dans le coffre (empreinte salée) ; **essais de connexion limités** sur chaque poste (5 essais, puis attente croissante jusqu'à 15 minutes).
+- En-têtes de licence complétés ; README et description de l'application à jour (19 modules).
+- Tests : `tests/confiance.test.js`, `tests/identifiants.test.js`.
+
+## 0.103.0 — 13 décembre 2026
+
+**Conservation et effacement des données échues** (lot ANS-5, = J4 ; fonction soumise à avis `effacement-donnees`, **livrée désactivée**).
+- Durées pour les patients et le registre d'isolement et de contention, « non fixée » par défaut ; effacement déclenché par l'administrateur.
+- Contrôle d'intégrité, **archive chiffrée** relisible par Tessera (code d'ouverture affiché une fois), suppression des fichiers déclarée au journal avec leurs empreintes, lots mêlés réécrits, prise d'acte d'intégrité ; marques respectées par le dossier de secours, la réparation et la sauvegarde.
+- Tests : `tests/conservation.test.js`.
+
+## 0.102.0 — 13 décembre 2026
+
+**Identité des patients selon le référentiel national d'identitovigilance** (lot ANS-4).
+- Premier prénom de naissance, prénom utilisé, lieu de naissance, statut de l'identité (sans matricule INS), attributs « douteuse » et « fictive ».
+- Affichage selon le RNIV (réglage désactivé par défaut) ; repères d'homonymie, doublons possibles ; création des fiches libre, avec IPP obligatoire ou par import seulement.
+- Import du DPI : nouvelles colonnes. Tests : `tests/identite.test.js`.
+
+## 0.101.1 — 13 décembre 2026
+
+**Documentation générée sur GitHub** : flux « Documentation (PDF et captures) » (`documentation.yml`) lancé sur une branche de travail ; fichier `.pyc` retiré du dépôt.
+
+## 0.101.0 — 13 décembre 2026
+
+**Traçabilité des consultations des dossiers patients** (lot ANS-3 ; fonction soumise à avis `tracabilite-consultations`, **livrée désactivée**).
+- Fiches tracées (pas les listes) : fiche du patient, mesures, données cliniques du séjour, exports au nom du patient.
+- Traces hors du journal, chiffrées par lot pour les clés de lecture de l'établissement et des services, signées, numérotées par agent ; registre dans l'onglet *Consultations* de la fenêtre Patients ; conservation 5 ans par défaut, purge par l'administrateur.
+- Tests : `tests/consultations.test.js`.
+
 ## 0.100.1 — 13 décembre 2026
 
 **Documentation à jour** des versions 0.96.0 à 0.100.0 : architecture (§ 4, § 7 undecies, § 10, § 12), fiche technique, fiche projet, fiche du responsable de la sécurité informatique (§ 4 bis : intelligence artificielle et menace quantique), guides (barre des modules) et captures du guide IDE / AS, PDF régénérés ; `docs/a-documenter.md` vidé (détail dans `docs/historique-decisions.md`).
