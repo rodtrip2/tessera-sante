@@ -92,6 +92,10 @@
    */
   async function signer(cles, trousseau, coffre, comptes, info) {
     var empreintes = {}, maitresses = {}, publiques = {}, noms = Object.keys(coffre.cles).sort();
+    // Chiffrement post-quantique (0.100.0) : parties publiques ML-KEM de la génération courante des clés de destinataires,
+    // en entier dans le coffre (`kemGroupes`), par leur empreinte dans l'état signé. Calculées si la fonction est activée
+    // (`info.pq`) ou l'a été (désactivée après usage : celles qui existent restent employées).
+    var avecKem = !!(info.pq || coffre.kemGroupes), kemGroupes = {}, kemEmpreintes = {};
     for (var i = 0; i < noms.length; i++) {
       var nom = noms[i], jeu = trousseau[nom];
       if (!jeu || !jeu.maitresse) throw new Error('Attestation impossible : clé maîtresse « ' + nom + ' » absente.');
@@ -103,7 +107,14 @@
         empreintes[nom][g] = await empreinteGeneration(nom, g, o);
         // Clés de la messagerie (0.24.0) : partie publique de chaque génération, signée avec l'état, pour écrire aux
         // destinataires sans détenir leur clé
-        if (/^(m-|e-|d-|k-|t-a\.)/.test(nom)) (publiques[nom] = publiques[nom] || {})[g] = (await C.paireDepuisOctets(o, nom + ':' + g)).publique;
+        if (/^(m-|e-|d-|k-|t-a\.)/.test(nom)) {
+          (publiques[nom] = publiques[nom] || {})[g] = (await C.paireDepuisOctets(o, nom + ':' + g)).publique;
+          if (avecKem && g === coffre.cles[nom].courante) {
+            var kp = await C.paireKEMDepuisOctets(o, nom + ':' + g);
+            (kemGroupes[nom] = {})[g] = kp.publique; kp.prive.fill(0);
+            (kemEmpreintes[nom] = {})[g] = await empreinteKEM(kp.publique);
+          }
+        }
       }
       maitresses[nom] = await empreinteGeneration(nom, 'm', jeu.maitresse);
     }
@@ -125,6 +136,7 @@
     };
     if (Object.keys(publiques).length) etat.publiques = publiques;   // absent sans clé de messagerie : état inchangé
     if (Object.keys(kem).length) etat.kem = kem;   // absent sans clé post-quantique : état inchangé
+    if (Object.keys(kemGroupes).length) { coffre.kemGroupes = kemGroupes; etat.kemGroupes = kemEmpreintes; } else delete coffre.kemGroupes;
     // Signature des saisies (0.72.0) : clés de signature attestées, comptes administrateurs, exigence de signature
     if (info.signatures) etat.signatures = info.signatures;
     if (info.admins) etat.admins = info.admins;

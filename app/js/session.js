@@ -449,6 +449,7 @@
     // celles lues dans le coffre (un fichier modifié hors de l'outil ne lève pas l'exigence du second facteur)
     var cx = s.connexionEnAttente || (s.controle && s.controle.etat && s.controle.etat.connexion) || null;
     if (cx) info.connexion = coffre.connexion = normaliserConnexion(cx); else delete coffre.connexion;
+    info.pq = pq(s);   // parties publiques ML-KEM des clés de destinataires (0.100.0)
     return A.signer(cles, trousseau, coffre, s.comptes, info);
   }
   // --- Horloge du poste (0.77.0, constat S6 de l'audit) ---
@@ -533,10 +534,21 @@
     try { await inscrireSignature(s); } catch (e) { /* clé de signature inscrite à la prochaine connexion */ }
     if (!v2(s) || s.formation || !attestateur(s) || bloquantes(s.controle).length) return;
     await clesModulesManquantes(s);
+    try { await kemGroupesAJour(s); } catch (e) { /* parties publiques ML-KEM attestées à la prochaine connexion */ }
     // Accès particuliers (0.31.0) : prêts de droits finis (clés retirées). Depuis le correctif du 15 novembre 2026, les
     // comptes d'intervenants demandés et les clés nouvelles attendent la confirmation de l'administrateur
     // (`remisesAConfirmer`, `demandesComptesAConfirmer`) : ils découlent de réglages qu'un autre agent a écrits.
     try { if (s.etat) await s.appliquerDroits(); } catch (e) { s.erreurDroits = e.message; }
+  }
+  /** Fonction post-quantique activée : clés de destinataires dont la génération courante n'a pas encore de partie ML-KEM attestée. */
+  function groupesSansKEM(s) {
+    var etat = s.controle && s.controle.etat, p = (etat && etat.publiques) || {}, k = (etat && etat.kemGroupes) || {};
+    return Object.keys(p).filter(function (n) { var g = s.coffre.cles[n] && s.coffre.cles[n].courante; return g && p[n][g] && !(k[n] && k[n][g]); });
+  }
+  /** Administrateur : attestation refaite pour donner leur partie ML-KEM aux clés de destinataires (0.100.0). */
+  async function kemGroupesAJour(s) {
+    if (!pq(s) || !groupesSansKEM(s).length) return;
+    await s.modifierCoffre(async function () {});
   }
   async function clesModulesManquantes(s) {
     var manquantes = clesDeclarees(s).filter(function (n) { return !s.coffre.cles[n]; });
@@ -2043,7 +2055,7 @@
     var p = publiquesAttestees(this), k8 = C.aleatoire(32), cles = {};
     for (var i = 0; i < noms.length; i++) {
       var g = this.coffre.cles[noms[i]].courante;
-      cles[noms[i]] = { g: g, env: await C.envelopper(k8, await C.importerPublique(p[noms[i]][g]), 'env:' + contexte + ':' + noms[i] + ':' + g) };
+      cles[noms[i]] = { g: g, env: await envelopperGroupe(this, k8, noms[i], g, 'env:' + contexte + ':' + noms[i] + ':' + g) };
     }
     var k = await C.importerCleOctets(k8); k8.fill(0);
     return { cles: cles, ct: C.b64(await C.chiffrerJSON(k, contenu, 'env:' + contexte)) };
@@ -2060,7 +2072,7 @@
       try {
         var o = await this.trousseau[noms[i]].octetsDe(e.g);
         if (!o) continue;
-        var paire = await C.paireDepuisOctets(o, noms[i] + ':' + e.g), k8 = await C.ouvrirEnveloppe(e.env, paire.privee, 'env:' + contexte + ':' + noms[i] + ':' + e.g);
+        var k8 = await ouvrirGroupe(o, noms[i], e.g, e.env, 'env:' + contexte + ':' + noms[i] + ':' + e.g);
         var k = await C.importerCleOctets(k8); k8.fill(0);
         return await C.dechiffrerJSON(k, C.deb64(chiffre.ct), 'env:' + contexte);
       } catch (err) { /* clé suivante */ }
@@ -2076,6 +2088,24 @@
    * clés l'ouvrent. Le module ne voit ni les clés de droit ni le trousseau.
    */
   function publiquesAttestees(s) { return (s.controle && s.controle.etat && s.controle.etat.publiques) || null; }
+  /**
+   * Enveloppe pour une clé de destinataire (génération `g` de `nom`) : hybride ECDH + ML-KEM si l'état attesté donne une
+   * partie ML-KEM à cette génération (0.100.0), sinon ECDH seul. Une partie ML-KEM attestée mais absente ou différente
+   * dans le coffre est refusée : jamais de retour silencieux au chiffrement classique.
+   */
+  async function envelopperGroupe(s, octets, nom, g, ctx) {
+    var p = publiquesAttestees(s), etat = s.controle && s.controle.etat;
+    var attendu = etat && etat.kemGroupes && etat.kemGroupes[nom] && etat.kemGroupes[nom][g];
+    if (!attendu) return C.envelopper(octets, await C.importerPublique(p[nom][g]), ctx);
+    var kp = s.coffre.kemGroupes && s.coffre.kemGroupes[nom] && s.coffre.kemGroupes[nom][g];
+    if (!kp || (await A.empreinteKEM(kp)) !== attendu) throw new Error('Partie post-quantique d’une clé de destinataire modifiée hors de l’outil : chiffrement refusé. Prévenez l’administrateur.');
+    return C.envelopperHybride(octets, await C.importerPublique(p[nom][g]), kp, ctx);
+  }
+  /** Ouvre une enveloppe de destinataire avec les octets de la génération : paires ECDH et, si hybride, ML-KEM recalculées. */
+  async function ouvrirGroupe(octets, nom, g, env, ctx) {
+    var paire = await C.paireDepuisOctets(octets, nom + ':' + g), kem = env && env.alg === C.HYBRIDE ? await C.paireKEMDepuisOctets(octets, nom + ':' + g) : null;
+    try { return await C.ouvrirEnveloppe(env, paire.privee, ctx, kem); } finally { if (kem) kem.prive.fill(0); }
+  }
   /** Clés de destinataire absentes (pas encore créées par l'administrateur, ou partie publique pas encore attestée). */
   Session.prototype.clesMessagerieManquantes = function (noms) {
     var p = publiquesAttestees(this), cf = this.coffre || {};
@@ -2087,7 +2117,7 @@
     var p = publiquesAttestees(this), k8 = C.aleatoire(32), cles = {};
     for (var i = 0; i < noms.length; i++) {
       var g = this.coffre.cles[noms[i]].courante;
-      cles[noms[i]] = { g: g, env: await C.envelopper(k8, await C.importerPublique(p[noms[i]][g]), 'msg:' + id + ':' + noms[i] + ':' + g) };
+      cles[noms[i]] = { g: g, env: await envelopperGroupe(this, k8, noms[i], g, 'msg:' + id + ':' + noms[i] + ':' + g) };
     }
     var k = await C.importerCleOctets(k8); k8.fill(0);
     (this.clesMessages = this.clesMessages || {})[id] = k;
@@ -2123,7 +2153,7 @@
         var e = chiffre.cles[noms[i]], o = await this.trousseau[noms[i]].octetsDe(e.g);
         if (!o) continue;
         try {
-          var paire = await C.paireDepuisOctets(o, noms[i] + ':' + e.g), k8 = await C.ouvrirEnveloppe(e.env, paire.privee, 'msg:' + id + ':' + noms[i] + ':' + e.g);
+          var k8 = await ouvrirGroupe(o, noms[i], e.g, e.env, 'msg:' + id + ':' + noms[i] + ':' + e.g);
           k = await C.importerCleOctets(k8); k8.fill(0);
         } catch (err) { k = null; }
       }
@@ -2156,7 +2186,7 @@
     var p = publiquesAttestees(s), cles = {};
     for (var i = 0; i < noms.length; i++) {
       var g = s.coffre.cles[noms[i]].courante;
-      cles[noms[i]] = { g: g, env: await C.envelopper(k8, await C.importerPublique(p[noms[i]][g]), aadDoc(id, noms[i], g, gen)) };
+      cles[noms[i]] = { g: g, env: await envelopperGroupe(s, k8, noms[i], g, aadDoc(id, noms[i], g, gen)) };
     }
     return cles;
   }
@@ -2186,7 +2216,7 @@
       try {
         var o = await this.trousseau[noms[i]].octetsDe(e[noms[i]].g);
         if (!o) continue;
-        var paire = await C.paireDepuisOctets(o, noms[i] + ':' + e[noms[i]].g), k8 = await C.ouvrirEnveloppe(e[noms[i]].env, paire.privee, aadDoc(id, noms[i], e[noms[i]].g, gen));
+        var k8 = await ouvrirGroupe(o, noms[i], e[noms[i]].g, e[noms[i]].env, aadDoc(id, noms[i], e[noms[i]].g, gen));
         var k = await C.importerCleOctets(k8, true); k8.fill(0);
         cache[gen] = k; cache.courante = f.courante;
         return k;
@@ -2211,8 +2241,7 @@
         try {
           var o = await this.trousseau[ns[j]].octetsDe(e[ns[j]].g);
           if (!o) continue;
-          var paire = await C.paireDepuisOctets(o, ns[j] + ':' + e[ns[j]].g);
-          k8 = await C.ouvrirEnveloppe(e[ns[j]].env, paire.privee, aadDoc(id, ns[j], e[ns[j]].g, gen));
+          k8 = await ouvrirGroupe(o, ns[j], e[ns[j]].g, e[ns[j]].env, aadDoc(id, ns[j], e[ns[j]].g, gen));
         } catch (err) { k8 = null; }
       }
       if (!k8) throw new Error('Clé du document illisible : transfert impossible.');
