@@ -955,12 +955,42 @@
     session.comptes = o.comptes;
   }
 
+  /** Emballages par mot de passe d'un identifiant : forme masquée (0.104.0) ou ancienne forme en clair. */
+  async function emballagesMdp(coffre, login) {
+    var ident = coffre.selIdentifiants ? await C.identifiantMasque(coffre.selIdentifiants, login) : null;
+    return coffre.emballages.filter(function (e) { return e.methode === 'mdp' && ((ident && e.ident === ident) || (typeof e.login === 'string' && e.login === login)); });
+  }
+
+  /**
+   * Essais de mot de passe limités sur le poste (constat S9, 0.104.0) : 5 essais libres, puis attente de 30 secondes
+   * doublée à chaque nouvel échec, 15 minutes au plus ; remise à zéro après une connexion réussie. Frein contre les essais
+   * à la main sur un poste ; la protection contre une copie du coffre reste la dérivation du mot de passe (PBKDF2).
+   */
+  // Compteur gardé dans le stockage du navigateur (par poste) ; sans stockage (outils sous Node), pas de limite.
+  var ESSAIS_LIBRES = 5, ATTENTE_MIN = 30000, ATTENTE_MAX = 15 * 60000, CLE_ESSAIS = 'sic-essais-connexion';
+  function stockageEssais() { try { return Session.essais.stockage || root.localStorage || null; } catch (e) { return null; } }
+  function lireEssais() {
+    try { var v = JSON.parse(stockageEssais().getItem(CLE_ESSAIS) || 'null'); if (v && typeof v.n === 'number') return v; } catch (e) { /* stockage indisponible */ }
+    return { n: 0, le: 0 };
+  }
+  function ecrireEssais(v) { try { var st = stockageEssais(); if (v.n) st.setItem(CLE_ESSAIS, JSON.stringify(v)); else st.removeItem(CLE_ESSAIS); } catch (e) { /* sans stockage : pas de limite */ } }
+  Session.essais = {
+    /** Attente imposée après n échecs (ms). */
+    attente: function (n) { return n < ESSAIS_LIBRES ? 0 : Math.min(ATTENTE_MAX, ATTENTE_MIN * Math.pow(2, n - ESSAIS_LIBRES)); },
+    /** Millisecondes à attendre avant le prochain essai (0 : essai possible). */
+    reste: function (maintenant) { var v = lireEssais(); return Math.max(0, v.le + Session.essais.attente(v.n) - (maintenant || Date.now())); },
+    echec: function (maintenant) { var v = lireEssais(); ecrireEssais({ n: v.n + 1, le: maintenant || Date.now() }); },
+    reussite: function () { ecrireEssais({ n: 0, le: 0 }); }
+  };
+
   Session.prototype.connexionMotDePasse = async function (login, motDePasse) {
     login = login.trim().toLowerCase();
-    var embs = this.coffre.emballages.filter(function (e) { return e.methode === 'mdp' && e.login === login; });
-    if (!embs.length) throw new Error('Identifiant ou mot de passe incorrect.');
-    var o = await ouvrirParMotDePasse(this, embs, motDePasse, v2(this));
-    if (!o) throw new Error('Identifiant ou mot de passe incorrect.');
+    var reste = Session.essais.reste();
+    if (reste > 0) throw new Error('Trop d’essais incorrects sur ce poste : réessayez dans ' + (reste < 60000 ? Math.ceil(reste / 1000) + ' secondes' : Math.ceil(reste / 60000) + ' minutes') + '.');
+    var embs = await emballagesMdp(this.coffre, login);
+    var o = embs.length ? await ouvrirParMotDePasse(this, embs, motDePasse, v2(this)) : null;
+    if (!o) { Session.essais.echec(); throw new Error('Identifiant ou mot de passe incorrect.'); }
+    Session.essais.reussite();
     var secret = o.secret, trouve = o.emb;
     if (v2(this)) await ouvrirAvecPrivee(this, trouve.userId, secret); else trousseauV1(this, secret);
     this.connexionDouble = !!trouve.cle2;
@@ -1014,7 +1044,7 @@
     try {
       if (login) {
         login = login.trim().toLowerCase();
-        var embs = s.coffre.emballages.filter(function (e) { return e.methode === 'mdp' && e.login === login; });
+        var embs = await emballagesMdp(s.coffre, login);
         var o = await ouvrirParMotDePasse(s, embs, secret, v2(s)), ouvert = o && o.secret, trouve = o && o.emb;
         if (!ouvert) throw new Error('Identifiant ou mot de passe incorrect.');
         if (v2(s)) await ouvrirAvecPrivee(s, trouve.userId, ouvert); else trousseauV1(s, ouvert);
@@ -2712,7 +2742,10 @@
     if (this.formation) throw new Error('L’effacement se fait sur les données réelles (quittez le mode formation).');
     if (!this.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
     if (!V || !V.actif(cfg, CVm.FONCTION)) throw new Error('La fonction « Effacement des données échues » est désactivée (Administration → Validations).');
-    await this.synchroniser();
+    // Lecture complète exigée : une lecture interrompue (dossier modifié pendant le parcours par un autre poste) laisse des
+    // saisies non chargées, que le contrôle d'intégrité prendrait pour des saisies disparues
+    for (var essai = 0; essai < 3; essai++) { await this.synchroniser(); if (!this.interruption) break; }
+    if (this.interruption) throw new Error('La lecture du partage a été interrompue (saisies en cours sur un autre poste) : réessayez dans un moment.');
     await this.verifierIntegrite();
     if (this.anomaliesIntegrite()) throw new Error('Le contrôle d’intégrité signale des anomalies : réglez-les, ou prenez-en acte, avant d’effacer des données.');
     var r = this.donneesEchues(options.maintenant);

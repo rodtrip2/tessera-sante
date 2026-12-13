@@ -1580,11 +1580,19 @@ with sync_playwright() as p:
     verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
     ef = a.evaluate("""async () => { const s = SIC.ui.App.session; try { const r = await s.effacerEchues();
       return { p: r.patients, f: r.fichiers, rw: r.reecrits, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
-      catch (e) { return { erreur: String(e && e.message || e), integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
+      catch (e) { return { erreur: String(e && e.message || e), interruption: s.interruption, nbSocle: (s.evts || []).length, integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
     # La démonstration écrit ses saisies en lots : le patient échu est retiré d'un lot réécrit (pas de fichier à lui seul)
     ok_ef = not ef.get('erreur') and ef['p'] == 1 and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
     if not ok_ef: print('    diagnostic effacement :', ef)
     verifier(ok_ef, 'conservation : effacement fait (lot réécrit), archive écrite, aucune alerte d’intégrité')
+    # Constats S5 / J8 et S9 de l'audit (0.104.0) : Trusted Types exigés par la page, identifiants masqués dans le coffre
+    verifier(a.evaluate("(() => { try { document.createElement('div').innerHTML = '<b>x</b>'; return false; } catch (e) { return true; } })()"), 'Trusted Types : HTML refusé hors de la règle de l’application')
+    # Ce refus volontaire est signalé dans la console : seul ce message attendu est retiré des erreurs du navigateur
+    time.sleep(0.5)
+    _tt = [x for x in erreurs if 'TrustedHTML' in x]
+    verifier(len(_tt) == 1, 'Trusted Types : seul le refus volontaire signalé (' + str(len(_tt)) + ')')
+    for x in _tt[:1]: erreurs.remove(x)
+    verifier(a.evaluate("(() => { const c = SIC.ui.App.session.coffre; return !!c.selIdentifiants && !JSON.stringify(c.emballages).includes('\"login\"'); })()"), 'coffre : identifiants de connexion masqués')
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)
     fenetre(a, 'Données cliniques')

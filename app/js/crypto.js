@@ -72,6 +72,16 @@
     for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return u;
   }
+  /**
+   * Identifiant de connexion masqué dans le coffre (constat S9 de l'audit, 0.104.0) : SHA-256 du sel propre au coffre et
+   * de l'identifiant. Le coffre ne montre plus la liste des identifiants ; la connexion retrouve l'emballage par ce calcul.
+   * Limite : un identifiant se devine souvent d'après le nom ; ce masquage évite la lecture directe, la protection
+   * reste le mot de passe (PBKDF2).
+   */
+  async function identifiantMasque(sel, login) {
+    var d = await subtle.digest('SHA-256', new TextEncoder().encode('Tessera-identifiant\u0000' + String(sel || '') + '\u0000' + String(login || '').trim().toLowerCase()));
+    return 'sha256:' + b64(new Uint8Array(d));
+  }
   function hex(u8) { return Array.prototype.map.call(u8, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
 
   async function nouvelleCleDonnees() {
@@ -543,7 +553,7 @@
     ALGOS: ALGOS, algorithme: algorithme, decouper: decouper,
     nouvelleCleDonnees: nouvelleCleDonnees, exporterCle: exporterCle, importerCle: importerCle,
     chiffrerJSON: chiffrerJSON, dechiffrerJSON: dechiffrerJSON, cleUsagePersonnel: cleUsagePersonnel,
-    emballerMotDePasse: emballerMotDePasse, deballerMotDePasse: deballerMotDePasse,
+    emballerMotDePasse: emballerMotDePasse, deballerMotDePasse: deballerMotDePasse, identifiantMasque: identifiantMasque,
     nouveauCodeSecours: nouveauCodeSecours, nouveauMotDePasseProvisoire: nouveauMotDePasseProvisoire, ITERATIONS_PROVISOIRE: ITERATIONS_SECOURS, emballerCodeSecours: emballerCodeSecours, deballerCodeSecours: deballerCodeSecours,
     webauthnDisponible: webauthnDisponible, emballerCleSecurite: emballerCleSecurite, deballerCleSecurite: deballerCleSecurite, creerCleSecurite: creerCleSecurite, evaluerCles: evaluerCles, surEmballer: surEmballer, deballerDouble: deballerDouble, cleDepuisPRF: cleDepuisPRF,
     empreinte: empreinte, ITERATIONS_MDP: ITERATIONS_MDP,

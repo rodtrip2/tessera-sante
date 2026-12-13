@@ -37,7 +37,7 @@
         SIC.VERSION = avant; s.remove();
         if (err) rejeter(err); else resoudre(v);
       }
-      s.src = 'js/version.js?verification=' + Date.now();
+      s.src = SIC.confiance.script('js/version.js?verification=' + Date.now());
       s.onload = function () { terminer(SIC.VERSION); };
       s.onerror = function () { terminer(null, new Error('Version publiée illisible')); };
       setTimeout(function () { terminer(null, new Error('Délai dépassé')); }, 15000);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EUPL-1.2
 /*
  * Tessera Santé — échanges d'agenda par fichier .ics (lot A, 14 novembre 2026).
  *

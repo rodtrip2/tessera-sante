@@ -68,7 +68,7 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Agenda exporté en fichier `.ics` vers une messagerie éventuellement hébergée hors de l'établissement.
 - [ ] Synchronisation de Mes tâches et de Mon agenda avec l'agenda de la messagerie et le téléphone de l'agent (fonction soumise à avis livrée désactivée) : copie des tâches, rendez-vous et éléments de l'agenda du service (sans identité de patient) sur le serveur de messagerie (hébergé dans l'établissement ou non) et sur le téléphone (professionnel ou personnel, verrouillage) ; participants d'une tâche ou d'un rendez-vous partagé visibles des agents de l'Agenda.
 - [ ] Fichiers joints des Documents (fonction soumise à avis livrée désactivée) : durée de conservation ; documents concernant des agents (frontière avec le dossier administratif, avec les ressources humaines).
-- [ ] Usage de GitHub Pages pendant le pilote (seul le code y est servi, aucune donnée n'y transite).
+- [ ] Usage de GitHub Pages pendant le pilote : seul le code y est servi, aucune donnée saisie n'y transite ; mais GitHub (société établie aux États-Unis) voit l'adresse IP du poste, l'heure de connexion et le navigateur de chaque ouverture : données de connexion des agents, transfert hors de l'Union européenne à apprécier et à inscrire au registre (hébergement sur l'intranet : plus aucune trace).
 - [ ] Information des patients et des agents (mentions proposées au document 05, § 4).
 
 ## 7. Documents de référence

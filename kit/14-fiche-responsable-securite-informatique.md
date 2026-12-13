@@ -15,7 +15,7 @@
 Vous cherchez à savoir ce qu'un attaquant peut obtenir, avec quels moyens, et ce que l'établissement garde en main. Avec Tessera :
 
 - **la surface est réduite** : pas de serveur applicatif à maintenir ni à exposer, pas de port ouvert, pas de compte de service, pas de base de données ; la page ne peut rien envoyer sur le réseau ;
-- **les données ne quittent pas l'infrastructure** : le partage, ses droits NTFS et ses sauvegardes restent les vôtres ;
+- **les données ne quittent pas l'infrastructure** : le partage, ses droits NTFS et ses sauvegardes restent les vôtres ; seules exceptions : la synchronisation avec l'agenda de la messagerie si vous l'activez, et, pendant le pilote sur GitHub Pages, les données de connexion (adresse IP du poste, heure, navigateur) vues par GitHub au chargement du code ;
 - **la version publiée est vérifiable** : code public, non minifié, empreintes SHA-256 de chaque fichier publiées avec chaque version ; en production, l'établissement sert une version qu'il a vérifiée et figée ;
 - **les décisions de sécurité sont des réglages attestés** : règle des mots de passe, rôles soumis au second facteur, exigence de signature des saisies sont inscrits dans l'état signé du coffre.
 
