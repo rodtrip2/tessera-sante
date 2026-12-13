@@ -22,3 +22,9 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Démonstration** (`demo.js`) : fonction activée sur accord hiérarchique, sept traces fictives (dont une hors des services de l'agent et une le mois précédent).
 - **Tests** : `tests/consultations.test.js` ; parcours des écrans : registre des consultations (capture `consultations-registre`).
 - **`CHANGELOG.md`** : entrée 0.101.0 à écrire.
+
+## 0.101.1 — Documentation générée sur GitHub (13 décembre 2026)
+
+- Demande du porteur : tout ce qui peut tourner sur GitHub y tourne (crédits de la session). Nouveau flux `.github/workflows/documentation.yml` (« Documentation (PDF et captures) », lancé à la main sur une branche de travail, refusé sur main, stable et beta) : PDF des documents et du kit, script robocopy intégré, captures du guide pratique IDE / AS (au choix), empreintes, commit des fichiers régénérés par le robot de GitHub sur la branche. `CLAUDE.md` § 6 (points 2 et 5) et `docs/reprise.md` mis à jour.
+- Constat S11 (en partie) : fichier `.pyc` retiré du dépôt, `__pycache__/` et `*.pyc` ignorés.
+- **`CHANGELOG.md`** : entrée 0.101.1 à écrire.
