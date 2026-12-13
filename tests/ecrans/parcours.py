@@ -1578,15 +1578,13 @@ with sync_playwright() as p:
     verifier(a.evaluate("SIC.ui.conservation.panneau().textContent.includes('Rechercher les données échues')"), 'conservation : rubrique de l’administration')
     echus = a.evaluate("SIC.ui.App.session.donneesEchues().patients.map(x => x.id).join(',')")
     verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
-    if echus != 'P10':  # diagnostic provisoire (artefacts non téléchargeables depuis la session)
-      print('    diagnostic conservation :', a.evaluate("""() => { const s = SIC.ui.App.session, st = s.etat || {}, r = s.donneesEchues(), cv = SIC.conservation || null;
-        const p = (st.patients || {}).P10; return JSON.stringify({ fixee: r.fixee, conf: (st.config || {}).conservation, nbFiches: Object.keys(st.patients || {}).length,
-        p10: p ? { sejours: p.sejours, fusion: (st.fusions || {}).P10 } : null, now: Date.now(), mesuresP10: (SIC.model.listeMesures(st) || []).filter(m => m.patientId === 'P10').length }); }"""))
     ef = a.evaluate("""async () => { const s = SIC.ui.App.session; try { const r = await s.effacerEchues();
-      return { p: r.patients, f: r.fichiers, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
+      return { p: r.patients, f: r.fichiers, rw: r.reecrits, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
       catch (e) { return { erreur: String(e && e.message || e), integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
-    if ef.get('erreur'): print('    diagnostic effacement :', ef)
-    verifier(not ef.get('erreur') and ef['p'] == 1 and ef['f'] >= 2 and ef['code'] and not ef['anom'] and not ef['reste'], 'conservation : effacement fait, archive écrite, aucune alerte d’intégrité')
+    # La démonstration écrit ses saisies en lots : le patient échu est retiré d'un lot réécrit (pas de fichier à lui seul)
+    ok_ef = not ef.get('erreur') and ef['p'] == 1 and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
+    if not ok_ef: print('    diagnostic effacement :', ef)
+    verifier(ok_ef, 'conservation : effacement fait (lot réécrit), archive écrite, aucune alerte d’intégrité')
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)
     fenetre(a, 'Données cliniques')
