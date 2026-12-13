@@ -63,7 +63,7 @@
     var selFormat = h('select', { 'aria-label': 'Format des durées', onchange: function () { format = selFormat.value; try { localStorage.setItem('sic-format-duree-patients', format); } catch (e) { /* */ } U.rendreContenu(); } },
       FORMATS.map(function (f) { return h('option', { value: f[0], text: f[1], selected: f[0] === format }); }));
     return h('div', {},
-      h('div', { class: 'barre' }, h('h1', { text: 'Patients' }), peutModifier ? h('button', { class: 'btn primaire', onclick: function () { modaleFiche(null); } }, '+ Nouvelle fiche') : null, peutModifier && U.importPatients ? h('button', { class: 'btn', onclick: function () { U.importPatients.ouvrir(); } }, 'Importer la liste du DPI…') : null, h('div', { class: 'espace' }), h('label', { class: 'en-ligne nowrap' }, 'Statistiques de l’année', champAn), h('label', { class: 'en-ligne nowrap' }, 'Durées en', selFormat), champ),
+      h('div', { class: 'barre' }, h('h1', { text: 'Patients' }), peutModifier && U.identite.creationLibre() ? h('button', { class: 'btn primaire', onclick: function () { modaleFiche(null); } }, '+ Nouvelle fiche') : null, peutModifier && U.importPatients ? h('button', { class: 'btn', onclick: function () { U.importPatients.ouvrir(); } }, 'Importer la liste du DPI…') : null, h('div', { class: 'espace' }), h('label', { class: 'en-ligne nowrap' }, 'Statistiques de l’année', champAn), h('label', { class: 'en-ligne nowrap' }, 'Durées en', selFormat), champ),
       (function () {
         var paires = U.cas.pairesProches(patientsVisibles());
         if (!paires.length) return null;
@@ -83,7 +83,7 @@
         h('tbody', {}, liste.map(function (x) {
           var p = x.p, mode = U.modeActuel(p), depuis = p.modes.length ? p.modes[p.modes.length - 1].date : null;
           return h('tr', { class: x.enCours ? 'en-cours' : '' },
-            h('td', { class: 'patient' }, h('b', { text: (p.nom || '?') + ' ' + (p.prenom || '') }), h('br'),
+            h('td', { class: 'patient' }, h('b', { text: U.libPatient(p, { court: true }) }), U.badgesIdentite(p), h('br'),
               h('small', { text: 'IPP ' + (p.ipp || '—') + (p.naissance ? ' · né(e) le ' + p.naissance.split('-').reverse().join('/') : '') + (p.protection ? ' · ' + p.protection : '') + libSejour(p) }), p.detenu && psy(p.service) ? h('div', {}, h('span', { class: 'badge', text: 'détenu' })) : null),
             h('td', { text: U.libService(p.service) }),
             h('td', {}, mode ? h('span', { class: 'badge ' + (M.estContrainte(U.config(), mode) ? '' : 'warn'), text: mode }) : '—', depuis ? h('div', {}, h('small', { title: 'depuis le ' + U.date(depuis), text: 'depuis le ' + U.date(depuis).slice(0, 10) })) : null),
@@ -255,6 +255,8 @@
     function champ(v, attrs) { return h('input', Object.assign({ type: 'text', value: v || '' }, attrs || {}, dis)); }
     var ipp = champ(f.ipp), nom = champ(f.nom), prenom = champ(f.prenom), nomNaissance = champ(f.nomNaissance);
     var naissance = h('input', Object.assign({ type: 'date', value: f.naissance || '' }, dis));
+    var idt = U.identite.champs(f, dis);   // identité (ANS-4, 0.102.0) : prénom utilisé, lieu de naissance, statut, attributs
+    if (nouveau && U.identite.ippObligatoire()) ipp.placeholder = 'obligatoire (réglage de l’établissement)';
     var sexe = h('select', dis, [['', '—']].concat(Object.keys(P.SEXES).map(function (k) { return [k, P.SEXES[k]]; })).map(function (x) { return h('option', { value: x[0], text: x[1], selected: (f.sexe || '') === x[0] }); }));
     var protection = champ(f.protection, { placeholder: 'ex. Curatelle renforcée' });
     var detenu = h('input', Object.assign({ type: 'checkbox', checked: !!f.detenu }, dis));
@@ -371,9 +373,12 @@
     var ongletsFiche = U.ongletsLocaux([
       ['identite', 'Identité', h('div', { class: 'pile' },
         h('div', { class: 'grille-2' }, h('label', {}, 'IPP', ipp), h('label', {}, 'Service', sv)),
-        h('div', { class: 'grille-2' }, h('label', {}, 'Nom (nom d’usage)', nom), h('label', {}, 'Prénom', prenom)),
-        h('div', { class: 'grille-2' }, h('label', {}, 'Nom de naissance', nomNaissance), h('label', {}, 'Sexe', sexe)),
-        h('div', { class: 'grille-2' }, h('label', {}, 'Date de naissance', naissance), h('label', {}, 'Mesure de protection juridique', protection)),
+        !nouveau ? U.badgesIdentite(f) : null,
+        h('div', { class: 'grille-2' }, h('label', {}, 'Nom de naissance', nomNaissance), h('label', {}, 'Premier prénom de naissance', prenom)),
+        h('div', { class: 'grille-2' }, h('label', {}, 'Nom utilisé (nom d’usage)', nom), h('label', {}, 'Prénom utilisé', idt.prenomUtilise)),
+        h('div', { class: 'grille-2' }, h('label', {}, 'Date de naissance', naissance), h('label', {}, 'Sexe', sexe)),
+        h('div', { class: 'grille-2' }, h('label', {}, 'Lieu de naissance', idt.lieuNaissance), h('label', {}, 'Mesure de protection juridique', protection)),
+        idt.lignes,
         zoneDetenu, zoneMode)],
       ['prise', 'Prise en charge', h('div', { class: 'pile' },
         h('div', { class: 'grille-2' }, h('label', {}, lib1, medecin1), h('label', {}, lib2, medecin2)),
@@ -388,7 +393,7 @@
       agendaP || docsP ? ['liens', [agendaP ? 'Agenda' : null, docsP ? 'Documents' : null].filter(Boolean).join(' et '), h('div', { class: 'pile' }, agendaP, docsP)] : null
     ], { cle: 'fiche-patient', libelle: 'Rubriques de la fiche' });
     ongletsFiche.classList.add('fiche-onglets');
-    U.modale(nouveau ? 'Nouvelle fiche patient' : 'Fiche patient', h('div', { class: 'pile' },
+    U.modale(nouveau ? 'Nouvelle fiche patient' : 'Fiche patient — ' + U.libPatient(f), h('div', { class: 'pile' },
       peut ? null : h('p', { class: 'muted', text: 'Lecture seule : la création et la correction des fiches sont réservées aux rôles qui en ont l’accès (IDE, secrétaire et cadre par défaut).' }),
       ongletsFiche, datalist, datalistAgents), [
       { texte: peut ? 'Annuler' : 'Fermer' },
@@ -411,6 +416,7 @@
           return;
         }
         if (!nom.value.trim()) throw new Error('Le nom est obligatoire.');
+        if (nouveau && U.identite.ippObligatoire() && !ipp.value.trim()) throw new Error('L’IPP est obligatoire pour créer une fiche (réglage de l’établissement : identité des patients).');
         if (naissance.value && naissance.value > new Date().toISOString().slice(0, 10)) throw new Error('La date de naissance ne peut pas être dans le futur.');
         var id = nouveau ? 'P' + C.hex(C.aleatoire(5)) : f.id;
         if (nouveau && ipp.value.trim()) {
@@ -422,6 +428,13 @@
           ['naissance', naissance.value], ['protection', protection.value.trim()], ['service', sv.value], ['medecin1', medecin1.nom()], ['medecin2', medecin2.nom()], ['medecin1Id', medecin1.medecinId() || ''], ['medecin2Id', medecin2.medecinId() || '']].forEach(function (x) {
           if ((f[x[0]] || '') !== x[1]) { d[x[0]] = x[1]; ch++; }
         });
+        idt.lire().forEach(function (x) { if (typeof x[1] === 'boolean' ? !!f[x[0]] !== x[1] : (f[x[0]] || '') !== x[1]) { d[x[0]] = x[1]; ch++; } });
+        // Doublon possible (ANS-4) : mêmes traits d'identité qu'une fiche existante, IPP différent ou manquant
+        if (nouveau) {
+          var essai = Object.assign({ id: id }, d), autres = Object.keys(U.st().patients).map(function (k) { return U.st().patients[k]; });
+          var dbl = SIC.identite.doublonsTraits(autres.concat([essai])).filter(function (x) { return x.a === essai || x.b === essai; });
+          if (dbl.length && !await SIC.ui.confirmer('Patient peut-être déjà connu : ' + dbl.map(function (x) { var o = x.a === essai ? x.b : x.a; return U.libPatient(o, { rniv: true }) + (o.ipp ? ' (IPP ' + o.ipp + ')' : ''); }).join(' ; ') + '.\n\nCréer quand même une nouvelle fiche ?')) return false;
+        }
         if (!!f.detenu !== detenu.checked && !zoneDetenu.hidden) { d.detenu = detenu.checked; ch++; }
         if (JSON.stringify(f.referents || []) !== JSON.stringify(referents)) { d.referents = referents; ch++; }
         if ((f.psychologue || '') !== psychologue.nom()) { d.psychologue = psychologue.nom(); ch++; }

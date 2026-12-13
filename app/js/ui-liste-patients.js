@@ -54,7 +54,7 @@
     var p = l.p, M = SIC.model;
     if (/^c:/.test(code)) { var cc = colonnesComplements().filter(function (c) { return c.code === code; })[0]; var v = cc ? U.champs.valeurDe(cc.champ, 'patient', p.id, p) : undefined; return h('td', { text: cc && v !== undefined ? SIC.champs.lib(cc.champ, v) || '—' : '—' }); }
     switch (code) {
-      case 'patient': return h('td', { class: 'patient' }, h('b', { text: ((p.nom || '?') + ' ' + (p.prenom || '')).trim() }),
+      case 'patient': return h('td', { class: 'patient' }, h('b', { text: U.libPatient(p, { court: true }) }), U.badgesIdentite(p, l.homonymes),
         l.situation === 'recent' ? h('span', { class: 'badge', text: 'sorti(e) le ' + dateFr(l.sortie) }) : (l.situation === 'sorti' ? h('span', { class: 'badge', text: 'sorti(e)' }) : null));
       case 'ipp': return h('td', { class: 'nowrap', text: p.ipp || '—' });
       case 'naissance': return h('td', { class: 'nowrap', text: p.naissance ? dateFr(p.naissance) + (l.age !== null ? ' (' + l.age + ' ans)' : '') : '—' });
@@ -134,6 +134,9 @@
           filtresC,
           nbFiltres ? h('button', { class: 'btn petit', type: 'button', onclick: function () { changer(function (x) { x.filtres = { modes: [], medecin: '', referent: '', complements: {} }; }); } }, 'Retirer les filtres') : null)));
     // Tableau
+    // Identité des patients (ANS-4, 0.102.0) : homonymes parmi les patients hospitalisés affichés (attribut du RNIV)
+    var homs = SIC.identite ? SIC.identite.homonymes(ls.filter(function (l) { return l.situation === 'hospitalise'; }).map(function (l) { return l.p; })) : {};
+    ls.forEach(function (l) { l.homonymes = homs[l.p.id] || null; });
     var classeCouleur = r.coloration === 'ligne' ? 'colore-ligne' : (r.coloration === 'texte' ? 'colore-texte' : '');
     function ligne(l) {
       var tr = h('tr', { class: (classeCouleur && l.mode ? classeCouleur : '') + (l.situation !== 'hospitalise' ? ' sorti' : '') },
@@ -169,7 +172,7 @@
       enregistrer: function (col, px) { changer(function (x) { x.largeurs = Object.assign({}, x.largeurs || {}); if (px) x.largeurs[col] = px; else delete x.largeurs[col]; }); return Promise.resolve(); } };
     return h('div', {},
       h('div', { class: 'barre' }, h('h1', { text: 'Liste des patients' }),
-        peutFiche ? h('button', { class: 'btn primaire', onclick: function () { U.fichePatient.modale(null); } }, '+ Nouvelle fiche') : null,
+        peutFiche && U.identite.creationLibre() ? h('button', { class: 'btn primaire', onclick: function () { U.fichePatient.modale(null); } }, '+ Nouvelle fiche') : null,
         peutFiche && U.importPatients ? h('button', { class: 'btn', onclick: function () { U.importPatients.ouvrir(); } }, 'Importer la liste du DPI…') : null,
         h('div', { class: 'espace' }), h('label', { class: 'en-ligne nowrap' }, 'Affichage', selVue), champ),
       h('div', { class: 'barre reglages-liste' },
@@ -181,6 +184,7 @@
         h('button', { class: 'btn petit', type: 'button', onclick: modaleColonnes }, 'Colonnes…'),
         h('button', { class: 'btn petit', type: 'button', title: 'Garder ce réglage dans « Mes affichages »', onclick: modaleEnregistrer }, modifie ? 'Enregistrer cet affichage…' : 'Mes affichages…')),
       filtres,
+      U.panneauDoublonsIdentite(tousPat.filter(function (p) { return !p.service || servicesAffiches().indexOf(p.service) >= 0; })),
       ls.length ? h('div', { class: 'table-wrap' }, tableau) : h('div', { class: 'panneau vide', text: etat.recherche || nbFiltres ? 'Aucun patient ne correspond à la recherche ou aux filtres.' : 'Aucun patient.' }),
       h('p', { class: 'muted' }, h('small', { text: ls.length + ' patient(s). ' + (r.perimetre === 'recents' ? 'Sorties récentes : ' + o.joursRecents + ' derniers jours (réglage de l’établissement). ' : '') + 'Une fiche sans séjour connu compte comme hospitalisée. Les statistiques d’isolement et de contention par patient restent dans l’onglet « Patients » du module Isolement et contention.' })));
   }

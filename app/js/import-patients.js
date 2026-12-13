@@ -24,19 +24,24 @@
     { cle: 'iep', libelle: 'Numéro de séjour (IEP)', syn: ['iep', 'n iep', 'numero de sejour', 'numero sejour', 'nda', 'sejour'] },
     { cle: 'nomComplet', libelle: 'Nom, prénom et nom de naissance (une colonne, découpée)', syn: ['nom prenom', 'nom et prenom', 'patient', 'identite', 'nom prenom naissance'] },
     { cle: 'nom', libelle: 'Nom', syn: ['nom', 'nom d usage', 'nom usuel', 'nom marital'] },
-    { cle: 'prenom', libelle: 'Prénom', syn: ['prenom', 'prenoms'] },
+    { cle: 'prenom', libelle: 'Premier prénom de naissance', syn: ['prenom', 'prenoms', 'premier prenom', 'prenom de naissance', 'premier prenom de naissance'] },
+    // Identité (lot ANS-4, 0.102.0) : prénom utilisé, lieu de naissance, statut de l'identité (sans matricule INS)
+    { cle: 'prenomUtilise', libelle: 'Prénom utilisé', syn: ['prenom utilise', 'prenom d usage', 'prenom usuel'] },
     { cle: 'nomNaissance', libelle: 'Nom de naissance', syn: ['nom de naissance', 'nom naissance', 'nom de jeune fille'] },
     { cle: 'sexe', libelle: 'Sexe', syn: ['sexe', 'genre'] },
     { cle: 'naissance', libelle: 'Date de naissance', syn: ['ne e le', 'ne le', 'nee le', 'date de naissance', 'naissance', 'ddn', 'ne e'] },
+    { cle: 'lieuNaissance', libelle: 'Lieu de naissance', syn: ['lieu de naissance', 'commune de naissance', 'lieu naissance', 'code lieu de naissance', 'cog naissance'] },
+    { cle: 'statutIdentite', libelle: 'Statut de l’identité (provisoire, récupérée, validée, qualifiée)', syn: ['statut identite', 'statut de l identite', 'statut ins', 'niveau identite', 'identite qualifiee'] },
     { cle: 'entree', libelle: 'Date d’entrée', syn: ['entree', 'date d entree', 'date entree', 'admission', 'date d admission'] },
     { cle: 'unite', libelle: 'Unité (code du DPI, à faire correspondre aux services)', syn: ['rm', 'um', 'unite', 'unite medicale', 'service', 'uf'] },
     { cle: 'loc', libelle: 'Chambre et lit (une colonne, découpée)', syn: ['loc', 'localisation', 'chambre lit', 'chambre et lit'] },
     { cle: 'chambre', libelle: 'Chambre', syn: ['chambre', 'n chambre'] },
     { cle: 'lit', libelle: 'Lit', syn: ['lit', 'n lit'] }
   ];
-  var CHAMPS_FICHE = ['ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'service'];
-  var LIB = { ipp: 'IPP', nom: 'nom', prenom: 'prénom', nomNaissance: 'nom de naissance', sexe: 'sexe', naissance: 'date de naissance', service: 'service', entree: 'entrée', chambre: 'chambre', lit: 'lit', iep: 'numéro de séjour' };
+  var CHAMPS_FICHE = ['ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'service', 'prenomUtilise', 'lieuNaissance', 'statutIdentite'];
+  var LIB = { ipp: 'IPP', nom: 'nom', prenom: 'premier prénom de naissance', prenomUtilise: 'prénom utilisé', lieuNaissance: 'lieu de naissance', statutIdentite: 'statut de l’identité', nomNaissance: 'nom de naissance', sexe: 'sexe', naissance: 'date de naissance', service: 'service', entree: 'entrée', chambre: 'chambre', lit: 'lit', iep: 'numéro de séjour' };
 
+  function ID() { return (typeof self !== 'undefined' && self.SIC && self.SIC.identite) || (typeof require === 'function' ? require('./identite.js') : null); }
   function norm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   function txt(v) { return v == null ? '' : String(v).trim(); }
 
@@ -152,7 +157,10 @@
       var r = { n: modele.entete + i + 2, valeurs: {}, erreurs: [], changements: [], ecarts: [], candidats: [], decoupage: null, statut: '' };
       function cel(k) { return c[k] >= 0 ? l[c[k]] : undefined; }
       var v = r.valeurs;
-      ['ipp', 'iep', 'nom', 'prenom', 'nomNaissance'].forEach(function (k) { if (c[k] >= 0) v[k] = txt(cel(k)); });
+      ['ipp', 'iep', 'nom', 'prenom', 'nomNaissance', 'prenomUtilise', 'lieuNaissance'].forEach(function (k) { if (c[k] >= 0) v[k] = txt(cel(k)); });
+      if (v.prenomUtilise !== undefined) v.prenomUtilise = prenomAffiche(v.prenomUtilise);
+      if (v.lieuNaissance !== undefined) v.lieuNaissance = v.lieuNaissance.slice(0, 80);
+      if (c.statutIdentite >= 0) { var si = ID() ? ID().lireStatut(cel('statutIdentite')) : ''; if (si === null) r.erreurs.push('statut de l’identité non reconnu : « ' + txt(cel('statutIdentite')) + ' »'); else v.statutIdentite = si; }
       if (v.nom !== undefined) v.nom = v.nom.toUpperCase();
       if (v.nomNaissance !== undefined) v.nomNaissance = v.nomNaissance.toUpperCase();
       if (v.prenom !== undefined) v.prenom = prenomAffiche(v.prenom);
