@@ -230,6 +230,19 @@
   var HISTORIQUE_COFFRE = 30;
 
   /**
+   * Identifiants de connexion masqués (constat S9, 0.104.0) : à chaque écriture du coffre, l'identifiant en clair d'un
+   * emballage par mot de passe est remplacé par son empreinte (sel propre au coffre, créé à la première écriture).
+   * Un ancien coffre est converti à sa prochaine écriture ; la connexion accepte les deux formes.
+   */
+  async function masquerIdentifiants(coffre) {
+    var embs = (coffre.emballages || []).filter(function (e) { return e && e.methode === 'mdp' && typeof e.login === 'string'; });
+    if (!embs.length) return;
+    if (!coffre.selIdentifiants) { var a = globalThis.crypto.getRandomValues(new Uint8Array(16)), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); coffre.selIdentifiants = btoa(s); }
+    for (var j = 0; j < embs.length; j++) { embs[j].ident = await C.identifiantMasque(coffre.selIdentifiants, embs[j].login); delete embs[j].login; }
+  }
+  Dossier.masquerIdentifiants = masquerIdentifiants;
+
+  /**
    * Écrit le coffre si personne ne l'a modifié depuis la lecture (contrôle de révision). La version
    * remplacée est d'abord copiée dans coffre-historique ; le nouveau coffre est vérifié avant et
    * relu après l'écriture, et l'ancienne version est remise en place si la relecture échoue.
@@ -239,6 +252,7 @@
     if (this.coffreIllisible) throw new Error('Le coffre actuel est illisible : restaurez une version précédente avant toute modification.');
     if (actuel && actuel.rev !== revAttendue) throw new Error('Le coffre a été modifié sur un autre poste. Rechargez puis recommencez.');
     coffre.rev = (revAttendue || 0) + 1;
+    await masquerIdentifiants(coffre);
     if (!coffreValide(coffre)) throw new Error('Coffre incomplet : écriture refusée.');
     var octets = new TextEncoder().encode(JSON.stringify(coffre, null, 1));
     if (actuel) await this.archiverCoffre(actuel);

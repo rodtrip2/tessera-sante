@@ -793,7 +793,7 @@
       var fichiers = Array.prototype.filter.call(ev.clipboardData.files || [], function (f) { return /^image\//.test(f.type); });
       if (fichiers.length) { fichiers.slice(0, 5).reduce(function (pr, f) { return pr.then(function () { return insererImageFichier(f); }); }, Promise.resolve()); return; }
       var html = ev.clipboardData.getData('text/html'), txt = ev.clipboardData.getData('text/plain');
-      var blocs = html ? lireBlocs(new DOMParser().parseFromString(html, 'text/html').body) : String(txt || '').split(/\r?\n/).map(function (l) { return { t: 'p', runs: l ? [{ x: l }] : [] }; });
+      var blocs = html ? lireBlocs(new DOMParser().parseFromString(SIC.confiance.htmlAnalyse(html), 'text/html').body) : String(txt || '').split(/\r?\n/).map(function (l) { return { t: 'p', runs: l ? [{ x: l }] : [] }; });
       blocs = blocs.map(DM.bloc).filter(Boolean);
       if (!blocs.length) return;
       var sel = window.getSelection(); if (!sel.rangeCount) return;

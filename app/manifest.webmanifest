@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Tessera Santé",
   "short_name": "Tessera Santé",
-  "description": "Plateforme d’organisation d’un service de soins : fiches patient, isolement et contention, agenda du service.",
+  "description": "Plateforme d’organisation d’un service de soins : patients, isolement et contention, agenda, équipe, documents, messagerie et d’autres modules activés par service, données chiffrées sur le réseau de l’établissement.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

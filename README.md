@@ -4,9 +4,27 @@ Plateforme de suivi et d'organisation d'un service de soins : un socle commun (c
 
 | Module | Rôle |
 | --- | --- |
-| Patients | Fiche commune qui relie les modules entre eux (la liste des patients reste disponible dans le DPI) : identité, séjour, chambre, médecins de 1re et 2e ligne, référents soignants. Import de la liste des patients exportée du DPI. |
+| Patients | Fiche commune qui relie les modules entre eux (la liste des patients reste disponible dans le DPI) : identité selon le référentiel national d'identitovigilance (RNIV), séjour, chambre, médecins de 1re et 2e ligne, référents soignants. Import de la liste des patients exportée du DPI. |
 | Isolement et contention (Isocont) | Suivi légal des mesures (article L. 3222-5-1 du code de la santé publique) : échéances et envois au juge des libertés et de la détention, registre, rapport annuel. |
-| Agenda du service | Accompagnements, activités, réunions et sorties (répétition, check-lists), tâches du service, absences, alertes (dont les échéances JLD des mesures en cours), « Mon agenda ». |
+| Agenda du service | Accompagnements, activités, réunions et sorties (répétition, check-lists), tâches du service, absences, alertes (dont les échéances des mesures en cours), « Mon agenda ». |
+| Véhicules de l'établissement | Réservations, événements répétés réservés d'office, signalements. |
+| Suivi médical | Présences et entretiens médicaux, délais d'alerte, liste commune des médecins. |
+| Vue d'ensemble | Vues partagées modifiables sur place, instantanés, tableau de transmissions. |
+| Demandes de travaux | Demandes aux services techniques et leur suivi. |
+| Messagerie | Messages internes au service, chiffrés pour leurs seuls destinataires si besoin. |
+| Salles et bureaux | Réservation des salles et bureaux. |
+| Informations du service | Informations et consignes à lire par l'équipe. |
+| Équipe | Fiches des agents, référents, entretiens des agents. |
+| Documents | Documents texte et tableurs du service, modèles. |
+| Congés | Suivi des congés des agents et de leurs droits. |
+| Contrôles | Contrôles du service, dont les contrôles périodiques. |
+| Audits internes | Grilles d'audit, résultats et graphiques. |
+| Formations | Demandes et suivi des formations des agents. |
+| Heures supplémentaires | Suivi et validation des heures. |
+| Données cliniques | Feuille de staff et notes du séjour ; **désactivées par défaut**, activées par l'établissement selon ses choix et ses avis. |
+| Retours sur Tessera | Remarques et suggestions des agents sur l'outil. |
+
+Au socle : administration unique, rôles selon le service, champs ajoutés, réglages des données, onglet « Validations » (fonctions soumises à l'avis du délégué à la protection des données, du responsable de la sécurité informatique ou d'autres interlocuteurs, livrées désactivées), traçabilité des consultations, conservation et effacement des données échues.
 
 Projet en cours de présentation :
 
@@ -21,6 +39,6 @@ Pistes gardées pour plus tard, hors du périmètre soumis à validation : [évo
 
 Le module Isocont reprend l'application [Suivi-mesures-isocont](https://github.com/rodtrip2/Suivi-mesures-isocont).
 
-**Aucune donnée réelle** dans ce dépôt. Les données ne quittent jamais le réseau de l'établissement.
+**Aucune donnée réelle** dans ce dépôt. Aucune donnée saisie dans Tessera ne sort du réseau de l'établissement, sauf la synchronisation avec l'agenda de la messagerie si l'établissement l'active. Pendant le pilote, le code est fourni par GitHub Pages (États-Unis) : GitHub voit l'adresse du poste et l'heure de connexion, jamais les données ; hébergé sur l'intranet, plus rien ne sort.
 
 © 2026 Roddy Ricart et les contributeurs du projet — droits d'auteur. Logiciel libre sous licence publique de l'Union européenne (EUPL-1.2), voir `LICENSE`. Il n'est pas un dispositif médical.

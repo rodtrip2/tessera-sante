@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EUPL-1.2
 /*
  * Tessera Santé — messageries du service, sans connexion (lot A, option 1 des messageries Zimbra, 14 novembre 2026).
  *

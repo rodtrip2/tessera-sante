@@ -1585,6 +1585,9 @@ with sync_playwright() as p:
     ok_ef = not ef.get('erreur') and ef['p'] == 1 and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
     if not ok_ef: print('    diagnostic effacement :', ef)
     verifier(ok_ef, 'conservation : effacement fait (lot réécrit), archive écrite, aucune alerte d’intégrité')
+    # Constats S5 / J8 et S9 de l'audit (0.104.0) : Trusted Types exigés par la page, identifiants masqués dans le coffre
+    verifier(a.evaluate("(() => { try { document.createElement('div').innerHTML = '<b>x</b>'; return false; } catch (e) { return true; } })()"), 'Trusted Types : HTML refusé hors de la règle de l’application')
+    verifier(a.evaluate("(() => { const c = SIC.ui.App.session.coffre; return !!c.selIdentifiants && !JSON.stringify(c.emballages).includes('\"login\"'); })()"), 'coffre : identifiants de connexion masqués')
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)
     fenetre(a, 'Données cliniques')

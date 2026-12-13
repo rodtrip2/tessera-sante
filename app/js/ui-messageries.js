@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EUPL-1.2
 /*
  * Tessera Santé — interface des messageries du service, sans connexion (lot A, 14 novembre 2026).
  * Annuaire des boîtes dans l'Équipe, réglage par l'administrateur et le cadre, « Écrire à… » (lien mailto, objet sans
