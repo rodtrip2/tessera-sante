@@ -44,3 +44,82 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Démonstration** (`demo.js`) : statuts variés, prénom utilisé, lieux de naissance, deux homonymes en Unité 1 (BRAVO), une identité douteuse, une fiche sans IPP aux mêmes traits qu'une autre en Unité 2 (doublon possible).
 - **Tests** : `tests/identite.test.js` ; parcours des écrans : homonymes, doublon, fiche selon le RNIV (captures `identite-liste`, `identite-fiche`).
 - **`CHANGELOG.md`** : entrée 0.102.0 à écrire.
+
+## 0.103.0 — Conservation et effacement des données échues (lot ANS-5, phase 1 : patients, 13 décembre 2026)
+
+**Décisions du porteur (13 décembre 2026)** :
+- Effacement par **suppression des fichiers des saisies**, déclarée au journal. La destruction de clés par patient est écartée.
+- Durées **« non fixée » par défaut**.
+- **Archive chiffrée**, relisible par Tessera, écrite avant l'effacement.
+- **Registre d'isolement et de contention inclus**, avec sa propre durée.
+- Effacement **livré désactivé** (onglet Validations) et déclenché à la main par l'administrateur.
+
+**Fichiers et code** (`docs/architecture.md`, socle)
+- Nouveau fichier `conservation.js` (règles) :
+  - durées ;
+  - patients de chaque saisie (directs, fusion, mesure, bris de glace, annulation, lot) ;
+  - dernière activité, patients échus ;
+  - plan d'effacement (saisies supprimées, lots réécrits, saisies gardées) ;
+  - contenu de l'archive.
+- `session.js` : `donneesEchues`, `effacerEchues`, `Session.ouvrirArchiveEffacement`. Sur les autres postes, les saisies effacées et les lots remplacés sortent de la mémoire à la synchronisation.
+- `store.js` : `octetsEvenement`, `supprimerEvenement`, `supprimerInstantane`, marques `effacements/<id>.json` (`ecrireEffacement`, `nomsEffaces`). Ces marques sont respectées par :
+  - le dossier de secours (fichiers effacés supprimés des deux côtés, jamais recopiés) ;
+  - la réparation depuis une copie ;
+  - la copie de sauvegarde et sa restauration.
+- Interface `ui-conservation.js` : rubrique « Conservation des données » de l'onglet Patients de l'administration (durées, données échues, effacement, ouverture d'une archive).
+
+**Règles de l'effacement**
+- Un patient est échu quand sa dernière activité dépasse la durée fixée. La dernière activité est la plus récente de ces dates : sortie, fin de mesure, dernière saisie qui le concerne.
+- Un séjour ou une mesure en cours le retient toujours.
+- Un patient qui a eu une mesure attend les deux durées. Sans durée pour le registre, il n'est jamais échu.
+- Une saisie qui concerne aussi un patient non échu est gardée.
+- Un lot d'import qui mêle des patients est réécrit sans les patients échus (auteur et date de chaque saisie gardés, `reecritDe`). Un lot annulé est supprimé.
+
+**Étapes de l'effacement**
+1. Le contrôle d'intégrité doit être sans anomalie.
+2. Une archive chiffrée est écrite. Son code d'ouverture est affiché une fois, au format du code de secours. L'archive va dans le dossier des exports, `archives-effacement`, jamais purgé.
+3. La marque d'effacement est écrite.
+4. Les lots mêlés sont réécrits.
+5. Les fichiers sont supprimés, avec leur empreinte SHA-256, ainsi que les instantanés des mois concernés.
+6. Une prise d'acte d'intégrité (saisie `INTEGRITE` avec `effacement`) déclare les repères des agents et les maillons du chaînage : aucune fausse alerte.
+
+**Sécurité et intégrité** (`docs/fiche-technique.md`)
+- Les mécanismes ci-dessus (prise d'acte, marques, empreintes) sont à décrire comme « existant ».
+- Limites :
+  - les sauvegardes du service informatique, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation ;
+  - un poste resté ouvert garde les données en mémoire jusqu'à sa synchronisation suivante ;
+  - les traces de consultation (ANS-3) suivent leur propre purge.
+
+**Réglages et Validations**
+- Réglage `conservation` (journal du socle, groupe d'export « conservation », libellés du journal, jeu de formation) : `patientsAns`, `registreAns` (1 à 100 ans ; vide = non fixée).
+- Fonction `effacement-donnees` dans l'onglet Validations. Interlocuteurs : délégué à la protection des données, responsable de la sécurité informatique, direction juridique.
+
+**Kit**
+- `kit/13` (délégué) : durées, registre des traitements, procédure d'archivage, code d'ouverture sous scellé.
+- `kit/14` (responsable de la sécurité informatique) : suppression déclarée et empreintes, limites des sauvegardes.
+- Fiche de la direction juridique : durée du registre légal.
+- Guide de l'administrateur : rubrique « Conservation des données ».
+
+**Points à valider**
+- Durées de conservation par type de donnée.
+- Durée du registre d'isolement et de contention.
+- Procédure d'archivage et garde du code d'ouverture.
+- Rotation des sauvegardes après un effacement.
+
+**Phase 2, à faire**
+- Autres types de données datés : agenda, messagerie, réservations, équipe, congés, heures, formations, contrôles, audits.
+- Instantanés de la Vue d'ensemble : ils gardent l'identité des patients figée.
+- Documents rattachés à un patient.
+- Effacement des saisies partagées (élément d'agenda commun à plusieurs patients).
+- Contrat de module (`saisies.patients`) pour désigner précisément les patients d'une saisie.
+
+**Démonstration** (`demo.js`)
+- Durées : 1 an pour les données des patients, 2 ans pour le registre.
+- Fonction activée sur accord hiérarchique.
+- Patient fictif P10 (INDIA), sorti il y a plus de deux ans : il est échu.
+
+**Tests**
+- `tests/conservation.test.js` : règles, effacement complet, dossier de secours, restauration.
+- Parcours des écrans : effacement réel dans le navigateur, sans alerte d'intégrité.
+
+**`CHANGELOG.md`** : entrée 0.103.0 à écrire.

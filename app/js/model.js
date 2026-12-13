@@ -327,6 +327,7 @@
     largeursColonnes: {},  // largeur des colonnes réglée par le cadre ou l'administrateur (tableaux d'Isocont, 0.20.0)
     patientsChamps: [],    // module Patients : données complémentaires ajoutées par l'administrateur (module-patients.js, champsComplementaires)
     patientsListe: {},     // module Patients, liste : { joursRecents, couleursModes, vues } (liste-patients.js) ; vide = réglages proposés
+    conservation: {},     // durées de conservation (conservation.js, ANS-5, 0.103.0) : { patientsAns, registreAns } ; vide = non fixées
     identitePatients: {}, // identité des patients (identite.js, ANS-4, 0.102.0) : { affichageRniv, creation } ; vide = affichage habituel, création libre
     fichePatient: {},      // module Patients, par service : { services: { U1: { psychiatrie, medecin1, medecin2 } } } ; vide = psychiatrie, libellés par défaut
     modulesServices: {},   // activation des modules par service (journal du socle) : { isocont: { tous: false, services: [...] } } ; vide = tous les services   // 0 = aucune purge ; cheminReseau : chemin Windows du dossier des données
@@ -2238,6 +2239,7 @@
   var FORMAT_REGLAGES = 'suivi-isocont-reglages';
   var GROUPES_REGLAGES = [
     { code: 'etablissement', libelle: 'Établissement, services et lieux d’isolement', cles: ['etablissement', 'services', 'modulesServices', 'fichePatient', 'lieuxCSI', 'lieuIsolement'] },
+    { code: 'conservation', libelle: 'Conservation des données : durées (données des patients, registre d’isolement et de contention)', cles: ['conservation'] },
     { code: 'identitePatients', libelle: 'Identité des patients : affichage selon le RNIV, création des fiches', cles: ['identitePatients'] },
     { code: 'patients', libelle: 'Module Patients : modèles d’import de la liste du DPI', cles: ['importPatients', 'patientsListe', 'patientsChamps'] },
     { code: 'champs', libelle: 'Données ajoutées (patients, médecins) et réglages des données (couleurs, délais)', cles: ['champsAjoutes', 'reglagesDonnees'] },

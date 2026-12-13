@@ -1521,7 +1521,7 @@ with sync_playwright() as p:
       await SIC.ui.enregistrerConfig([['validations', { etats: et }], ['champsAjoutes', ch], ['accesClinique', { '*': { presents: ['CADRE', 'IDE'], bris: { roles: ['IDE', 'AS', 'CADRE'], duree: 'poste' } } }]]);
       await SIC.ui.App.session.creerClesManquantes(); }""")
     time.sleep(3)
-    pid = a.evaluate("(() => { const ps = SIC.ui.App.session.etat.patients; return Object.keys(ps).find(k => (ps[k].sejours||[]).length && (ps[k].sejours||[]).every(s => s.sortie)) || null; })()")
+    pid = a.evaluate("(() => { const ps = SIC.ui.App.session.etat.patients; return Object.keys(ps).find(k => k !== 'P10' && (ps[k].sejours||[]).length && (ps[k].sejours||[]).every(s => s.sortie)) || null; })()")
     a.evaluate("SIC.ui.fichePatient.modale(SIC.ui.App.session.etat.patients['%s'])" % pid); time.sleep(1.5)
     d = a.locator('dialog[open]'); d.get_by_role('tab', name='Données ajoutées').click(); time.sleep(0.5)
     verifier(d.locator('.ac-restreint').count() == 1 and d.get_by_text('Projet de soins (fictif)').count() == 0, 'données cliniques : masquées pour un patient sorti (rôle limité aux patients présents)')
@@ -1573,6 +1573,16 @@ with sync_playwright() as p:
     capture(a, 'identite-fiche')
     a.keyboard.press('Escape'); time.sleep(0.5)
     a.evaluate("async () => { await SIC.ui.enregistrerConfig([['identitePatients', {}]]); }"); time.sleep(1.5)
+    # Conservation des données (lot ANS-5, 0.103.0) : patient fictif sorti il y a plus de deux ans échu selon les durées
+    # de la démonstration ; effacement réel dans le navigateur (archive, suppression des fichiers, aucune alerte d'intégrité)
+    verifier(a.evaluate("SIC.ui.conservation.panneau().textContent.includes('Rechercher les données échues')"), 'conservation : rubrique de l’administration')
+    echus = a.evaluate("SIC.ui.App.session.donneesEchues().patients.map(x => x.id).join(',')")
+    verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
+    ef = a.evaluate("""async () => { const s = SIC.ui.App.session; try { const r = await s.effacerEchues();
+      return { p: r.patients, f: r.fichiers, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
+      catch (e) { return { erreur: String(e && e.message || e), integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
+    if ef.get('erreur'): print('    diagnostic effacement :', ef)
+    verifier(not ef.get('erreur') and ef['p'] == 1 and ef['f'] >= 2 and ef['code'] and not ef['anom'] and not ef['reste'], 'conservation : effacement fait, archive écrite, aucune alerte d’intégrité')
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)
     fenetre(a, 'Données cliniques')
