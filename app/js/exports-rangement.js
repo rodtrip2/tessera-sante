@@ -36,7 +36,8 @@
   function exportsAPurger(fichiers, conservationJours, maintenant) {
     if (!conservationJours) return [];
     var limite = maintenant - conservationJours * J;
-    return (fichiers || []).filter(function (f) { return f.modifieLe < limite; });
+    // Archives des données effacées (ANS-5, 0.103.0) : jamais purgées avec les exports
+    return (fichiers || []).filter(function (f) { return f.modifieLe < limite && !/(^|\/)archives-effacement\//.test(f.chemin || ''); });
   }
 
   /** Dossier des exports (chemin relatif au dossier des données), « exports » par défaut. */

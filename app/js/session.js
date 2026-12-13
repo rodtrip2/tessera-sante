@@ -16,6 +16,8 @@
   function SG() { return socle('signatures', './signatures.js'); }
   /** Traçabilité des consultations des dossiers patients (lot ANS-3, 0.101.0) : consultations.js. */
   function CS() { return socle('consultations', './consultations.js'); }
+  /** Conservation et effacement des données échues (lot ANS-5, 0.103.0) : conservation.js. */
+  function CV() { return socle('conservation', './conservation.js'); }
   /**
    * Chiffrement post-quantique (lot PQ-4, 0.99.0) : fonction soumise à avis « chiffrement-post-quantique » (responsable
    * de la sécurité informatique), livrée désactivée. Activée : chaque clé personnelle créée reçoit une paire ML-KEM-1024
@@ -85,7 +87,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1 };
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { validations: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { validations: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -2651,6 +2653,133 @@
     return faits;
   };
 
+
+  // ---------------------------------------------------------- Effacement des données échues (lot ANS-5, 0.103.0)
+  /*
+   * Décisions du porteur du 13 décembre 2026 (règles : conservation.js). Les fichiers des saisies des patients échus sont
+   * supprimés du partage, après une archive chiffrée ; la suppression est déclarée par une prise d'acte d'intégrité
+   * (saisie INTEGRITE marquée `effacement` : saisies, empreintes, repères des agents) et par une marque en clair
+   * (effacements/<id>.json) que le dossier de secours, la réparation et la restauration respectent.
+   */
+  /** Saisies que la session ne doit plus garder en mémoire : effacées (prises d'acte), lots remplacés par une réécriture. */
+  function idsEffaces(evts) {
+    var r = {};
+    evts.forEach(function (e) {
+      var d = e.data || {};
+      if (e.type === 'INTEGRITE' && d.effacement && Array.isArray(d.effacement.fichiers)) d.effacement.fichiers.forEach(function (f) { if (f && f.id) r[f.id] = true; });
+      if (e.type === 'LOT' && typeof d.reecritDe === 'string' && d.reecritDe) r[d.reecritDe] = true;
+    });
+    return r;
+  }
+  function oublierSaisies(s, ids) {
+    if (!Object.keys(ids).length) return 0;
+    var n = 0;
+    journaux(s).forEach(function (j) { var a = j.evts.length; j.evts = j.evts.filter(function (e) { return !ids[e.id]; }); n += a - j.evts.length; });
+    s.evts = s.evts.filter(function (e) { return !ids[e.id]; });
+    return n;
+  }
+  Session.idsEffaces = idsEffaces;
+
+  /**
+   * Données échues selon les durées de l'établissement : { fixee, patients: [{ id, fiche, derniere, avecMesure, duree }],
+   * plan } (plan : conservation.plan). Durée des données des patients non fixée : rien.
+   */
+  Session.prototype.donneesEchues = function (maintenant) {
+    var CVm = CV(), cfg = config(this), st = this.etat || {};
+    if (!CVm.fixee(cfg)) return { fixee: false, patients: [], plan: null };
+    var fus = st.fusions || {}, fiches = st.patients || {};
+    var js = journaux(this).map(function (j) { return { nom: j.nom, evts: j.evts }; });
+    var par = CVm.patientsDesSaisies(js, fus), dates = {};
+    // Un lot compte par les dates de ses saisies (un import ancien n'est pas une activité récente), pas par sa date d'écriture
+    js.forEach(function (j) { CVm.deplier(j.evts).forEach(function (e) { if (e.type !== 'LOT') dates[e.id] = e.at; }); });
+    // Mesures du registre (module Isocont, s'il est chargé) : en cours, elles retiennent le patient
+    var mesures = SIC.model && SIC.model.listeMesures && st.mesures ? SIC.model.listeMesures(st) : [];
+    var act = CVm.activites(fiches, mesures, par, dates, fus);
+    var ech = CVm.echus(cfg, act, fiches, maintenant || Date.now());
+    return { fixee: true, patients: ech.map(function (x) { return Object.assign({ fiche: fiches[x.id] }, x); }), plan: CVm.plan(js, ech.map(function (x) { return x.id; }), fus) };
+  };
+
+  /**
+   * Efface les données échues (administrateur, fonction « effacement-donnees » activée, données réelles). Étapes :
+   * contrôle d'intégrité sans anomalie, archive chiffrée (code d'ouverture rendu une fois), marque d'effacement, lots
+   * réécrits sans les patients échus, suppression des fichiers et des instantanés des mois concernés, prise d'acte.
+   * `options.attendu` : nombre de saisies affiché à l'administrateur (refus si les données ont changé depuis).
+   * Retourne { archive, code, patients, saisies, fichiers, reecrits, gardees }.
+   */
+  Session.prototype.effacerEchues = async function (options) {
+    options = options || {};
+    var CVm = CV(), V = socle('validations', './validations.js'), cfg = config(this), s = this;
+    if (this.formation) throw new Error('L’effacement se fait sur les données réelles (quittez le mode formation).');
+    if (!this.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
+    if (!V || !V.actif(cfg, CVm.FONCTION)) throw new Error('La fonction « Effacement des données échues » est désactivée (Administration → Validations).');
+    await this.synchroniser();
+    await this.verifierIntegrite();
+    if (this.anomaliesIntegrite()) throw new Error('Le contrôle d’intégrité signale des anomalies : réglez-les, ou prenez-en acte, avant d’effacer des données.');
+    var r = this.donneesEchues(options.maintenant);
+    if (!r.fixee) throw new Error('Aucune durée de conservation n’est fixée pour les données des patients.');
+    if (!r.patients.length || !r.plan.saisies) throw new Error('Aucune donnée échue.');
+    var p = r.plan;
+    if (options.attendu !== undefined && options.attendu !== p.saisies) throw new Error('Les données échues ont changé depuis la liste affichée : relancez la recherche.');
+    var js = journaux(this), parNom = {};
+    js.forEach(function (j) { parNom[j.nom] = j; });
+    var at = new Date().toISOString(), id = 'EF' + C.hex(C.aleatoire(6));
+    // 1. Archive chiffrée, relisible par Tessera avec son code d'ouverture (jamais purgée avec les exports)
+    var contenu = CVm.contenuArchive(p, { id: id, creeLe: at, par: this.utilisateur.nom || this.utilisateur.id, durees: CVm.options(cfg), etablissement: cfg.etablissement || '', patients: r.patients.map(function (x) { return x.id; }) });
+    var k = await C.nouvelleCleDonnees(), code = C.nouveauCodeSecours();
+    var archive = { format: CVm.FORMAT_ARCHIVE, version: 1, id: id, creeLe: at, emballage: await C.emballerCodeSecours(k, code), contenu: C.b64(await C.chiffrerJSON(k, contenu, 'archive-effacement:' + id)) };
+    var cheminArchive = await this.exporter('archives-effacement', 'archive-effacement-' + at.slice(0, 10) + '-' + id + '.json', new TextEncoder().encode(JSON.stringify(archive)), { sansTrace: true });
+    // 2. Marque d'effacement (avant toute suppression : un dossier de secours ne remettra pas ces fichiers)
+    var supprimer = p.supprimer.slice();
+    p.reecrire.forEach(function (x) { supprimer.push({ journal: x.journal, evt: x.lot }); });
+    await this.dossier.ecrireEffacement(id, { id: id, le: at, archive: cheminArchive, noms: supprimer.map(function (x) { return x.evt.id + '.enc'; }) });
+    // 3. Lots réécrits sans les saisies des patients échus (auteur et date de chaque saisie gardés)
+    var reecrits = [];
+    for (var i = 0; i < p.reecrire.length; i++) {
+      var x = p.reecrire[i], dl = Object.assign({}, x.lot.data, { evenements: x.garder, reecritDe: x.lot.id, auteurOrigine: x.lot.by, libelle: String((x.lot.data && x.lot.data.libelle) || 'Lot') + ' (réécrit après effacement de données échues)' });
+      var nv = await this.enregistrer('LOT', dl, undefined, { journalLot: x.journal, sansControle: true });
+      reecrits.push({ journal: x.journal, de: x.lot.id, vers: nv.id, retirees: x.retirees });
+    }
+    // 4. Suppression des fichiers (empreinte gardée) et des instantanés des mois concernés
+    var fichiers = [], mois = {}, oublies = {};
+    for (var n = 0; n < supprimer.length; n++) {
+      var y = supprimer[n], j = parNom[y.journal], d = j && await dossierJournal(this, j, false), nom = y.evt.id + '.enc';
+      if (!d) continue;
+      var octets = await d.octetsEvenement(nom);
+      if (octets && await d.supprimerEvenement(nom)) {
+        fichiers.push({ journal: y.journal, id: y.evt.id, empreinte: C.hex(await C.sha256(octets)) });
+        (mois[y.journal] = mois[y.journal] || {})[y.evt.at.slice(0, 7)] = true;
+      }
+      oublies[y.evt.id] = true;
+      j.connus.delete(nom);
+    }
+    for (var jn in mois) { var dj = await dossierJournal(this, parNom[jn], false); for (var mo in mois[jn]) await dj.supprimerInstantane(mo); }
+    oublierSaisies(this, oublies);
+    N.oublierEtats();
+    this.recalculer();
+    // 5. Prise d'acte : repères des agents et maillons du chaînage qui manquent du fait de l'effacement
+    var rv = await this.verifierIntegrite(), ids = {};
+    Object.keys(oublies).forEach(function (x) { ids[x] = true; });
+    rv.listeManquants.forEach(function (x) { if (oublies[x.id]) ids[x.id] = true; });
+    var data = {
+      motif: 'Effacement des données échues (durées de conservation de l’établissement)',
+      reperes: rv.reperes.filter(function (x) { return !x.illisible; }).map(function (x) { return { journal: x.journal, agent: x.agent, ecart: Math.max(0, x.attendu - x.present), dernier: x.dernierManquant ? x.dernier : '' }; }),
+      manquants: Object.keys(ids), fichiers: [],
+      effacement: { id: id, patients: r.patients.length, saisies: p.saisies, fichiers: fichiers, reecrits: reecrits, gardees: p.gardees.length, archive: cheminArchive, durees: CVm.options(cfg) }
+    };
+    await this.enregistrer('INTEGRITE', data);
+    await this.verifierIntegrite();
+    return { archive: cheminArchive, code: code, patients: r.patients.length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
+  };
+
+  /** Ouvre une archive d'effacement (objet JSON lu par l'agent) avec son code : contenu déchiffré (conservation.contenuArchive). */
+  Session.ouvrirArchiveEffacement = async function (archive, code) {
+    var CVm = CV();
+    if (!archive || archive.format !== CVm.FORMAT_ARCHIVE || !archive.emballage || !archive.contenu) throw new Error('Ce fichier n’est pas une archive d’effacement de Tessera.');
+    var k;
+    try { k = await C.deballerCodeSecours(archive.emballage, code); } catch (e) { throw new Error('Code d’ouverture incorrect.'); }
+    return C.dechiffrerJSON(k, C.deb64(archive.contenu), 'archive-effacement:' + archive.id);
+  };
+
   /**
    * Prise d'acte, par l'administrateur, des anomalies du dernier contrôle (récupération impossible) :
    * saisie INTEGRITE avec motif obligatoire. Les anomalies listées ne déclenchent plus d'alerte ;
@@ -3019,6 +3148,14 @@
       r.evenements = await verifierLues(this, j, r.evenements);
       j.evts = j.evts.concat(r.evenements);
       nouveaux = nouveaux.concat(r.evenements);
+    }
+    // Effacement fait sur un autre poste (ANS-5, 0.103.0) : les saisies effacées et les lots réécrits sortent de la mémoire
+    var effaces = idsEffaces(nouveaux);
+    if (Object.keys(effaces).length) {
+      var avant = this.evts.length;
+      oublierSaisies(this, effaces);
+      nouveaux = nouveaux.filter(function (e) { return !effaces[e.id]; });
+      if (this.evts.length !== avant) { N.oublierEtats(); if (!nouveaux.length) this.recalculer({ source: 'synchro', nouveaux: 0 }); }
     }
     // Journaux oubliés pendant la lecture (clés ou jeu changés) : résultat écarté, la lecture suivante repart de zéro
     if ((this.epoque || 0) !== epoque || this.journauxActifs !== js) return 0;

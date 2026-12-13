@@ -319,9 +319,11 @@
       try { await fichiers(await this.sousDossier(pref, false), pref.join('/') + '/', liste); } catch (e) { /* aucun */ }
     }
     // Fichiers de clés des documents (0.34.0) et marques d'effacement : sans eux, les documents seraient illisibles après une restauration
-    var docs = [];
+    var docs = [], marques = [];
     try { await fichiers(await this.sousDossier(['documents-cles'], false), '', docs); } catch (e) { /* aucun document */ }
+    try { await fichiers(await this.sousDossier(['effacements'], false), '', marques); } catch (e) { /* aucun effacement */ }
     return { format: 'SIC-sauvegarde', version: 1, creeLe: new Date().toISOString(), coffre: coffre,
+      effacements: marques.filter(function (f) { return /^EF[0-9a-f]{8,32}\.json$/.test(f.chemin); }).map(function (f) { return { nom: f.chemin, contenu: C.b64(f.octets) }; }),
       fichiers: liste.map(function (f) { return { chemin: f.chemin, contenu: C.b64(f.octets) }; }),
       documents: docs.filter(function (f) { return NOM_CLES_DOC.test(f.chemin); }).map(function (f) { return { nom: f.chemin, contenu: C.b64(f.octets) }; }) };
   };
@@ -330,9 +332,22 @@
   Dossier.prototype.restaurerCopie = async function (copie) {
     if (!copie || copie.format !== 'SIC-sauvegarde' || !coffreValide(copie.coffre) || !Array.isArray(copie.fichiers)) throw new Error('Ce fichier n’est pas une copie de sauvegarde de l’outil.');
     for await (var k of this.handle.keys()) { if (k) throw new Error('Le dossier n’est pas vide : choisissez un dossier vide pour restaurer la copie.'); }
+    // Marques d'effacement de la copie (ANS-5) : restaurées, et les saisies effacées ne sont pas remises
+    var effaces = new Set();
+    if (Array.isArray(copie.effacements) && copie.effacements.length) {
+      var de = await this.sousDossier(['effacements'], true);
+      for (var e0 = 0; e0 < copie.effacements.length; e0++) {
+        var m0 = copie.effacements[e0];
+        if (!/^EF[0-9a-f]{8,32}\.json$/.test(m0.nom || '')) continue;
+        var o0 = C.deb64(m0.contenu);
+        await this.ecrireFichier(de, m0.nom, o0);
+        try { (JSON.parse(new TextDecoder().decode(o0)).noms || []).forEach(function (n) { effaces.add(n); }); } catch (err) { /* marque illisible */ }
+      }
+    }
     for (var i = 0; i < copie.fichiers.length; i++) {
       var f = copie.fichiers[i], c = cheminSur(f.chemin);
       if (!c) continue;
+      if (effaces.has(c.parties[c.parties.length - 1])) continue;
       var dir = await this.sousDossier(c.journal.concat(c.parties.slice(0, -1)), true);
       await this.ecrireFichier(dir, c.parties[c.parties.length - 1], C.deb64(f.contenu));
     }
@@ -399,10 +414,12 @@
       if (dj) (await dj.nomsEvenements()).forEach(function (n) { presents.add(n); });
     }
     illisibles = illisibles || new Set();
+    var effaces = await this.nomsEffaces();
     for (var i = 0; i < copie.fichiers.length; i++) {
       var f = copie.fichiers[i], c = cheminSur(f.chemin);
       if (!c) continue;
       var parties = c.parties, nom = parties[parties.length - 1], chemin = c.journal.concat(parties).join('/');
+      if (effaces.has(nom)) continue;   // saisie effacée (ANS-5) : jamais remise
       if (presents.has(nom) && !illisibles.has(nom)) { res.dejaPresents++; continue; }
       var octets;
       try { octets = C.deb64(f.contenu); if (!(await verifier(nom, octets))) throw new Error('contenu inattendu'); }
@@ -800,6 +817,54 @@
     return snap ? snap.evenements.filter(function (e) { return e.id === id; })[0] || null : null;
   };
 
+  // ------------------------------------------- Effacement des données échues (lot ANS-5, 0.103.0)
+  /** Dossier qui contient le fichier d'une saisie (dossier du jour, ou du mois avant la 0.33.0), ou null. */
+  async function dossierSaisie(d, nom) {
+    var m = /^(\d{4})(\d{2})(\d{2})T/.exec(nom || '');
+    if (!m || !/^[A-Za-z0-9._-]+\.enc$/.test(nom)) return null;
+    var chemins = [['evenements', m[1], m[2], m[3]], ['evenements', m[1], m[2]]];
+    for (var i = 0; i < chemins.length; i++) {
+      var dir = null;
+      try { dir = await d.sousDossier(chemins[i], false); await dir.getFileHandle(nom); return dir; } catch (e) { /* autre rangement */ }
+    }
+    return null;
+  }
+  /** Octets chiffrés du fichier d'une saisie de ce journal (empreinte avant effacement), ou null. */
+  Dossier.prototype.octetsEvenement = async function (nom) {
+    var dir = await dossierSaisie(this, nom);
+    return dir ? this.lireFichier(dir, nom) : null;
+  };
+  /** Supprime le fichier d'une saisie de ce journal ; vrai s'il existait. */
+  Dossier.prototype.supprimerEvenement = async function (nom) {
+    var dir = await dossierSaisie(this, nom);
+    if (!dir) return false;
+    await dir.removeEntry(nom);
+    return true;
+  };
+  /** Supprime l'instantané d'un mois de ce journal (il contient les saisies effacées ; reconstruit ensuite). */
+  Dossier.prototype.supprimerInstantane = async function (cleMois) {
+    try { var dir = await this.sousDossier(['instantanes'], false); await dir.removeEntry(cleMois + '.enc'); return true; } catch (e) { return false; }
+  };
+  /**
+   * Marque d'effacement (dossier des données) : effacements/<id>.json, en clair, liste des noms des fichiers de saisie
+   * supprimés. Le dossier de secours, la réparation depuis une copie et la restauration ne les remettent jamais.
+   */
+  Dossier.prototype.ecrireEffacement = async function (id, objet) {
+    if (!/^EF[0-9a-f]{8,32}$/.test(id || '')) throw new Error('Identifiant d’effacement invalide.');
+    var dir = await this.sousDossier(['effacements'], true);
+    await this.ecrireFichier(dir, id + '.json', new TextEncoder().encode(JSON.stringify(objet, null, 1)));
+  };
+  /** Noms des fichiers de saisie effacés (toutes les marques). */
+  Dossier.prototype.nomsEffaces = async function () {
+    var noms = new Set(), dir;
+    try { dir = await this.sousDossier(['effacements'], false); } catch (e) { return noms; }
+    for await (var f of dir.values()) {
+      if (f.kind !== 'file' || !/\.json$/.test(f.name)) continue;
+      try { var o = JSON.parse(new TextDecoder().decode(new Uint8Array(await (await f.getFile()).arrayBuffer()))); (o.noms || []).forEach(function (n) { noms.add(n); }); } catch (e) { /* marque illisible */ }
+    }
+    return noms;
+  };
+
   Dossier.prototype.lireInstantane = async function (cle, cleMois) {
     try {
       var dir = await this.sousDossier(['instantanes'], false);
@@ -886,8 +951,12 @@
   Dossier.prototype.synchroniserAvec = async function (autre, options) {
     options = options || {};
     var a = await inventaire(this.handle, EXCLUS_MIROIR, FICHIERS_RACINE), b = await inventaire(autre.handle, EXCLUS_MIROIR, FICHIERS_RACINE);
-    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null };
+    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null, effaces: 0 };
     var chemins = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !a[k]; }));
+    // Saisies effacées (ANS-5, 0.103.0) : marques des deux dossiers réunies ; les fichiers listés sont supprimés des deux
+    // côtés et jamais recopiés
+    var effaces = new Set();
+    [await this.nomsEffaces(), await autre.nomsEffaces()].forEach(function (s) { s.forEach(function (n) { effaces.add(n); }); });
     for (var i = 0; i < chemins.length; i++) {
       var c = chemins[i], x = a[c], y = b[c];
       if (c === 'coffre.json') continue;
@@ -895,6 +964,11 @@
       var ke = /^documents-cles\/(DC[0-9a-f]{8,32})\.json$/.exec(c);
       if (ke && (a['documents-cles/' + ke[1] + '.efface'] || b['documents-cles/' + ke[1] + '.efface'])) {
         if (x) await x.parent.removeEntry(x.nom); if (y) await y.parent.removeEntry(y.nom);
+        continue;
+      }
+      if (effaces.size && /(^|\/)evenements\//.test(c) && effaces.has(c.split('/').pop())) {
+        if (x) await x.parent.removeEntry(x.nom); if (y) await y.parent.removeEntry(y.nom);
+        res.effaces++;
         continue;
       }
       if (x && !y) { res.octets += await copier(x, autre.handle, c); res.versAutre++; continue; }
