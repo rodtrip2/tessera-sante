@@ -276,7 +276,7 @@
   }
   function libService(code) { var s = tousServices().filter(function (x) { return x.code === code; })[0]; return s ? s.libelle : code; }
   function patient(id) { return st().patients[M.ciblePatient(st(), id)] || { id: id, nom: '?', prenom: '', modes: [] }; }
-  function nomPatient(id) { var p = patient(id); return (p.nom || '?') + ' ' + (p.prenom || ''); }
+  function nomPatient(id) { var p = patient(id); return SIC.ui && SIC.ui.libPatient ? SIC.ui.libPatient(p, { court: true }) : (p.nom || '?') + ' ' + (p.prenom || ''); }
   function modeActuel(p) { return p.modes && p.modes.length ? p.modes[p.modes.length - 1].mode : ''; }
   function dansService(m) {
     if (App.service !== '*') return m.service === App.service;

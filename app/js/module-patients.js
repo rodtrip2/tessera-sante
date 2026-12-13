@@ -18,10 +18,14 @@
   // 1re et 2e ligne et référents soignants saisis dans Tessera (distincts du médecin responsable du DPI)
   // Psychologue référent et suivi par l'assistant(e) social(e) du service : ajoutés le 7 novembre 2026 (décision du porteur) ;
   // `suiviAS` : { suivi: true | false, nom: '' } (nom facultatif)
-  var CHAMPS = ['ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'protection', 'service', 'detenu', 'medecin1', 'medecin2', 'medecin1Id', 'medecin2Id', 'referents', 'psychologue', 'psychologueId', 'suiviAS', 'decoupageNom'];
-  var COMPLETES_A_LA_FUSION = ['ipp', 'nom', 'prenom', 'naissance', 'protection', 'service', 'nomNaissance', 'sexe', 'medecin1', 'medecin2', 'psychologue', 'suiviAS'];
+  var CHAMPS = ['ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'protection', 'service', 'detenu', 'medecin1', 'medecin2', 'medecin1Id', 'medecin2Id', 'referents', 'psychologue', 'psychologueId', 'suiviAS', 'decoupageNom',
+    // Identité (lot ANS-4, 0.102.0, décisions du porteur du 13 décembre 2026) : `prenom` est le premier prénom de
+    // naissance ; prénom utilisé, lieu de naissance (facultatif), statut de l'identité (RNIV, sans matricule INS) et
+    // attributs « douteuse » et « fictive » : identite.js
+    'prenomUtilise', 'lieuNaissance', 'statutIdentite', 'identiteDouteuse', 'identiteFictive'];
+  var COMPLETES_A_LA_FUSION = ['ipp', 'nom', 'prenom', 'naissance', 'protection', 'service', 'nomNaissance', 'sexe', 'medecin1', 'medecin2', 'psychologue', 'suiviAS', 'prenomUtilise', 'lieuNaissance', 'statutIdentite'];
   /** Champs dont les changements sont gardés, datés, dans l'historique de la fiche (jamais écrasés). */
-  var DATES = ['protection', 'detenu', 'service', 'medecin1', 'medecin2', 'referents', 'psychologue', 'suiviAS'];
+  var DATES = ['protection', 'detenu', 'service', 'medecin1', 'medecin2', 'referents', 'psychologue', 'suiviAS', 'statutIdentite', 'identiteDouteuse', 'identiteFictive'];
   var SEXES = { F: 'Féminin', M: 'Masculin', I: 'Indéterminé' };
   function egal(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
@@ -161,9 +165,20 @@
   function AC() { return (typeof self !== 'undefined' && self.SIC && self.SIC.accesClinique) || require('./acces-clinique.js'); }
   function RS() { return (typeof self !== 'undefined' && self.SIC && self.SIC.rolesServices) || null; }
   function rolesDans(compte, config, service) { var r = RS(); return r ? r.rolesDans(compte, config, service) : (compte.roles || []); }
-  /** Contrôles propres au module (bris de glace seulement ; les autres saisies sont contrôlées par les modules qui en dépendent). */
+  function ID() { return (typeof self !== 'undefined' && self.SIC && self.SIC.identite) || require('./identite.js'); }
+  /**
+   * Contrôles propres au module : bris de glace, et création d'une fiche selon le réglage de l'identité des patients
+   * (ANS-4, 0.102.0 : IPP obligatoire, ou import du DPI seulement) ; les autres saisies sont contrôlées par les modules
+   * qui en dépendent.
+   */
   function controler(type, d, ctx) {
     var cfg = (ctx && ctx.config) || {}, c = ctx && ctx.compte, st = (ctx && ctx.etat) || {};
+    if (type === 'PATIENT') {
+      var fs = st.fiches || {}, fu = st.fusions || {};
+      if (d.patientId && !fs[d.patientId] && !fu[d.patientId]) ID().controlerCreation(d, cfg);
+      if (d.statutIdentite !== undefined && d.statutIdentite !== '' && !ID().statut(d.statutIdentite)) throw new Error('Statut de l’identité inconnu.');
+      return;
+    }
     if (type === 'BRIS_GLACE') { AC().controlerBris(d, { config: cfg, compte: c ? Object.assign({}, c, { roles: rolesDans(c, cfg, d.service) }) : null }); return; }
     if (type === 'BRIS_GLACE_FIN') { var b0 = (st.bris || {})[d.bris]; if (!b0) throw new Error('Bris de glace introuvable.'); if (c && b0.agent !== c.id) throw new Error('Seul l’agent met fin à son bris de glace.'); return; }
     if (type === 'BRIS_GLACE_RELU') {
@@ -280,7 +295,7 @@
     migrations: [],
     fournitures: [
       { nom: 'patients.fiches', version: 1, acces: 'lecture', calculer: fiches,
-        champs: ['id', 'ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'protection', 'detenu', 'service', 'medecin1', 'medecin2', 'medecin1Id', 'medecin2Id', 'referents', 'psychologue', 'psychologueId', 'suiviAS', 'complements', 'sejours', 'modes', 'priseEnCharge', 'fusionnes', 'historique'] }
+        champs: ['id', 'ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'protection', 'detenu', 'service', 'medecin1', 'medecin2', 'medecin1Id', 'medecin2Id', 'referents', 'psychologue', 'psychologueId', 'suiviAS', 'prenomUtilise', 'lieuNaissance', 'statutIdentite', 'identiteDouteuse', 'identiteFictive', 'complements', 'sejours', 'modes', 'priseEnCharge', 'fusionnes', 'historique'] }
     ],
     besoins: []
   };

@@ -28,7 +28,7 @@
     var periodes = [['M', 7], ['AM', 14], ['N', 21]];
     if (reel) {
       // Jeu de formation : mêmes services, CSI et postes que les données réelles, contenu fictif.
-      ['services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations'].forEach(function (k) {
+      ['services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations', 'identitePatients'].forEach(function (k) {
         if (reel[k] !== undefined) cfg(k, reel[k]);
       });
       // Alertes : seules les mesures saisies pendant la formation les déclenchent.
@@ -217,10 +217,12 @@
       ['P05', '900105', 'ECHO', 'Noa', 'SDTU', U1, 16],
       ['P06', '900106', 'FOXTROT', 'Eden', 'SDT', U2, 27]
     ];
+    var naissances = {};
     patients.forEach(function (p, i) {
       var dn = new Date(now); dn.setFullYear(dn.getFullYear() - p[6]); dn.setMonth((i * 5) % 12, 3 + i * 4);
       if (dn.getTime() > now - p[6] * 365.25 * J) dn.setFullYear(dn.getFullYear() - 1);   // âge révolu = p[6]
-      ajouter(t(-24 * 280 + i), 'PATIENT', { patientId: p[0], ipp: p[1], nom: p[2] + ' (fictif)', prenom: p[3], naissance: SIC.model.dateLocaleISO(dn.getTime()), protection: i === 3 ? 'Curatelle' : '', service: p[5] });
+      naissances[p[0]] = SIC.model.dateLocaleISO(dn.getTime());
+      ajouter(t(-24 * 280 + i), 'PATIENT', { patientId: p[0], ipp: p[1], nom: p[2] + ' (fictif)', prenom: p[3], naissance: naissances[p[0]], protection: i === 3 ? 'Curatelle' : '', service: p[5] });
       ajouter(t(-24 * 280 + i), 'MODE_HOSPI', { patientId: p[0], mode: p[4], date: t(-24 * 400) });
     });
 
@@ -242,6 +244,17 @@
       ajouter(t(c.entree), 'SEJOUR', { patientId: p[0], sejourId: 'S' + p[0], iep: '7' + p[1], entree: jISO(c.entree), service: p[5], chambre: p[0] === 'P01' ? '18' : c.chambre, lit: c.lit });
     });
     ajouter(t(-24 * 20), 'PATIENT', { patientId: 'P02', protection: 'Curatelle renforcée' });   // mesure de protection dans l'Unité 1 (tableau de transmissions)
+    // Identité des patients (ANS-4, 0.102.0, fictif) : statuts du RNIV, prénom utilisé, lieu de naissance ; nom de
+    // naissance qui fait de deux patients de l'Unité 1 des homonymes (BRAVO) ; identité douteuse ; fiche créée sans IPP
+    // aux mêmes traits qu'une autre (doublon possible, Unité 2)
+    [['P01', { statutIdentite: 'qualifiee', nomNaissance: 'ALPHA (fictif)', lieuNaissance: 'Angers (fictif)' }],
+      ['P02', { statutIdentite: 'validee', prenomUtilise: 'Dom' }],
+      ['P03', { statutIdentite: 'validee', nomNaissance: 'BRAVO (fictif)', lieuNaissance: 'Nantes (fictif)' }],
+      ['P04', { statutIdentite: 'recuperee', sexe: 'F' }],
+      ['P05', { statutIdentite: 'provisoire', identiteDouteuse: true }],
+      ['P06', { statutIdentite: 'validee', sexe: 'M' }]].forEach(function (x) { ajouter(t(-24 * 278), 'PATIENT', Object.assign({ patientId: x[0] }, x[1])); });
+    ajouter(t(-24 * 2), 'PATIENT', { patientId: 'P09', ipp: '', nom: 'FOXTROT (fictif)', prenom: 'Eden', naissance: naissances.P06, sexe: 'M', service: U2, statutIdentite: 'provisoire' });
+    ajouter(t(-24 * 2), 'MODE_HOSPI', { patientId: 'P09', mode: 'SDT', date: t(-24 * 2) });
     ajouter(t(-24 * 10), 'SEJOUR', { patientId: 'P01', sejourId: 'SP01', chambre: '12', lit: 'P' });   // changement de chambre (historique des lits, 0.29.0)
     [['P07', '900107', 'GOLF', 'Ilan', 'SL', U1, 52, -24 * 15, -24 * 3, '6'], ['P08', '900108', 'HOTEL', 'Maé', 'SDT', U1, 29, -24 * 50, -24 * 21, '3']].forEach(function (p) {
       ajouter(t(p[7]), 'PATIENT', { patientId: p[0], ipp: p[1], nom: p[2] + ' (fictif)', prenom: p[3], naissance: SIC.model.dateLocaleISO(now - p[6] * 365.25 * J - 40 * J), service: p[5], medecin1: 'Dr Arnaud (fictif)' });
