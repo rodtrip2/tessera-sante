@@ -49,7 +49,8 @@ def connecter_demo(a):
 
 def noms_modules(a):
     a.locator('.barre-modules .bouton-menu-modules').click(); time.sleep(0.6)
-    noms = [n.strip() for n in a.locator('dialog[open] .menu-module-nom').all_inner_texts() if n.strip()]
+    # Libellé du module tiré de l'infobulle « Ouvrir « … » » (le texte du bouton porte aussi un compteur)
+    noms = [t[len('Ouvrir « '):-2] for t in a.eval_on_selector_all('dialog[open] .menu-module-nom', 'l => l.map(b => b.title)') if t.startswith('Ouvrir « ')]
     a.keyboard.press('Escape'); time.sleep(0.4)
     return noms
 
@@ -99,7 +100,8 @@ with sync_playwright() as p:
                     b.click(); time.sleep(1.0)
                     analyser(a, nom + ' › ' + lib + t, releve)
             except Exception as e:
-                print('  (fenêtre « %s » non analysée : %s)' % (nom, str(e)[:120]), flush=True)
+                print('  (fenêtre « %s » non analysée : %s)' % (nom, str(e).split('\n')[0][:120]), flush=True)
+                for _ in range(2): a.keyboard.press('Escape'); time.sleep(0.3)
         ctx.close()
     nav.close()
 
