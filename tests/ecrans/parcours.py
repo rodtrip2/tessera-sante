@@ -1580,7 +1580,7 @@ with sync_playwright() as p:
     verifier(echus == 'P10', 'conservation : patient échu repéré (' + str(echus) + ')')
     ef = a.evaluate("""async () => { const s = SIC.ui.App.session; try { const r = await s.effacerEchues();
       return { p: r.patients, f: r.fichiers, rw: r.reecrits, code: !!r.code, archive: r.archive, anom: s.anomaliesIntegrite(), reste: !!s.etat.patients.P10 }; }
-      catch (e) { return { erreur: String(e && e.message || e), integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
+      catch (e) { return { erreur: String(e && e.message || e), interruption: s.interruption, nbSocle: (s.evts || []).length, integrite: JSON.stringify(s.integrite || {}).slice(0, 600) }; } }""")
     # La démonstration écrit ses saisies en lots : le patient échu est retiré d'un lot réécrit (pas de fichier à lui seul)
     ok_ef = not ef.get('erreur') and ef['p'] == 1 and (ef['f'] + ef['rw']) >= 1 and ef['code'] and not ef['anom'] and not ef['reste']
     if not ok_ef: print('    diagnostic effacement :', ef)

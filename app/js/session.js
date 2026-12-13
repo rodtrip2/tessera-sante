@@ -2742,7 +2742,10 @@
     if (this.formation) throw new Error('L’effacement se fait sur les données réelles (quittez le mode formation).');
     if (!this.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
     if (!V || !V.actif(cfg, CVm.FONCTION)) throw new Error('La fonction « Effacement des données échues » est désactivée (Administration → Validations).');
-    await this.synchroniser();
+    // Lecture complète exigée : une lecture interrompue (dossier modifié pendant le parcours par un autre poste) laisse des
+    // saisies non chargées, que le contrôle d'intégrité prendrait pour des saisies disparues
+    for (var essai = 0; essai < 3; essai++) { await this.synchroniser(); if (!this.interruption) break; }
+    if (this.interruption) throw new Error('La lecture du partage a été interrompue (saisies en cours sur un autre poste) : réessayez dans un moment.');
     await this.verifierIntegrite();
     if (this.anomaliesIntegrite()) throw new Error('Le contrôle d’intégrité signale des anomalies : réglez-les, ou prenez-en acte, avant d’effacer des données.');
     var r = this.donneesEchues(options.maintenant);
