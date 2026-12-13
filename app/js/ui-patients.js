@@ -184,6 +184,7 @@
 
   /** Liste détaillée des mesures d'un patient, et ses entrées du registre. */
   function modaleMesures(p) {
+    if (U.tracerConsultation) U.tracerConsultation(p, 'isocont');   // traçabilité des consultations (ANS-3, 0.101.0)
     var etat = U.st(), maintenant = Date.now(), cfg = U.config(), op = M.optionsPauses(cfg);
     var ms = M.listeMesures(etat).filter(function (m) { return m.patientId === p.id && U.dansService(m); }).sort(function (a, b) { return b.debut - a.debut; });
     function ouvrir(fn) { var dlg = document.querySelector('dialog'); if (dlg) dlg.dispatchEvent(new Event('cancel')); setTimeout(fn, 0); }
@@ -249,6 +250,7 @@
    */
   function modaleFiche(p) {
     var peut = U.App.session.peut('PATIENT'), nouveau = !p, f = p || { modes: [], referents: [], sejours: [] };
+    if (!nouveau && U.tracerConsultation) U.tracerConsultation(p, 'fiche');   // traçabilité des consultations (ANS-3, 0.101.0)
     var dis = peut ? {} : { disabled: true };
     function champ(v, attrs) { return h('input', Object.assign({ type: 'text', value: v || '' }, attrs || {}, dis)); }
     var ipp = champ(f.ipp), nom = champ(f.nom), prenom = champ(f.prenom), nomNaissance = champ(f.nomNaissance);

@@ -14,6 +14,8 @@
   var Droits = socle('droits', './droits.js'), N = socle('noyauJournal', './noyau-journal.js'), X = socle('exportsRangement', './exports-rangement.js');
   var T = socle('trousseau', './trousseau.js'), A = socle('attestation', './attestation.js');
   function SG() { return socle('signatures', './signatures.js'); }
+  /** Traçabilité des consultations des dossiers patients (lot ANS-3, 0.101.0) : consultations.js. */
+  function CS() { return socle('consultations', './consultations.js'); }
   /**
    * Chiffrement post-quantique (lot PQ-4, 0.99.0) : fonction soumise à avis « chiffrement-post-quantique » (responsable
    * de la sécurité informatique), livrée désactivée. Activée : chaque clé personnelle créée reçoit une paire ML-KEM-1024
@@ -83,7 +85,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1 };
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { validations: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { validations: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -240,7 +242,9 @@
       // Équipe (0.27.0) : coordonnées personnelles des agents (`e-p.<service>`) et des médecins (`e-m.<service>`)
       .concat(SIC.modules && SIC.modules.obtenir('equipe') && s.etat ? clesEquipe(config(s)) : [])
       // Documents (0.34.0) : clés de partage des documents (agents, services, rôles des services, groupes)
-      .concat(DOCM() && s.etat && SIC.modules && SIC.modules.obtenir('documents') ? DOCM().clesNecessaires(config(s), s.comptes || []) : []);
+      .concat(DOCM() && s.etat && SIC.modules && SIC.modules.obtenir('documents') ? DOCM().clesNecessaires(config(s), s.comptes || []) : [])
+      // Traçabilité des consultations (0.101.0) : clés de lecture des traces, par service et pour l'établissement
+      .concat(CS() && s.etat ? CS().clesNecessaires(config(s)) : []);
   }
   function clesEquipe(cfg) { var r = []; (cfg.services || []).forEach(function (x) { r.push('e-p.' + x.code, 'e-m.' + x.code); }); return r; }
   function clesTaches(comptes) { return comptes.filter(function (c) { return c && c.actif !== false && c.id !== 'secours'; }).map(function (c) { return 't-a.' + c.id; }); }
@@ -740,6 +744,8 @@
         var md = SIC.modules.obtenir('messagerie').droits, rs = compte.roles || [];
         return MSG().aDroitCle(nom, compte, cfg, { messagerie: !!(regles.messagerie && regles.messagerie(compte)), consulter: md.peut(rs, 'CONSULTATION', cfg) });
       }
+      // Traçabilité des consultations (0.101.0) : clés de lecture des traces, remises aux rôles lecteurs réglés
+      if (CS() && CS().estCle(nom)) { var Mx = socle('model', './model.js'); return CS().aDroitCle(nom, compte, cfg, !!(Mx && Mx.voitTousServices(compte.roles, cfg))); }
       // Module de référence (Patients) : sa clé suit les droits aux modules qui en dépendent
       var m = SIC.modules && SIC.modules.obtenir(nom);
       if (m && m.reference) return SIC.modules.dependants(nom).some(function (x) { return regles[x.id] && regles[x.id](compte); });
@@ -818,6 +824,7 @@
     if (/^t-a\./.test(nom)) return 'Mes tâches (liste de l’agent)';
     if (/^k-/.test(nom)) return 'Documents : partage (' + nom.slice(2) + ')';
     if (/^m-/.test(nom)) return 'Messagerie : destinataires (' + nom.slice(2) + ')';
+    if (CS() && CS().estCle(nom)) return 'Registre des consultations des dossiers (' + (nom === CS().CLE_ETAB ? 'établissement' : nom.slice(4)) + ')';
     return nom;
   }
   /** Trousseau de travail d'une modification du coffre : installé seulement si l'écriture réussit (modifierCoffre). */
@@ -2172,6 +2179,140 @@
     var k = this.clesMessages && this.clesMessages[id];
     if (!k) return null;
     return valeur instanceof Uint8Array ? C.dechiffrerOctets(k, valeur, 'msg:' + id + ':' + aad) : C.dechiffrerJSON(k, C.deb64(valeur), 'msg:' + id + ':' + aad);
+  };
+
+  // ---------------------------------------------------------- Traçabilité des consultations (lot ANS-3, 0.101.0)
+  /*
+   * Chaque ouverture du dossier d'un patient est mise en attente (`tracerConsultation`), puis écrite par lots : au plus
+   * `LOT_MAX` traces, au plus tard `DELAI_LOT` après la première, et à la déconnexion. Un lot a sa propre clé, emballée
+   * pour les clés de lecture des traces (« r-e », « r-c.<service> ») avec leur partie publique attestée : l'agent qui écrit
+   * ne relit pas les traces. Le lot est signé comme une saisie et numéroté par agent (repère chiffré par la clé de
+   * plateforme) : un lot supprimé hors de l'outil laisse un trou dans la numérotation. Règles : consultations.js.
+   */
+  var MAX_ATTENTE_CONSULTATIONS = 500;
+  function aadConsultation(id) { return 'consultations:' + id; }
+  function aadConsultationCle(id, nom, g) { return 'consultations:' + id + ':' + nom + ':' + g; }
+  async function ecrireLotConsultations(s, mois, traces, by) {
+    var noms = CS().clesPour(traces).filter(function (n) { return !s.clesMessagerieManquantes([n]).length; });
+    if (!noms.length) throw new Error('Les clés de lecture des traces ne sont pas encore créées (elles le seront à la prochaine connexion d’un administrateur).');
+    var d = dossierActif(s), reps = await d.lireReperesConsultations(s.cle), deja = (s.derniersLotsConsultations = s.derniersLotsConsultations || {});
+    var n = Math.max(reps[by] || 0, deja[by] || 0) + 1, id = CS().nomFichier(by, n, C.hex(C.aleatoire(6))).replace(/\.json$/, '');
+    var k8 = C.aleatoire(32), cles = {};
+    try {
+      for (var i = 0; i < noms.length; i++) {
+        var g = s.coffre.cles[noms[i]].courante;
+        cles[noms[i]] = { g: g, env: await envelopperGroupe(s, k8, noms[i], g, aadConsultationCle(id, noms[i], g)) };
+      }
+      var k = await C.importerCleOctets(k8);
+    } finally { k8.fill(0); }
+    var objet = { v: 1, id: id, by: by, at: new Date().toISOString(), n: n, mois: mois, cles: cles, ct: C.b64(await C.chiffrerJSON(k, { traces: traces }, aadConsultation(id))) };
+    await signerSaisie(s, objet);
+    await d.ecrireConsultation(mois, id + '.json', objet);
+    deja[by] = n;
+    try { await d.ecrireRepereConsultations(s.cle, by, { n: n, at: objet.at }); } catch (e) { /* le numéro du lot suffit */ }
+    return traces.length;
+  }
+  /**
+   * Met en attente la trace d'une consultation : { ecran, patient, service, hors, detail } (consultations.js). Sans effet
+   * si la fonction est désactivée, si l'écran n'est pas tracé, en mode formation ou sur un coffre version 1.
+   */
+  Session.prototype.tracerConsultation = function (x) {
+    var s = this;
+    if (!CS() || !this.utilisateur || this.formation || !v2(this) || !this.etat || !CS().aTracer(config(this), x && x.ecran)) return false;
+    var t = CS().trace(x, Date.now());
+    if (!t) return false;
+    var l = this.consultationsEnAttente = this.consultationsEnAttente || [];
+    l.push(t);
+    if (l.length > MAX_ATTENTE_CONSULTATIONS) l.splice(0, l.length - MAX_ATTENTE_CONSULTATIONS);
+    if (l.length >= CS().LOT_MAX) this.ecrireConsultations().catch(function () { /* nouvel essai au lot suivant */ });
+    else if (!this.minuteurConsultations) {
+      this.minuteurConsultations = setTimeout(function () { s.minuteurConsultations = null; s.ecrireConsultations().catch(function () { /* nouvel essai */ }); }, CS().DELAI_LOT);
+      if (this.minuteurConsultations && this.minuteurConsultations.unref) this.minuteurConsultations.unref();
+    }
+    return true;
+  };
+  /** Écrit les traces en attente (à la déconnexion, à la fin du délai). Retourne le nombre de traces écrites. */
+  Session.prototype.ecrireConsultations = async function () {
+    if (this.minuteurConsultations) { clearTimeout(this.minuteurConsultations); this.minuteurConsultations = null; }
+    if (this.ecritureConsultations) { try { await this.ecritureConsultations; } catch (e) { /* lot précédent */ } }
+    var attente = this.consultationsEnAttente || [], s = this, by = idSignature(this);
+    if (!attente.length || !CS() || !by || !v2(this) || this.formation) return 0;
+    this.consultationsEnAttente = [];
+    this.ecritureConsultations = (async function () {
+      var groupes = CS().parMois(attente), reste = [], n = 0, erreur = null;
+      for (var mois in groupes) {
+        try { n += await ecrireLotConsultations(s, mois, groupes[mois], by); }
+        catch (e) { reste = reste.concat(groupes[mois]); erreur = e; }
+      }
+      if (reste.length) s.consultationsEnAttente = reste.concat(s.consultationsEnAttente || []).slice(-MAX_ATTENTE_CONSULTATIONS);
+      if (erreur && !n) throw erreur;
+      return n;
+    })();
+    try { return await this.ecritureConsultations; } finally { this.ecritureConsultations = null; }
+  };
+  /**
+   * Traces lisibles par la session de `du` à `au` (« AAAA-MM ») : { traces: [{ …trace, agent, verifie }], mois,
+   * illisibles (fichiers abîmés), nonVerifiees (signature fausse ou absente sous exigence), ecarts (lots manquants) }.
+   * Les clés servent selon les droits du compte (l'administrateur les détient toutes).
+   */
+  Session.prototype.lireConsultations = async function (du, au) {
+    var res = { traces: [], mois: [], illisibles: 0, nonVerifiees: 0, ecarts: [] };
+    if (!CS() || !this.utilisateur || !v2(this) || this.formation) return res;
+    var s = this, d = dossierActif(this), c = this.compteEffectif && this.compteEffectif(), regle = aDroitPour(this);
+    var tous = await d.moisConsultations(), lots = [], etab = !!(c && s.trousseau && s.trousseau[CS().CLE_ETAB] && regle(CS().CLE_ETAB, c));
+    function lisible(sv) { var n = CS().cleService(sv); return etab || (!!sv && !!c && !!s.trousseau && !!s.trousseau[n] && regle(n, c)); }
+    res.mois = CS().moisEntre(du, au).filter(function (m) { return tous.indexOf(m) >= 0; });
+    var ctx = SG() && this.coffre ? (await contexteSignatures(this)).ctx : null;
+    for (var i = 0; i < res.mois.length; i++) {
+      var fichiers = await d.lireConsultations(res.mois[i]);
+      for (var j = 0; j < fichiers.length; j++) {
+        var f = fichiers[j], o = f.objet, ln = CS().lireNom(f.nom);
+        if (ln) lots.push(ln);
+        if (!o || !o.cles || typeof o.ct !== 'string' || typeof o.id !== 'string') { res.illisibles++; continue; }
+        var noms = Object.keys(o.cles).filter(function (n) { return CS().estCle(n) && s.trousseau && s.trousseau[n] && c && regle(n, c); }), contenu = null;
+        for (var k = 0; k < noms.length && !contenu; k++) {
+          try {
+            var e = o.cles[noms[k]], oc = await this.trousseau[noms[k]].octetsDe(e.g);
+            if (!oc) continue;
+            var k8 = await ouvrirGroupe(oc, noms[k], e.g, e.env, aadConsultationCle(o.id, noms[k], e.g)), cle = await C.importerCleOctets(k8);
+            k8.fill(0);
+            contenu = await C.dechiffrerJSON(cle, C.deb64(o.ct), aadConsultation(o.id));
+          } catch (err) { contenu = null; }
+        }
+        if (!contenu) continue;
+        var verifie = ctx ? await SG().verifierSaisie(o, ctx) : 'ancienne';
+        if (['ok', 'provisoire', 'ancienne'].indexOf(verifie) < 0) res.nonVerifiees++;
+        // Un lot peut concerner plusieurs services : seules les traces des services du lecteur sont gardées
+        (contenu.traces || []).forEach(function (t) { var x = CS().trace(t); if (x && lisible(x.service)) res.traces.push(Object.assign(x, { agent: o.by, verifie: verifie })); });
+      }
+    }
+    var reps = await d.lireReperesConsultations(this.cle), surs = {};
+    Object.keys(reps).forEach(function (a) { surs[a.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)] = reps[a]; });
+    res.ecarts = CS().ecarts(lots, surs, res.mois.length === tous.length);
+    return res;
+  };
+  /** Mois de traces échus (durée de conservation réglée), à purger. */
+  Session.prototype.consultationsAPurger = async function () {
+    if (!CS() || !this.etat) return [];
+    return CS().moisAPurger(await dossierActif(this).moisConsultations(), Date.now(), CS().options(config(this)).conservationAns);
+  };
+  /** Purge des traces échues (administrateur) ; la purge est elle-même tracée. Retourne les mois supprimés. */
+  Session.prototype.purgerConsultations = async function () {
+    if (!gardien(this)) throw new Error('Réservé à un administrateur, sur les données réelles.');
+    var mois = await this.consultationsAPurger();
+    for (var i = 0; i < mois.length; i++) await this.dossier.supprimerMoisConsultations(mois[i]);
+    if (mois.length && this.tracerConsultation({ ecran: 'purge', detail: 'mois supprimés : ' + mois.join(', ') })) { try { await this.ecrireConsultations(); } catch (e) { /* trace écrite plus tard */ } }
+    return mois;
+  };
+  /** Démonstration : lots fictifs écrits au nom d'agents fictifs ([{ by, traces }]), signés par l'administrateur. */
+  Session.prototype.ecrireConsultationsFictives = async function (lots) {
+    if (!CS() || !this.dossier || this.dossier.mode !== 'demo' || !attestateur(this)) return 0;
+    var n = 0;
+    for (var i = 0; i < (lots || []).length; i++) {
+      var ts = (lots[i].traces || []).map(function (t) { return CS().trace(t); }).filter(Boolean), g = CS().parMois(ts);
+      for (var m in g) n += await ecrireLotConsultations(this, m, g[m], lots[i].by);
+    }
+    return n;
   };
 
   // ---------------------------------------------------------- Documents : une clé par document (0.34.0)

@@ -299,6 +299,7 @@
     return lignes;
   }
   function exporterPatient(p) {
+    if (U.tracerConsultation) U.tracerConsultation(p, 'export', 'Export du droit d’accès');   // ANS-3, 0.101.0
     var els = elementsPatient(p), zone = h('div', { class: 'pile' });
     function dessiner() {
       U.vider(zone);

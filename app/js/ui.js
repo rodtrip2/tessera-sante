@@ -607,6 +607,7 @@
 
   async function changerDossier() {
     arreterMinuteurs();
+    if (App.session && App.session.ecrireConsultations) { try { await App.session.ecrireConsultations(); } catch (e) { /* traces perdues si le partage est indisponible */ } }
     if (App.session) App.session.verrouiller();
     // La copie locale n'a jamais remplacé le dossier habituel retenu ; un poste au choix bloqué garde aussi son dossier (« Reprendre »)
     if (App.secours !== 'local' && !(await SIC.Dossier.lireVerrou())) await SIC.Dossier.oublier();
@@ -618,9 +619,11 @@
   function verrouiller(message) {
     retenirAccueil();
     arreterMinuteurs();
-    App.session.verrouiller();
-    App.message = message || null;
-    rendre();
+    var s = App.session;
+    function fin() { s.verrouiller(); App.message = message || null; rendre(); }
+    // Traçabilité des consultations (0.101.0) : traces en attente écrites avant l'effacement des clés
+    if (s.consultationsEnAttente && s.consultationsEnAttente.length && s.ecrireConsultations) s.ecrireConsultations().catch(function () { /* perdues si le partage est indisponible */ }).then(fin);
+    else fin();
   }
 
   // ---------------------------------------------------------------- Minuteurs
