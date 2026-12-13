@@ -1518,7 +1518,7 @@
           } catch (err) { SIC.ui.alerte(err.message); }
         } }, 'Revenir à la clé unique…')));
     }
-    var pAttestation = panneauAttestation(s), pSignatures = panneauSignatures(s), pConnexion = panneauConnexion(s);
+    var pAttestation = panneauAttestation(s), pSignatures = panneauSignatures(s), pConnexion = panneauConnexion(s), pCourbe = panneauCourbe(s);
     // -- Trousseaux incomplets (coffre version 2) : clés à réémettre
     var incomplets = s.trousseauxIncomplets ? s.trousseauxIncomplets() : [];
     // Remises à confirmer (correctif du 15 novembre 2026) : une clé nouvelle n'est remise d'office que si elle découle
@@ -1865,7 +1865,7 @@
         // Comptes et sécurité découpé en trois rubriques (0.43.0, demande du porteur du 12 novembre 2026 : pages trop longues)
         : [['comptes', 'Comptes', [pIncomplets, pPoles, comptes].filter(Boolean)],
           ['roles', 'Rôles et accès', [SIC.ui.roles.panneau()]],
-          ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
+          ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pCourbe, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
           ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre()].concat(pModule.services)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), pExports].concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), demo]]],
@@ -1931,6 +1931,28 @@
         var b = ev.currentTarget; b.disabled = true;
         try { await s.reglerConnexion(v); toast('Règles de connexion enregistrées.'); rendre(); } catch (err) { SIC.ui.alerte(err.message); b.disabled = false; }
       } }, 'Enregistrer les règles de connexion')));
+  }
+
+  // ------------------------------------------------------------ Courbe des nouvelles clés (lot PQ-3, 0.108.0)
+  /**
+   * Panneau « Chiffrement : courbe des nouvelles clés » (administrateur) : P-256 (par défaut) ou P-384, répartition des
+   * clés existantes. Les clés existantes ne changent qu'à leur recréation ; « Tout renouveler » fait le passage complet.
+   */
+  function panneauCourbe(s) {
+    var at = s.etatAttestation && s.etatAttestation();
+    if (!at || !at.attestateur || s.formation || !s.courbeNouvellesCles) return null;
+    var e = s.courbeNouvellesCles(), LIB = { p256: 'P-256 (par défaut)', p384: 'P-384 (signatures en SHA-384)' };
+    var sel = h('select', { 'aria-label': 'Courbe des nouvelles clés' }, ['p256', 'p384'].map(function (k) { return h('option', { value: k, text: LIB[k], selected: e.courbe === k }); }));
+    var total = e.agents.p256 + e.agents.p384;
+    return h('section', { class: 'panneau pile' }, h('h2', { text: 'Chiffrement : courbe des nouvelles clés' }),
+      h('p', { class: 'muted', text: 'Les clés personnelles des agents, la clé de secours et la clé qui signe le coffre reposent sur une courbe elliptique. P-384 offre une marge de sécurité plus grande que P-256 face aux ordinateurs classiques, au prix de calculs un peu plus longs ; face à un futur ordinateur quantique, les deux sont aussi fragiles (c’est le rôle du chiffrement post-quantique, onglet Validations). Les données déjà chiffrées ne sont jamais rechiffrées.' }),
+      h('label', {}, 'Courbe des nouvelles clés', sel),
+      h('small', { class: 'muted', text: 'Une clé existante ne change de courbe qu’à sa recréation : changement de mot de passe, nouveau compte, mot de passe réinitialisé, nouveau code de secours. Pour tout passer d’un coup, clé de signature du coffre comprise, utilisez « Tout renouveler » (tous les agents reçoivent alors un mot de passe provisoire).' }),
+      h('p', { text: 'Clés actuelles : ' + total + ' clé(s) personnelle(s), dont ' + e.agents.p384 + ' en P-384 ; clé de signature du coffre en ' + (e.attestation === 'p384' ? 'P-384' : 'P-256') + '.' }),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primaire', type: 'button', onclick: async function (ev) {
+        var b = ev.currentTarget; b.disabled = true;
+        try { await s.reglerCourbe(sel.value); toast('Courbe des nouvelles clés enregistrée.'); rendre(); } catch (err) { SIC.ui.alerte(err.message); b.disabled = false; }
+      } }, 'Enregistrer la courbe')));
   }
 
   // ------------------------------------------------------------ Signature des saisies (0.72.0)
