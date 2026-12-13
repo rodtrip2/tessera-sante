@@ -35,11 +35,11 @@
   // identifiant entre dans les données authentifiées et dans la dérivation (HKDF), pour qu'un identifiant retiré ou
   // changé ne puisse pas faire lire l'objet avec un algorithme plus faible.
   var ALGOS = {
-    enveloppe: { defaut: 'ecdh-p256', connus: ['ecdh-p256', 'ecdh-p256+ml-kem-1024'] },
+    enveloppe: { defaut: 'ecdh-p256', connus: ['ecdh-p256', 'ecdh-p256+ml-kem-1024', 'ecdh-p384', 'ecdh-p384+ml-kem-1024'] },
     kem: { defaut: 'ml-kem-1024', connus: ['ml-kem-1024'] },
     kdf: { defaut: 'pbkdf2-sha256', connus: ['pbkdf2-sha256', 'hkdf-sha256'] },
-    courbe: { defaut: 'p256', connus: ['p256'] },
-    signature: { defaut: 'ecdsa-p256-sha256', connus: ['ecdsa-p256-sha256'] }
+    courbe: { defaut: 'p256', connus: ['p256', 'p384'] },
+    signature: { defaut: 'ecdsa-p256-sha256', connus: ['ecdsa-p256-sha256', 'ecdsa-p384-sha384'] }
   };
   /** Algorithme d'un objet (`valeur` lue, absente : celui par défaut) ; un algorithme inconnu lève une erreur. */
   function algorithme(famille, valeur, defaut) {
@@ -302,21 +302,65 @@
   }
 
   // ------------------------------------------------ Trousseau (étape 4 du plan d'architecture)
-  // Briques standard de Web Crypto uniquement : ECDH P-256, HKDF-SHA-256, AES-GCM 256.
-  var ECDH = { name: 'ECDH', namedCurve: 'P-256' };
+  // Briques standard de Web Crypto uniquement : ECDH, HKDF-SHA-256, AES-GCM 256.
+  // Courbes (lot PQ-3, 0.107.0) : P-256 par défaut, P-384 possible pour les nouvelles clés. Une partie publique P-384
+  // s'écrit « p384:<base64> », une signature P-384 « ecdsa-p384-sha384:<base64> » ; tout ce qui est en P-256 reste écrit
+  // et calculé exactement comme avant (aucun objet existant ne change). La courbe d'une clé se lit sur la clé elle-même
+  // (préfixe de la partie publique, identifiant de courbe de la partie privée PKCS #8, CryptoKey) : deux clés de courbes
+  // différentes ne peuvent pas calculer de secret commun, ce qui est refusé avec un message clair.
+  var PKCS8_P256 = [0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20];
+  var PKCS8_P384 = [0x30, 0x4e, 0x02, 0x01, 0x00, 0x30, 0x10, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22, 0x04, 0x37, 0x30, 0x35, 0x02, 0x01, 0x01, 0x04, 0x30];
+  var COURBES = {
+    p256: { id: 'p256', nom: 'P-256', bits: 256, octets: 32, hachage: 'SHA-256', signature: 'ecdsa-p256-sha256', enveloppe: 'ecdh-p256', hybride: 'ecdh-p256+ml-kem-1024',
+      brut: 65, pkcs8: PKCS8_P256, oid: [0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07], ordre: 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551' },
+    p384: { id: 'p384', nom: 'P-384', bits: 384, octets: 48, hachage: 'SHA-384', signature: 'ecdsa-p384-sha384', enveloppe: 'ecdh-p384', hybride: 'ecdh-p384+ml-kem-1024',
+      brut: 97, pkcs8: PKCS8_P384, oid: [0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22], ordre: 'ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973' }
+  };
+  /** Paramètres d'une courbe (`id` : 'p256', 'p384' ; absent : par défaut). */
+  function courbe(id) { return COURBES[algorithme('courbe', id)]; }
+  function courbeParNom(nom) { for (var k in COURBES) if (COURBES[k].nom === nom) return COURBES[k]; throw new Error('Courbe inconnue : ' + nom + '.'); }
+  /** Courbe d'une CryptoKey ECDH ou ECDSA. */
+  function courbeCle(cle) { return courbeParNom(cle.algorithm.namedCurve); }
+  /** Courbe d'une partie privée PKCS #8 (identifiant de courbe dans l'en-tête). */
+  function courbePrivee(prive8) {
+    for (var k in COURBES) {
+      var oid = COURBES[k].oid;
+      for (var i = 0; i + oid.length <= Math.min(prive8.length, 40); i++) {
+        var j = 0; while (j < oid.length && prive8[i + j] === oid[j]) j++;
+        if (j === oid.length) return COURBES[k];
+      }
+    }
+    throw new Error('Partie privée : courbe inconnue.');
+  }
+  /** Courbe d'une partie publique (texte) : 'p256' ou 'p384'. */
+  function courbePublique(texte) { return decouper('courbe', texte).alg; }
+  function ecdh(c) { return { name: 'ECDH', namedCurve: c.nom }; }
+  function ecdsa(c) { return { name: 'ECDSA', namedCurve: c.nom }; }
+  function exigerMemeCourbe(a, b) { if (a.id !== b.id) throw new Error('Clés de courbes différentes (' + a.nom + ' et ' + b.nom + ') : aucun secret commun possible.'); }
+  /** Partie publique brute → texte (P-256 sans préfixe, comme avant). */
+  function textePublique(c, brut) {
+    if (brut.length !== c.brut) throw new Error('Partie publique ' + c.nom + ' invalide.');
+    return c.id === ALGOS.courbe.defaut ? b64(brut) : c.id + ':' + b64(brut);
+  }
+  /** Texte → { c (courbe), brut (octets) }, longueur contrôlée. */
+  function lirePublique(texte) {
+    var t = decouper('courbe', texte), c = COURBES[t.alg], brut = deb64(t.b64);
+    if (brut.length !== c.brut) throw new Error('Partie publique ' + c.nom + ' invalide.');
+    return { c: c, brut: brut };
+  }
 
-  /** Clé personnelle d'un agent (ou clé de secours) : paire ECDH P-256. */
-  async function nouvellePaire() { return subtle.generateKey(ECDH, true, ['deriveBits']); }
-  async function exporterPublique(cle) { return b64(new Uint8Array(await subtle.exportKey('raw', cle))); }
-  async function importerPublique(texte) { var t = decouper('courbe', texte); exiger('courbe', t.alg, 'p256'); return subtle.importKey('raw', deb64(t.b64), ECDH, true, []); }
+  /** Clé personnelle d'un agent (ou clé de secours) : paire ECDH (`courbe` : 'p256' par défaut, ou 'p384'). */
+  async function nouvellePaire(id) { return subtle.generateKey(ecdh(courbe(id)), true, ['deriveBits']); }
+  async function exporterPublique(cle) { return textePublique(courbeCle(cle), new Uint8Array(await subtle.exportKey('raw', cle))); }
+  async function importerPublique(texte) { var p = lirePublique(texte); return subtle.importKey('raw', p.brut, ecdh(p.c), true, []); }
   /** Partie publique ECDSA (texte, préfixe d'algorithme facultatif) → clé de vérification. */
-  async function importerPubliqueSignature(texte) { var t = decouper('courbe', texte); exiger('courbe', t.alg, 'p256'); return subtle.importKey('raw', deb64(t.b64), ECDSA, false, ['verify']); }
-  /** Signature (texte, préfixe facultatif) → octets ; l'algorithme doit être celui de la clé. */
-  function octetsSignature(texte) { var t = decouper('signature', texte); exiger('signature', t.alg, 'ecdsa-p256-sha256'); return deb64(t.b64); }
+  async function importerPubliqueSignature(texte) { var p = lirePublique(texte); return subtle.importKey('raw', p.brut, ecdsa(p.c), false, ['verify']); }
+  /** Signature (texte, préfixe facultatif) → octets ; l'algorithme doit être celui de la courbe de la clé. */
+  function octetsSignature(texte, c) { var t = decouper('signature', texte); exiger('signature', t.alg, (c || COURBES.p256).signature); return deb64(t.b64); }
   /** Partie privée en octets (PKCS #8), pour l'emballer par un moyen de connexion ; à effacer après usage. */
   async function exporterPrivee(cle) { return new Uint8Array(await subtle.exportKey('pkcs8', cle)); }
   /** Partie privée importée non exportable : une fois ouverte, elle ne peut plus être recopiée depuis le navigateur. */
-  async function importerPrivee(octets) { return subtle.importKey('pkcs8', octets, ECDH, false, ['deriveBits']); }
+  async function importerPrivee(octets) { return subtle.importKey('pkcs8', octets, ecdh(courbePrivee(octets)), false, ['deriveBits']); }
 
   async function cleHKDF(secret, sel, info) {
     var base = await subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
@@ -331,20 +375,36 @@
    * secret. Échange ECDH avec une paire éphémère, HKDF-SHA-256, AES-GCM. `contexte` (ex. « isocont:3:u1a2b ») est
    * lié à l'enveloppe : une enveloppe déplacée vers un autre contexte est refusée.
    */
+  // P-256 : dérivation et données authentifiées d'avant 0.107.0, inchangées ; autre courbe : son algorithme y entre.
+  function infoEnveloppe(c, contexte) { return c.id === 'p256' ? 'Tessera enveloppe ' + contexte : 'Tessera enveloppe|' + c.enveloppe + '|' + contexte; }
+  function aadEnveloppe(c, contexte) { return c.id === 'p256' ? 'enveloppe:' + contexte : 'enveloppe:' + c.enveloppe + ':' + contexte; }
+  /** Courbe d'une enveloppe (son algorithme), contrôlée contre celle de la clé du destinataire et de la clé éphémère. */
+  async function courbeEnveloppe(env, privee, hybride) {
+    var a = algorithme('enveloppe', env.alg), c = null;
+    for (var k in COURBES) if ((hybride ? COURBES[k].hybride : COURBES[k].enveloppe) === a) c = COURBES[k];
+    if (!c) throw new Error('Algorithme inattendu (enveloppe : ' + a + ').');
+    exigerMemeCourbe(c, courbeCle(privee));
+    var eph = await importerPublique(env.eph);
+    exigerMemeCourbe(c, courbeCle(eph));
+    return { c: c, eph: eph };
+  }
+  /** Vrai pour une enveloppe hybride (ECDH + ML-KEM), quelle que soit la courbe. */
+  function estHybride(alg) { for (var k in COURBES) if (COURBES[k].hybride === alg) return true; return false; }
   async function envelopper(octets, publique, contexte) {
-    var eph = await nouvellePaire();
-    var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publique }, eph.privateKey, 256));
+    var c = courbeCle(publique), eph = await nouvellePaire(c.id);
+    var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publique }, eph.privateKey, c.bits));
     var sel = aleatoire(16);
-    var k = await cleHKDF(partage, sel, 'Tessera enveloppe ' + contexte);
+    var k = await cleHKDF(partage, sel, infoEnveloppe(c, contexte));
     partage.fill(0);
-    return { alg: 'ecdh-p256', eph: await exporterPublique(eph.publicKey), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + contexte)) };
+    return { alg: c.enveloppe, eph: await exporterPublique(eph.publicKey), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, aadEnveloppe(c, contexte))) };
   }
   async function ouvrirEnveloppe(env, privee, contexte, kem) {
-    if (algorithme('enveloppe', env.alg) === HYBRIDE) return ouvrirEnveloppeHybride(env, privee, contexte, kem);
-    var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(env.eph) }, privee, 256));
-    var k = await cleHKDF(partage, deb64(env.sel), 'Tessera enveloppe ' + contexte);
+    if (estHybride(algorithme('enveloppe', env.alg))) return ouvrirEnveloppeHybride(env, privee, contexte, kem);
+    var e = await courbeEnveloppe(env, privee, false);
+    var partage = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: e.eph }, privee, e.c.bits));
+    var k = await cleHKDF(partage, deb64(env.sel), infoEnveloppe(e.c, contexte));
     partage.fill(0);
-    return dechiffrerOctets(k, deb64(env.ct), 'enveloppe:' + contexte);
+    return dechiffrerOctets(k, deb64(env.ct), aadEnveloppe(e.c, contexte));
   }
 
   /** Clé maîtresse d'une clé de droit (256 bits) : détenue par l'administrateur et la clé de secours seulement. */
@@ -399,10 +459,10 @@
     g.fill(0);
     return p;
   }
-  async function cleHybride(s1, s2, sel, contexte, transcription) {
+  async function cleHybride(alg, s1, s2, sel, contexte, transcription) {
     var ikm = concat(s1, s2), base = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
     ikm.fill(0);
-    var info = 'Tessera enveloppe|' + HYBRIDE + '|' + contexte + '|' + hex(await sha256(transcription));
+    var info = 'Tessera enveloppe|' + alg + '|' + contexte + '|' + hex(await sha256(transcription));
     return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: sel, info: enc.encode(info) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
   /**
@@ -413,93 +473,108 @@
   async function envelopperHybride(octets, publique, publiqueKEM, contexte) {
     var pk = deb64(publiqueKEM);
     if (pk.length !== 1568) throw new Error('Partie publique ML-KEM-1024 invalide.');
-    var eph = await nouvellePaire(), ephRaw = new Uint8Array(await subtle.exportKey('raw', eph.publicKey));
-    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publique }, eph.privateKey, 256));
+    var c = courbeCle(publique), eph = await nouvellePaire(c.id), ephRaw = new Uint8Array(await subtle.exportKey('raw', eph.publicKey));
+    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publique }, eph.privateKey, c.bits));
     var e = mlkem().encapsulate(pk), sel = aleatoire(16);
-    var k = await cleHybride(s1, e.sharedSecret, sel, contexte, concat(ephRaw, e.cipherText, pk));
+    var k = await cleHybride(c.hybride, s1, e.sharedSecret, sel, contexte, concat(ephRaw, e.cipherText, pk));
     s1.fill(0); e.sharedSecret.fill(0);
-    return { alg: HYBRIDE, eph: b64(ephRaw), kem: b64(e.cipherText), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + HYBRIDE + ':' + contexte)) };
+    return { alg: c.hybride, eph: textePublique(c, ephRaw), kem: b64(e.cipherText), sel: b64(sel), ct: b64(await chiffrerOctets(k, octets, 'enveloppe:' + c.hybride + ':' + contexte)) };
   }
   /** `kem` : { publique (base64), prive (octets) }, la paire ML-KEM du destinataire. */
   async function ouvrirEnveloppeHybride(env, privee, contexte, kem) {
     if (!kem || !kem.prive || !kem.publique) throw new Error('Enveloppe post-quantique : clé ML-KEM du destinataire absente.');
-    var ephRaw = deb64(env.eph), ctk = deb64(env.kem), pk = deb64(kem.publique);
+    var e = await courbeEnveloppe(env, privee, true), ephRaw = lirePublique(env.eph).brut, ctk = deb64(env.kem), pk = deb64(kem.publique);
     if (ctk.length !== 1568) throw new Error('Enveloppe post-quantique invalide.');
-    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(env.eph) }, privee, 256));
+    var s1 = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: e.eph }, privee, e.c.bits));
     var s2 = mlkem().decapsulate(ctk, kem.prive);
-    var k = await cleHybride(s1, s2, deb64(env.sel), contexte, concat(ephRaw, ctk, pk));
+    var k = await cleHybride(e.c.hybride, s1, s2, deb64(env.sel), contexte, concat(ephRaw, ctk, pk));
     s1.fill(0); s2.fill(0);
-    return dechiffrerOctets(k, deb64(env.ct), 'enveloppe:' + HYBRIDE + ':' + contexte);
+    return dechiffrerOctets(k, deb64(env.ct), 'enveloppe:' + e.c.hybride + ':' + contexte);
   }
 
   // ------------------------------------------------ Attestation du coffre (0.5.0)
-  var ECDSA = { name: 'ECDSA', namedCurve: 'P-256' }, SIGN = { name: 'ECDSA', hash: 'SHA-256' };
+  function sign(c) { return { name: 'ECDSA', hash: c.hachage }; }
   async function sha256(octets) { return new Uint8Array(await subtle.digest('SHA-256', octets)); }
   function concat() { var n = 0, i; for (i = 0; i < arguments.length; i++) n += arguments[i].length; var o = new Uint8Array(n), k = 0; for (i = 0; i < arguments.length; i++) { o.set(arguments[i], k); k += arguments[i].length; } return o; }
-  /** Paire de signature ECDSA P-256 de l'attestation : { publique (texte), prive8 (PKCS #8, à effacer) }. */
-  async function nouvellePaireSignature() {
-    var p = await subtle.generateKey(ECDSA, true, ['sign', 'verify']);
-    return { publique: b64(new Uint8Array(await subtle.exportKey('raw', p.publicKey))), prive8: new Uint8Array(await subtle.exportKey('pkcs8', p.privateKey)) };
+  /**
+   * Paire de signature ECDSA de l'attestation : { publique (texte), prive8 (PKCS #8, à effacer) }. `courbe` : 'p256'
+   * (par défaut, ECDSA SHA-256) ou 'p384' (ECDSA SHA-384, lot PQ-3).
+   */
+  async function nouvellePaireSignature(id) {
+    var c = courbe(id), p = await subtle.generateKey(ecdsa(c), true, ['sign', 'verify']);
+    return { publique: textePublique(c, new Uint8Array(await subtle.exportKey('raw', p.publicKey))), prive8: new Uint8Array(await subtle.exportKey('pkcs8', p.privateKey)) };
   }
+  /** Signature d'un texte ; P-256 : base64 seul (comme avant) ; P-384 : « ecdsa-p384-sha384:<base64> ». */
   async function signer(prive8, texte) {
-    var k = await subtle.importKey('pkcs8', prive8, ECDSA, false, ['sign']);
-    return b64(new Uint8Array(await subtle.sign(SIGN, k, enc.encode(texte))));
+    var c = courbePrivee(prive8), k = await subtle.importKey('pkcs8', prive8, ecdsa(c), false, ['sign']);
+    var s = b64(new Uint8Array(await subtle.sign(sign(c), k, enc.encode(texte))));
+    return c.id === ALGOS.courbe.defaut ? s : c.signature + ':' + s;
   }
   async function verifierSignature(publique, texte, signature) {
-    try { var k = await importerPubliqueSignature(publique); return await subtle.verify(SIGN, k, octetsSignature(signature), enc.encode(texte)); }
+    try { var k = await importerPubliqueSignature(publique), c = courbeCle(k); return await subtle.verify(sign(c), k, octetsSignature(signature, c), enc.encode(texte)); }
     catch (e) { return false; }
   }
-  /** 32 octets dérivés d'un secret (HKDF-SHA-256), pour un usage nommé par `info`. */
-  async function deriverOctets(secret, info) {
+  /** `n` octets (32 par défaut) dérivés d'un secret (HKDF-SHA-256), pour un usage nommé par `info`. */
+  async function deriverOctets(secret, info, n) {
     var base = await subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
-    return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('Tessera attestation'), info: enc.encode(info) }, base, 256));
+    return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('Tessera attestation'), info: enc.encode(info) }, base, 8 * (n || 32)));
   }
   async function hmac(cle8, texte) {
     var k = await subtle.importKey('raw', cle8, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     return hex(new Uint8Array(await subtle.sign('HMAC', k, enc.encode(texte))));
   }
-  /** Secret ECDH (32 octets) entre une partie privée (PKCS #8) et une partie publique (texte). */
+  /**
+   * Secret ECDH entre une partie privée (PKCS #8) et une partie publique (texte) : 32 octets en P-256, 48 en P-384.
+   * Les deux clés doivent être de la même courbe.
+   */
   async function secretPartage(prive8, publique) {
-    var k = await subtle.importKey('pkcs8', prive8, ECDH, false, ['deriveBits']);
-    return new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await importerPublique(publique) }, k, 256));
+    var c = courbePrivee(prive8), pub = await importerPublique(publique);
+    exigerMemeCourbe(c, courbeCle(pub));
+    var k = await subtle.importKey('pkcs8', prive8, ecdh(c), false, ['deriveBits']);
+    return new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: pub }, k, c.bits));
   }
-  /** Partie publique (texte, format brut) d'une partie privée P-256 : 'ECDSA' ou 'ECDH'. */
+  /** Partie publique (texte) d'une partie privée PKCS #8, de sa courbe : 'ECDSA' ou 'ECDH'. */
   async function publiqueDePrivee(prive8, algo) {
-    var k = await subtle.importKey('pkcs8', prive8, algo === 'ECDSA' ? ECDSA : ECDH, true, algo === 'ECDSA' ? ['sign'] : ['deriveBits']);
+    var c = courbePrivee(prive8);
+    var k = await subtle.importKey('pkcs8', prive8, algo === 'ECDSA' ? ecdsa(c) : ecdh(c), true, algo === 'ECDSA' ? ['sign'] : ['deriveBits']);
     var j = await subtle.exportKey('jwk', k), x = deb64(j.x.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - j.x.length % 4) % 4)), y = deb64(j.y.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - j.y.length % 4) % 4));
-    return b64(concat(new Uint8Array([4]), x, y));
+    return textePublique(c, concat(new Uint8Array([4]), x, y));
   }
   /**
-   * Paire ECDH P-256 tirée d'une génération d'une clé de droit (messagerie, 0.24.0) : la partie privée se recalcule à
+   * Paire ECDH (P-256 par défaut) tirée d'une génération d'une clé de droit (messagerie, 0.24.0) : la partie privée se recalcule à
    * partir des octets de la génération (seuls ses détenteurs l'ont), la partie publique est attestée par
    * l'administrateur. Permet d'écrire à un groupe dont on n'est pas membre. Retourne { privee, publique (b64) }.
    */
-  var PKCS8_P256 = [0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20];
-  var ORDRE_P256 = 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551';
-  async function paireDepuisOctets(octets, contexte) {
+  /**
+   * Partie privée PKCS #8 tirée d'un secret, sur la courbe `c` (scalaire dans [1, n - 1] ; nouvel essai sinon,
+   * probabilité ~2^-32). P-256 : dérivation d'avant 0.107.0, inchangée ; P-384 : 48 octets, usage distinct.
+   */
+  async function priveeDepuisOctets(octets, prefixe, contexte, c) {
     for (var i = 0; i < 8; i++) {
-      var d = await deriverOctets(octets, 'Tessera paire ' + contexte + (i ? ':' + i : '')), h = hex(d);
-      if (h === '0'.repeat(64) || h >= ORDRE_P256) continue;   // hors de l'intervalle [1, n - 1] : probabilité ~2^-32
-      var der = new Uint8Array(PKCS8_P256.length + 32); der.set(PKCS8_P256); der.set(d, PKCS8_P256.length); d.fill(0);
-      var publique = await publiqueDePrivee(der);
-      var privee = await subtle.importKey('pkcs8', der, ECDH, false, ['deriveBits']);
-      der.fill(0);
-      return { privee: privee, publique: publique };
+      var info = prefixe + (c.id === 'p256' ? '' : c.id + ' ') + contexte + (i ? ':' + i : '');
+      var d = await deriverOctets(octets, info, c.octets), h = hex(d);
+      if (h === '0'.repeat(2 * c.octets) || h >= c.ordre) { d.fill(0); continue; }
+      var der = new Uint8Array(c.pkcs8.length + c.octets); der.set(c.pkcs8); der.set(d, c.pkcs8.length); d.fill(0);
+      return der;
     }
-    throw new Error('Paire de clés impossible à tirer.');
+    return null;
+  }
+  async function paireDepuisOctets(octets, contexte, id) {
+    var c = courbe(id), der = await priveeDepuisOctets(octets, 'Tessera paire ', contexte, c);
+    if (!der) throw new Error('Paire de clés impossible à tirer.');
+    var publique = await publiqueDePrivee(der);
+    var privee = await subtle.importKey('pkcs8', der, ecdh(c), false, ['deriveBits']);
+    der.fill(0);
+    return { privee: privee, publique: publique };
   }
   /**
-   * Paire de signature ECDSA P-256 tirée d'un secret (signature des saisies, 0.72.0) : la partie privée se recalcule à
+   * Paire de signature ECDSA (P-256 par défaut) tirée d'un secret (signature des saisies, 0.72.0) : la partie privée se recalcule à
    * partir du secret (clé personnelle de l'agent), rien n'est stocké. Retourne { prive8 (PKCS #8, à effacer), publique }.
    */
-  async function paireSignatureDepuisOctets(octets, contexte) {
-    for (var i = 0; i < 8; i++) {
-      var d = await deriverOctets(octets, 'Tessera signature ' + contexte + (i ? ':' + i : '')), h = hex(d);
-      if (h === '0'.repeat(64) || h >= ORDRE_P256) continue;
-      var der = new Uint8Array(PKCS8_P256.length + 32); der.set(PKCS8_P256); der.set(d, PKCS8_P256.length); d.fill(0);
-      return { prive8: der, publique: await publiqueDePrivee(der, 'ECDSA') };
-    }
-    throw new Error('Paire de signature impossible à tirer.');
+  async function paireSignatureDepuisOctets(octets, contexte, id) {
+    var c = courbe(id), der = await priveeDepuisOctets(octets, 'Tessera signature ', contexte, c);
+    if (!der) throw new Error('Paire de signature impossible à tirer.');
+    return { prive8: der, publique: await publiqueDePrivee(der, 'ECDSA') };
   }
   /** Vérification de signature avec les clés publiques gardées en mémoire (lecture de nombreuses saisies). */
   var clesVerif = new Map();
@@ -507,7 +582,8 @@
     try {
       var k = clesVerif.get(publique);
       if (!k) { k = await importerPubliqueSignature(publique); if (clesVerif.size > 500) clesVerif.clear(); clesVerif.set(publique, k); }
-      return await subtle.verify(SIGN, k, octetsSignature(signature), enc.encode(texte));
+      var c = courbeCle(k);
+      return await subtle.verify(sign(c), k, octetsSignature(signature, c), enc.encode(texte));
     } catch (e) { return false; }
   }
   /** Ancre : empreinte de la clé publique d'attestation, gardée dans chaque emballage (protégée par le mot de passe). */
@@ -550,7 +626,7 @@
 
   return {
     aleatoire: aleatoire, hex: hex, b64: b64, deb64: deb64,
-    ALGOS: ALGOS, algorithme: algorithme, decouper: decouper,
+    ALGOS: ALGOS, algorithme: algorithme, decouper: decouper, COURBES: COURBES, courbePrivee: courbePrivee, courbePublique: courbePublique, estHybride: estHybride,
     nouvelleCleDonnees: nouvelleCleDonnees, exporterCle: exporterCle, importerCle: importerCle,
     chiffrerJSON: chiffrerJSON, dechiffrerJSON: dechiffrerJSON, cleUsagePersonnel: cleUsagePersonnel,
     emballerMotDePasse: emballerMotDePasse, deballerMotDePasse: deballerMotDePasse, identifiantMasque: identifiantMasque,

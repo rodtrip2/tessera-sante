@@ -2142,7 +2142,7 @@
   }
   /** Ouvre une enveloppe de destinataire avec les octets de la génération : paires ECDH et, si hybride, ML-KEM recalculées. */
   async function ouvrirGroupe(octets, nom, g, env, ctx) {
-    var paire = await C.paireDepuisOctets(octets, nom + ':' + g), kem = env && env.alg === C.HYBRIDE ? await C.paireKEMDepuisOctets(octets, nom + ':' + g) : null;
+    var paire = await C.paireDepuisOctets(octets, nom + ':' + g), kem = env && C.estHybride(env.alg) ? await C.paireKEMDepuisOctets(octets, nom + ':' + g) : null;
     try { return await C.ouvrirEnveloppe(env, paire.privee, ctx, kem); } finally { if (kem) kem.prive.fill(0); }
   }
   /** Clés de destinataire absentes (pas encore créées par l'administrateur, ou partie publique pas encore attestée). */

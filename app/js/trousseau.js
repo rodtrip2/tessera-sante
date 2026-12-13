@@ -93,7 +93,7 @@
   function envelopperPour(octets, d, ctx) { return d.kem ? C.envelopperHybride(octets, d.ecdh, d.kem, ctx) : C.envelopper(octets, d.ecdh, ctx); }
   /** Enveloppes d'un détenteur à refaire en hybride (il a reçu une partie publique ML-KEM depuis). */
   function aMettreAJour(coffre, pour) {
-    return !!(coffre.agents[pour] && coffre.agents[pour].kem) && (coffre.enveloppes || []).some(function (e) { return e.pour === pour && e.alg !== C.HYBRIDE; });
+    return !!(coffre.agents[pour] && coffre.agents[pour].kem) && (coffre.enveloppes || []).some(function (e) { return e.pour === pour && !C.estHybride(e.alg); });
   }
 
   function estAdmin(compte) { return !!compte && (compte.roles || []).indexOf('ADMIN') >= 0; }
