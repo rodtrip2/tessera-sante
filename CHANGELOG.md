@@ -1,5 +1,13 @@
 # Journal des modifications — Tessera Santé
 
+## 0.100.0 — 13 décembre 2026
+
+**Chiffrement post-quantique des messages, documents et coordonnées réservés à leurs destinataires** (lot PQ-4, étape 3 ; même fonction soumise à avis, **livrée désactivée**).
+- Activée : à sa connexion suivante, l'administrateur atteste une partie publique ML-KEM-1024 pour la génération courante de chaque clé de destinataire (messagerie, documents, coordonnées de l'Équipe, tâches partagées).
+- Les enveloppes de ces contenus deviennent hybrides (ECDH + ML-KEM) ; les détenteurs recalculent la paire ML-KEM depuis leur clé.
+- Partie ML-KEM attestée mais absente ou différente dans le coffre : chiffrement refusé, jamais de retour au chiffrement classique.
+- Tests : `tests/post-quantique-messages.test.js`. Documentation : `docs/cryptographie.md` ; reste reporté (`docs/a-documenter.md`).
+
 ## 0.99.0 — 13 décembre 2026
 
 **Chiffrement post-quantique des clés des modules** (lot PQ-4, étape 2 ; fonction soumise à l'avis du responsable de la sécurité informatique, **livrée désactivée**).

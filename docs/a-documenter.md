@@ -83,3 +83,13 @@ Décision du porteur du 12 décembre 2026 (PQ-4 avec bibliothèque externe), sui
 
 **Points à valider** : responsable de la sécurité informatique — activation de la fonction.
 
+## Version 0.100.0 — chiffrement post-quantique des contenus réservés à leurs destinataires (13 décembre 2026)
+
+Suite de 0.99.0 (même fonction `chiffrement-post-quantique`, livrée désactivée).
+
+**Fichiers** : `app/js/crypto.js` (`paireKEMDepuisOctets`), `app/js/attestation.js` (`info.pq` ; `coffre.kemGroupes` et état `kemGroupes` pour la génération courante des clés de destinataires, gardés si la fonction est désactivée après usage), `app/js/session.js` (`envelopperGroupe`, `ouvrirGroupe` pour la messagerie, les enveloppes de plusieurs clés et les documents ; `kemGroupesAJour` à la connexion de l'administrateur), `app/js/validations.js` (description), `tests/post-quantique-messages.test.js`.
+
+**À mettre à jour**
+- `docs/architecture.md` § 4 et sections Messagerie et Documents : clés de destinataires hybrides.
+- `docs/fiche-technique.md`, kit (responsable de la sécurité informatique) : périmètre complet de la fonction (clés des modules et contenus réservés à leurs destinataires) ; taille du coffre (environ 2,1 ko par clé de destinataire).
+

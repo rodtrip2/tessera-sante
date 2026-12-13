@@ -380,6 +380,15 @@
     var k = mlkem().keygen(graine);
     return { publique: b64(k.publicKey), prive: k.secretKey };
   }
+  /**
+   * Paire ML-KEM d'une génération de clé de droit (messages, documents, coordonnées réservés à leurs destinataires,
+   * 0.100.0) : recalculée par les détenteurs de la génération, partie publique attestée par l'administrateur.
+   */
+  async function paireKEMDepuisOctets(octets, contexte) {
+    var g = await graineKEMDepuisOctets(octets, 'groupe:' + contexte), p = paireKEM(g);
+    g.fill(0);
+    return p;
+  }
   async function cleHybride(s1, s2, sel, contexte, transcription) {
     var ikm = concat(s1, s2), base = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
     ikm.fill(0);
@@ -541,7 +550,7 @@
     chiffrerOctets: chiffrerOctets, dechiffrerOctets: dechiffrerOctets, generationFichier: generationFichier,
     nouvellePaire: nouvellePaire, exporterPublique: exporterPublique, importerPublique: importerPublique,
     exporterPrivee: exporterPrivee, importerPrivee: importerPrivee, envelopper: envelopper, ouvrirEnveloppe: ouvrirEnveloppe,
-    HYBRIDE: HYBRIDE, envelopperHybride: envelopperHybride, nouvelleGraineKEM: nouvelleGraineKEM, graineKEMDepuisOctets: graineKEMDepuisOctets, paireKEM: paireKEM,
+    HYBRIDE: HYBRIDE, envelopperHybride: envelopperHybride, nouvelleGraineKEM: nouvelleGraineKEM, graineKEMDepuisOctets: graineKEMDepuisOctets, paireKEM: paireKEM, paireKEMDepuisOctets: paireKEMDepuisOctets,
     nouvelleMaitresse: nouvelleMaitresse, octetsGeneration: octetsGeneration, importerCleOctets: importerCleOctets,
     sha256: sha256, concat: concat, nouvellePaireSignature: nouvellePaireSignature, signer: signer, verifierSignature: verifierSignature, paireSignatureDepuisOctets: paireSignatureDepuisOctets, verifierSignatureRapide: verifierSignatureRapide,
     deriverOctets: deriverOctets, hmac: hmac, secretPartage: secretPartage, ancreDe: ancreDe, publiqueDePrivee: publiqueDePrivee, paireDepuisOctets: paireDepuisOctets, paquet: paquet, ouvrirPaquet: ouvrirPaquet
