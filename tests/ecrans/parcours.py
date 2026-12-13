@@ -1550,17 +1550,8 @@ with sync_playwright() as p:
     if sel_sv.count() and sel_sv.first.locator('option[value="*"]').count(): sel_sv.first.select_option('*'); time.sleep(1)
     a.get_by_role('button', name='Afficher').click(); time.sleep(3)
     reg = a.locator('section.panneau', has=a.locator('h2', has_text='consultation(s)'))
-    diag = a.evaluate("""async () => { const s = SIC.ui.App.session, ms = await s.dossier.moisConsultations(), r = [];
-      for (const m of ms) { const l = await s.dossier.lireConsultations(m); r.push(m + ' : ' + l.map(x => x.nom.split('-').slice(0, 2).join('-')).join(', ')); }
-      const mm = ms[ms.length - 1], lot = (await s.dossier.lireConsultations(mm)).find(x => x.nom.indexOf('demo-b') === 0), d = [];
-      if (lot && lot.objet) for (const n of Object.keys(lot.objet.cles)) { const e = lot.objet.cles[n], j = s.trousseau[n]; let oc = null; try { oc = j ? await j.octetsDe(e.g) : null; } catch (x) { oc = 'erreur ' + x.message; }
-        d.push(n + ' g' + e.g + ' ' + (e.env && e.env.alg) + ' courante ' + (s.coffre.cles[n] && s.coffre.cles[n].courante) + ' clé ' + (j ? (oc ? (typeof oc === 'string' ? oc : 'octets') : 'sans octets') : 'absente')); }
-      let lu = ''; try { lu = JSON.stringify((await s.lireConsultations(mm, mm)).traces.filter(t => t.agent === 'demo-b')); } catch (x) { lu = 'erreur ' + x.message; }
-      return r.join(' | ') + ' ; démonstration : ' + (SIC.demoAvertissements || []).join(' ; ') + ' ; lot demo-b : ' + d.join(', ') + ' ; lu : ' + lu; }""")
-    print('  (lots de traces : ' + diag + ')')
-    print('  (lignes demo-b : ' + ' / '.join(repr(x) for x in reg.locator('tbody tr', has_text='demo-b').all_inner_texts()) + ' ; badges : ' + repr(reg.locator('.badge').all_inner_texts()) + ' ; html : ' + reg.locator('tbody tr', has_text='demo-b').first.inner_html()[:600] + ')')
     verifier(reg.locator('tr', has_text='Fiche du patient').filter(has_text=moi_nom).count() >= 1, 'consultations : ouverture de la fiche tracée et lue dans le registre')
-    verifier(reg.locator('.badge', has_text='hors de ses services').count() >= 1 and reg.locator('tr', has_text='Décompte JLD').count() >= 1, 'consultations : traces fictives (hors des services de l’agent, export au nom du patient ; service affiché ' + str(a.evaluate('SIC.ui.App.service')) + ', ' + str(reg.locator('tbody tr').count()) + ' ligne(s))')
+    verifier(reg.locator('.badge', has_text='hors de ses services').count() >= 1 and reg.locator('tr', has_text='Décompte').count() >= 1, 'consultations : traces fictives (hors des services de l’agent, décompte au nom du patient ; « JLD » affiché selon la désignation du juge)')
     verifier(a.locator('[role=alert]', has_text='Lots de traces manquants').count() == 0, 'consultations : aucun lot manquant signalé')
     capture(a, 'consultations-registre')
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
