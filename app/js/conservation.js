@@ -40,7 +40,12 @@
   var CATEGORIES = [
     { code: 'organisation', libelle: 'Organisation du service (agenda, véhicules, salles, travaux, retours sur Tessera)', depart: 'dernière activité de l’élément (date prévue, fin de la répétition, dernière saisie)' },
     { code: 'audits', libelle: 'Audits internes', depart: 'dernière saisie de l’audit' },
-    { code: 'documents', libelle: 'Documents supprimés (corbeille vidée, devenus illisibles)', depart: 'dernière saisie du document' }
+    { code: 'documents', libelle: 'Documents supprimés (corbeille vidée, devenus illisibles)', depart: 'dernière saisie du document' },
+    // Données du personnel (0.106.0) : effacées par année civile close, une fois la durée passée depuis sa fin
+    { code: 'conges', libelle: 'Congés et absences des agents', depart: 'fin de l’année civile du congé ou de l’absence', personnel: true },
+    { code: 'heures', libelle: 'Heures supplémentaires et récupérations', depart: 'fin de l’année civile des heures', personnel: true },
+    { code: 'formations', libelle: 'Formations des agents (sessions, inscriptions)', depart: 'fin de l’année civile de la formation', personnel: true },
+    { code: 'entretiens', libelle: 'Entretiens des agents', depart: 'fin de l’année civile de la dernière mise à jour', personnel: true }
   ];
   var MAX_MOIS = 1200;
   var FORMAT_ARCHIVE = 'tessera-archive-effacement';
@@ -190,13 +195,18 @@
   function activiteSaisie(e) {
     var d = e.data || {}, t = instant(e.at) || 0;
     ['fin', 'debut', 'date', 'jour', 'jusquau'].forEach(function (k) { var x = instant(d[k]); if (x !== null && x > t) t = x; });
+    // Année (droits, corrections de solde) : fin de l'année
+    if (/^\d{4}$/.test(String(d.annee || ''))) { var fa = new Date(+d.annee, 11, 31, 23, 59, 59).getTime(); if (fa > t) t = fa; }
     var r = repetee(d); if (r !== null && r > t) t = r;
     return t;
   }
+  /** Fin de l'année civile d'un instant (données du personnel : effacées par année close). */
+  function finAnnee(t) { if (!isFinite(t)) return t; var d = new Date(t); return new Date(d.getFullYear(), 11, 31, 23, 59, 59).getTime(); }
   function moinsMois(maintenant, n) { var d = new Date(maintenant); d.setMonth(d.getMonth() - n); return d.getTime(); }
   /**
-   * Objets échus des modules. decls : [{ module, categorie, libelle, mois (durée, 0 : non fixée), objets: { TYPE: champ },
-   * exige (type de saisie requis : objet seulement effaçable s'il en a une) }]. Retourne { ids: { idSaisie: true },
+   * Objets échus des modules. decls : [{ module, categorie, libelle, mois (durée, 0 : non fixée), objets: { TYPE: champ
+   * ou fonction (data) → clé }, exige (type de saisie requis : objet seulement effaçable s'il en a une), parAnnee (compté
+   * depuis la fin de l'année civile de sa dernière activité : soldes annuels intacts) }]. Retourne { ids: { idSaisie: true },
    * objets: [{ module, categorie, id, derniere, saisies }] }.
    */
   function objetsEchus(journaux, decls, maintenant) {
@@ -206,7 +216,7 @@
     (journaux || []).forEach(function (j) {
       deplier(j.evts).forEach(function (e) {
         var d = parType[e.type]; if (!d) return;
-        var v = (e.data || {})[d.objets[e.type]];
+        var champ = d.objets[e.type], v = typeof champ === 'function' ? champ(e.data || {}) : (e.data || {})[champ];
         if (v === undefined || v === null || v === '' || typeof v === 'object') return;
         var k = d.module + '\u0000' + v, g = groupes[k] || (groupes[k] = { decl: d, id: String(v), ids: [], derniere: 0, types: {} });
         g.ids.push(e.id); g.types[e.type] = true;
@@ -217,6 +227,7 @@
     Object.keys(groupes).forEach(function (k) {
       var g = groupes[k], d = g.decl;
       if (d.exige && !g.types[d.exige]) return;
+      if (d.parAnnee) g.derniere = finAnnee(g.derniere);
       if (!(g.derniere < moinsMois(maintenant, d.mois))) return;
       g.ids.forEach(function (id) { res.ids[id] = true; });
       res.objets.push({ module: d.module, categorie: d.categorie, libelle: d.libelle || d.module, id: g.id, derniere: g.derniere, saisies: g.ids.length });

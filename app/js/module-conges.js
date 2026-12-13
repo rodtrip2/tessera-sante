@@ -559,6 +559,8 @@
     icone: 'CG',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, données du personnel, 0.106.0) : effacement par année civile close, une fois la durée passée
+    conservation: { categorie: 'conges', libelle: 'Congés des agents', parAnnee: true, objets: { CONGE: 'id', CONGE_DECISION: 'conge', CONGE_ANNULATION: 'conge', TABLEAU_CONGES: 'id', PERIODE_CONGES: 'id', DROITS_CONGES: function (d) { return d.agent && d.annee ? 'droits|' + d.agent + '|' + d.annee : null; } } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['CONGE_ANNULATION'], services: cibles },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { conges: controlerCadre } },
     vues: { onglets: [{ code: 'mes-conges', libelle: 'Mes congés' }, { code: 'tableau', libelle: 'Tableau du service' }, { code: 'a-valider', libelle: 'À valider', droit: 'CONGE_DECISION' }, { code: 'reglages', libelle: 'Tableaux et périodes', droit: ['TABLEAU_CONGES', 'DROITS_CONGES'] }] },

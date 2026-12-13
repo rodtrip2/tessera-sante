@@ -2720,11 +2720,16 @@
    */
   function declarationsConservation(cfg) {
     var CVm = CV(), R = SIC.modules;
-    return (R && R.liste ? R.liste() : []).filter(function (m) { return m.conservation && m.conservation.objets; }).map(function (m) {
-      var c = m.conservation, n = 0;
-      try { n = typeof c.mois === 'function' ? Math.round(+c.mois(cfg) || 0) : CVm.moisCategorie(cfg, c.categorie); } catch (e) { n = 0; }
-      return Object.assign({}, c, { module: m.id, mois: n > 0 ? n : 0 });
+    var res = [];
+    // Un module peut déclarer plusieurs catégories (agenda : organisation, et absences de l'équipe avec le personnel)
+    (R && R.liste ? R.liste() : []).forEach(function (m) {
+      [].concat(m.conservation || []).filter(function (c) { return c && c.objets; }).forEach(function (c) {
+        var n = 0;
+        try { n = typeof c.mois === 'function' ? Math.round(+c.mois(cfg) || 0) : CVm.moisCategorie(cfg, c.categorie); } catch (e) { n = 0; }
+        res.push(Object.assign({}, c, { module: m.id, mois: n > 0 ? n : 0 }));
+      });
     });
+    return res;
   }
   /** Objets effacés par module : { module: nombre }. */
   function parModule(objets) { var r = {}; (objets || []).forEach(function (o) { r[o.module] = (r[o.module] || 0) + 1; }); return r; }

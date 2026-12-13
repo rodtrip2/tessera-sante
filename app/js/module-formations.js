@@ -223,6 +223,8 @@
     icone: 'FO',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, données du personnel, 0.106.0) : effacement par année civile close, une fois la durée passée
+    conservation: { categorie: 'formations', libelle: 'Formations des agents', parAnnee: true, objets: { FORMATION_SESSION: 'id', FORMATION_INSCRIPTION: 'id', FORMATION_DECISION: 'inscription', FORMATION_DESISTEMENT: 'inscription', FORMATION_ENREGISTREE: 'inscription' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['FORMATION_DECISION', 'FORMATION_DESISTEMENT', 'FORMATION_ENREGISTREE'], services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [] },
     vues: { onglets: [{ code: 'ouvertes', libelle: 'Formations ouvertes' }, { code: 'miennes', libelle: 'Mes inscriptions' }, { code: 'decider', libelle: 'Inscriptions à décider', droit: ['FORMATION_DECISION', 'FORMATION_ENREGISTREE'] }, { code: 'tableau', libelle: 'Tableau annuel' }] },

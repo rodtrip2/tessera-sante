@@ -148,3 +148,15 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Démonstration** : `organisationMois: 12`, demande de travaux fictive `TR-ANC` réalisée il y a plus d'un an (échue).
 - **Tests** : `tests/conservation.test.js` (éléments, répétition, objet exigé, plan) ; parcours : élément échu repéré et effacé avec le patient.
 - **À valider** : durées par catégorie (délégué à la protection des données) ; messagerie 12 mois effaçants.
+
+## 0.106.0 — Conservation : données du personnel (lot ANS-5, deuxième étape, fin, 13 décembre 2026)
+
+**Décisions du porteur (13 décembre 2026)** : une durée par type (congés et absences, heures, formations, entretiens), « non fixée » par défaut ; effacement par année civile close, une fois la durée passée depuis la fin de l'année ; soldes inchangés ; fiches des agents (coordonnées, référents) non concernées (agents partis : plus tard, si le porteur le souhaite).
+
+- **Soldes** : les soldes de congés (`soldes`) et d'heures (`solde`) sont calculés année par année, sans report d'une année sur l'autre : effacer une année close ne change pas ceux des années gardées. Le report de solde envisagé n'est donc pas nécessaire. Les quotités (`QUOTITE`, valables jusqu'au changement suivant) ne sont jamais effacées.
+- **Moteur** (`conservation.js`) : clé d'objet calculée (fonction), champ `annee` (fin de l'année), option `parAnnee` (dernière activité ramenée à la fin de son année) ; un module peut déclarer plusieurs catégories (tableau).
+- **Modules** : congés (congés et décisions, tableaux, périodes, droits de l'année), heures (déclarations, récupérations, décisions, enregistrements, corrections de l'année), formations (sessions, inscriptions et leurs suites), équipe (entretiens des agents), agenda (absences de l'équipe, avec les congés).
+- **Réglage `conservation`** : `congesMois`, `heuresMois`, `formationsMois`, `entretiensMois`. Rubrique « Conservation des données » : section « Données du personnel ».
+- **Kit** : fiche des ressources humaines (`kit/16`) : durées à fixer ; guide de l'administrateur.
+- **Tests** : `tests/conservation.test.js` (année close, clé calculée) ; parcours : section du personnel affichée.
+- **À valider** (ressources humaines, délégué à la protection des données) : durées par type ; place de ces données par rapport au dossier administratif de l'agent.
