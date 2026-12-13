@@ -1558,6 +1558,7 @@ with sync_playwright() as p:
       let lu = ''; try { lu = JSON.stringify((await s.lireConsultations(mm, mm)).traces.filter(t => t.agent === 'demo-b')); } catch (x) { lu = 'erreur ' + x.message; }
       return r.join(' | ') + ' ; démonstration : ' + (SIC.demoAvertissements || []).join(' ; ') + ' ; lot demo-b : ' + d.join(', ') + ' ; lu : ' + lu; }""")
     print('  (lots de traces : ' + diag + ')')
+    print('  (lignes affichées : ' + ' / '.join(x.replace('\n', ' ').replace('\t', ' ')[:90] for x in reg.locator('tbody tr').all_inner_texts()) + ')')
     verifier(reg.locator('tr', has_text='Fiche du patient').filter(has_text=moi_nom).count() >= 1, 'consultations : ouverture de la fiche tracée et lue dans le registre')
     verifier(reg.locator('.badge', has_text='hors de ses services').count() >= 1 and reg.locator('tr', has_text='Décompte JLD').count() >= 1, 'consultations : traces fictives (hors des services de l’agent, export au nom du patient ; service affiché ' + str(a.evaluate('SIC.ui.App.service')) + ', ' + str(reg.locator('tbody tr').count()) + ' ligne(s))')
     verifier(a.locator('[role=alert]', has_text='Lots de traces manquants').count() == 0, 'consultations : aucun lot manquant signalé')
