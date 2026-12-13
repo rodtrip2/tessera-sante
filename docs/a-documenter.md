@@ -181,3 +181,10 @@ Suite de la 0.107.0, mêmes décisions du porteur (13 décembre 2026).
 - **`docs/fiche-technique.md`**, **`docs/cryptographie.md`** : PQ-3 passe à « existant » ; préciser que le gain est classique seulement (le quantique relève de PQ-4) et que P-384 est « recommandé » par l'ANSSI au-delà de 2030 pour les durées de protection longues (à vérifier au moment d'écrire). **Kit** : `kit/14` (responsable de la sécurité informatique) : réglage, migration par « Tout renouveler », coût (calculs un peu plus longs).
 - **Tests** : `tests/courbe-p384-session.test.js` ; parcours des écrans : panneau et passage en P-384.
 - **`CHANGELOG.md`** : entrée 0.108.0 à écrire.
+
+## Version 0.111.0 — Test de charge : clés P-384 et traces des consultations (14 décembre 2026)
+
+- **Mesures** (flux GitHub « Test de charge », `.github/workflows/charge.yml`, nouvelles options `--p384` et `--consultations` de `scripts/charge.cjs`) : rapport à jour, `docs/test-de-charge.md` § 1 et § 3 ter.
+- **Constat** : vérifier une signature P-384 coûte 6 à 7 fois plus qu'en P-256 ; connexion d'un poste à 10 services sur 2 ans : environ 1 minute de calcul en P-256, 5 minutes si toutes les saisies sont en P-384. Traces des consultations : + 43 Mo et + 11 000 fichiers par service et par an, sans effet sur les temps de réponse.
+- **Interface** : le panneau « Courbe des nouvelles clés » chiffre ce coût (« environ 6 fois plus de calcul »).
+- **À documenter** : `kit/14` et `docs/cryptographie.md` (coût mesuré de P-384 à la connexion, à la place de « calculs un peu plus longs ») ; `docs/fiche-technique.md` (dimensionnement : traces des consultations) ; `CHANGELOG.md` : entrée 0.111.0.
