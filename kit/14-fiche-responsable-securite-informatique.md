@@ -1,14 +1,14 @@
 # Fiche pour le responsable de la sécurité informatique — Tessera Santé
 
-*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 26 novembre 2026 (Tessera 0.95.1).*
+*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 13 décembre 2026 (Tessera 0.100.0).*
 
 | En bref | |
 | --- | --- |
 | **Architecture** | Application statique (HTML, CSS, JavaScript, sans dépendance ni étape de construction), servie par un serveur web ; données dans un dossier d'un partage SMB, lues et écrites par le navigateur (File System Access API, Edge ou Chrome). Aucun serveur applicatif, aucune base de données. |
-| **Chiffrement** | AES-GCM 256 sur le poste ; une clé par module et par clé de cloisonnement, remise par ECDH P-256 aux seuls agents qui y ont droit ; coffre des clés signé (ECDSA P-256) par l'administrateur et vérifié par chaque poste. |
-| **Réseau** | Aucune connexion sortante : politique de sécurité du contenu `default-src 'none'` et `connect-src 'none'` ; aucun script ni service extérieur. |
+| **Chiffrement** | AES-GCM 256 sur le poste ; une clé par module et par clé de cloisonnement, remise par ECDH P-256 aux seuls agents qui y ont droit ; coffre des clés signé (ECDSA P-256) par l'administrateur et vérifié par chaque poste. **Chiffrement post-quantique hybride** (ECDH + ML-KEM-1024) prêt, livré désactivé, soumis à votre avis (§ 4 bis). |
+| **Réseau** | Aucune connexion sortante : politique de sécurité du contenu `default-src 'none'` et `connect-src 'none'` ; aucun script ni service extérieur (le seul composant tiers, ML-KEM, est copié dans l'application et contrôlé par son empreinte). |
 | **Audit** | Audit complet de la version 0.70.1 le 15 novembre 2026 ; les constats bloquants avant toute donnée réelle sont corrigés (versions 0.71 à 0.77). |
-| **Ce qui vous est demandé** | Avis sur le modèle de menace, la politique de connexion (second facteur), la chaîne de publication et les points du § 6. |
+| **Ce qui vous est demandé** | Avis sur le modèle de menace, la politique de connexion (second facteur), la chaîne de publication, le chiffrement post-quantique (§ 4 bis) et les points du § 6. |
 
 ## 1. Ce que vous cherchez, ce que vous gardez sous votre contrôle
 
@@ -49,6 +49,24 @@ La traçabilité des tâches du service (échéances légales, check-lists, aler
 | Mots de passe provisoires dans l'export des comptes | Retirés de l'export | 0.77 |
 | Robustesse du journal et des imports | Identifiants réservés (« __proto__ »…) écartés ; décompression des classeurs plafonnée | 0.77 |
 
+## 4 bis. Intelligence artificielle et menace quantique (12 et 13 décembre 2026, versions 0.97 à 0.100)
+
+L'Agence nationale de la sécurité des systèmes d'information (ANSSI) a publié le 4 décembre 2026 un avis sur les avancées de l'intelligence artificielle en cryptanalyse : pas d'effet pratique immédiat (AES et courbes elliptiques non concernés), mais la migration post-quantique doit se poursuivre (hybridation, systèmes sensibles d'ici fin 2030) avec des mécanismes faciles à changer. Les recommandations de la NSA (CNSA 2.0) ne s'imposent qu'aux systèmes de sécurité nationale américains ; Tessera n'y est pas conforme (courbe P-256, SHA-256) et retient la référence de l'ANSSI. Inventaire complet et plan de migration : `docs/cryptographie.md`.
+
+| Ce qui a été fait | Ce que cela apporte | Version |
+| --- | --- | --- |
+| Identifiant d'algorithme dans chaque enveloppe et chaque emballage ; algorithme inconnu refusé | Changer d'algorithme sans rechiffrer l'existant ni risquer un retour silencieux à un algorithme plus faible | 0.97 |
+| Inventaire cryptographique, `SECURITY.md` (signalement privé des failles) | Base de l'homologation ; canal pour les chercheurs | 0.97 |
+| Analyse automatique du code par CodeQL (chaque demande de fusion, chaque semaine) | Défauts trouvés avant ceux qui les chercheraient avec des outils automatisés | 0.97 |
+| **Chiffrement post-quantique hybride** (fonction `chiffrement-post-quantique`, **livrée désactivée**) : paire ML-KEM-1024 attestée pour chaque nouvelle clé personnelle et chaque clé de destinataire ; clés des modules, messages, documents et coordonnées remis en enveloppes ECDH + ML-KEM | Une copie du partage gardée pour être ouverte par un futur ordinateur quantique (« récolter maintenant, déchiffrer plus tard ») ne livre pas les clés : il faut casser ECDH **et** ML-KEM | 0.98 à 0.100 |
+
+**Votre avis est demandé sur** :
+- l'**exception au principe « aucune bibliothèque externe »** : ML-KEM-1024 vient de `@noble/post-quantum` 0.7.1 (licence MIT), réduite à ce seul algorithme, copiée dans l'application, version figée, reproductible à l'identique (`scripts/bibliotheque-pq.sh`) et contrôlée par son empreinte SHA-384 à chaque test (avec l'absence d'appel réseau et d'évaluation de code). Elle n'a pas été auditée de façon indépendante (relue par son auteur) et ne garantit pas un temps de calcul constant : d'où son emploi **toujours en hybride** (une faiblesse ne fait pas tomber ECDH) et un risque de fuite par le temps faible (calculs sur le poste, sans serveur à interroger) ; elle sera remplacée par l'interface du navigateur dès que celle-ci proposera ML-KEM ;
+- l'**activation** : à l'activation, chaque clé personnelle créée ensuite est équipée ; pour la meilleure protection, faire ensuite « Tout renouveler » (les clés remises avant en enveloppes classiques ont pu être copiées) ; coffre plus volumineux (environ 2,1 ko par enveloppe hybride) ;
+- ce qui reste **classique** : signatures des saisies et attestation du coffre (ECDSA ; signatures hybrides mises de côté par le porteur, une signature ne pouvant être falsifiée qu'une fois l'ordinateur quantique disponible) ; mot de passe (PBKDF2, en attendant Argon2id dans les navigateurs).
+
+Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modules patients, en attendant les évolutions du système d'information des établissements (certains ne l'ont pas encore mis en place) ; il reste exigible par rôle (§ 6).
+
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
@@ -68,13 +86,15 @@ La traçabilité des tâches du service (échéances légales, check-lists, aler
 - [ ] Justification des bris de glace lisible par les détenteurs de la clé du module Patients.
 - [ ] Compte qui suit un pôle ; chiffrement réservé aux destinataires de la messagerie ; clés par document.
 - [ ] Clé de signature tirée de la clé personnelle ; tolérance d'horloge de 15 minutes pour le contrôle des droits ; seuil d'alerte d'horloge de 5 minutes.
-- [ ] Phase pilote sur GitHub Pages (dépôt public, compte du porteur en double authentification, commits signés, approbation des versions) ; passage sur l'intranet ensuite.
+- [ ] Phase pilote sur GitHub Pages (dépôt public, compte du porteur en double authentification, commits signés, demande de fusion validée par le porteur) ; passage sur l'intranet ensuite.
 - [ ] Postes hors réseau (BitLocker, liste nominative) ; fichiers exportés du DPI ; droits NTFS du sous-dossier des exports.
 - [ ] Synchronisation avec l'agenda de la messagerie (fonction soumise à avis `synchro-caldav`, livrée désactivée) : règle `connect-src` ouverte vers ce seul serveur, sur place (`-Zimbra`) ; authentification « Basic » sur https ; mot de passe de la messagerie mémorisé, au choix de l'agent, chiffré par sa clé de liste dans ses préférences (jamais au journal) ; copie des tâches et des rendez-vous (sans donnée clinique) sur le serveur de messagerie et le téléphone ; horaire d'un élément du service modifiable depuis le téléphone, avec les droits de l'agent ; réglage CORS du serveur (origine `null` à éviter).
 - [ ] Fichiers joints des Documents (fonction soumise à avis `documents-fichiers`, livrée désactivée) : types et taille acceptés (20 Mo par défaut), fichiers chiffrés deux fois, ouverts dans le navigateur.
 - [ ] Application hébergée sur le partage (sans serveur web) : code en lecture seule pour les agents, mise à jour par un compte dédié avec contrôle des empreintes (`mettre-a-jour-outil.ps1`), contrôle quotidien hors de l'application (`verifier-outil.ps1`), audit des écritures ; installation et mises à jour par `mettre-a-jour-tessera.cmd` (script et outils contrôlés par leurs empreintes) ; dossier des données fixé (guide d'installation, § 3 bis à 3 quater).
+- [ ] Chiffrement post-quantique hybride (fonction `chiffrement-post-quantique`, livrée désactivée) : exception du fichier tiers ML-KEM et ses conditions ; activation puis « Tout renouveler » (§ 4 bis).
+- [ ] Publication depuis `main` pour le moment (demande de fusion validée par le porteur, tests et parcours des écrans exigés, CodeQL) au lieu des versions stable et bêta approuvées.
 - [ ] Suites proposées : relecture extérieure du socle, tests d'attaque complémentaires, test de charge, en-tête `require-trusted-types-for 'script'`.
 
 ## 7. Documents de référence
 
-Fiche technique (§ 6 cryptographie, § 9 modèle de menace, § 13 limites, § 14 recette) ; procédures de secours (document 04) ; dossier de secours robocopy (document 09) ; travail hors réseau (document 10).
+Fiche technique (§ 6 cryptographie, § 9 modèle de menace, § 13 limites, § 14 recette) ; inventaire cryptographique (`docs/cryptographie.md`) ; `SECURITY.md` ; procédures de secours (document 04) ; dossier de secours robocopy (document 09) ; travail hors réseau (document 10).
