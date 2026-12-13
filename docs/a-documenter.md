@@ -181,3 +181,15 @@ Suite de la 0.107.0, mêmes décisions du porteur (13 décembre 2026).
 - **`docs/fiche-technique.md`**, **`docs/cryptographie.md`** : PQ-3 passe à « existant » ; préciser que le gain est classique seulement (le quantique relève de PQ-4) et que P-384 est « recommandé » par l'ANSSI au-delà de 2030 pour les durées de protection longues (à vérifier au moment d'écrire). **Kit** : `kit/14` (responsable de la sécurité informatique) : réglage, migration par « Tout renouveler », coût (calculs un peu plus longs).
 - **Tests** : `tests/courbe-p384-session.test.js` ; parcours des écrans : panneau et passage en P-384.
 - **`CHANGELOG.md`** : entrée 0.108.0 à écrire.
+
+## Version 0.110.0 — Plusieurs clés de sécurité par agent (14 décembre 2026)
+
+Demande du porteur (« Fais les points 2 et 3 », 14 décembre 2026) : une clé de rechange pour la connexion « mot de passe et clé de sécurité ».
+
+- **Fonctionnement** : jusqu'à 5 clés de sécurité associées au mot de passe d'un agent (`Session.MAX_CLES_FACTEUR`). Chacune ferme sa propre copie de l'enveloppe du mot de passe (`crypto.copierDouble` : l'enveloppe intérieure est reprise telle quelle, même mot de passe, aucun calcul PBKDF2) ; la connexion propose toutes les clés du compte. Ajout : une clé déjà associée et le mot de passe actuel sont présentés, puis la nouvelle clé est enregistrée (`ajouterCleSecondFacteur`, trace `CLE_AJOUT`).
+- **Changement de mot de passe** : l'agent présente l'une de ses clés, puis chacune des autres pour la garder ; une clé non présentée est retirée (à réenregistrer), le message le dit (`changerMonMotDePasse(mdp, { presenter })`).
+- **Clé perdue** : « Mes clés de sécurité » (depuis « Changer mon mot de passe ») → retirer la clé ; la clé personnelle est renouvelée (comme pour une clé seule), pour que la clé retirée n'ouvre plus rien même avec l'historique du coffre ; l'agent présente une clé gardée avec son mot de passe, puis les autres (`retirerCleSecondFacteur`, trace `CLE_RETRAIT`). La dernière clé se retire comme avant (refusé si le rôle exige le second facteur).
+- **« Changer, avec une nouvelle clé »** : remplace toutes les clés par la nouvelle (inchangé).
+- **Administration** : la liste des moyens de déblocage nomme la clé de chaque emballage « mot de passe et clé ».
+- **À documenter** : `kit/06` (guide utilisateur : clé de rechange, clé perdue), `kit/14` (responsable de la sécurité informatique : une copie de l'enveloppe par clé, ajout soumis à une clé déjà associée), `docs/fiche-technique.md` § 6 (second facteur), `docs/architecture.md` § 4 ; `CHANGELOG.md` : entrée 0.110.0.
+- **Tests** : `tests/second-facteur.test.js` (deux tests). Écran non couvert par le parcours (clés de sécurité indisponibles en mode démonstration).

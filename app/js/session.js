@@ -1235,14 +1235,21 @@
     var nouvellePaire = v2(this);
     // Second facteur (0.75.0) : clé de sécurité nouvelle (`options.secondFacteur` : { libelle }), ou clé déjà associée au
     // compte, redemandée pour refermer la seconde enveloppe sur le nouveau mot de passe. Préparé avant l'écriture du coffre.
-    var facteur = null;
+    // Plusieurs clés (0.110.0) : chacune des clés gardées est présentée à son tour (`options.presenter`) ; une clé non
+    // présentée est retirée (à réenregistrer). `options.exclure` : clé retirée, jamais refermée sur le nouveau mot de passe.
+    var facteurs = [], abandonnees = [];
     if (v2(this) && !provisoire && this.utilisateur.id !== 'secours' && !(options && options.sansSecondFacteur)) {
-      if (options && options.secondFacteur) facteur = await C.creerCleSecurite(this.utilisateur.login, options.secondFacteur.libelle, politique(this).codeCle);
+      if (options && options.secondFacteur) facteurs = [await C.creerCleSecurite(this.utilisateur.login, options.secondFacteur.libelle, politique(this).codeCle)];
       else {
-        var doubles = (this.coffre.emballages || []).filter(function (e) { return e.methode === 'mdp' && e.userId === userId && e.cle2; });
-        if (doubles.length) facteur = await C.evaluerCles(doubles.map(function (e) { return e.cle2; }), politique(this).codeCle);
+        var exclu = options && options.exclure;
+        var doubles = mesDoubles(this, userId).filter(function (e) { return e.id !== exclu; });
+        if (doubles.length) {
+          var ev = await evaluerFacteurs(this, doubles, options && options.presenter, options && options.verifier);
+          facteurs = ev.facteurs; abandonnees = ev.abandonnees;
+        }
       }
     }
+    var neufs = null;
     var emb = v2(this) ? (nouvellePaire ? null : await C.emballerMotDePasse(s.privee8, motDePasse, it)) : await C.emballerMotDePasse(s.cleV1, motDePasse, it);
     await this.modifierCoffre(async function (coffre, comptes) {
       var c = comptes.filter(function (x) { return x.id === userId; })[0];
@@ -1273,23 +1280,108 @@
         }
         if (provisoire) { a.privee8.fill(0); if (a.graine) a.graine.fill(0); } else { s.priveeEnAttente = a.privee8; s.graineEnAttente = a.graine; }   // installées après l'écriture du coffre
         emb = a.emballage;
-        if (facteur) await C.surEmballer(emb, facteur);
+        if (facteurs.length) {
+          var simple = Object.assign({}, emb);
+          neufs = [];
+          for (var f = 0; f < facteurs.length; f++) neufs.push(await C.surEmballer(Object.assign({}, simple), facteurs[f]));
+        }
         coffre.agents[userId] = Object.assign({}, a.fiche, preuves ? { preuves: preuves } : {});
         if (sigs.length) coffre.agents[userId].sig = sigs;
         coffre.emballages = coffre.emballages.filter(function (e) { return e.userId !== userId; });   // clés de sécurité de l'ancienne paire
         coffre.enveloppes = coffre.enveloppes.filter(function (e) { return e.pour !== userId; }).concat(a.enveloppes);
       }
-      emb.id = nouvelId(); emb.userId = userId; emb.login = c.login;
-      coffre.emballages.push(emb);
+      (neufs || [emb]).forEach(function (e) { e.id = nouvelId(); e.userId = userId; e.login = c.login; coffre.emballages.push(e); });
       c.mdpProvisoire = provisoire;
     }, options && options.reparation ? { reparation: ['agents'] } : undefined);
-    if (!provisoire && v2(this)) this.connexionDouble = !!facteur;
+    if (!provisoire && v2(this)) this.connexionDouble = facteurs.length > 0;
     var c3 = this.comptes.filter(function (x) { return x.id === userId; })[0];
-    await this.tracer(userId === this.utilisateur.id ? 'MDP_CHANGE' : 'MDP_REINIT', { login: c3 ? c3.login : userId, secondFacteur: facteur ? true : undefined });
+    await this.tracer(userId === this.utilisateur.id ? 'MDP_CHANGE' : 'MDP_REINIT', { login: c3 ? c3.login : userId, secondFacteur: facteurs.length ? true : undefined, cles: facteurs.length > 1 ? facteurs.length : undefined });
+    return { cles: facteurs.length, abandonnees: abandonnees };
   };
 
-  Session.prototype.changerMonMotDePasse = function (motDePasse) {
-    return this.reinitialiserMotDePasse(this.utilisateur.id, motDePasse);
+  /**
+   * Change le mot de passe de l'agent connecté. `options.presenter(libelle)` (plusieurs clés de sécurité) : appelé pour
+   * chacune des autres clés associées au mot de passe ; vrai pour la présenter, faux pour l'abandonner.
+   * Retourne { cles (clés gardées), abandonnees (libellés des clés retirées) }.
+   */
+  Session.prototype.changerMonMotDePasse = function (motDePasse, options) {
+    return this.reinitialiserMotDePasse(this.utilisateur.id, motDePasse, options && options.presenter ? { presenter: options.presenter } : undefined);
+  };
+
+  // --- Plusieurs clés de sécurité par agent (0.110.0) ---
+  /** Nombre maximal de clés de sécurité associées au mot de passe d'un agent. */
+  var MAX_CLES_FACTEUR = 5;
+  Session.MAX_CLES_FACTEUR = MAX_CLES_FACTEUR;
+  /** Emballages par mot de passe et clé de sécurité d'un compte. */
+  function mesDoubles(s, userId) {
+    return ((s.coffre && s.coffre.emballages) || []).filter(function (e) { return e.methode === 'mdp' && e.userId === userId && e.cle2; });
+  }
+  /**
+   * Fait présenter les clés à refermer : l'une d'elles d'abord (au choix de l'agent), puis, si `presenter` est donné,
+   * chacune des autres après accord. `verifier` : mot de passe actuel, contrôlé avec la première clé présentée.
+   * Retourne { facteurs, abandonnees (libellés) }.
+   */
+  async function evaluerFacteurs(s, doubles, presenter, verifier) {
+    var codeCle = politique(s).codeCle;
+    var premier = await C.evaluerCles(doubles.map(function (e) { return Object.assign({ embId: e.id }, e.cle2); }), codeCle);
+    if (verifier !== undefined) {
+      var emb = doubles.filter(function (e) { return e.id === premier.cle.embId; })[0], ok = null;
+      try { ok = await C.deballerDouble(emb, premier.k, verifier, true); } catch (e) { ok = null; }
+      if (!ok) throw new Error('Mot de passe incorrect.');
+      ok.fill(0);
+    }
+    var facteurs = [premier], abandonnees = [];
+    var autres = doubles.filter(function (e) { return e.id !== premier.cle.embId; });
+    for (var i = 0; i < autres.length; i++) {
+      var e = autres[i], f = null;
+      if (presenter && await presenter(e.cle2.libelle || 'Clé de sécurité')) {
+        try { f = await C.evaluerCles([Object.assign({ embId: e.id }, e.cle2)], codeCle); } catch (err) { f = null; }
+        if (f && f.cle.embId !== e.id) f = null;
+      }
+      if (f) facteurs.push(f); else abandonnees.push(e.cle2.libelle || 'Clé de sécurité');
+    }
+    return { facteurs: facteurs, abandonnees: abandonnees };
+  }
+  /** Clés de sécurité associées au mot de passe de l'agent connecté : [{ id, libelle, rpId, uv }]. */
+  Session.prototype.mesClesSecondFacteur = function () {
+    return mesDoubles(this, this.utilisateur && this.utilisateur.id).map(function (e) { return { id: e.id, libelle: e.cle2.libelle || 'Clé de sécurité', rpId: e.cle2.rpId, uv: !!e.cle2.uv }; });
+  };
+  /**
+   * Associe une clé de sécurité de plus au mot de passe (clé de rechange) : une clé déjà associée est présentée, avec le
+   * mot de passe actuel, puis la nouvelle clé est enregistrée. Chaque clé ouvre seule la première enveloppe ; le mot de
+   * passe reste exigé. Au plus MAX_CLES_FACTEUR clés.
+   */
+  Session.prototype.ajouterCleSecondFacteur = async function (motDePasse, libelle) {
+    if (!v2(this) || this.formation) throw new Error('Disponible sur les données réelles, coffre au format du trousseau.');
+    if (this.utilisateur.id === 'secours') throw new Error('Le compte de secours garde son code.');
+    var s = this, doubles = mesDoubles(this, this.utilisateur.id);
+    if (!doubles.length) throw new Error('Associez d’abord une clé de sécurité à votre mot de passe (« Changer mon mot de passe »).');
+    if (doubles.length >= MAX_CLES_FACTEUR) throw new Error('Vous avez déjà ' + MAX_CLES_FACTEUR + ' clés de sécurité : retirez-en une avant d’en ajouter une autre.');
+    var ev = await evaluerFacteurs(this, doubles, null, motDePasse);
+    var emb = doubles.filter(function (e) { return e.id === ev.facteurs[0].cle.embId; })[0];
+    var f = await C.creerCleSecurite(this.utilisateur.login, String(libelle || 'Clé de sécurité').slice(0, 60), politique(this).codeCle);
+    var neuf = await C.copierDouble(emb, ev.facteurs[0].k, f);
+    neuf.id = nouvelId(); neuf.userId = this.utilisateur.id; neuf.login = this.utilisateur.login;
+    await this.modifierCoffre(async function (coffre) {
+      if (!coffre.emballages.some(function (e) { return e.id === emb.id; })) throw new Error('Votre mot de passe a changé entre-temps : recommencez.');
+      if (coffre.emballages.filter(function (e) { return e.methode === 'mdp' && e.userId === s.utilisateur.id && e.cle2; }).length >= MAX_CLES_FACTEUR) throw new Error('Nombre maximal de clés atteint.');
+      coffre.emballages.push(neuf);
+    });
+    await this.tracer('CLE_AJOUT', { libelle: neuf.cle2.libelle, rpId: neuf.cle2.rpId, secondFacteur: true });
+  };
+  /**
+   * Retire l'une des clés de sécurité associées au mot de passe (clé perdue). Clé personnelle renouvelée, pour que la
+   * clé retirée n'ouvre plus rien, même avec l'historique du coffre : l'une des clés gardées est présentée avec le mot
+   * de passe, puis chacune des autres (`presenter`). Dernière clé : retirée comme avant (si le rôle ne l'exige pas).
+   */
+  Session.prototype.retirerCleSecondFacteur = async function (idEmb, motDePasse, presenter) {
+    var doubles = mesDoubles(this, this.utilisateur.id), emb = doubles.filter(function (e) { return e.id === idEmb; })[0];
+    if (!emb) throw new Error('Clé introuvable.');
+    if (!motDePasse) throw new Error('Votre mot de passe est nécessaire pour renouveler votre clé personnelle.');
+    if (doubles.length === 1) return this.retirerEmballage(idEmb, motDePasse);
+    var r = await this.reinitialiserMotDePasse(this.utilisateur.id, motDePasse, { exclure: idEmb, presenter: presenter, verifier: motDePasse });
+    await this.tracer('CLE_RETRAIT', { id: idEmb, libelle: emb.cle2.libelle, secondFacteur: true });
+    return r;
   };
 
   /** Trousseau en résumé : { cles: { nom: génération courante }, comptes: { id: { cles, maitresses } } }, ou null (version 1). */
