@@ -265,6 +265,8 @@
     icone: 'VE',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'organisation', libelle: 'Véhicules (réservations, prêts, signalements)', objets: { RESERVATION: 'id', PRET: 'id', SIGNALEMENT: 'id', SIGNALEMENT_FAIT: 'signalement' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['RESERVATION'],
       services: function (st, e) { return cibles(st, e); } },
     // Réglages que le cadre écrit pour ses services (contrôle appelé par la session avant l'enregistrement)

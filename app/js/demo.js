@@ -180,7 +180,7 @@
         'effacement-donnees': { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Durées fixées avec le délégué (démonstration, fictif)' }
       } });
       // Conservation des données (ANS-5, 0.103.0, fictif) : durées courtes pour montrer un patient échu
-      cfg('conservation', { patientsAns: 1, registreAns: 2 });
+      cfg('conservation', { patientsAns: 1, registreAns: 2, organisationMois: 12 });
       // Catégories : préréglages de l'établissement, une catégorie ajoutée pour tous, une propre à l'Unité 2 (fictives)
       cfg('agenda', { categories: {
         '*': { activite: { prereglages: { attente: true } }, examen: { prereglages: { lieu: 'Hôpital général (fictif)' } },
@@ -486,6 +486,9 @@
       var jH = function (n) { return jISO(24 * n); };
       var ancienne = dt(-24 * 70, { type: 'menuiserie', lieu: 'salon', gravite: 'gene', urgence: 'non', description: 'Porte de placard qui ne ferme plus (fictif)', nom: 'Agent A (fictif)' });
       et(-24 * 65, ancienne, { etape: 'realisee' }); cf(-24 * 64, ancienne, {});
+      // Conservation (ANS-5, deuxième étape, 0.105.0) : demande réalisée il y a plus d'un an, échue avec la durée de démonstration
+      ajouter(t(-24 * 450), 'TRAVAUX', { id: 'TR-ANC', service: U1, type: 'plomberie', lieu: 'office', gravite: 'gene', urgence: 'non', description: 'Robinet qui goutte à l’office (fictif)', nom: 'Agent B (fictif)' });
+      et(-24 * 448, 'TR-ANC', { etape: 'realisee' }); cf(-24 * 447, 'TR-ANC', {});
       var refus = dt(-24 * 20, { type: 'mobilier', lieu: 'office', gravite: 'gene', urgence: 'non', description: 'Demande d’un second réfrigérateur pour l’office (fictif)', nom: 'Agent C (fictif)' });
       et(-24 * 19, refus, { etape: 'transmise', reference: 'BT-2026-0398 (fictif)' }); et(-24 * 15, refus, { etape: 'refusee', motif: 'Relève d’une demande d’équipement, pas de travaux (fictif)' });
       var confirmee = dt(-24 * 9, { type: 'menuiserie', lieu: 'chambre', chambre: '5', gravite: 'degradation', urgence: 'non', description: 'Poignée de fenêtre cassée (fictif)', nom: 'Agent B (fictif)' });

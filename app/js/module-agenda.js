@@ -1089,6 +1089,8 @@
     icone: 'AG',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'organisation', libelle: 'Agenda du service (rendez-vous, tâches, alertes)', objets: { RDV: 'id', OCCURRENCE: 'rdv', COMMENTAIRE: 'rdv', CHECK: 'rdv', INSCRIPTION: 'rdv', PATIENT_INSCRIT: 'rdv', VALIDATION: 'rdv', TRANSPORT: 'rdv', TACHE: 'id', TACHE_EQUIPE: 'id', TACHE_AJUSTEMENT: 'tache', TACHE_FAITE: 'tache', ALERTE: 'id', ALERTE_VUE: 'alerte' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['TACHE_PARTAGEE', 'RDV_PARTAGE'], controler: controler,
       services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { agendaReglages: controlerCadreReglages } },

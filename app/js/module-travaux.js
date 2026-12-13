@@ -250,6 +250,8 @@
     icone: 'TR',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'organisation', libelle: 'Demandes de travaux', objets: { TRAVAUX: 'id', TRAVAUX_ETAPE: 'demande', TRAVAUX_CONFIRMATION: 'demande', TRAVAUX_COMMENTAIRE: 'demande' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: ['TRAVAUX_ETAPE'],
       services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { travaux: controlerCadre } },

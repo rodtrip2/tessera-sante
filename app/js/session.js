@@ -2714,9 +2714,25 @@
    * Données échues selon les durées de l'établissement : { fixee, patients: [{ id, fiche, derniere, avecMesure, duree }],
    * plan } (plan : conservation.plan). Durée des données des patients non fixée : rien.
    */
+  /**
+   * Objets datés déclarés par les modules (contrat `conservation`, deuxième étape d'ANS-5) avec leur durée en mois :
+   * durée du module (fonction `mois`) ou de sa catégorie (réglage `conservation`).
+   */
+  function declarationsConservation(cfg) {
+    var CVm = CV(), R = SIC.modules;
+    return (R && R.liste ? R.liste() : []).filter(function (m) { return m.conservation && m.conservation.objets; }).map(function (m) {
+      var c = m.conservation, n = 0;
+      try { n = typeof c.mois === 'function' ? Math.round(+c.mois(cfg) || 0) : CVm.moisCategorie(cfg, c.categorie); } catch (e) { n = 0; }
+      return Object.assign({}, c, { module: m.id, mois: n > 0 ? n : 0 });
+    });
+  }
+  /** Objets effacés par module : { module: nombre }. */
+  function parModule(objets) { var r = {}; (objets || []).forEach(function (o) { r[o.module] = (r[o.module] || 0) + 1; }); return r; }
+  Session.prototype.declarationsConservation = function () { return declarationsConservation(config(this)); };
+
   Session.prototype.donneesEchues = function (maintenant) {
-    var CVm = CV(), cfg = config(this), st = this.etat || {};
-    if (!CVm.fixee(cfg)) return { fixee: false, patients: [], plan: null };
+    var CVm = CV(), cfg = config(this), st = this.etat || {}, decls = declarationsConservation(cfg);
+    if (!CVm.fixee(cfg) && !decls.some(function (d) { return d.mois > 0; })) return { fixee: false, patients: [], objets: [], plan: null };
     var fus = st.fusions || {}, fiches = st.patients || {};
     var js = journaux(this).map(function (j) { return { nom: j.nom, evts: j.evts }; });
     var par = CVm.patientsDesSaisies(js, fus), dates = {};
@@ -2726,7 +2742,9 @@
     var mesures = SIC.model && SIC.model.listeMesures && st.mesures ? SIC.model.listeMesures(st) : [];
     var act = CVm.activites(fiches, mesures, par, dates, fus);
     var ech = CVm.echus(cfg, act, fiches, maintenant || Date.now());
-    return { fixee: true, patients: ech.map(function (x) { return Object.assign({ fiche: fiches[x.id] }, x); }), plan: CVm.plan(js, ech.map(function (x) { return x.id; }), fus) };
+    var obj = CVm.objetsEchus(js, decls, maintenant || Date.now());
+    return { fixee: true, patients: ech.map(function (x) { return Object.assign({ fiche: fiches[x.id] }, x); }), objets: obj.objets,
+      plan: CVm.plan(js, ech.map(function (x) { return x.id; }), fus, obj) };
   };
 
   /**
@@ -2749,15 +2767,15 @@
     await this.verifierIntegrite();
     if (this.anomaliesIntegrite()) throw new Error('Le contrôle d’intégrité signale des anomalies : réglez-les, ou prenez-en acte, avant d’effacer des données.');
     var r = this.donneesEchues(options.maintenant);
-    if (!r.fixee) throw new Error('Aucune durée de conservation n’est fixée pour les données des patients.');
-    if (!r.patients.length || !r.plan.saisies) throw new Error('Aucune donnée échue.');
+    if (!r.fixee) throw new Error('Aucune durée de conservation n’est fixée.');
+    if (!r.plan.saisies) throw new Error('Aucune donnée échue.');
     var p = r.plan;
     if (options.attendu !== undefined && options.attendu !== p.saisies) throw new Error('Les données échues ont changé depuis la liste affichée : relancez la recherche.');
     var js = journaux(this), parNom = {};
     js.forEach(function (j) { parNom[j.nom] = j; });
     var at = new Date().toISOString(), id = 'EF' + C.hex(C.aleatoire(6));
     // 1. Archive chiffrée, relisible par Tessera avec son code d'ouverture (jamais purgée avec les exports)
-    var contenu = CVm.contenuArchive(p, { id: id, creeLe: at, par: this.utilisateur.nom || this.utilisateur.id, durees: CVm.options(cfg), etablissement: cfg.etablissement || '', patients: r.patients.map(function (x) { return x.id; }) });
+    var contenu = CVm.contenuArchive(p, { id: id, creeLe: at, par: this.utilisateur.nom || this.utilisateur.id, durees: CVm.options(cfg), etablissement: cfg.etablissement || '', objets: r.objets, patients: r.patients.map(function (x) { return x.id; }) });
     var k = await C.nouvelleCleDonnees(), code = C.nouveauCodeSecours();
     var archive = { format: CVm.FORMAT_ARCHIVE, version: 1, id: id, creeLe: at, emballage: await C.emballerCodeSecours(k, code), contenu: C.b64(await C.chiffrerJSON(k, contenu, 'archive-effacement:' + id)) };
     var cheminArchive = await this.exporter('archives-effacement', 'archive-effacement-' + at.slice(0, 10) + '-' + id + '.json', new TextEncoder().encode(JSON.stringify(archive)), { sansTrace: true });
@@ -2797,11 +2815,11 @@
       motif: 'Effacement des données échues (durées de conservation de l’établissement)',
       reperes: rv.reperes.filter(function (x) { return !x.illisible; }).map(function (x) { return { journal: x.journal, agent: x.agent, ecart: Math.max(0, x.attendu - x.present), dernier: x.dernierManquant ? x.dernier : '' }; }),
       manquants: Object.keys(ids), fichiers: [],
-      effacement: { id: id, patients: r.patients.length, saisies: p.saisies, fichiers: fichiers, reecrits: reecrits, gardees: p.gardees.length, archive: cheminArchive, durees: CVm.options(cfg) }
+      effacement: { id: id, patients: r.patients.length, objets: parModule(r.objets), saisies: p.saisies, fichiers: fichiers, reecrits: reecrits, gardees: p.gardees.length, archive: cheminArchive, durees: CVm.options(cfg) }
     };
     await this.enregistrer('INTEGRITE', data);
     await this.verifierIntegrite();
-    return { archive: cheminArchive, code: code, patients: r.patients.length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
+    return { archive: cheminArchive, code: code, patients: r.patients.length, objets: (r.objets || []).length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
   };
 
   /** Ouvre une archive d'effacement (objet JSON lu par l'agent) avec son code : contenu déchiffré (conservation.contenuArchive). */

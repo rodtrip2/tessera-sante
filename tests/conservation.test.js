@@ -31,17 +31,17 @@ function tousFichiers(rep, pref = '', res = []) {
 
 // ------------------------------------------------------------------ Règles (conservation.js)
 test('Durées non fixées par défaut ; bornes ; résumé', () => {
-  assert.deepEqual(CV.options({}), { patientsAns: 0, registreAns: 0 });
+  assert.deepEqual(CV.options({}), { patientsAns: 0, registreAns: 0, organisationMois: 0, auditsMois: 0, documentsMois: 0 });
   assert.equal(CV.fixee({}), false);
-  assert.deepEqual(CV.options({ conservation: { patientsAns: '20', registreAns: 500 } }), { patientsAns: 20, registreAns: 0 });
+  assert.deepEqual(CV.options({ conservation: { patientsAns: '20', registreAns: 500, organisationMois: 24, auditsMois: 5000 } }), { patientsAns: 20, registreAns: 0, organisationMois: 24, auditsMois: 0, documentsMois: 0 });
   assert.deepEqual(CV.normaliser({ patientsAns: 0, registreAns: 3 }), { registreAns: 3 });
   assert.match(CV.resume({ patientsAns: 20 }), /20 ans.*non fixée/);
 });
 
-test('Fonction soumise à avis, livrée désactivée (délégué, RSSI, direction juridique)', () => {
+test('Fonction soumise à avis, livrée désactivée (délégué, RSSI, direction juridique, ressources humaines)', () => {
   const f = V.fonction('effacement-donnees');
   assert.ok(f && !f.existante);
-  assert.deepEqual(f.interlocuteurs.slice().sort(), ['dpo', 'juridique', 'rssi']);
+  assert.deepEqual(f.interlocuteurs.slice().sort(), ['dpo', 'juridique', 'rh', 'rssi']);
   assert.equal(V.etat({}, 'effacement-donnees').etat, 'desactive');
 });
 
@@ -102,6 +102,37 @@ test('Plan : saisies des patients échus supprimées, lot mêlé réécrit, sais
   assert.deepEqual(p.gardees.map((x) => x.id), ['20200113T000000Z_u1_i'], 'saisie qui concerne aussi un patient non échu');
   assert.equal(p.saisies, 8);
   assert.deepEqual(CV.parAgent(p.supprimer), { 'patients/u1': 3, 'patients/u2': 1, 'isocont/u1': 2, 'agenda/u1': 1 });
+});
+
+// ------------------------------------------------------------------ Éléments des modules (deuxième étape, 0.105.0)
+test('Éléments des modules : dernière activité, répétition, objet exigé, durée non fixée', () => {
+  const now = Date.parse('2026-12-13T10:00:00Z'), vieux = Date.parse('2024-06-01T10:00:00Z');
+  const e = (id, at, type, data) => ({ id, at, type, by: 'u1', data });
+  const js = [{ nom: 'modules/x', evts: [
+    e('a1', vieux, 'TRAVAUX', { id: 'T1' }), e('a2', vieux + 864e5, 'TRAVAUX_ETAPE', { demande: 'T1', date: '2024-06-03' }),
+    e('b1', vieux, 'TRAVAUX', { id: 'T2' }), e('b2', now - 864e5, 'TRAVAUX_ETAPE', { demande: 'T2' }),
+    e('c1', vieux, 'RESERVATION', { id: 'R1', debut: '2027-01-02' }),
+    e('d1', vieux, 'RDV', { id: 'V1', debut: vieux, regularite: { type: 'semaine', jours: [1] } }),
+    e('d2', vieux, 'RDV', { id: 'V2', debut: vieux, regularite: { type: 'semaine', jours: [1], jusquAu: '2024-12-31' } }),
+    e('d3', vieux, 'RDV', { id: 'V3', debut: vieux, regularite: { type: 'aucune' } }),
+    e('f1', vieux, 'DOC', { id: 'D1' }), e('f2', vieux, 'DOC', { id: 'D2' }), e('f3', vieux, 'DOC_EFFACE', { doc: 'D2' }),
+    e('g1', vieux, 'MESSAGE', { id: 'M1' })] }];
+  const decls = [
+    { module: 'travaux', categorie: 'organisation', mois: 12, objets: { TRAVAUX: 'id', TRAVAUX_ETAPE: 'demande' } },
+    { module: 'vehicules', categorie: 'organisation', mois: 12, objets: { RESERVATION: 'id' } },
+    { module: 'agenda', categorie: 'organisation', mois: 12, objets: { RDV: 'id' } },
+    { module: 'documents', categorie: 'documents', mois: 12, exige: 'DOC_EFFACE', objets: { DOC: 'id', DOC_EFFACE: 'doc' } },
+    { module: 'messagerie', categorie: 'messagerie', mois: 0, objets: { MESSAGE: 'id' } }];
+  const r = CV.objetsEchus(js, decls, now);
+  assert.deepEqual(r.objets.map((o) => o.module + ':' + o.id).sort(), ['agenda:V2', 'agenda:V3', 'documents:D2', 'travaux:T1'],
+    'T2 actif (saisie récente), R1 prévue, V1 répétée sans fin, D1 en usage, messagerie sans durée');
+  assert.deepEqual(Object.keys(r.ids).sort(), ['a1', 'a2', 'd2', 'd3', 'f2', 'f3']);
+  // Plan : saisies des éléments échus effacées avec ceux des patients
+  const p = CV.plan(js, [], {}, r);
+  assert.equal(p.saisies, 6);
+  assert.equal(p.objets, 4);
+  assert.deepEqual(CV.moisCategorie({ conservation: { organisationMois: 24 } }, 'organisation'), 24);
+  assert.match(CV.resume({ organisationMois: 24, auditsMois: 18 }), /organisation : 2 ans ; audits : 18 mois ; documents : non fixée/);
 });
 
 // ------------------------------------------------------------------ Effacement (session, dossier de secours)

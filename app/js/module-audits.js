@@ -489,6 +489,8 @@
     icone: 'AU',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'audits', libelle: 'Audits internes', objets: { AUDIT: 'id', AUDIT_ANNULE: 'audit' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { audits: controlerCadre } },
     vues: { onglets: [{ code: 'audits', libelle: 'Audits' }, { code: 'resultats', libelle: 'Résultats' }, { code: 'registre', libelle: 'Registre' }] },

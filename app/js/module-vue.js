@@ -501,6 +501,8 @@
     icone: 'VE',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'instantanes', libelle: 'Instantanés de la Vue d’ensemble (durée réglée dans le module)', mois: conservationMois, objets: { INSTANTANE: 'id', INSTANTANE_PART: 'instantane', INSTANTANE_NOTE: 'instantane' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: function () { return []; }, reduire: reduire, controler: controler, permisPourSoi: permisPourSoi, pourSoiSelonEtat: [] },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { vuesEnsemble: controlerCadre } },
     // Un onglet par vue (décision du porteur) : liste remplie par l'interface selon les vues de l'agent (ui-vue.js)

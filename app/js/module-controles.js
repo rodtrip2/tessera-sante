@@ -442,6 +442,8 @@
     icone: 'CT',
     acces: ACCES,
     droits: D,
+    // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
+    conservation: { categorie: 'controles', libelle: 'Registre des contrôles (durée réglée dans le module)', mois: function (config) { return options(config, null).conservationMois || 0; }, objets: { CONTROLE: 'id', CONTROLE_CONFIRME: 'controle', CONTROLE_ANNULE: 'controle', CONTROLE_UTILISATION: 'id' } },
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: function (st, e) { return cibles(st, e); } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { controles: controlerCadre } },
     vues: { onglets: [{ code: 'poste', libelle: 'Poste en cours' }, { code: 'periodiques', libelle: 'Contrôles périodiques' }, { code: 'registre', libelle: 'Registre' }] },
