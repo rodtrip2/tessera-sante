@@ -198,3 +198,12 @@ test('Effacement : archive chiffrée, fichiers supprimés, lot réécrit, aucune
   await new Dossier(neuf, 'reseau').restaurerCopie(copie);
   assert.equal(tousFichiers(neuf).filter((c) => noms.has(c.split('/').pop())).length, 0);
 });
+
+test('Lot écrit aujourd’hui avec des saisies anciennes (démonstration, import) : compté par les dates de ses saisies', async () => {
+  const { admin } = await donnees(true);
+  const vieux = Date.now() - 800 * 864e5;
+  await admin.enregistrerLot([
+    { type: 'PATIENT', at: vieux, data: { patientId: 'P4', nom: 'DELTA (fictif)', service: 'U1' } },
+    { type: 'SEJOUR', at: vieux, data: { patientId: 'P4', sejourId: 'S4', entree: '2024-01-01', sortie: new Date(vieux + 20 * 864e5).toISOString().slice(0, 10), service: 'U1' } }], { libelle: 'Ancien (fictif)' });
+  assert.ok(admin.donneesEchues().patients.some((x) => x.id === 'P4'), 'patient sorti il y a plus de deux ans échu dès aujourd’hui');
+});

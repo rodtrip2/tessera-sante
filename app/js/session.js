@@ -2690,7 +2690,8 @@
     var fus = st.fusions || {}, fiches = st.patients || {};
     var js = journaux(this).map(function (j) { return { nom: j.nom, evts: j.evts }; });
     var par = CVm.patientsDesSaisies(js, fus), dates = {};
-    js.forEach(function (j) { CVm.deplier(j.evts).forEach(function (e) { dates[e.id] = e.at; }); });
+    // Un lot compte par les dates de ses saisies (un import ancien n'est pas une activité récente), pas par sa date d'écriture
+    js.forEach(function (j) { CVm.deplier(j.evts).forEach(function (e) { if (e.type !== 'LOT') dates[e.id] = e.at; }); });
     // Mesures du registre (module Isocont, s'il est chargé) : en cours, elles retiennent le patient
     var mesures = SIC.model && SIC.model.listeMesures && st.mesures ? SIC.model.listeMesures(st) : [];
     var act = CVm.activites(fiches, mesures, par, dates, fus);
