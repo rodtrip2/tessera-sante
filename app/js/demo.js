@@ -966,11 +966,12 @@
         if (session.ecrireConsultationsFictives) {
           try {
             var hT = function (x) { return new Date(Date.now() + x * 36e5).toISOString(); };
-            await session.ecrireConsultationsFictives([
+            var nC = await session.ecrireConsultationsFictives([
               { by: 'demo-a', traces: [{ at: hT(-3), ecran: 'fiche', patient: 'P01', service: 'U1' }, { at: hT(-2.9), ecran: 'isocont', patient: 'P01', service: 'U1' }, { at: hT(-1), ecran: 'fiche', patient: 'P03', service: 'U1' }] },
               { by: 'demo-b', traces: [{ at: hT(-20), ecran: 'fiche', patient: 'P04', service: 'U2', hors: true }, { at: hT(-19.5), ecran: 'export', patient: 'P04', service: 'U2', hors: true, detail: 'Décompte JLD (PDF)' }] },
               { by: 'demo-c', traces: [{ at: hT(-24 * 35), ecran: 'fiche', patient: 'P06', service: 'U2' }, { at: hT(-24 * 35 + 0.2), ecran: 'clinique', patient: 'P06', service: 'U2', detail: 'séjour en cours' }] }]);
-          } catch (e) { /* démonstration sans traces de consultation */ }
+            if (!nC) (SIC.demoAvertissements = SIC.demoAvertissements || []).push('aucune trace de consultation écrite (dossier ' + (session.dossier && session.dossier.mode) + ')');
+          } catch (e) { (SIC.demoAvertissements = SIC.demoAvertissements || []).push('traces de consultation : ' + e.message); if (typeof console !== 'undefined') console.warn('Démonstration sans traces de consultation : ' + e.message); }
         }
         var now = Date.now(), J = 864e5, at = function (h) { return new Date(now + h * 36e5).toISOString(); }, jC = function (n) { return SIC.model.dateLocaleISO(now + n * J); };
         var v = [

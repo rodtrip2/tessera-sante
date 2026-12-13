@@ -1550,6 +1550,10 @@ with sync_playwright() as p:
     if sel_sv.count() and sel_sv.first.locator('option[value="*"]').count(): sel_sv.first.select_option('*'); time.sleep(1)
     a.get_by_role('button', name='Afficher').click(); time.sleep(3)
     reg = a.locator('section.panneau', has=a.locator('h2', has_text='consultation(s)'))
+    diag = a.evaluate("""async () => { const s = SIC.ui.App.session, ms = await s.dossier.moisConsultations(), r = [];
+      for (const m of ms) { const l = await s.dossier.lireConsultations(m); r.push(m + ' : ' + l.map(x => x.nom.split('-').slice(0, 2).join('-')).join(', ')); }
+      return r.join(' | ') + ' ; démonstration : ' + (SIC.demoAvertissements || []).join(' ; '); }""")
+    print('  (lots de traces : ' + diag + ')')
     verifier(reg.locator('tr', has_text='Fiche du patient').filter(has_text=moi_nom).count() >= 1, 'consultations : ouverture de la fiche tracée et lue dans le registre')
     verifier(reg.locator('.badge', has_text='hors de ses services').count() >= 1 and reg.locator('tr', has_text='Décompte JLD').count() >= 1, 'consultations : traces fictives (hors des services de l’agent, export au nom du patient ; service affiché ' + str(a.evaluate('SIC.ui.App.service')) + ', ' + str(reg.locator('tbody tr').count()) + ' ligne(s))')
     verifier(a.locator('[role=alert]', has_text='Lots de traces manquants').count() == 0, 'consultations : aucun lot manquant signalé')
