@@ -11,3 +11,5 @@ Thumbs.db
 !tests/fixtures/*.xlsx
 kit/.*.html
 docs/.*.html
+__pycache__/
+*.pyc

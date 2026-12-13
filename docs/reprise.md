@@ -20,7 +20,7 @@
 ## 2. Façon de travailler (décisions du porteur)
 
 - Toute modification passe par une **branche** et une **demande de fusion** ; le porteur la valide par « Squash and merge », ce qui publie aussitôt la version (production depuis `main`, pour le moment). Ne jamais pousser sur `main`, `stable` ni `beta`. Donner au porteur le **lien de la demande de fusion** directement dans la conversation.
-- **Tests faits au maximum sur GitHub** (crédits) : dans la session, seulement les tests liés à la modification ; ensuite suivre `tests`, `ecrans` et `CodeQL` sur la demande de fusion jusqu'au vert.
+- **Tests faits au maximum sur GitHub** (crédits) : dans la session, seulement les tests liés à la modification, jamais la suite complète ni l'installation de Chromium ; ensuite suivre `tests`, `ecrans` et `CodeQL` sur la demande de fusion jusqu'au vert. PDF, captures du guide et script robocopy : flux « Documentation (PDF et captures) » lancé sur la branche de travail (`CLAUDE.md` § 6.5).
 - **Commits** : auteur `Roddy Ricart <114506398+rodtrip2@users.noreply.github.com>`, signés par une clé SSH créée dans la session (partie publique à faire ajouter par le porteur sur GitHub comme « Signing Key », l'ancienne à retirer) ; Claude en co-auteur.
 - Numéro de version et empreintes (`node scripts/empreintes.mjs`) à chaque demande de fusion ; documentation reportable dans `docs/a-documenter.md`.
 - Fonctions soumises à avis : développées, **livrées désactivées**, rangées dans l'onglet « Validations » par interlocuteur.
