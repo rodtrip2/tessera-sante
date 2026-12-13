@@ -54,6 +54,7 @@
     var sjs = (f.sejours || []).slice().sort(function (x, y) { return String(y.entree || '').localeCompare(String(x.entree || '')); });
     var sj = sjs.filter(function (x) { return x.id === sejourId; })[0] || dernierSejour(f);
     if (!sj) { U.toast('Aucun séjour pour ce patient.'); return; }
+    if (U.tracerConsultation) U.tracerConsultation(f, 'clinique', (sj.sortie ? 'séjour du ' : 'séjour en cours, entrée le ') + fr(sj.entree) + (a.raison === 'bris' ? ' (bris de glace)' : ''));   // ANS-3, 0.101.0
     var x = K.sejour(st(), f.id, sj.id), sf = x.staff || { cim: [], motif: '', projet: '', avq: {} }, prec = K.precedent(st(), f, sj.id);
     var ecrit = a.raison !== 'bris' && peut('CLINIQUE_STAFF') && !s().apercu, note = a.raison !== 'bris' && peut('CLINIQUE_NOTE') && !s().apercu;
     // Codes CIM : lignes code + libellé, saisie libre

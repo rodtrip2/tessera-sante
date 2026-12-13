@@ -106,8 +106,8 @@
         if (!o) throw new Error('Attestation impossible : génération ' + g + ' de la clé « ' + nom + ' » absente.');
         empreintes[nom][g] = await empreinteGeneration(nom, g, o);
         // Clés de la messagerie (0.24.0) : partie publique de chaque génération, signée avec l'état, pour écrire aux
-        // destinataires sans détenir leur clé
-        if (/^(m-|e-|d-|k-|t-a\.)/.test(nom)) {
+        // destinataires sans détenir leur clé ; clés de lecture des traces des consultations (`r-`, 0.101.0)
+        if (/^(m-|e-|d-|k-|t-a\.|r-)/.test(nom)) {
           (publiques[nom] = publiques[nom] || {})[g] = (await C.paireDepuisOctets(o, nom + ':' + g)).publique;
           if (avecKem && g === coffre.cles[nom].courante) {
             var kp = await C.paireKEMDepuisOctets(o, nom + ':' + g);

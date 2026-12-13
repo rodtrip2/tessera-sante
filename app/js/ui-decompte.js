@@ -298,6 +298,7 @@
 
   U.actions.decompte = function (m) {
     var etat = U.st(), masque = M.masqueDecompte(etat.config, m.service);
+    if (U.tracerConsultation && etat.patients && etat.patients[m.patientId]) U.tracerConsultation(Object.assign({}, etat.patients[m.patientId], { service: m.service || etat.patients[m.patientId].service }), 'export', 'Décompte JLD');   // ANS-3, 0.101.0
     var ref = h('input', { type: 'datetime-local', value: U.versSaisie(typeof m.fin === 'number' ? Math.min(m.fin, Date.now()) : Date.now()) });
     var apercu = h('div', { class: 'apercu-document' });
     var options = { auteur: U.App.session.utilisateur.nom };

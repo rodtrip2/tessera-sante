@@ -28,7 +28,7 @@
     var periodes = [['M', 7], ['AM', 14], ['N', 21]];
     if (reel) {
       // Jeu de formation : mêmes services, CSI et postes que les données réelles, contenu fictif.
-      ['services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique'].forEach(function (k) {
+      ['services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations'].forEach(function (k) {
         if (reel[k] !== undefined) cfg(k, reel[k]);
       });
       // Alertes : seules les mesures saisies pendant la formation les déclenchent.
@@ -175,7 +175,8 @@
         'dossier-clinique': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         heures: { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)', dpoInforme: jourIso(-4) },
         'audit-dossier': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
-        'mesure-usage': { etat: 'accord', date: jourIso(-7), auteur: 'Cadre supérieur de santé (fictif)', reference: 'Agents informés en réunion d’équipe (fictif)' }
+        'mesure-usage': { etat: 'accord', date: jourIso(-7), auteur: 'Cadre supérieur de santé (fictif)', reference: 'Agents informés en réunion d’équipe (fictif)' },
+        'tracabilite-consultations': { etat: 'accord', date: jourIso(-6), auteur: 'Directeur des soins (fictif)', reference: 'Agents et représentants du personnel informés (fictif)', dpoInforme: jourIso(-8) }
       } });
       // Catégories : préréglages de l'établissement, une catégorie ajoutée pour tous, une propre à l'Unité 2 (fictives)
       cfg('agenda', { categories: {
@@ -960,6 +961,18 @@
         // Jeu fictif écrit au nom « demo » : les remises qu'il fait naître sont confirmées d'emblée (correctif du 15 novembre 2026)
         if (session.confirmerDemandesComptes) await session.confirmerDemandesComptes();
         if (session.confirmerRemises) await session.confirmerRemises();
+        // Traçabilité des consultations (ANS-3, 0.101.0) : quelques ouvertures fictives de dossiers, dont une hors des
+        // services de l'agent et une le mois précédent (registre « Consultations » de la fenêtre Patients)
+        if (session.ecrireConsultationsFictives) {
+          try {
+            var hT = function (x) { return new Date(Date.now() + x * 36e5).toISOString(); };
+            var nC = await session.ecrireConsultationsFictives([
+              { by: 'demo-a', traces: [{ at: hT(-3), ecran: 'fiche', patient: 'P01', service: 'U1' }, { at: hT(-2.9), ecran: 'isocont', patient: 'P01', service: 'U1' }, { at: hT(-1), ecran: 'fiche', patient: 'P03', service: 'U1' }] },
+              { by: 'demo-b', traces: [{ at: hT(-20), ecran: 'fiche', patient: 'P04', service: 'U2', hors: true }, { at: hT(-19.5), ecran: 'export', patient: 'P04', service: 'U2', hors: true, detail: 'Décompte JLD (PDF)' }] },
+              { by: 'demo-c', traces: [{ at: hT(-24 * 35), ecran: 'fiche', patient: 'P06', service: 'U2' }, { at: hT(-24 * 35 + 0.2), ecran: 'clinique', patient: 'P06', service: 'U2', detail: 'séjour en cours' }] }]);
+            if (!nC) (SIC.demoAvertissements = SIC.demoAvertissements || []).push('aucune trace de consultation écrite (dossier ' + (session.dossier && session.dossier.mode) + ')');
+          } catch (e) { (SIC.demoAvertissements = SIC.demoAvertissements || []).push('traces de consultation : ' + e.message); if (typeof console !== 'undefined') console.warn('Démonstration sans traces de consultation : ' + e.message); }
+        }
         var now = Date.now(), J = 864e5, at = function (h) { return new Date(now + h * 36e5).toISOString(); }, jC = function (n) { return SIC.model.dateLocaleISO(now + n * J); };
         var v = [
           { at: at(-30), by: 'demo', type: 'VALEUR', data: { entite: 'patient', id: 'P01', champ: 'vigilance-orga', op: { ajout: { id: 'nv1', texte: 'Ne pas programmer de sortie le jeudi, jour de visite (fictif)', importance: 'important' } } } },
