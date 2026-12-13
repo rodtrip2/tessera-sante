@@ -50,6 +50,7 @@ La traçabilité informatisée des tâches d'un service améliore la qualité de
 
 - [ ] Statut du registre produit par Tessera (support officiel ou articulation avec le registre existant) ; version communiquée au titre du CRPA.
 - [ ] Valeur probante des saisies signées et du journal ; conservation des registres (contrôles, bris de glace).
+- [ ] Durée de conservation du registre d'isolement et de contention (fonction d'effacement soumise à avis, livrée désactivée, 0.103.0 : durée propre au registre, « non fixée » par défaut, aucun effacement tant qu'elle ne l'est pas ; archive chiffrée écrite avant tout effacement).
 - [ ] Point de départ du délai de sept jours (avec le greffe) ; acceptation du décompte au format CSV par le greffe.
 - [ ] Information des proches des majeurs protégés (décision n° 2024-1127 QPC).
 - [ ] Droit d'accès : exclusion des informations concernant un tiers ; données des modules arrêtés.

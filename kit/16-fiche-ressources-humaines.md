@@ -56,6 +56,7 @@ Elle n'a pas pour objet l'évaluation individuelle : la consultation n'est pas t
 - [ ] Droits des congés : base des repos (228 jours proposés), règles de calcul.
 - [ ] Entretiens des agents : types, partage avec l'agent, signature, frontière avec le dossier administratif, durée de conservation.
 - [ ] Engagement écrit sur l'usage du journal (pas d'évaluation individuelle), avec les représentants du personnel.
+- [ ] Durées de conservation des données du personnel (fonction d'effacement soumise à avis, livrée désactivée, 0.106.0) : une durée par type (congés et absences, heures, formations, entretiens), « non fixée » par défaut, comptée depuis la fin de chaque année civile close ; les soldes des années gardées ne changent pas ; les fiches des agents (coordonnées, référents) ne sont pas concernées. Avec le délégué à la protection des données.
 - [ ] Export du droit d'accès d'un agent à ses données (remis à plus tard dans l'outil ; procédure manuelle d'ici là).
 
 ## 6. Documents de référence

@@ -45,6 +45,8 @@ Tracer les tâches d'un service, ce n'est pas ajouter de l'administratif : c'est
 - **Statut du registre** : l'utilisation du registre produit par Tessera comme support officiel relève d'une décision de l'établissement.
 - **Bris de glace** (accès à un patient non présent dans son service) : justifié, limité à la fin du poste, tracé, relu chaque mois par le cadre ; garanti par l'application et la traçabilité, pas par une clé par patient (choix du porteur).
 - **Délai de sept jours** : calcul recommandé (compté aussi depuis la précédente décision du juge, échéance la plus proche retenue) ; un message type au greffe du tribunal permet de faire confirmer le point de départ.
+- **Identité des patients** (0.102.0) : fiche conforme au référentiel national d'identitovigilance (RNIV) : nom de naissance, premier prénom de naissance, date de naissance, sexe, avec le nom et le prénom utilisés en complément ; statut de l'identité (provisoire, récupérée, validée, qualifiée), repris du DPI, sans matricule INS ni appel au téléservice ; repères « identité douteuse », « homonyme » et doublons possibles.
+- **Traçabilité des consultations** (fonction soumise à avis, livrée désactivée, 0.101.0) : qui a ouvert quel dossier patient, registre lu par le cadre, le cadre supérieur et le directeur des soins par défaut.
 - **Audit du 15 novembre 2026** : sécurité, droit, fonctionnalités et ergonomie ; les points bloquants avant toute donnée réelle sont corrigés.
 
 ## 5. Démarche proposée
@@ -61,6 +63,8 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 - [ ] Isolement et contention : déduction des pauses, méthode du délai de sept jours (méthode recommandée par défaut), formulation des alertes, règle en cas de passage en soins somatiques.
 - [ ] Contrôles : check-list des CSI (fournie par le porteur) ; listes des contrôles périodiques (chariot d'urgence, réfrigérateur à médicaments, sac d'urgence) et seuils de température, avec la pharmacie et le référent du matériel d'urgence.
 - [ ] Audits internes : grilles de l'établissement (circuit du médicament, isolement et contention) à substituer aux grilles proposées ; activation de l'audit de la tenue du dossier (fonction soumise à avis, avec le délégué à la protection des données) ; plans d'action, prévus plus tard.
+- [ ] Identité des patients, avec la **cellule d'identitovigilance** : affichage selon le RNIV (proposé : activé ; désactivé par défaut dans l'outil), création des fiches (libre, IPP obligatoire ou import du DPI seulement), règle des homonymes (une lettre d'écart à partir de 5 lettres), reprise du statut de l'identité depuis l'export du DPI.
+- [ ] Traçabilité des consultations : activation et rôles lecteurs (avec le délégué à la protection des données).
 - [ ] Désignation de l'administrateur fonctionnel et des détenteurs des clés de secours.
 
 ## 7. Documents de référence

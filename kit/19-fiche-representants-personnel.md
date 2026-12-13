@@ -51,6 +51,7 @@ Ce que Tessera **ne fait pas** :
 - [ ] Mesure d'usage de l'outil (désactivée par défaut).
 - [ ] Données du personnel : congés, formations, heures supplémentaires, entretiens des agents (registre, conservation, frontière avec le dossier administratif ; avec les ressources humaines et le délégué à la protection des données).
 - [ ] Charte d'utilisation : usage du journal, absence d'évaluation individuelle fondée sur les traces, information des agents.
+- [ ] Traçabilité des consultations des dossiers patients (fonction soumise à avis, livrée désactivée) : l'ouverture d'un dossier patient est tracée au nom de l'agent ; finalité : protection des patients et contrôle des accès, pas l'évaluation du travail ; information des agents avant activation.
 - [ ] Conditions du pilote : unité concernée, durée, formation, recueil des retours des agents.
 
 ## 6. Documents de référence
