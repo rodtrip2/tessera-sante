@@ -1,5 +1,9 @@
 # Journal des modifications — Tessera Santé
 
+## 0.100.1 — 13 décembre 2026
+
+**Documentation à jour** des versions 0.96.0 à 0.100.0 : architecture (§ 4, § 7 undecies, § 10, § 12), fiche technique, fiche projet, fiche du responsable de la sécurité informatique (§ 4 bis : intelligence artificielle et menace quantique), guides (barre des modules) et captures du guide IDE / AS, PDF régénérés ; `docs/a-documenter.md` vidé (détail dans `docs/historique-decisions.md`).
+
 ## 0.100.0 — 13 décembre 2026
 
 **Chiffrement post-quantique des messages, documents et coordonnées réservés à leurs destinataires** (lot PQ-4, étape 3 ; même fonction soumise à avis, **livrée désactivée**).
@@ -33,6 +37,18 @@
 - **Inventaire cryptographique** : `docs/cryptographie.md` ; politique de signalement des failles : `SECURITY.md`.
 - **Analyse automatique du code par CodeQL** sur chaque demande de fusion, sur `main` et chaque semaine (`.github/workflows/codeql.yml`).
 - Tests : `tests/crypto-agilite.test.js`. Documentation reportée (`docs/a-documenter.md`).
+
+## 0.96.1 — 12 décembre 2026
+
+**Publication par demande de fusion, tests sur GitHub** (décisions du porteur du 12 décembre 2026).
+- Parcours complet des écrans sur chaque demande de fusion (`ecrans.yml`, captures en artefact) ; tests unitaires à chaque envoi.
+- Pour le moment, production depuis `main` : chaque modification arrive par une demande de fusion validée par le porteur (« Squash and merge ») ; fonctionnement à trois versions en sommeil (`PRODUCTION_DEPUIS_MAIN`).
+
+## 0.96.0 — 12 décembre 2026
+
+**Présentation de l'interface et barre des modules** (demande du porteur du 12 décembre 2026).
+- Thèmes clair et sombre, en-tête, fenêtres, onglets, boutons et tableaux revus.
+- Barre des modules en bas ou à gauche, au choix de l'agent, rétractable ou non ; menu « Modules » toujours présent (recherche, épinglage) ; favoris selon le rôle en option de l'établissement.
 
 ## 0.95.1 — 26 novembre 2026
 
