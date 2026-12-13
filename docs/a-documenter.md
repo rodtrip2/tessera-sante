@@ -23,6 +23,12 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Tests** : `tests/consultations.test.js` ; parcours des écrans : registre des consultations (capture `consultations-registre`).
 - **`CHANGELOG.md`** : entrée 0.101.0 à écrire.
 
+## 0.101.1 — Documentation générée sur GitHub (13 décembre 2026)
+
+- Demande du porteur : tout ce qui peut tourner sur GitHub y tourne (crédits de la session). Nouveau flux `.github/workflows/documentation.yml` (« Documentation (PDF et captures) », lancé à la main sur une branche de travail, refusé sur main, stable et beta) : PDF des documents et du kit, script robocopy intégré, captures du guide pratique IDE / AS (au choix), empreintes, commit des fichiers régénérés par le robot de GitHub sur la branche. `CLAUDE.md` § 6 (points 2 et 5) et `docs/reprise.md` mis à jour.
+- Constat S11 (en partie) : fichier `.pyc` retiré du dépôt, `__pycache__/` et `*.pyc` ignorés.
+- **`CHANGELOG.md`** : entrée 0.101.1 à écrire.
+
 ## 0.102.0 — Identité des patients selon le RNIV (lot ANS-4, 13 décembre 2026)
 
 **Décisions du porteur (13 décembre 2026)** : le « prénom » de la fiche devient le **premier prénom de naissance**, et un « prénom utilisé » s'y ajoute. Le **matricule INS n'est pas stocké** et le téléservice INSi n'est pas appelé : seul le **statut de l'identité** est gardé (provisoire, récupérée, validée, qualifiée), avec les attributs « douteuse » et « fictive ». L'**affichage selon le référentiel national d'identitovigilance (RNIV)** est un réglage **désactivé par défaut**, recommandé par le kit ; l'Agenda garde ses initiales. La **création des fiches** reste libre par défaut, avec les options « IPP obligatoire » et « import du DPI seulement », qui valent aussi pour Isocont. Ce sont de **simples réglages**, pas l'onglet « Validations ».
