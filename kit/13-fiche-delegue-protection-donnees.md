@@ -47,11 +47,15 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - **Fichiers importés** (export du DPI, registre) : lus dans le navigateur, jamais copiés sur le partage.
 - **Saisies falsifiées** : une saisie altérée, écrite au nom d'un autre agent ou hors des droits de son auteur est écartée sur tous les postes et signalée à l'administrateur.
 - **Exports** (PDF, CSV) : seule sortie en clair ; rangés dans un dossier dédié, tracés, purgés après 31 jours par défaut.
+- **Traçabilité des consultations** (fonction soumise à avis, livrée désactivée, 0.101.0) : l'ouverture d'une fiche patient, des mesures d'isolement et de contention, des données cliniques d'un séjour et les exports au nom d'un patient sont tracés (date, agent, patient, écran, mention « hors de ses services »). Registre lisible par les rôles choisis par l'établissement (cadre, cadre supérieur, directeur des soins par défaut), traces chiffrées, purgées par mois entiers à la fin de leur durée (5 ans par défaut, réglable).
+- **Conservation et effacement** (fonction soumise à avis, livrée désactivée, 0.103.0 à 0.106.0) : une durée par type de donnée (patients, registre d'isolement et de contention, organisation du service, audits, documents, congés et absences, heures, formations, entretiens), « non fixée » par défaut. L'administrateur lance l'effacement des données échues ; une **archive chiffrée** est écrite avant (code d'ouverture affiché une fois, à garder sous scellé), puis chaque fichier effacé est déclaré au journal. Un séjour ou une mesure en cours n'est jamais effacé ; une donnée qui concerne aussi un patient non échu est gardée. **Attention** : la messagerie a déjà une durée (12 mois par défaut), qui devient effaçante dès l'activation.
+- **Identifiants de connexion** masqués dans le coffre (0.104.0).
 
 ## 5. Limites à connaître
 
 - Le contrôle des rôles se fait sur le poste, sans serveur. Entre modules, la séparation est cryptographique ; **entre services d'un même module**, elle repose sur l'interface : un agent du module techniquement compétent pourrait lire les données d'un autre service du même module, sans pouvoir y écrire hors de ses droits ni effacer la trace de ses saisies.
-- La consultation d'une fiche n'est pas tracée (sauf bris de glace et messages chiffrés).
+- La consultation d'une fiche n'est tracée que si l'établissement active la traçabilité des consultations ; seule l'application trace (un détenteur de clé qui lirait les fichiers directement ne laisserait pas de trace).
+- Après un effacement, les sauvegardes du service informatique, le dossier de secours copié par robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
 - Un fichier exporté ou imprimé sort du chiffrement.
 - La perte simultanée de tous les moyens de déverrouillage rend les données irrécupérables (contrepartie d'un chiffrement effectif) : deux clés d'administration et un code de secours sous scellé y répondent.
 
@@ -69,6 +73,8 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Synchronisation de Mes tâches et de Mon agenda avec l'agenda de la messagerie et le téléphone de l'agent (fonction soumise à avis livrée désactivée) : copie des tâches, rendez-vous et éléments de l'agenda du service (sans identité de patient) sur le serveur de messagerie (hébergé dans l'établissement ou non) et sur le téléphone (professionnel ou personnel, verrouillage) ; participants d'une tâche ou d'un rendez-vous partagé visibles des agents de l'Agenda.
 - [ ] Fichiers joints des Documents (fonction soumise à avis livrée désactivée) : durée de conservation ; documents concernant des agents (frontière avec le dossier administratif, avec les ressources humaines).
 - [ ] Usage de GitHub Pages pendant le pilote : seul le code y est servi, aucune donnée saisie n'y transite ; mais GitHub (société établie aux États-Unis) voit l'adresse IP du poste, l'heure de connexion et le navigateur de chaque ouverture : données de connexion des agents, transfert hors de l'Union européenne à apprécier et à inscrire au registre (hébergement sur l'intranet : plus aucune trace).
+- [ ] Traçabilité des consultations : durée de conservation des traces (5 ans proposés par le porteur ; la CNIL recommande en général de 6 mois à 1 an pour les journaux techniques : à arbitrer), rôles lecteurs (un rôle pour vous-même est à créer), inscription au registre, information des agents et droit du patient à connaître les accès à son dossier.
+- [ ] Durées de conservation par type de donnée (patients, registre, organisation, audits, documents, données du personnel avec les ressources humaines), procédure d'archivage, garde du code d'ouverture des archives, rotation des sauvegardes après un effacement ; messagerie à 12 mois effaçants.
 - [ ] Information des patients et des agents (mentions proposées au document 05, § 4).
 
 ## 7. Documents de référence

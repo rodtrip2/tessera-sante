@@ -29,7 +29,7 @@ Le tableau de bord est la première page du module. Il résume ce qui demande vo
 
 Onglet **Mesures** → **+ Nouvelle mesure**, dès que le psychiatre a décidé la mesure.
 
-1. **Patient** : choisissez-le dans la liste, ou *+ Nouveau patient* (IPP, nom, prénom et **date de naissance obligatoire**).
+1. **Patient** : choisissez-le dans la liste, ou *+ Nouveau patient* (IPP, nom, **premier prénom de naissance**, celui de la pièce d'identité, et **date de naissance obligatoire** ; le prénom par lequel le patient se fait appeler va dans *Prénom utilisé*). Un repère **homonyme** signale un autre patient hospitalisé au nom identique ou presque : vérifiez l'identité (date de naissance) avant de saisir.
 2. **Mode d'hospitalisation** : vérifiez-le (SDT, SDRE, SPI…).
 3. **Type de mesure** : isolement ou contention ; **date et heure de la décision** du psychiatre (et non l'heure de la saisie).
 4. **Psychiatre décisionnaire** (choisi dans la liste des médecins ; s'il n'y figure pas : *+ Médecin non répertorié…*, sa fiche sera confirmée par le cadre ou la secrétaire) et **lieu** (CSI ou chambre).
