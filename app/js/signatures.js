@@ -5,8 +5,8 @@
  * Le journal du socle est chiffré par la clé de plateforme, que tout agent détient : sans signature, un agent pouvait
  * écrire une saisie (un réglage, une annulation…) au nom d'un autre. Désormais chaque saisie est signée par son auteur :
  *
- *   clé de signature   paire ECDSA P-256 tirée de la clé personnelle de l'agent (rien n'est stocké en plus) ; elle
- *                      change avec la clé personnelle (changement de mot de passe)
+ *   clé de signature   paire ECDSA tirée de la clé personnelle de l'agent (rien n'est stocké en plus), de la même courbe
+ *                      (P-256, ou P-384 avec SHA-384 depuis le lot PQ-3) ; elle change avec la clé personnelle
  *   coffre.agents[id].sig = [{ p, de, s, m }]
  *                      clés de signature de l'agent : `p` partie publique ; `de` + `s` : lien signé par la clé
  *                      précédente (changement de mot de passe par l'agent) ; `m` : preuve tirée de sa clé personnelle
@@ -29,7 +29,8 @@
   'use strict';
 
   /** Clé de signature d'un agent, tirée de sa clé personnelle : { prive8 (à effacer), publique }. */
-  function paireAgent(privee8) { return C.paireSignatureDepuisOctets(privee8, 'saisies'); }
+  // Courbe de la clé personnelle (PKCS #8) ; un secret qui n'en est pas une (tests, ancien format) reste en P-256
+  function paireAgent(privee8) { var c = 'p256'; try { c = C.courbePrivee(privee8).id; } catch (e) { /* P-256 */ } return C.paireSignatureDepuisOctets(privee8, 'saisies', c); }
   /** Partie publique seule de la clé de signature tirée d'une clé personnelle (la partie privée est effacée). */
   async function publiqueAgent(privee8) { var k = await paireAgent(privee8); k.prive8.fill(0); return k.publique; }
   function texteLien(id, p, de) { return 'Tessera lien de signature|' + id + '|' + p + '|' + (de || ''); }
@@ -87,7 +88,8 @@
    * témoin est valide, et `nouvelles` ({ id: p }) posées par l'administrateur lui-même. Comptes retirés : clés gardées
    * (leurs saisies passées restent vérifiables). Retourne { signatures, nonVerifiees: [id…] }.
    */
-  async function aAttester(coffre, etat, temoin8, nouvelles) {
+  // `temoins` : clés d'attestation (témoin choisi selon la courbe de chaque clé d'agent) ou partie privée du témoin P-256
+  async function aAttester(coffre, etat, temoins, nouvelles) {
     var valides = await clesValides(coffre, etat), sig = {}, non = [];
     for (var id in valides) {
       var l = valides[id].cles.slice(), a = coffre.agents && coffre.agents[id];
@@ -96,6 +98,7 @@
       for (var i = 0; i < entrees.length; i++) {
         var e = entrees[i];
         if (!e || l.indexOf(e.p) >= 0) continue;
+        var temoin8 = temoins && temoins.temoin8 ? A.temoinPrive(temoins, a && a.publique) : temoins;
         if (e.m && temoin8 && a && a.publique && (await preuveValide(temoin8, a.publique, id, e))) l.push(e.p);
         else non.push(id);
       }

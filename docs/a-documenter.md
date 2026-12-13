@@ -169,3 +169,15 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Code** : `crypto.js` (table `COURBES`, `courbePrivee`, `courbePublique`, `estHybride`, paramètre `courbe` de `nouvellePaire`, `nouvellePaireSignature`, `paireDepuisOctets`, `paireSignatureDepuisOctets`) ; `trousseau.js` et `session.js` reconnaissent une enveloppe hybride quelle que soit sa courbe.
 - **Tests** : `tests/courbes-p384.test.js`.
 - **`CHANGELOG.md`** : entrée 0.107.0 à écrire.
+
+## 0.108.0 — Courbe P-384, seconde partie : réglage, témoin P-384 et « Tout renouveler » (lot PQ-3, 13 décembre 2026)
+
+Suite de la 0.107.0, mêmes décisions du porteur (13 décembre 2026).
+
+- **Réglage de l'administrateur** « Chiffrement : courbe des nouvelles clés » (rubrique « Sécurité et clés » des réglages généraux, `ui.js` `panneauCourbe`) : P-256 (par défaut) ou P-384 ; affiche la répartition des clés personnelles et la courbe de la clé de signature du coffre. Inscrit dans l'**état attesté** (`etat.courbe`, présent seulement en P-384 : état inchangé par défaut), jamais lu dans le coffre seul ; `Session.reglerCourbe`, `Session.courbeNouvellesCles` ; trace `COURBE_CLES` au journal du socle (libellé « courbe des nouvelles clés modifiée »). Pas de paramètre CONFIG : comme les règles de connexion, le réglage vit dans le coffre attesté (pas de groupe d'export des réglages).
+- **Clés concernées** : une clé ne change de courbe qu'à sa recréation : changement de mot de passe par l'agent, nouveau compte, demande de compte d'intervenant, mot de passe réinitialisé, nouveau code de secours ; « Tout renouveler » fait le passage complet, **clé de signature du coffre comprise** (ECDSA P-384 SHA-384 ; nouvelle ancre). Données déjà chiffrées jamais rechiffrées. Paires de groupe de la messagerie (tirées des générations) : restent en P-256.
+- **Témoin P-384** (`attestation.js`) : créé dès que le réglage passe en P-384 (`ajouterTemoin`), puis toujours gardé (même après retour en P-256) ; partie publique dans l'état attesté (`temoin384`) et `coffre.attestation.temoin384`, partie privée avec les autres (`privees`). Preuves de continuité et preuves des clés de signature calculées avec le témoin de la courbe de l'ancienne clé (`temoinPour`, `temoinPrive`). Une clé d'agent n'est créée en P-384 que si l'état attesté a ce témoin.
+- **Signature des saisies** (`signatures.js`) : clé de signature de l'agent sur la courbe de sa clé personnelle (P-384 : signatures `ecdsa-p384-sha384:`).
+- **`docs/fiche-technique.md`**, **`docs/cryptographie.md`** : PQ-3 passe à « existant » ; préciser que le gain est classique seulement (le quantique relève de PQ-4) et que P-384 est « recommandé » par l'ANSSI au-delà de 2030 pour les durées de protection longues (à vérifier au moment d'écrire). **Kit** : `kit/14` (responsable de la sécurité informatique) : réglage, migration par « Tout renouveler », coût (calculs un peu plus longs).
+- **Tests** : `tests/courbe-p384-session.test.js` ; parcours des écrans : panneau et passage en P-384.
+- **`CHANGELOG.md`** : entrée 0.108.0 à écrire.

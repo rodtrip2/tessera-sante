@@ -11,6 +11,8 @@
  *     publique  clé ECDSA P-256 de signature ; son empreinte (« ancre ») est gardée dans chaque emballage, protégé par
  *               le mot de passe, la clé de sécurité ou le code de secours : une autre clé de signature est refusée
  *     temoin    partie publique ECDH du témoin (preuve de continuité des clés personnelles créées par les agents)
+ *     temoin384 témoin P-384 (lot PQ-3, 0.108.0), créé dès que les nouvelles clés sont en P-384 puis gardé : une clé
+ *               d'agent P-384 ne peut calculer de secret qu'avec un témoin de sa courbe
  *     privees   parties privées (signature, témoin), chiffrées par une clé tirée de la clé maîtresse de plateforme :
  *               seuls l'administrateur et la clé de secours les ouvrent
  *     etat      texte JSON signé : { format, version, coffre (date de création), n (compteur), le, secours, agents,
@@ -47,13 +49,39 @@
   /** Empreinte d'une partie publique ML-KEM (texte base64) : ce que garde l'état attesté. */
   async function empreinteKEM(publique) { return C.hex(await C.sha256(C.concat(enc.encode('Tessera kem|'), C.deb64(publique)))); }
 
-  /** Nouvelles clés d'attestation : { publique, temoin, sign8, temoin8 } (parties privées à effacer après usage). */
-  async function creerCles() {
-    var s = await C.nouvellePaireSignature(), t = await C.nouvellePaire();
-    return { publique: s.publique, sign8: s.prive8, temoin: await C.exporterPublique(t.publicKey), temoin8: await C.exporterPrivee(t.privateKey) };
+  /**
+   * Nouvelles clés d'attestation : { publique, temoin, sign8, temoin8 [, temoin384, temoin384_8] } (parties privées à
+   * effacer après usage). `courbe` (lot PQ-3) : 'p256' par défaut ; 'p384' : clé de signature P-384 (ECDSA SHA-384) et
+   * témoin P-384 en plus du témoin P-256 (gardé pour les clés d'agents encore en P-256).
+   */
+  async function creerCles(courbe) {
+    var s = await C.nouvellePaireSignature(courbe), t = await C.nouvellePaire();
+    var cles = { publique: s.publique, sign8: s.prive8, temoin: await C.exporterPublique(t.publicKey), temoin8: await C.exporterPrivee(t.privateKey) };
+    if (courbe === 'p384') await ajouterTemoin(cles, 'p384');
+    return cles;
   }
-  function effacerCles(cles) { if (cles) { if (cles.sign8) cles.sign8.fill(0); if (cles.temoin8) cles.temoin8.fill(0); } }
-  function copierCles(cles) { return cles && { publique: cles.publique, temoin: cles.temoin, sign8: cles.sign8.slice(), temoin8: cles.temoin8.slice() }; }
+  /** Ajoute le témoin d'une courbe s'il manque (P-384) ; le témoin P-256 existe toujours. Retourne vrai si ajouté. */
+  async function ajouterTemoin(cles, courbe) {
+    if (courbe !== 'p384' || !cles || cles.temoin384) return false;
+    var t = await C.nouvellePaire('p384');
+    cles.temoin384 = await C.exporterPublique(t.publicKey); cles.temoin384_8 = await C.exporterPrivee(t.privateKey);
+    return true;
+  }
+  /** Témoin (partie publique) de l'état attesté pour une courbe : null s'il n'existe pas. */
+  function temoinPour(etat, courbe) { return !etat ? null : courbe === 'p384' ? etat.temoin384 || null : etat.temoin || null; }
+  /** Partie privée du témoin de la courbe d'une partie publique (texte) : null s'il n'existe pas. */
+  function temoinPrive(cles, publique) {
+    if (!cles) return null;
+    var c; try { c = C.courbePublique(publique); } catch (e) { return null; }
+    return c === 'p384' ? cles.temoin384_8 || null : cles.temoin8 || null;
+  }
+  function effacerCles(cles) { if (cles) { if (cles.sign8) cles.sign8.fill(0); if (cles.temoin8) cles.temoin8.fill(0); if (cles.temoin384_8) cles.temoin384_8.fill(0); } }
+  function copierCles(cles) {
+    if (!cles) return cles;
+    var c = { publique: cles.publique, temoin: cles.temoin, sign8: cles.sign8.slice(), temoin8: cles.temoin8.slice() };
+    if (cles.temoin384_8) { c.temoin384 = cles.temoin384; c.temoin384_8 = cles.temoin384_8.slice(); }
+    return c;
+  }
 
   async function clePrivees(maitresse) { return C.importerCleOctets(await C.deriverOctets(maitresse, 'cles privees')); }
 
@@ -65,7 +93,9 @@
       var o = await C.dechiffrerJSON(await clePrivees(maitressePlateforme), C.deb64(a.privees), 'attestation');
       // Parties publiques recalculées depuis les parties privées : une clé publique remplacée dans le coffre est ignorée
       var sign8 = C.deb64(o.sign8), temoin8 = C.deb64(o.temoin8);
-      return { publique: await C.publiqueDePrivee(sign8, 'ECDSA'), temoin: await C.publiqueDePrivee(temoin8, 'ECDH'), sign8: sign8, temoin8: temoin8 };
+      var cles = { publique: await C.publiqueDePrivee(sign8, 'ECDSA'), temoin: await C.publiqueDePrivee(temoin8, 'ECDH'), sign8: sign8, temoin8: temoin8 };
+      if (o.temoin384_8) { cles.temoin384_8 = C.deb64(o.temoin384_8); cles.temoin384 = await C.publiqueDePrivee(cles.temoin384_8, 'ECDH'); }
+      return cles;
     } catch (e) { return null; }
   }
 
@@ -135,6 +165,9 @@
       empreintes: empreintes, maitresses: maitresses, comptes: await macComptes(cles, comptes)
     };
     if (Object.keys(publiques).length) etat.publiques = publiques;   // absent sans clé de messagerie : état inchangé
+    // Courbe P-384 (lot PQ-3, 0.108.0) : témoin P-384 et courbe des nouvelles clés ; absents en P-256 : état inchangé
+    if (cles.temoin384) etat.temoin384 = cles.temoin384;
+    if (info.courbe === 'p384') etat.courbe = 'p384';
     if (Object.keys(kem).length) etat.kem = kem;   // absent sans clé post-quantique : état inchangé
     if (Object.keys(kemGroupes).length) { coffre.kemGroupes = kemGroupes; etat.kemGroupes = kemEmpreintes; } else delete coffre.kemGroupes;
     // Signature des saisies (0.72.0) : clés de signature attestées, comptes administrateurs, exigence de signature
@@ -143,12 +176,14 @@
     if (info.saisiesSignees) etat.saisiesSignees = info.saisiesSignees;
     // Règles de connexion (0.75.0) : règle des mots de passe, second facteur exigé, code de la clé exigé
     if (info.connexion) etat.connexion = info.connexion;
-    var texte = canonique(etat);
+    var texte = canonique(etat), prives = { sign8: C.b64(cles.sign8), temoin8: C.b64(cles.temoin8) };
+    if (cles.temoin384_8) prives.temoin384_8 = C.b64(cles.temoin384_8);
     coffre.attestation = {
       publique: cles.publique, temoin: cles.temoin,
-      privees: C.b64(await C.chiffrerJSON(await clePrivees(trousseau.plateforme.maitresse), { sign8: C.b64(cles.sign8), temoin8: C.b64(cles.temoin8) }, 'attestation')),
+      privees: C.b64(await C.chiffrerJSON(await clePrivees(trousseau.plateforme.maitresse), prives, 'attestation')),
       etat: texte, signature: await C.signer(cles.sign8, texte)
     };
+    if (cles.temoin384) coffre.attestation.temoin384 = cles.temoin384;
     return etat;
   }
 
@@ -186,7 +221,10 @@
     return !!attendu && attendu === (await empreinteGeneration(nom, g, octets));
   }
 
-  /** Preuve de continuité d'une clé personnelle créée par l'agent : ancienne partie privée → nouvelle partie publique. */
+  /**
+   * Preuve de continuité d'une clé personnelle créée par l'agent : ancienne partie privée → nouvelle partie publique.
+   * `temoin` : témoin de la courbe de l'ancienne clé (`temoinPour`).
+   */
   // `nouvelleKEM` (0.99.0) : partie publique ML-KEM de la nouvelle clé, couverte par la preuve (son empreinte : `kem`)
   async function preuve(ancienne8, anciennePublique, temoin, id, nouvelle, nouvelleKEM) {
     var k = await C.secretPartage(ancienne8, temoin), kem = nouvelleKEM ? await empreinteKEM(nouvelleKEM) : null;
@@ -198,7 +236,9 @@
   }
   async function preuveValide(cles, id, p) {
     try {
-      var k = await C.secretPartage(cles.temoin8, p.de);
+      var t8 = temoinPrive(cles, p.de);
+      if (!t8) return false;
+      var k = await C.secretPartage(t8, p.de);
       var ok = p.mac === (await C.hmac(await C.deriverOctets(k, 'continuite'), id + '|' + p.de + '|' + p.vers + (p.kem ? '|' + p.kem : '')));
       k.fill(0);
       return ok;
@@ -239,7 +279,7 @@
   }
 
   return {
-    FORMAT: FORMAT, canonique: canonique, creerCles: creerCles, effacerCles: effacerCles, copierCles: copierCles, ouvrirCles: ouvrirCles,
+    FORMAT: FORMAT, canonique: canonique, creerCles: creerCles, ajouterTemoin: ajouterTemoin, temoinPour: temoinPour, temoinPrive: temoinPrive, effacerCles: effacerCles, copierCles: copierCles, ouvrirCles: ouvrirCles,
     signer: signer, verifier: verifier, verifierAdmin: verifierAdmin, etatDe: etatDe, generationAttestee: generationAttestee,
     empreinteGeneration: empreinteGeneration, empreinteKEM: empreinteKEM, preuve: preuve, preuveValide: preuveValide, macComptes: macComptes
   };

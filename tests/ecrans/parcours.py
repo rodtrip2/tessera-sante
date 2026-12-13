@@ -1780,6 +1780,9 @@ with sync_playwright() as p:
     # clé de sécurité simulée par le navigateur (authentificateur virtuel avec l'extension PRF)
     pc = a.locator('section.panneau', has=a.locator('h2', has_text='Connexion : mots de passe et second facteur'))
     verifier(pc.count() == 1, 'connexion : panneau des règles de connexion (administrateur)')
+    # Courbe des nouvelles clés (lot PQ-3, 0.108.0) : panneau de l'administrateur, P-256 par défaut
+    pk = a.locator('section.panneau', has=a.locator('h2', has_text='Chiffrement : courbe des nouvelles clés'))
+    verifier(pk.count() == 1 and pk.locator('select').input_value() == 'p256', 'courbe des nouvelles clés : panneau de l’administrateur, P-256 par défaut')
     verifier(a.evaluate("SIC.motsDePasse.refus('motdepasse-demo') !== '' && SIC.motsDePasse.refus('" + MDP + "') === ''"), 'connexion : règle renforcée des mots de passe')
     cdp = ctx.new_cdp_session(a); cdp.send('WebAuthn.enable')
     cdp.send('WebAuthn.addVirtualAuthenticator', {'options': {'protocol': 'ctap2', 'ctap2Version': 'ctap2_1', 'transport': 'usb', 'hasResidentKey': False, 'hasUserVerification': True, 'isUserVerified': True, 'hasPrf': True, 'automaticPresenceSimulation': True}})
@@ -1793,6 +1796,10 @@ with sync_playwright() as p:
     connecter(a, moi, MDP); time.sleep(4)
     r9 = a.evaluate("""(() => { const s = SIC.ui.App.session; return { ouvert: !!s.cle, double: !!s.connexionDouble, ecartees: s.saisiesEcartees().length }; })()""")
     verifier(r9['ouvert'] and r9['double'], 'second facteur : reconnexion par la clé puis le mot de passe (' + str(r9) + ')')
+    # Courbe des nouvelles clés : passage en P-384 (témoin P-384 créé, état attesté signé sans anomalie)
+    r11 = a.evaluate("""(async () => { const s = SIC.ui.App.session; await s.reglerCourbe('p384'); const e = s.courbeNouvellesCles();
+      return { courbe: e.courbe, temoin: (s.controle.etat.temoin384 || '').slice(0, 5), bloquantes: s.etatAttestation().anomalies.filter(x => x.bloquante).length }; })()""")
+    verifier(r11['courbe'] == 'p384' and r11['temoin'] == 'p384:' and r11['bloquantes'] == 0, 'courbe des nouvelles clés : P-384 inscrite dans l’état attesté, témoin P-384 créé (' + str(r11) + ')')
     nav.close()
 
 if erreurs: print('\nErreurs du navigateur :'); [print('  ' + e) for e in erreurs[:20]]

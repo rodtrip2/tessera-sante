@@ -75,9 +75,12 @@
   // activée, chaque clé personnelle créée (agent, clé de secours) reçoit aussi une paire ML-KEM-1024, dont la graine est
   // emballée avec la partie privée (paquet « ANC2 ») et la partie publique inscrite au coffre (`agents[id].kem`) et
   // attestée. Toute enveloppe destinée à un détenteur qui a une partie publique ML-KEM est hybride (ECDH + ML-KEM).
-  /** Nouvelle clé personnelle : { paire, p8 (à effacer), publique, graine (à effacer) et kem si `pq` }. */
-  async function nouvelleCle(pq) {
-    var p = await C.nouvellePaire();
+  /**
+   * Nouvelle clé personnelle : { paire, p8 (à effacer), publique, graine (à effacer) et kem si `pq` }. `courbe` (lot
+   * PQ-3) : 'p256' par défaut, 'p384' si l'administrateur l'a choisie pour les nouvelles clés.
+   */
+  async function nouvelleCle(pq, courbe) {
+    var p = await C.nouvellePaire(courbe);
     var r = { paire: p, p8: await C.exporterPrivee(p.privateKey), publique: await C.exporterPublique(p.publicKey), graine: null, kem: null };
     if (pq) { r.graine = C.nouvelleGraineKEM(); var k = C.paireKEM(r.graine); r.kem = k.publique; k.prive.fill(0); }
     return r;
@@ -215,7 +218,7 @@
     noms.forEach(function (nom) { t[nom] = nouveauJeu(nom, 1, {}, C.nouvelleMaitresse()); cles[nom] = { courante: 1 }; });
     var coffre = { format: 'SIC-coffre', version: 2, creeLe: new Date().toISOString(), agents: {}, emballages: [], cles: cles, enveloppes: [] };
     // Clé de secours : clés maîtresses seulement (elles donnent toutes les générations)
-    var sec = await nouvelleCle(options.pq);
+    var sec = await nouvelleCle(options.pq, options.courbe);
     coffre.agents[SECOURS] = fiche(sec);
     var embSec = await C.emballerCodeSecours(C.paquet(sec.p8, options.ancre, sec.graine), options.codeSecours);
     embSec.id = options.id(); embSec.userId = null;
@@ -223,7 +226,7 @@
     coffre.enveloppes = coffre.enveloppes.concat(await enveloppesSecours(t, coffre, { ecdh: sec.paire.publicKey, kem: sec.kem }));
     sec.p8.fill(0); if (sec.graine) sec.graine.fill(0);
     // Administrateur
-    var adm = await nouvelleCle(options.pq);
+    var adm = await nouvelleCle(options.pq, options.courbe);
     coffre.agents[options.compte.id] = fiche(adm);
     var emb = await C.emballerMotDePasse(C.paquet(adm.p8, options.ancre, adm.graine), options.motDePasse);
     emb.id = options.id(); emb.userId = options.compte.id; emb.login = options.compte.login;
@@ -237,8 +240,8 @@
    * selon ses droits ; `pq` : paire ML-KEM en plus (0.99.0). Retourne { publique (texte), kem (texte ou null),
    * fiche ({ publique, kem? }), emballage, enveloppes, privee8, graine (null sans `pq`) }.
    */
-  async function nouvelAgent(trousseau, coffre, compte, motDePasse, iterations, aDroit, ancre, pq) {
-    var k = await nouvelleCle(pq);
+  async function nouvelAgent(trousseau, coffre, compte, motDePasse, iterations, aDroit, ancre, pq, courbe) {
+    var k = await nouvelleCle(pq, courbe);
     var emb = await C.emballerMotDePasse(C.paquet(k.p8, ancre, k.graine), motDePasse, iterations);
     var env = await enveloppesPour(trousseau, coffre, compte.id, { ecdh: k.paire.publicKey, kem: k.kem }, droitsDe(coffre, compte, aDroit));
     return { publique: k.publique, kem: k.kem, fiche: fiche(k), emballage: emb, enveloppes: env, privee8: k.p8, graine: k.graine };
@@ -368,10 +371,10 @@
   }
 
   /** Nouvelle clé de secours (nouveau code) : réservée à qui détient les clés maîtresses. Retourne l'emballage. */
-  async function nouveauSecours(trousseau, coffre, code, id, ancre, pq) {
+  async function nouveauSecours(trousseau, coffre, code, id, ancre, pq, courbe) {
     var noms = Object.keys(coffre.cles);
     noms.forEach(function (n) { if (!trousseau[n] || !trousseau[n].maitresse) throw new Error('Seul un administrateur peut renouveler le code de secours.'); });
-    var sec = await nouvelleCle(pq);
+    var sec = await nouvelleCle(pq, courbe);
     var emb = await C.emballerCodeSecours(C.paquet(sec.p8, ancre, sec.graine), code);
     emb.id = id; emb.userId = null;
     sec.p8.fill(0); if (sec.graine) sec.graine.fill(0);
@@ -401,7 +404,7 @@
     origine.fill(0);
     var coffre = { format: 'SIC-coffre', version: 2, creeLe: ancien.creeLe, migreLe: new Date().toISOString(), agents: {}, emballages: [], cles: cles, enveloppes: [] };
     if (ancien.formation) coffre.formation = ancien.formation;   // clé du jeu protégée par l'ancienne clé : génération 1 d'Isocont
-    var sec = await nouvelleCle(options.pq);
+    var sec = await nouvelleCle(options.pq, options.courbe);
     coffre.agents[SECOURS] = fiche(sec);
     var embSec = await C.emballerCodeSecours(C.paquet(sec.p8, options.ancre, sec.graine), options.codeSecours);
     embSec.id = options.id(); embSec.userId = null;

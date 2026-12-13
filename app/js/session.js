@@ -24,6 +24,16 @@
    * (trousseau.js) ; les enveloppes destinées à ses détenteurs sont hybrides.
    */
   function pq(s) { var V = socle('validations', './validations.js'); return !!V && V.actif(config(s), 'chiffrement-post-quantique'); }
+  /**
+   * Courbe des nouvelles clés (lot PQ-3, 0.108.0) : réglée par l'administrateur, inscrite dans l'état attesté (jamais lue
+   * dans le coffre seul) ; 'p256' par défaut. Une clé ne change de courbe qu'à sa recréation.
+   */
+  function courbe(s) {
+    var c = s.courbeEnAttente || (s.controle && s.controle.etat && s.controle.etat.courbe);
+    return c === 'p384' ? 'p384' : 'p256';
+  }
+  /** Courbe des nouvelles clés d'un agent : P-384 seulement si l'état attesté a le témoin P-384 (preuves de continuité). */
+  function courbeAgent(s) { return courbe(s) === 'p384' && (s.courbeEnAttente || (s.controle && s.controle.etat && s.controle.etat.temoin384)) ? 'p384' : 'p256'; }
   /** Paire ML-KEM de la session (null sans graine) ; partie privée à effacer après usage. */
   function paireKEMSession(s) { return s.graineKEM ? C.paireKEM(s.graineKEM) : null; }
   /** Paquet de la clé personnelle de la session : la graine ML-KEM est toujours gardée avec la partie privée. */
@@ -385,7 +395,7 @@
     var nouv = JSON.parse(JSON.stringify(s.nouvellesSignatures || {})), moi = idSignature(s), k = await cleSignature(s);
     if (moi && k) (nouv[moi] = nouv[moi] || []).push(k.publique);
     if (moi && s.priveeEnAttente) (nouv[moi] = nouv[moi] || []).push(await SG().publiqueAgent(s.priveeEnAttente));
-    var r = await SG().aAttester(coffre, prec || null, cles.temoin8, nouv);
+    var r = await SG().aAttester(coffre, prec || null, cles, nouv);
     info.signatures = r.signatures; s.signaturesNonVerifiees = r.nonVerifiees;
     info.admins = (s.comptes || []).filter(function (c) { return c.actif !== false && (c.roles || []).indexOf('ADMIN') >= 0; }).map(function (c) { return c.id; }).concat([T.SECOURS]);
     var exige = (prec && prec.saisiesSignees) || s.exigerSignaturesLe;
@@ -435,8 +445,9 @@
     }
     if (x.cles.indexOf(k.publique) >= 0 || x.enAttente.indexOf(k.publique) >= 0) return;
     var etat = s.controle && s.controle.etat;
-    if (!etat || !etat.temoin) return;
-    var e = await SG().preuve(s.privee8, etat.temoin, moi, k.publique);
+    var temoin = A.temoinPour(etat, C.courbePrivee(s.privee8).id);
+    if (!temoin) return;
+    var e = await SG().preuve(s.privee8, temoin, moi, k.publique);
     await s.modifierCoffre(async function (cf) {
       var a = cf.agents[moi];
       if (!a) return;
@@ -446,8 +457,10 @@
 
   /** Signe l'état du coffre à écrire (administrateur) ; crée les clés d'attestation si le coffre n'en a pas encore. */
   async function signerCoffre(s, coffre, trousseau, nMin) {
-    if (!s.attestEnAttente && !s.attest) s.attestEnAttente = await A.creerCles();
+    if (!s.attestEnAttente && !s.attest) s.attestEnAttente = await A.creerCles(courbe(s));
     var cles = s.attestEnAttente || s.attest, prec = A.etatDe(coffre);
+    // Nouvelles clés en P-384 : témoin P-384 créé s'il manque, puis toujours gardé (clés d'agents déjà passées en P-384)
+    if (courbe(s) === 'p384') await A.ajouterTemoin(cles, 'p384');
     var n = Math.max(prec ? prec.n : 0, s.controle && s.controle.etat ? s.controle.etat.n : 0, nVu(s, coffre), nMin || 0) + 1;
     var info = { n: n, par: s.utilisateur ? s.utilisateur.id : null };
     await infoSignatures(s, coffre, cles, info, s.controle && s.controle.etat);
@@ -456,6 +469,7 @@
     var cx = s.connexionEnAttente || (s.controle && s.controle.etat && s.controle.etat.connexion) || null;
     if (cx) info.connexion = coffre.connexion = normaliserConnexion(cx); else delete coffre.connexion;
     info.pq = pq(s);   // parties publiques ML-KEM des clés de destinataires (0.100.0)
+    info.courbe = courbe(s);
     return A.signer(cles, trousseau, coffre, s.comptes, info);
   }
   // --- Horloge du poste (0.77.0, constat S6 de l'audit) ---
@@ -622,7 +636,7 @@
   Session.prototype.demanderCompteIntervenant = async function (c) {
     var DL = socle('delegations', './delegations.js');
     if (!v2(this)) throw new Error('Coffre d’ancien format : demandez à l’administrateur de créer le compte.');
-    var nk = await T.nouvelleCle(pq(this)), paire = nk.paire, p8 = nk.p8, ancre = await ancreSession(this);
+    var nk = await T.nouvelleCle(pq(this), courbeAgent(this)), paire = nk.paire, p8 = nk.p8, ancre = await ancreSession(this);
     var sigIntervenant = SG() ? await SG().publiqueAgent(p8) : undefined;
     var emb = await C.emballerMotDePasse(C.paquet(p8, ancre, ancre ? nk.graine : null), c.motDePasse, c.aleatoire ? C.ITERATIONS_PROVISOIRE : undefined); p8.fill(0); if (nk.graine) nk.graine.fill(0);
     var d = { id: 'dc' + id8(), action: 'creer', etat: 'attente', login: String(c.login || '').trim().toLowerCase(), nom: String(c.nom || '').trim(), type: c.type, services: c.services || [], finValidite: c.finValidite,
@@ -1150,7 +1164,7 @@
       var agent = null, emb, ancre = v2(s) ? await ancreSession(s) : null;
       if (v2(s)) {
         // Paire et emballage préparés ici (calcul lent) ; enveloppes calculées sur le coffre relu, dans l'écriture
-        var nk = await T.nouvelleCle(pq(s) && !!ancre), p8 = nk.p8;
+        var nk = await T.nouvelleCle(pq(s) && !!ancre, courbeAgent(s)), p8 = nk.p8;
         var sigC = SG() ? await SG().publiqueAgent(p8) : null;
         emb = await C.emballerMotDePasse(C.paquet(p8, ancre, nk.graine), c.motDePasse, it); p8.fill(0); if (nk.graine) nk.graine.fill(0);
         agent = { publique: nk.publique, kem: nk.kem, cle: nk.paire.publicKey, sig: sigC };
@@ -1241,12 +1255,13 @@
         (coffre.enveloppes || []).forEach(function (e) { if (e.pour === userId && e.g !== 'm') tenues[e.cle] = true; });
         var a = await T.nouvelAgent(s.trousseau, coffre, c, motDePasse, it, function (nom, compte) {
           return regle(nom, compte) && (maitre ? !!(tenues[nom] || ok(userId, nom)) : !!s.trousseau[nom]);
-        }, ancre, pq(s) && !!ancre);
+        }, ancre, pq(s) && !!ancre, courbeAgent(s));
         var ancien = coffre.agents[userId], preuves;
         // Clé personnelle créée par l'agent lui-même (sans les clés d'attestation) : preuve de continuité pour
         // l'administrateur, tirée de son ancienne partie privée (0.5.0)
-        if (!provisoire && !attestateur(s) && ancien && s.privee8 && s.controle && s.controle.etat && s.controle.etat.temoin) {
-          preuves = (ancien.preuves || []).concat([await A.preuve(s.privee8, ancien.publique, s.controle.etat.temoin, userId, a.publique, a.kem)]);
+        var temoinAncien = s.privee8 && s.controle ? A.temoinPour(s.controle.etat, C.courbePrivee(s.privee8).id) : null;
+        if (!provisoire && !attestateur(s) && ancien && s.privee8 && temoinAncien) {
+          preuves = (ancien.preuves || []).concat([await A.preuve(s.privee8, ancien.publique, temoinAncien, userId, a.publique, a.kem)]);
         }
         // Clé de signature tirée de la nouvelle clé personnelle : posée par l'administrateur (attestée), ou reliée par
         // l'agent à sa clé précédente (lien signé, vérifiable par tous)
@@ -1473,6 +1488,28 @@
     return n;
   };
 
+  // --- Courbe des nouvelles clés (lot PQ-3, 0.108.0) ---
+  /**
+   * Courbe des nouvelles clés et répartition des clés existantes : { courbe, attestation, temoin384, agents: { p256, p384 } }.
+   * `attestation` : courbe de la clé d'attestation ; agents : comptes actifs et clé de secours.
+   */
+  Session.prototype.courbeNouvellesCles = function () {
+    var cf = this.coffre || {}, etat = this.controle && this.controle.etat, n = { p256: 0, p384: 0 };
+    Object.keys(cf.agents || {}).forEach(function (id) { try { n[C.courbePublique(cf.agents[id].publique)]++; } catch (e) { /* partie publique illisible : ignorée */ } });
+    var att = null; try { att = cf.attestation ? C.courbePublique(cf.attestation.publique) : null; } catch (e) { att = null; }
+    return { courbe: courbe(this), attestation: att, temoin384: !!(etat && etat.temoin384), agents: n };
+  };
+  /** Règle la courbe des nouvelles clés (administrateur) : inscrite dans l'état attesté et au journal. */
+  Session.prototype.reglerCourbe = async function (v) {
+    if (!gardien(this)) throw new Error('Réservé à un administrateur, sur les données réelles.');
+    var n = v === 'p384' ? 'p384' : 'p256';
+    if (n === courbe(this)) return n;
+    this.courbeEnAttente = n;
+    try { await this.modifierCoffre(async function () { /* courbe inscrite à la signature de l'état */ }); } finally { this.courbeEnAttente = null; }
+    await this.tracer('COURBE_CLES', { courbe: n, libelle: 'courbe des nouvelles clés : ' + (n === 'p384' ? 'P-384 (signatures en SHA-384)' : 'P-256 (par défaut)') });
+    return n;
+  };
+
   // --- Signature des saisies (0.72.0) : état et exigence ---
   /** Saisies écartées à la lecture : [{ journal, id, at, by, sg, type, raison, libelle }] (plus récentes d'abord). */
   Session.prototype.saisiesEcartees = function () {
@@ -1628,7 +1665,7 @@
     if (v2(this)) {
       // Nouvelle clé de secours : clés maîtresses réenveloppées ; l'ancien code et une YubiKey de secours n'ouvrent plus rien
       var ancre = await ancreSession(this);
-      await this.modifierCoffre(async function (coffre) { await T.nouveauSecours(s.trousseau, coffre, code, nouvelId(), ancre, pq(s)); }, { reparation: ['secours'] });
+      await this.modifierCoffre(async function (coffre) { await T.nouveauSecours(s.trousseau, coffre, code, nouvelId(), ancre, pq(s), courbeAgent(s)); }, { reparation: ['secours'] });
     } else {
       var emb = await C.emballerCodeSecours(this.cleV1, code);
       emb.id = nouvelId(); emb.userId = null;
@@ -1731,12 +1768,13 @@
       if (!om) throw new Error('Mot de passe incorrect.');
       om.secret.fill(0);
     }
-    var cles = await A.creerCles(), ancre = await C.ancreDe(cles.publique), code = C.nouveauCodeSecours();
+    // Courbe des nouvelles clés (lot PQ-3) : tout renouveler est le passage complet en P-384 (clé d'attestation comprise)
+    var cbe = courbe(this), cles = await A.creerCles(cbe), ancre = await C.ancreDe(cles.publique), code = C.nouveauCodeSecours();
     var h = await historiqueAttestations(this, await this.dossier.lireCoffre());
     var actifs = comptesPourClesAvec(this.comptes, config(this)).filter(function (c) { return c.actif; }), nouvelles = {}, provisoires = [];
     for (var k = 0; k < actifs.length; k++) {
       var c = actifs[k], lui = c.id === moi, mdp = lui ? motDePasse : C.nouveauMotDePasseProvisoire();
-      var nk = await T.nouvelleCle(pq(this)), p8 = nk.p8;
+      var nk = await T.nouvelleCle(pq(this), cbe), p8 = nk.p8;
       var emb = await C.emballerMotDePasse(C.paquet(p8, ancre, nk.graine), mdp, lui ? undefined : C.ITERATIONS_PROVISOIRE);
       emb.id = nouvelId(); emb.userId = c.id; emb.login = c.login;
       nouvelles[c.id] = { fiche: T.fiche(nk), emb: emb, p8: lui ? p8 : null, graine: lui ? nk.graine : null, sig: SG() ? await SG().publiqueAgent(p8) : null };
@@ -1758,7 +1796,7 @@
       s.attestEnAttente = cles; s.ancreEnAttente = ancre;
       var t = travail(s), depuis = await preparerRenouvellement(s, cf, t, h);
       await T.appliquerDroits(t, cf, comptesPourClesAvec(comptes, config(s)), aDroitPour(s), { tout: true, depuis: depuis, approuve: approbation(s, tenuesAvant) });
-      await T.nouveauSecours(t, cf, code, nouvelId(), ancre, pq(s));
+      await T.nouveauSecours(t, cf, code, nouvelId(), ancre, pq(s), cbe);
       delete cf.restaureLe; cf.renouveleLe = cf.compromissionLe = new Date().toISOString();
     }, { reparation: ['absente', 'cles', 'restaure', 'ancienne', 'agents', 'secours'], nMin: h.n });
     await this.tracer('COMPROMISSION', { libelle: actifs.length + ' compte(s) : nouvelle clé personnelle', nbComptes: actifs.length });
