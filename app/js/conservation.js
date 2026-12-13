@@ -124,7 +124,7 @@
       noter(m.patientId, typeof m.fin === 'number' ? m.fin : Infinity);
     });
     Object.keys(parSaisie || {}).forEach(function (k) {
-      var t = Date.parse((dates || {})[k] || '');
+      var d = (dates || {})[k], t = typeof d === 'number' ? d : Date.parse(d || ''); // saisies : instant en millisecondes
       if (isFinite(t)) parSaisie[k].forEach(function (id) { noter(id, t); });
     });
     return { activite: act, avecMesure: avecMesure };

@@ -86,6 +86,10 @@ test('Données échues : dernière activité, séjour en cours, registre à part
   assert.deepEqual(CV.echus({ conservation: { patientsAns: 5 } }, act, fiches, now).map((x) => x.id), ['P1'], 'registre sans durée : patient avec mesure gardé');
   assert.deepEqual(CV.echus({ conservation: { patientsAns: 5, registreAns: 10 } }, act, fiches, now).map((x) => x.id), ['P1'], 'durée du registre plus longue');
   assert.deepEqual(CV.echus({ conservation: { patientsAns: 5, registreAns: 6 } }, act, fiches, now).map((x) => x.id).sort(), ['P1', 'P3']);
+
+  // Instant des saisies en millisecondes (forme réelle des saisies) : pris en compte comme une date ISO
+  const actN = CV.activites({ P4: { sejours: [{ sortie: '2015-01-01' }] } }, [], { e1: ['P4'] }, { e1: Date.parse('2024-06-01T00:00:00Z') }, {});
+  assert.equal(actN.activite.P4, Date.parse('2024-06-01T00:00:00Z'), 'saisie récente datée en millisecondes');
 });
 
 test('Plan : saisies des patients échus supprimées, lot mêlé réécrit, saisie partagée gardée', () => {
