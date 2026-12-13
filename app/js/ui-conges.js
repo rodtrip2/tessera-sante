@@ -315,7 +315,7 @@
         h('small', { text: j.ferie && o().feries.afficher ? 'férié' : JS[j.semaine] }), h('b', { text: String(+j.iso.slice(8)) }), h('small', { text: +j.iso.slice(8) === 1 || i === 0 ? MOIS[+j.iso.slice(5, 7) - 1] : '' }));
       couleurPeriode(d, j); tete.appendChild(d);
     });
-    var bloc = h('div', { class: 'cg-grille', role: 'table', 'aria-label': 'Tableau des congés' }, tete), role = null;
+    var bloc = h('div', { class: 'cg-grille', role: 'group', 'aria-label': 'Tableau des congés' }, tete), role = null;
     var dep = {}; g.depassements.forEach(function (x) { x.jours.forEach(function (iso) { (dep[iso] = dep[iso] || []).push(x.regle.pour); }); });
     g.agents.forEach(function (a) {
       if (a.role !== role) { role = a.role; var rg = g.regles.filter(function (r) { return r.pour === a.role; })[0]; bloc.appendChild(h('div', { class: 'cg-groupe', text: (libRole(a.role) || 'Autres') + (rg ? ' — règle : ' + rg.max + ' au plus en congé en même temps' + (rg.bloquante ? ' (bloquante)' : '') : '') })); }
@@ -356,7 +356,7 @@
       var d = h('div', { class: 'cg-jour ' + (p ? classePeriode(p) : ''), title: 'Semaine du ' + jourFr(x.lundi) }, h('small', { text: m !== dernierMois ? m : '' }), h('b', { text: String(numSemaine(x.lundi)) }));
       if (p) couleurPeriode(d, p); dernierMois = m; tete.appendChild(d);
     });
-    var bloc = h('div', { class: 'cg-grille cg-semaines', role: 'table', 'aria-label': 'Tableau des congés à la semaine' }, tete), role = null;
+    var bloc = h('div', { class: 'cg-grille cg-semaines', role: 'group', 'aria-label': 'Tableau des congés à la semaine' }, tete), role = null;
     g.agents.forEach(function (a) {
       if (a.role !== role) { role = a.role; bloc.appendChild(h('div', { class: 'cg-groupe', text: libRole(a.role) || 'Autres' })); }
       var r = ligne(), lui = a.compte.id === moi().id, v = validateurDe(a.compte);

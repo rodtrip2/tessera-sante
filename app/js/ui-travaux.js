@@ -64,8 +64,7 @@
       t.commentaires.length ? h('span', { class: 'badge', text: t.commentaires.length + ' commentaire' + (t.commentaires.length > 1 ? 's' : '') }) : null);
   }
   function carte(t) {
-    return h('article', { class: 'travaux-carte' + (t.traitee ? ' traitee' : '') + (t.urgente ? ' urgente' : ''), tabindex: 0, role: 'button',
-      'aria-label': libType(t) + ' ' + T.libLieu(t, U.config()), onclick: function () { modaleDemande(t); }, onkeydown: function (ev) { if (ev.key === 'Enter') modaleDemande(t); } },
+    return h('article', { class: 'travaux-carte' + (t.traitee ? ' traitee' : '') + (t.urgente ? ' urgente' : ''), tabindex: 0, role: 'button', onclick: function () { modaleDemande(t); }, onkeydown: function (ev) { if (ev.key === 'Enter') modaleDemande(t); } },
       h('div', { class: 'barre' }, h('b', { text: libType(t) + ' — ' + T.libLieu(t, U.config()) }), h('div', { class: 'espace' }),
         h('small', { class: 'muted', text: numero(t) + ' · ' + dateFr(t.cree) + (U.App.service === '*' ? ' · ' + U.libService(t.service) : '') })),
       h('p', { class: 'travaux-description', text: t.description || '' }),

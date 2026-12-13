@@ -356,7 +356,7 @@
     function dessiner() {
       U.vider(zone);
       var e = etat[sv] = etat[sv] || charger(sv), et = S.options(cfg(), null);
-      var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
+      var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', 'aria-label': LIB_TRANCHE[k] || k, oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
       var tb = h('tbody');
       function dT() {
         U.vider(tb);
@@ -574,12 +574,14 @@
   }
 
   // ------------------------------------------------------------ Administration → Suivi médical
+  // Noms lus par les outils d'accessibilité des champs des tranches (0.112.0)
+  var LIB_TRANCHE = { jusqua: 'Durée d’hospitalisation : jusqu’au jour', entretien: 'Délai entre deux entretiens (jours)', contrat: 'Délai entre deux contrats de soins (jours)' };
   function panneauReglages() {
     var o = opts(), tranches = o.tranches.map(function (t) { return Object.assign({}, t); }), gardes = o.gardes.map(function (g) { return Object.assign({}, g); }), lx = o.lieux.map(function (l) { return Object.assign({}, l); });
     var premier = h('input', { type: 'number', min: 0, max: 30, value: o.premierEntretien, class: 'champ-court' }), na = h('input', { type: 'number', min: 0, max: 30, value: o.nonAttribueApres, class: 'champ-court' });
     var couv = h('input', { type: 'checkbox', checked: o.alerteCouverture });
     var zT = h('tbody'), zG = h('tbody'), zL = h('div', { class: 'pile' });
-    var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
+    var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', 'aria-label': LIB_TRANCHE[k] || k, oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
     function dT() {
       U.vider(zT);
       tranches.forEach(function (t, i) {

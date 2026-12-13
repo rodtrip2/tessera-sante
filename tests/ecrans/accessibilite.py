@@ -65,10 +65,12 @@ def ouvrir_module(a, nom):
 def analyser(a, ecran, releve):
     if not a.evaluate('typeof axe !== "undefined"'): a.add_script_tag(content=AXE)
     r = a.evaluate('async (tags) => { const r = await axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations", "incomplete"] }); '
-                   'return { v: r.violations.map(x => ({ id: x.id, impact: x.impact, aide: x.help, url: x.helpUrl, n: x.nodes.length, cibles: x.nodes.slice(0, 3).map(n => n.target.join(" ")), resume: (x.nodes[0] || {}).failureSummary || "" })), '
+                   'return { v: r.violations.map(x => ({ id: x.id, impact: x.impact, aide: x.help, url: x.helpUrl, n: x.nodes.length, cibles: x.nodes.slice(0, 3).map(n => n.target.join(" ")), details: x.nodes.slice(0, 8).map(n => n.target.join(" ") + " : " + ((n.any[0] || n.all[0] || n.none[0] || {}).message || "")), resume: (x.nodes[0] || {}).failureSummary || "" })), '
                    'i: r.incomplete.map(x => ({ id: x.id, n: x.nodes.length })) }; }', TAGS)
     releve.append({ 'ecran': ecran, 'violations': r['v'], 'incomplets': r['i'] })
     print(('  %-70s %3d règle(s) en défaut' % (ecran[:70], len(r['v']))), flush=True)
+    for v in r['v']:
+        print('      %s (%d) : %s' % (v['id'], v['n'], ' | '.join(v['details'])[:900]), flush=True)
 
 with sync_playwright() as p:
     nav = p.chromium.launch(args=['--lang=fr', '--no-sandbox'])
