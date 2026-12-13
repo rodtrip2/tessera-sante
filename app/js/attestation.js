@@ -44,6 +44,9 @@
     return C.hex(await C.sha256(C.concat(enc.encode('Tessera empreinte|' + nom + '|' + g + '|'), octets)));
   }
 
+  /** Empreinte d'une partie publique ML-KEM (texte base64) : ce que garde l'état attesté. */
+  async function empreinteKEM(publique) { return C.hex(await C.sha256(C.concat(enc.encode('Tessera kem|'), C.deb64(publique)))); }
+
   /** Nouvelles clés d'attestation : { publique, temoin, sign8, temoin8 } (parties privées à effacer après usage). */
   async function creerCles() {
     var s = await C.nouvellePaireSignature(), t = await C.nouvellePaire();
@@ -104,12 +107,15 @@
       }
       maitresses[nom] = await empreinteGeneration(nom, 'm', jeu.maitresse);
     }
-    var agents = {};
-    Object.keys(coffre.agents).forEach(function (id) {
-      if (id === 'secours') return;
-      agents[id] = coffre.agents[id].publique;
-      delete coffre.agents[id].preuves;
-    });
+    var agents = {}, kem = {};
+    var ids = Object.keys(coffre.agents);
+    for (var k = 0; k < ids.length; k++) {
+      var id = ids[k], ag = coffre.agents[id];
+      if (ag.kem) kem[id] = await empreinteKEM(ag.kem);   // parties publiques ML-KEM (0.99.0), clé de secours comprise
+      if (id === 'secours') continue;
+      agents[id] = ag.publique;
+      delete ag.preuves;
+    }
     var cl = {};
     noms.forEach(function (n) { cl[n] = { courante: coffre.cles[n].courante, base: coffre.cles[n].base || undefined, perdues: coffre.cles[n].perdues && coffre.cles[n].perdues.length ? coffre.cles[n].perdues.slice().sort(function (a, b) { return a - b; }) : undefined }; });
     var etat = {
@@ -118,6 +124,7 @@
       empreintes: empreintes, maitresses: maitresses, comptes: await macComptes(cles, comptes)
     };
     if (Object.keys(publiques).length) etat.publiques = publiques;   // absent sans clé de messagerie : état inchangé
+    if (Object.keys(kem).length) etat.kem = kem;   // absent sans clé post-quantique : état inchangé
     // Signature des saisies (0.72.0) : clés de signature attestées, comptes administrateurs, exigence de signature
     if (info.signatures) etat.signatures = info.signatures;
     if (info.admins) etat.admins = info.admins;
@@ -168,16 +175,19 @@
   }
 
   /** Preuve de continuité d'une clé personnelle créée par l'agent : ancienne partie privée → nouvelle partie publique. */
-  async function preuve(ancienne8, anciennePublique, temoin, id, nouvelle) {
-    var k = await C.secretPartage(ancienne8, temoin);
-    var mac = await C.hmac(await C.deriverOctets(k, 'continuite'), id + '|' + anciennePublique + '|' + nouvelle);
+  // `nouvelleKEM` (0.99.0) : partie publique ML-KEM de la nouvelle clé, couverte par la preuve (son empreinte : `kem`)
+  async function preuve(ancienne8, anciennePublique, temoin, id, nouvelle, nouvelleKEM) {
+    var k = await C.secretPartage(ancienne8, temoin), kem = nouvelleKEM ? await empreinteKEM(nouvelleKEM) : null;
+    var mac = await C.hmac(await C.deriverOctets(k, 'continuite'), id + '|' + anciennePublique + '|' + nouvelle + (kem ? '|' + kem : ''));
     k.fill(0);
-    return { de: anciennePublique, vers: nouvelle, mac: mac };
+    var p = { de: anciennePublique, vers: nouvelle, mac: mac };
+    if (kem) p.kem = kem;
+    return p;
   }
   async function preuveValide(cles, id, p) {
     try {
       var k = await C.secretPartage(cles.temoin8, p.de);
-      var ok = p.mac === (await C.hmac(await C.deriverOctets(k, 'continuite'), id + '|' + p.de + '|' + p.vers));
+      var ok = p.mac === (await C.hmac(await C.deriverOctets(k, 'continuite'), id + '|' + p.de + '|' + p.vers + (p.kem ? '|' + p.kem : '')));
       k.fill(0);
       return ok;
     } catch (e) { return false; }
@@ -194,17 +204,21 @@
     if (!etat) return an;
     if (etat.comptes !== (await macComptes(cles, comptes))) pb('comptes', 'Les rôles, services ou l’activité des comptes ont été modifiés hors de l’outil.');
     if ((coffre.agents.secours && coffre.agents.secours.publique) !== etat.secours) pb('secours', 'La clé de secours a été remplacée hors de l’outil.');
+    else if (((etat.kem && etat.kem.secours) || null) !== (coffre.agents.secours && coffre.agents.secours.kem ? await empreinteKEM(coffre.agents.secours.kem) : null)) pb('secours', 'La partie post-quantique de la clé de secours a été modifiée hors de l’outil.');
     var ids = {};
     Object.keys(coffre.agents).concat(Object.keys(etat.agents)).forEach(function (id) { if (id !== 'secours') ids[id] = true; });
     var noms = [];
     for (var id in ids) {
       var a = coffre.agents[id], att = etat.agents[id];
       if (!a || !att) { noms.push(id); continue; }
-      if (a.publique === att) continue;
+      var kemActuel = a.kem ? await empreinteKEM(a.kem) : null;
+      // Partie publique ML-KEM (0.99.0) : celle de l'état attesté si la clé personnelle n'a pas changé, sinon celle que
+      // couvre la dernière preuve de continuité (aucune ajoutée, retirée ni remplacée hors de l'outil)
+      if (a.publique === att) { if (kemActuel !== ((etat.kem && etat.kem[id]) || null)) noms.push(id); continue; }
       // Chaîne de preuves : de la partie publique attestée jusqu'à l'actuelle
-      var cur = att, chaine = a.preuves || [], ok = true;
-      for (var i = 0; i < chaine.length && ok; i++) { ok = chaine[i].de === cur && (await preuveValide(cles, id, chaine[i])); cur = chaine[i].vers; }
-      if (!ok || cur !== a.publique) noms.push(id);
+      var cur = att, chaine = a.preuves || [], ok = true, kemFin = null;
+      for (var i = 0; i < chaine.length && ok; i++) { ok = chaine[i].de === cur && (await preuveValide(cles, id, chaine[i])); cur = chaine[i].vers; kemFin = chaine[i].kem || null; }
+      if (!ok || cur !== a.publique || kemFin !== kemActuel) noms.push(id);
     }
     if (noms.length) an.push({ code: 'agents', texte: 'Clé personnelle ajoutée, retirée ou remplacée hors de l’outil pour ' + noms.length + ' compte(s).', bloquante: true, comptes: noms });
     var memes = Object.keys(etat.cles).length === Object.keys(coffre.cles).length && Object.keys(etat.cles).every(function (n) { return coffre.cles[n] && coffre.cles[n].courante === etat.cles[n].courante; });
@@ -215,6 +229,6 @@
   return {
     FORMAT: FORMAT, canonique: canonique, creerCles: creerCles, effacerCles: effacerCles, copierCles: copierCles, ouvrirCles: ouvrirCles,
     signer: signer, verifier: verifier, verifierAdmin: verifierAdmin, etatDe: etatDe, generationAttestee: generationAttestee,
-    empreinteGeneration: empreinteGeneration, preuve: preuve, preuveValide: preuveValide, macComptes: macComptes
+    empreinteGeneration: empreinteGeneration, empreinteKEM: empreinteKEM, preuve: preuve, preuveValide: preuveValide, macComptes: macComptes
   };
 });

@@ -70,6 +70,32 @@
     return { nom: 'v1', courante: null, v1: true, cle: async function (g) { return g === 1 ? cleDonnees : null; }, effacer: function () {} };
   }
 
+  // ------------------------------------------------ Clés post-quantiques (lot PQ-4, étape 2, 0.99.0)
+  // Fonction soumise à avis « chiffrement-post-quantique » (responsable de la sécurité informatique), livrée désactivée :
+  // activée, chaque clé personnelle créée (agent, clé de secours) reçoit aussi une paire ML-KEM-1024, dont la graine est
+  // emballée avec la partie privée (paquet « ANC2 ») et la partie publique inscrite au coffre (`agents[id].kem`) et
+  // attestée. Toute enveloppe destinée à un détenteur qui a une partie publique ML-KEM est hybride (ECDH + ML-KEM).
+  /** Nouvelle clé personnelle : { paire, p8 (à effacer), publique, graine (à effacer) et kem si `pq` }. */
+  async function nouvelleCle(pq) {
+    var p = await C.nouvellePaire();
+    var r = { paire: p, p8: await C.exporterPrivee(p.privateKey), publique: await C.exporterPublique(p.publicKey), graine: null, kem: null };
+    if (pq) { r.graine = C.nouvelleGraineKEM(); var k = C.paireKEM(r.graine); r.kem = k.publique; k.prive.fill(0); }
+    return r;
+  }
+  /** Fiche du coffre d'une clé personnelle : { publique, kem? }. */
+  function fiche(cle) { var a = { publique: cle.publique }; if (cle.kem) a.kem = cle.kem; return a; }
+  /** Destinataire d'enveloppes : { ecdh (CryptoKey), kem (base64 ou null) } ; une CryptoKey seule : ECDH seul. */
+  function dest(x) { return x && x.ecdh ? x : { ecdh: x, kem: null }; }
+  async function destinataire(coffre, pour) {
+    var a = coffre.agents[pour];
+    return { ecdh: await C.importerPublique(a.publique), kem: a.kem || null };
+  }
+  function envelopperPour(octets, d, ctx) { return d.kem ? C.envelopperHybride(octets, d.ecdh, d.kem, ctx) : C.envelopper(octets, d.ecdh, ctx); }
+  /** Enveloppes d'un détenteur à refaire en hybride (il a reçu une partie publique ML-KEM depuis). */
+  function aMettreAJour(coffre, pour) {
+    return !!(coffre.agents[pour] && coffre.agents[pour].kem) && (coffre.enveloppes || []).some(function (e) { return e.pour === pour && e.alg !== C.HYBRIDE; });
+  }
+
   function estAdmin(compte) { return !!compte && (compte.roles || []).indexOf('ADMIN') >= 0; }
   /**
    * Droits d'un compte en clés : clé de plateforme pour tout compte actif ; clé d'un module si `aDroit(nom, compte)`
@@ -86,7 +112,7 @@
    * `droits.cles`, et les clés maîtresses si `droits.maitresses`. Le trousseau de l'auteur doit les détenir.
    */
   async function enveloppesPour(trousseau, coffre, pour, publique, droits) {
-    var res = [];
+    var res = [], d = dest(publique);
     for (var i = 0; i < droits.cles.length; i++) {
       var nom = droits.cles[i], jeu = trousseau[nom], courante = coffre.cles[nom].courante;
       if (!jeu) throw new Error('Clé « ' + nom + ' » absente de votre trousseau : remise impossible.');
@@ -94,11 +120,11 @@
         if (perdue(coffre.cles[nom], g)) continue;
         var o = await jeu.octetsDe(g);
         if (!o) throw new Error('Génération ' + g + ' de la clé « ' + nom + ' » absente de votre trousseau : remise impossible.');
-        res.push(Object.assign({ cle: nom, g: g, pour: pour }, await C.envelopper(o, publique, contexte(nom, g, pour))));
+        res.push(Object.assign({ cle: nom, g: g, pour: pour }, await envelopperPour(o, d, contexte(nom, g, pour))));
       }
       if (droits.maitresses) {
         if (!jeu.maitresse) throw new Error('Seul un administrateur peut remettre la clé maîtresse « ' + nom + ' ».');
-        res.push(Object.assign({ cle: nom, g: 'm', pour: pour }, await C.envelopper(jeu.maitresse, publique, contexte(nom, 'm', pour))));
+        res.push(Object.assign({ cle: nom, g: 'm', pour: pour }, await envelopperPour(jeu.maitresse, d, contexte(nom, 'm', pour))));
       }
     }
     return res;
@@ -109,16 +135,16 @@
    * migré, la génération d'origine (ancienne clé de données), qui ne se déduit pas de la clé maîtresse.
    */
   async function enveloppesSecours(trousseau, coffre, publique) {
-    var res = [], noms = Object.keys(coffre.cles);
+    var res = [], noms = Object.keys(coffre.cles), d = dest(publique);
     for (var i = 0; i < noms.length; i++) {
       var nom = noms[i], jeu = trousseau[nom];
       if (!jeu || !jeu.maitresse) throw new Error('Seul un administrateur peut préparer la clé de secours.');
-      res.push(Object.assign({ cle: nom, g: 'm', pour: SECOURS }, await C.envelopper(jeu.maitresse, publique, contexte(nom, 'm', SECOURS))));
+      res.push(Object.assign({ cle: nom, g: 'm', pour: SECOURS }, await envelopperPour(jeu.maitresse, d, contexte(nom, 'm', SECOURS))));
       for (var g = 1; g < baseDe(coffre.cles[nom]); g++) {   // générations qui ne se déduisent pas de la clé maîtresse en vigueur
         if (perdue(coffre.cles[nom], g)) continue;
         var o = await jeu.octetsDe(g);
         if (!o) throw new Error('Génération ' + g + ' de la clé « ' + nom + ' » absente de votre trousseau.');
-        res.push(Object.assign({ cle: nom, g: g, pour: SECOURS }, await C.envelopper(o, publique, contexte(nom, g, SECOURS))));
+        res.push(Object.assign({ cle: nom, g: g, pour: SECOURS }, await envelopperPour(o, d, contexte(nom, g, SECOURS))));
       }
     }
     return res;
@@ -128,8 +154,9 @@
    * Ouvre le trousseau du détenteur `pour` (id du compte ou 'secours') avec sa partie privée (CryptoKey).
    * `etat` (attestation vérifiée, 0.5.0) : seules les générations et clés maîtresses dont l'empreinte est attestée sont
    * acceptées, et la génération d'écriture est celle de l'état signé (une enveloppe glissée par un tiers est ignorée).
+   * `kem` (0.99.0) : paire ML-KEM du détenteur { publique, prive }, pour les enveloppes hybrides.
    */
-  async function ouvrir(coffre, pour, privee, etat) {
+  async function ouvrir(coffre, pour, privee, etat, kem) {
     var t = {}, A = attestation();
     Object.keys(coffre.cles).forEach(function (nom) {
       var c = etat && etat.cles[nom] ? etat.cles[nom] : coffre.cles[nom];
@@ -141,7 +168,7 @@
       if (!jeu) continue;
       var o;
       // Une enveloppe abîmée ou modifiée n'empêche pas d'ouvrir les autres (elle est comptée et signalée)
-      try { o = await C.ouvrirEnveloppe(e, privee, contexte(e.cle, e.g, pour)); } catch (err) { jeu.illisibles = (jeu.illisibles || 0) + 1; continue; }
+      try { o = await C.ouvrirEnveloppe(e, privee, contexte(e.cle, e.g, pour), kem); } catch (err) { jeu.illisibles = (jeu.illisibles || 0) + 1; continue; }
       if (etat && !(await A.generationAttestee(etat, e.cle, e.g, o))) { o.fill(0); jeu.rejetees = (jeu.rejetees || 0) + 1; continue; }
       if (e.g === 'm') jeu.maitresse = o; else jeu.octets[e.g] = o;
     }
@@ -188,32 +215,33 @@
     noms.forEach(function (nom) { t[nom] = nouveauJeu(nom, 1, {}, C.nouvelleMaitresse()); cles[nom] = { courante: 1 }; });
     var coffre = { format: 'SIC-coffre', version: 2, creeLe: new Date().toISOString(), agents: {}, emballages: [], cles: cles, enveloppes: [] };
     // Clé de secours : clés maîtresses seulement (elles donnent toutes les générations)
-    var sec = await C.nouvellePaire(), sec8 = await C.exporterPrivee(sec.privateKey);
-    coffre.agents[SECOURS] = { publique: await C.exporterPublique(sec.publicKey) };
-    var embSec = await C.emballerCodeSecours(C.paquet(sec8, options.ancre), options.codeSecours);
+    var sec = await nouvelleCle(options.pq);
+    coffre.agents[SECOURS] = fiche(sec);
+    var embSec = await C.emballerCodeSecours(C.paquet(sec.p8, options.ancre, sec.graine), options.codeSecours);
     embSec.id = options.id(); embSec.userId = null;
     coffre.emballages.push(embSec);
-    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesSecours(t, coffre, sec.publicKey));
-    sec8.fill(0);
+    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesSecours(t, coffre, { ecdh: sec.paire.publicKey, kem: sec.kem }));
+    sec.p8.fill(0); if (sec.graine) sec.graine.fill(0);
     // Administrateur
-    var adm = await C.nouvellePaire(), adm8 = await C.exporterPrivee(adm.privateKey);
-    coffre.agents[options.compte.id] = { publique: await C.exporterPublique(adm.publicKey) };
-    var emb = await C.emballerMotDePasse(C.paquet(adm8, options.ancre), options.motDePasse);
+    var adm = await nouvelleCle(options.pq);
+    coffre.agents[options.compte.id] = fiche(adm);
+    var emb = await C.emballerMotDePasse(C.paquet(adm.p8, options.ancre, adm.graine), options.motDePasse);
     emb.id = options.id(); emb.userId = options.compte.id; emb.login = options.compte.login;
     coffre.emballages.push(emb);
-    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesPour(t, coffre, options.compte.id, adm.publicKey, droitsDe(coffre, options.compte)));
-    return { coffre: coffre, trousseau: t, privee8: adm8 };
+    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesPour(t, coffre, options.compte.id, { ecdh: adm.paire.publicKey, kem: adm.kem }, droitsDe(coffre, options.compte)));
+    return { coffre: coffre, trousseau: t, privee8: adm.p8, graine: adm.graine };
   }
 
   /**
    * Nouvelle clé personnelle pour un compte : paire, partie privée emballée par le mot de passe donné, enveloppes
-   * selon ses droits. Retourne { publique (texte), emballage, enveloppes, privee8 }.
+   * selon ses droits ; `pq` : paire ML-KEM en plus (0.99.0). Retourne { publique (texte), kem (texte ou null),
+   * fiche ({ publique, kem? }), emballage, enveloppes, privee8, graine (null sans `pq`) }.
    */
-  async function nouvelAgent(trousseau, coffre, compte, motDePasse, iterations, aDroit, ancre) {
-    var p = await C.nouvellePaire(), p8 = await C.exporterPrivee(p.privateKey);
-    var emb = await C.emballerMotDePasse(C.paquet(p8, ancre), motDePasse, iterations);
-    var env = await enveloppesPour(trousseau, coffre, compte.id, p.publicKey, droitsDe(coffre, compte, aDroit));
-    return { publique: await C.exporterPublique(p.publicKey), emballage: emb, enveloppes: env, privee8: p8 };
+  async function nouvelAgent(trousseau, coffre, compte, motDePasse, iterations, aDroit, ancre, pq) {
+    var k = await nouvelleCle(pq);
+    var emb = await C.emballerMotDePasse(C.paquet(k.p8, ancre, k.graine), motDePasse, iterations);
+    var env = await enveloppesPour(trousseau, coffre, compte.id, { ecdh: k.paire.publicKey, kem: k.kem }, droitsDe(coffre, compte, aDroit));
+    return { publique: k.publique, kem: k.kem, fiche: fiche(k), emballage: emb, enveloppes: env, privee8: k.p8, graine: k.graine };
   }
 
   /** Clés (et clés maîtresses) que chaque compte actif doit détenir : { id: { cles: [...], maitresses } }. */
@@ -309,16 +337,19 @@
     var actuel = {};
     (coffre.enveloppes || []).forEach(function (e) { if (e.pour !== SECOURS) actuel[e.pour + '|' + e.cle + '|' + e.g] = true; });
     var memes = Object.keys(voulu).length === Object.keys(actuel).length && Object.keys(voulu).every(function (k) { return actuel[k]; });
-    if (memes && !res.generations.length) return res;
+    // Détenteurs qui ont reçu une partie publique ML-KEM depuis leurs enveloppes : enveloppes refaites en hybride
+    var hybrides = Object.keys(a).concat([SECOURS]).filter(function (id) { return aMettreAJour(coffre, id); });
+    if (memes && !res.generations.length && !hybrides.length) return res;
     res.change = true;
-    var env = await enveloppesSecours(trousseau, coffre, await C.importerPublique(coffre.agents[SECOURS].publique));
+    if (hybrides.length) res.hybrides = hybrides;
+    var env = await enveloppesSecours(trousseau, coffre, await destinataire(coffre, SECOURS));
     var ids = Object.keys(a);
     for (var j = 0; j < ids.length; j++) {
       var garde = (coffre.enveloppes || []).filter(function (e) { return e.pour === ids[j]; });
       var manque = Object.keys(voulu).filter(function (k) { return k.indexOf(ids[j] + '|') === 0 && !garde.some(function (e) { return ids[j] + '|' + e.cle + '|' + e.g === k; }); });
       var enTrop = garde.some(function (e) { return !voulu[ids[j] + '|' + e.cle + '|' + e.g]; });
-      if (!manque.length && !enTrop && !res.generations.length) { env = env.concat(garde); continue; }
-      env = env.concat(await enveloppesPour(trousseau, coffre, ids[j], await C.importerPublique(coffre.agents[ids[j]].publique), a[ids[j]]));
+      if (!manque.length && !enTrop && !res.generations.length && hybrides.indexOf(ids[j]) < 0) { env = env.concat(garde); continue; }
+      env = env.concat(await enveloppesPour(trousseau, coffre, ids[j], await destinataire(coffre, ids[j]), a[ids[j]]));
     }
     coffre.enveloppes = env;
     return res;
@@ -337,15 +368,15 @@
   }
 
   /** Nouvelle clé de secours (nouveau code) : réservée à qui détient les clés maîtresses. Retourne l'emballage. */
-  async function nouveauSecours(trousseau, coffre, code, id, ancre) {
+  async function nouveauSecours(trousseau, coffre, code, id, ancre, pq) {
     var noms = Object.keys(coffre.cles);
     noms.forEach(function (n) { if (!trousseau[n] || !trousseau[n].maitresse) throw new Error('Seul un administrateur peut renouveler le code de secours.'); });
-    var sec = await C.nouvellePaire(), sec8 = await C.exporterPrivee(sec.privateKey);
-    var emb = await C.emballerCodeSecours(C.paquet(sec8, ancre), code);
+    var sec = await nouvelleCle(pq);
+    var emb = await C.emballerCodeSecours(C.paquet(sec.p8, ancre, sec.graine), code);
     emb.id = id; emb.userId = null;
-    sec8.fill(0);
-    var env = await enveloppesSecours(trousseau, coffre, sec.publicKey);
-    coffre.agents[SECOURS] = { publique: await C.exporterPublique(sec.publicKey) };
+    sec.p8.fill(0); if (sec.graine) sec.graine.fill(0);
+    var env = await enveloppesSecours(trousseau, coffre, { ecdh: sec.paire.publicKey, kem: sec.kem });
+    coffre.agents[SECOURS] = fiche(sec);
     coffre.enveloppes = coffre.enveloppes.filter(function (e) { return e.pour !== SECOURS; }).concat(env);
     // L'ancienne clé de secours n'ouvre plus rien : son code et une éventuelle YubiKey de secours sont retirés
     coffre.emballages = coffre.emballages.filter(function (e) { return e.userId !== null; }).concat([emb]);
@@ -370,32 +401,33 @@
     origine.fill(0);
     var coffre = { format: 'SIC-coffre', version: 2, creeLe: ancien.creeLe, migreLe: new Date().toISOString(), agents: {}, emballages: [], cles: cles, enveloppes: [] };
     if (ancien.formation) coffre.formation = ancien.formation;   // clé du jeu protégée par l'ancienne clé : génération 1 d'Isocont
-    var sec = await C.nouvellePaire(), sec8 = await C.exporterPrivee(sec.privateKey);
-    coffre.agents[SECOURS] = { publique: await C.exporterPublique(sec.publicKey) };
-    var embSec = await C.emballerCodeSecours(C.paquet(sec8, options.ancre), options.codeSecours);
+    var sec = await nouvelleCle(options.pq);
+    coffre.agents[SECOURS] = fiche(sec);
+    var embSec = await C.emballerCodeSecours(C.paquet(sec.p8, options.ancre, sec.graine), options.codeSecours);
     embSec.id = options.id(); embSec.userId = null;
-    sec8.fill(0);
+    sec.p8.fill(0); if (sec.graine) sec.graine.fill(0);
     coffre.emballages.push(embSec);
-    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesSecours(t, coffre, sec.publicKey));
-    var provisoires = [], privee8 = null;
+    coffre.enveloppes = coffre.enveloppes.concat(await enveloppesSecours(t, coffre, { ecdh: sec.paire.publicKey, kem: sec.kem }));
+    var provisoires = [], privee8 = null, graine = null;
     for (var i = 0; i < comptes.length; i++) {
       var c = comptes[i];
       if (!c.actif) continue;   // compte désactivé : clé personnelle créée à sa réactivation (réinitialisation)
       var lui = c.id === options.adminId, mdp = lui ? options.motDePasseAdmin : options.provisoire();
-      var a = await nouvelAgent(t, coffre, c, mdp, lui ? undefined : C.ITERATIONS_PROVISOIRE, options.aDroit, options.ancre);
+      var a = await nouvelAgent(t, coffre, c, mdp, lui ? undefined : C.ITERATIONS_PROVISOIRE, options.aDroit, options.ancre, options.pq);
       a.emballage.id = options.id(); a.emballage.userId = c.id; a.emballage.login = c.login;
-      coffre.agents[c.id] = { publique: a.publique };
+      coffre.agents[c.id] = a.fiche;
       coffre.emballages.push(a.emballage);
       coffre.enveloppes = coffre.enveloppes.concat(a.enveloppes);
-      if (lui) privee8 = a.privee8; else { a.privee8.fill(0); provisoires.push({ compte: c, motDePasse: mdp }); }
+      if (lui) { privee8 = a.privee8; graine = a.graine; } else { a.privee8.fill(0); if (a.graine) a.graine.fill(0); provisoires.push({ compte: c, motDePasse: mdp }); }
     }
     if (!privee8) throw new Error('Compte administrateur introuvable parmi les comptes actifs.');
-    return { coffre: coffre, trousseau: t, privee8: privee8, provisoires: provisoires };
+    return { coffre: coffre, trousseau: t, privee8: privee8, graine: graine, provisoires: provisoires };
   }
 
   return {
     PLATEFORME: PLATEFORME, migrerCoffre: migrerCoffre, enveloppesSecours: enveloppesSecours, SECOURS: SECOURS, jeuV1: jeuV1, nouveauJeu: nouveauJeu, droitsDe: droitsDe, enveloppesPour: enveloppesPour,
     ouvrir: ouvrir, manquantes: manquantes, effacer: effacer, creerCoffre: creerCoffre, nouvelAgent: nouvelAgent,
-    appliquerDroits: appliquerDroits, incomplets: incomplets, perdue: perdue, ajouterCle: ajouterCle, copier: copier, contexte: contexte, nouveauSecours: nouveauSecours, baseDe: baseDe
+    appliquerDroits: appliquerDroits, incomplets: incomplets, perdue: perdue, ajouterCle: ajouterCle, copier: copier, contexte: contexte, nouveauSecours: nouveauSecours, baseDe: baseDe,
+    nouvelleCle: nouvelleCle, fiche: fiche, destinataire: destinataire, aMettreAJour: aMettreAJour
   };
 });

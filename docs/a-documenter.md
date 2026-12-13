@@ -68,3 +68,18 @@ Décisions du porteur du 12 décembre 2026 : PQ-4 retenu avec une bibliothèque 
 
 **Points à valider** : responsable de la sécurité informatique — fichier tiers ML-KEM et ses conditions (avant l'activation de l'étape 2).
 
+## Version 0.99.0 — chiffrement post-quantique des clés des modules (13 décembre 2026)
+
+Décision du porteur du 12 décembre 2026 (PQ-4 avec bibliothèque externe), suite de 0.98.0.
+
+**Fichiers** : `app/js/validations.js` (fonction `chiffrement-post-quantique`, interlocuteur : responsable de la sécurité informatique, livrée désactivée), `app/js/trousseau.js` (`nouvelleCle`, `fiche`, `destinataire`, `aMettreAJour` ; `creerCoffre`, `nouvelAgent`, `nouveauSecours`, `migrerCoffre` avec option `pq` ; `ouvrir` avec la paire ML-KEM ; `appliquerDroits` refait en hybride les enveloppes d'un détenteur équipé, `res.hybrides`), `app/js/attestation.js` (état `kem` : empreintes des parties publiques ML-KEM, clé de secours comprise ; preuves de continuité couvrant la nouvelle partie ML-KEM ; contrôles de l'administrateur), `app/js/session.js` (`pq`, graine de la session gardée à chaque nouvel emballage — ancre, clé de sécurité —, installée avec la partie privée, effacée au verrouillage ; création des comptes, comptes d'intervenants, réinitialisation et changement de mot de passe, « Tout renouveler », code de secours, remise de la dernière version attestée), `tests/post-quantique-trousseau.test.js`.
+
+**À mettre à jour**
+- `docs/architecture.md` § 4 : partie publique ML-KEM, état attesté `kem`, preuve de continuité étendue, enveloppes hybrides refaites par l'administrateur.
+- `docs/fiche-technique.md` : mécanisme « existant » (désactivé par défaut) ; procédure conseillée : activer, laisser les agents s'équiper (changement de mot de passe) ou « Tout renouveler » directement.
+- Kit, fiche du responsable de la sécurité informatique et onglet Validations : avis demandé (composant tiers, taille du coffre, limites : messages et documents pas encore concernés, signatures toujours classiques — PQ-5 mis de côté).
+- Guide de l'administrateur : « Tout renouveler » après activation pour la meilleure protection.
+- Jeu de démonstration : sans objet (le mode démonstration n'emploie pas le coffre réel) ; à confirmer par le porteur.
+
+**Points à valider** : responsable de la sécurité informatique — activation de la fonction.
+
