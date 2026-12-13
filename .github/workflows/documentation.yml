@@ -47,6 +47,8 @@ jobs:
           python-version: '3.12'
       - name: Installer Playwright, Chromium et les modules Python
         run: |
+          # pdftoppm (poppler-utils) : image du décompte PDF dans les captures du guide pratique
+          sudo apt-get install -y -qq poppler-utils
           python -m pip install --quiet markdown playwright pillow
           python -m playwright install --with-deps chromium
       - name: Captures du guide pratique IDE / AS
