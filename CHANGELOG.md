@@ -1,5 +1,25 @@
 # Journal des modifications — Tessera Santé
 
+## 0.112.1 — 14 décembre 2026
+
+**Documentation à jour** des versions 0.109.0 à 0.112.0 : architecture (§ 4, nouveau § 7 terdecies, § 12), fiche technique (§ 4, § 6, § 13), inventaire cryptographique (coût de P-384), guide utilisateur (clés de rechange), fiches du responsable de la sécurité informatique et des représentants du personnel, reprise, évolutions futures, points à valider ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`.
+
+## 0.112.0 — 14 décembre 2026
+
+**Accessibilité** (constat J6) : relevé automatique de tous les écrans sur GitHub (flux « Accessibilité », axe-core, critères WCAG 2.1 A et AA, 242 écrans en thèmes clair et sombre). Corrections : noms des champs de l'administration du Suivi médical, grille de l'Agenda et tableau des Congés déclarés comme groupes nommés, nom lu égal au texte affiché, contrastes (demandes de travaux traitées, cases vides des transmissions, badges du mode d'hospitalisation en thème sombre, légendes des audits). Nouveau `docs/accessibilite.md` avec un modèle de déclaration.
+
+## 0.111.0 — 14 décembre 2026
+
+**Test de charge** refait sur GitHub (flux « Test de charge », options `--p384` et `--consultations`) : vérifier une signature P-384 coûte 6 à 7 fois plus qu'en P-256 ; traces des consultations : + 43 Mo et + 11 000 fichiers par service et par an. Le panneau « Courbe des nouvelles clés » chiffre ce coût.
+
+## 0.110.0 — 14 décembre 2026
+
+**Plusieurs clés de sécurité par agent** : jusqu'à 5 clés associées au mot de passe (clé de rechange), écran « Mes clés de sécurité » ; retrait d'une clé perdue avec renouvellement de la clé personnelle ; au changement de mot de passe, chaque clé gardée est présentée à son tour.
+
+## 0.109.0 — 14 décembre 2026
+
+**Tests d'attaque : marques d'effacement authentifiées.** Défaut corrigé : une marque d'effacement glissée sur le partage faisait supprimer des saisies du dossier de secours. Une marque n'est plus suivie que si l'effacement est pris en acte par un administrateur ou si elle est signée par un administrateur attesté ; les marques refusées sont ignorées et tracées. Tests : `tests/attaques-effacement.test.js`.
+
 ## 0.108.1 — 14 décembre 2026
 
 **Documentation à jour** des versions 0.101.0 à 0.108.0 : architecture (§ 3, § 4, § 7, nouveau § 7 duodecies, § 8, § 12), fiche technique, fiche projet, inventaire cryptographique, guides (installation, utilisateur, IDE / AS), fiches du délégué à la protection des données, du responsable de la sécurité informatique, des ressources humaines, de la direction des soins et de la commission médicale, de la direction juridique et des représentants du personnel ; `CLAUDE.md` § 7 (points à valider) ; `docs/a-documenter.md` vidé (détail dans `docs/historique-decisions.md`).

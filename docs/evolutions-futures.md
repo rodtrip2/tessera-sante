@@ -279,7 +279,7 @@ Pistes proposées le 13 novembre 2026 lors d'un tour d'horizon des besoins non c
 
 ### Accessibilité (proposition retenue par le porteur, 13 novembre 2026)
 
-*Réalisé (0.81.0) : contrastes conformes en thèmes clair et sombre, textes de 12 px au moins, noms lus par les outils d'accessibilité alignés sur le texte affiché. Reste le travail ci-dessous (constat J6 de l'audit du 15 novembre 2026).*
+*Réalisé (0.81.0) : contrastes conformes en thèmes clair et sombre, textes de 12 px au moins, noms lus par les outils d'accessibilité alignés sur le texte affiché. Réalisé (0.112.0) : relevé automatique de tous les écrans sur GitHub (axe-core, WCAG 2.1 A et AA), défauts corrigés, modèle de déclaration (`docs/accessibilite.md`). Reste le travail ci-dessous : audit manuel (clavier, lecteur d'écran), déclaration à publier par l'établissement (constat J6 de l'audit du 15 novembre 2026).*
 
 - **Besoin** : rendre Tessera utilisable au clavier seul, avec un lecteur d'écran, et lisible pour les agents malvoyants ou daltoniens. Les établissements publics ont des obligations d'accessibilité numérique, applications internes comprises (portée exacte à confirmer avec le service informatique de l'établissement) ; c'est aussi un argument pour la validation.
 - **Fonctionnement envisagé** : audit des écrans selon le référentiel général d'amélioration de l'accessibilité (RGAA) ; navigation au clavier dans les fenêtres, onglets, tableaux et grilles ; libellés lus par les lecteurs d'écran ; contrastes vérifiés en thèmes clair et sombre ; couleurs jamais seules porteuses d'information (le noir et blanc avec symboles existe déjà pour l'impression) ; taille du texte réglable par l'agent ; tests automatiques ajoutés au parcours des écrans.
