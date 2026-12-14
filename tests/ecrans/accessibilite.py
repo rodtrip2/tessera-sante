@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""
+Relevé automatique d'accessibilité (constat J6 de l'audit du 15 novembre 2026) : chaque fenêtre et chaque onglet de
+Tessera, en mode démonstration (données fictives), analysés par axe-core selon les critères WCAG 2.1 niveaux A et AA,
+sur lesquels repose le référentiel général d'amélioration de l'accessibilité (RGAA 4.1). Thème clair puis thème sombre.
+
+Ce relevé ne couvre qu'une partie du RGAA (environ un tiers des critères se vérifient automatiquement) : le reste
+(clavier, lecteur d'écran, pertinence des textes) se vérifie à la main (docs/accessibilite.md).
+
+    python3 -m http.server 8765        (à la racine du dépôt)
+    python3 tests/ecrans/accessibilite.py --axe chemin/vers/axe.min.js [--rapport rapport.md] [--json releve.json]
+Lancé sur GitHub par le flux « Accessibilité » (.github/workflows/accessibilite.yml). Ne bloque pas : il rend compte.
+"""
+import argparse, json, time, datetime
+from playwright.sync_api import sync_playwright
+
+p_args = argparse.ArgumentParser()
+p_args.add_argument('--url', default='http://localhost:8765/app/')
+p_args.add_argument('--axe', required=True)
+p_args.add_argument('--rapport', default='rapport-accessibilite.md')
+p_args.add_argument('--json', default='')
+ARGS = p_args.parse_args()
+MDP = 'Carotte-Verte-Demo-27'
+AXE = open(ARGS.axe, encoding='utf-8').read()
+TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+# Règle → critère du RGAA 4.1 (principaux ; correspondance indicative, à confirmer lors de l'audit manuel)
+RGAA = {
+    'color-contrast': '3.2', 'image-alt': '1.1', 'svg-img-alt': '1.1', 'role-img-alt': '1.1', 'input-image-alt': '1.1',
+    'label': '11.1', 'select-name': '11.1', 'label-title-only': '11.1', 'form-field-multiple-labels': '11.1', 'autocomplete-valid': '11.13',
+    'button-name': '11.9', 'link-name': '6.2', 'frame-title': '2.1', 'document-title': '8.5', 'html-has-lang': '8.3', 'html-lang-valid': '8.4',
+    'valid-lang': '8.7', 'duplicate-id': '8.2', 'duplicate-id-aria': '8.2', 'duplicate-id-active': '8.2', 'list': '9.3', 'listitem': '9.3',
+    'definition-list': '9.3', 'dlitem': '9.3', 'heading-order': '9.1', 'empty-heading': '9.1', 'page-has-heading-one': '9.1',
+    'td-headers-attr': '5.7', 'th-has-data-cells': '5.7', 'table-duplicate-name': '5.2', 'scope-attr-valid': '5.7',
+    'aria-allowed-attr': '7.1', 'aria-required-attr': '7.1', 'aria-required-children': '7.1', 'aria-required-parent': '7.1',
+    'aria-roles': '7.1', 'aria-valid-attr': '7.1', 'aria-valid-attr-value': '7.1', 'aria-hidden-focus': '10.8', 'aria-command-name': '7.1',
+    'aria-input-field-name': '11.1', 'aria-toggle-field-name': '11.1', 'aria-dialog-name': '7.1', 'nested-interactive': '7.1',
+    'meta-viewport': '10.4', 'scrollable-region-focusable': '7.3', 'tabindex': '12.8', 'region': '12.6', 'landmark-one-main': '12.6',
+    'bypass': '12.7', 'target-size': '—', 'link-in-text-block': '10.6', 'presentation-role-conflict': '7.1',
+}
+
+def connecter_demo(a):
+    a.get_by_role('button', name='Mode démonstration (données fictives)').click()
+    a.get_by_placeholder('Prénom NOM').fill('Cadre Démo (fictif)'); a.get_by_placeholder('ex. prenom.nom').fill('cadre')
+    pw = a.locator('input[type=password]'); pw.nth(0).fill(MDP); pw.nth(1).fill(MDP)
+    if a.get_by_label('Charger des données fictives de démonstration').count(): a.get_by_label('Charger des données fictives de démonstration').check()
+    a.get_by_role('button', name='Initialiser le dossier').click()
+    a.wait_for_selector('.code-secours', timeout=90000)
+    a.get_by_text('J’ai noté le code de secours').click(); a.get_by_role('button', name='Continuer').click(); time.sleep(4)
+
+def noms_modules(a):
+    a.locator('.barre-modules .bouton-menu-modules').click(); time.sleep(0.6)
+    # Libellé du module tiré de l'infobulle « Ouvrir « … » » (le texte du bouton porte aussi un compteur)
+    noms = [t[len('Ouvrir « '):-2] for t in a.eval_on_selector_all('dialog[open] .menu-module-nom', 'l => l.map(b => b.title)') if t.startswith('Ouvrir « ')]
+    a.keyboard.press('Escape'); time.sleep(0.4)
+    return noms
+
+def ouvrir_module(a, nom):
+    b = a.locator('.barre-modules button.bouton-module:not(.bouton-menu-modules)', has_text=nom)
+    if b.count(): b.first.click()
+    else:
+        a.locator('.barre-modules .bouton-menu-modules').click(); time.sleep(0.6)
+        a.locator('dialog[open] .menu-module-nom', has_text=nom).first.click()
+    time.sleep(1.3)
+
+def analyser(a, ecran, releve):
+    if not a.evaluate('typeof axe !== "undefined"'): a.add_script_tag(content=AXE)
+    r = a.evaluate('async (tags) => { const r = await axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations", "incomplete"] }); '
+                   'return { v: r.violations.map(x => ({ id: x.id, impact: x.impact, aide: x.help, url: x.helpUrl, n: x.nodes.length, cibles: x.nodes.slice(0, 3).map(n => n.target.join(" ")), details: x.nodes.slice(0, 8).map(n => n.target.join(" ") + " : " + ((n.any[0] || n.all[0] || n.none[0] || {}).message || "")), resume: (x.nodes[0] || {}).failureSummary || "" })), '
+                   'i: r.incomplete.map(x => ({ id: x.id, n: x.nodes.length })) }; }', TAGS)
+    releve.append({ 'ecran': ecran, 'violations': r['v'], 'incomplets': r['i'] })
+    print(('  %-70s %3d règle(s) en défaut' % (ecran[:70], len(r['v']))), flush=True)
+    for v in r['v']:
+        print('      %s (%d) : %s' % (v['id'], v['n'], ' | '.join(v['details'])[:900]), flush=True)
+
+with sync_playwright() as p:
+    nav = p.chromium.launch(args=['--lang=fr', '--no-sandbox'])
+    releve = []
+    for theme in ['light', 'dark']:
+        print('Thème ' + ('clair' if theme == 'light' else 'sombre'), flush=True)
+        # bypass_csp : la politique de sécurité de Tessera interdit tout script ajouté, axe-core compris (relevé seulement)
+        ctx = nav.new_context(viewport={'width': 1400, 'height': 1000}, locale='fr-FR', timezone_id='Europe/Paris', bypass_csp=True, color_scheme=theme)
+        a = ctx.new_page()
+        a.add_init_script("window.__toutDeplier = true; new MutationObserver(function () { if (window.__toutDeplier) document.querySelectorAll('.repliable.replie').forEach(function (x) { x.classList.remove('replie'); }); }).observe(document, { subtree: true, childList: true });")
+        a.goto(ARGS.url)
+        a.evaluate("SIC.ui.reponsesAutomatiques((m, g, v) => g === 'question' ? v : !m.startsWith('Imprimer toutes'))")
+        a.evaluate("document.documentElement.dataset.theme = %s" % json.dumps(theme))
+        t = ' [' + ('clair' if theme == 'light' else 'sombre') + ']'
+        analyser(a, 'Écran de connexion' + t, releve)
+        connecter_demo(a)
+        if theme == 'dark':
+            try: a.evaluate("document.documentElement.dataset.theme = 'dark'")
+            except Exception: pass
+        analyser(a, 'Aujourd’hui' + t, releve)
+        for nom in noms_modules(a):
+            try:
+                ouvrir_module(a, nom)
+                n = a.locator('nav.onglets button').count()
+                if not n: analyser(a, nom + t, releve)
+                for i in range(n):
+                    b = a.locator('nav.onglets button').nth(i)
+                    lib = b.inner_text().strip().split('\n')[0]
+                    b.click(); time.sleep(1.0)
+                    analyser(a, nom + ' › ' + lib + t, releve)
+            except Exception as e:
+                print('  (fenêtre « %s » non analysée : %s)' % (nom, str(e).split('\n')[0][:120]), flush=True)
+                for _ in range(2): a.keyboard.press('Escape'); time.sleep(0.3)
+        ctx.close()
+    nav.close()
+
+# --- Synthèse : par règle, écrans concernés et nombre d'éléments
+regles = {}
+for e in releve:
+    for v in e['violations']:
+        r = regles.setdefault(v['id'], { 'impact': v['impact'], 'aide': v['aide'], 'url': v['url'], 'ecrans': [], 'n': 0, 'exemples': [], 'resume': v['resume'] })
+        r['ecrans'].append(e['ecran']); r['n'] += v['n']
+        for c in v['cibles']:
+            if len(r['exemples']) < 5 and c not in r['exemples']: r['exemples'].append(c)
+ORDRE = { 'critical': 0, 'serious': 1, 'moderate': 2, 'minor': 3 }
+IMPACT = { 'critical': 'critique', 'serious': 'grave', 'moderate': 'modéré', 'minor': 'mineur' }
+lignes = ['# Relevé automatique d’accessibilité', '',
+          '*%s — %d écrans analysés (thèmes clair et sombre), axe-core, critères WCAG 2.1 A et AA (base du RGAA 4.1). Données fictives.*' % (datetime.date.today().isoformat(), len(releve)), '',
+          '| Règle | Critère RGAA | Gravité | Écrans | Éléments | Description |', '| --- | --- | --- | --- | --- | --- |']
+for k in sorted(regles, key=lambda k: (ORDRE.get(regles[k]['impact'], 9), -len(regles[k]['ecrans']))):
+    r = regles[k]
+    lignes.append('| `%s` | %s | %s | %d | %d | %s |' % (k, RGAA.get(k, '?'), IMPACT.get(r['impact'], r['impact'] or '?'), len(set(r['ecrans'])), r['n'], r['aide'].replace('|', '/')))
+lignes += ['', '## Détail', '']
+for k in sorted(regles, key=lambda k: (ORDRE.get(regles[k]['impact'], 9), -len(regles[k]['ecrans']))):
+    r = regles[k]
+    lignes += ['### `%s` (%s)' % (k, IMPACT.get(r['impact'], '?')), '', '- Écrans : ' + ', '.join(sorted(set(r['ecrans']))[:12]) + (' …' if len(set(r['ecrans'])) > 12 else ''),
+               '- Exemples : ' + ', '.join('`%s`' % c for c in r['exemples']), '- Correction proposée par axe : ' + r['resume'].replace('\n', ' ')[:400], '']
+open(ARGS.rapport, 'w', encoding='utf-8').write('\n'.join(lignes) + '\n')
+if ARGS.json: open(ARGS.json, 'w', encoding='utf-8').write(json.dumps(releve, ensure_ascii=False, indent=1))
+print('\n'.join(lignes))

@@ -590,6 +590,9 @@ button.ag-puce { cursor: pointer; }
 
 /* ---------- Module Patients : liste réglable (0.10.0). Couleur du mode : variable --c (CSSOM) */
 .badge.mode-hospi { background: color-mix(in srgb, var(--c, var(--ink-2)) 16%, var(--surface)); color: color-mix(in srgb, var(--c, var(--ink)) 80%, var(--ink)); border: 1px solid var(--c, var(--line)); font-weight: 700; }
+/* Thème sombre : texte plus proche de l'encre claire, pour un contraste d'au moins 4,5 (0.112.0) */
+:root[data-theme="dark"] .badge.mode-hospi { color: color-mix(in srgb, var(--c, var(--ink)) 45%, var(--ink)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge.mode-hospi { color: color-mix(in srgb, var(--c, var(--ink)) 45%, var(--ink)); } }
 table.liste-patients tr.colore-ligne > td { background: color-mix(in srgb, var(--c) 11%, var(--surface)); }
 table.liste-patients tr.colore-ligne > td:first-child { box-shadow: inset 4px 0 0 var(--c); }
 table.liste-patients tr.colore-texte > td { color: color-mix(in srgb, var(--c) 85%, var(--ink)); }
@@ -802,10 +805,10 @@ th.largeur-reglee { white-space: normal; overflow-wrap: anywhere; }
 .travaux-carte { border: 1px solid var(--bord, #d0d5dd); border-left: 4px solid var(--warn, #b97a00); border-radius: 8px; padding: .6rem .8rem; cursor: pointer; background: var(--fond-carte, transparent); }
 .travaux-carte:hover, .travaux-carte:focus { outline: 2px solid var(--accent, #2c5c9b); }
 .travaux-carte.urgente { border-left-color: var(--bad, #a12b2b); }
-.travaux-carte.traitee { opacity: .55; border-left-color: var(--bord, #d0d5dd); }
+.travaux-carte.traitee { border-left-color: var(--bord, #d0d5dd); border-left-style: dashed; }   /* sans transparence : contraste du texte conservé (0.112.0) */
 .travaux-description { margin: .3rem 0; white-space: pre-wrap; }
 .travaux-urgence { border-left: 4px solid var(--bad, #a12b2b); padding: .4rem .6rem; background: color-mix(in srgb, var(--bad, #a12b2b) 10%, transparent); }
-tr.traitee td { opacity: .55; }
+tr.traitee td { font-style: italic; }
 .travaux-bon th { text-align: left; width: 14em; }
 .ag-puce.ag-travaux { border-left: 4px solid #8a5a2b; }
 tr.chambre-travaux th { background: color-mix(in srgb, var(--warn, #b97a00) 12%, transparent); }
@@ -1058,7 +1061,7 @@ table.tr-tableau .tr-pied td { padding: .4em 0 0; font-size: .85em; }
 .tr-modifiable:hover, .tr-modifiable:focus { background: var(--accent-soft); outline: none; }
 .tr-lien { padding: 0; font: inherit; font-weight: inherit; text-align: left; }
 @media print { .tr-modifiable { border-bottom: none; } }
-.tr-vide { opacity: .7; font-style: italic; font-size: .9em; }
+.tr-vide { font-style: italic; font-size: max(.9em, 12px); }   /* sans transparence : contraste conservé sur les cases colorées (0.112.0) */
 /* Accès particuliers (0.31.0) */
 .charte-texte { white-space: pre-wrap; background: var(--surface-2); border-radius: var(--radius); padding: 12px 14px; max-height: 50vh; overflow: auto; }
 .bandeau-pret b { margin-right: 2px; }
@@ -1558,7 +1561,7 @@ pre.au-ecarts { white-space: pre-wrap; font: inherit; }
 .au-figures { display: flex; flex-wrap: wrap; gap: 12px; }
 .au-figures .au-figure { margin: 0; max-width: 100%; }
 .au-figures .au-figure svg { max-width: 100%; height: auto; }
-.au-figures .au-figure figcaption { font-size: 12px; max-width: 360px; }
+.au-figures .au-figure figcaption { font-size: 12px; max-width: 360px; background: var(--surface); color: var(--ink-2); }
 
 /* ======================================================================================================================
  * Présentation 0.96.0 (demande du porteur du 12 décembre 2026) : interface plus soignée, barre des modules en bas ou à

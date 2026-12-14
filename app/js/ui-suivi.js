@@ -356,7 +356,7 @@
     function dessiner() {
       U.vider(zone);
       var e = etat[sv] = etat[sv] || charger(sv), et = S.options(cfg(), null);
-      var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
+      var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', 'aria-label': LIB_TRANCHE[k] || k, oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
       var tb = h('tbody');
       function dT() {
         U.vider(tb);
@@ -574,12 +574,14 @@
   }
 
   // ------------------------------------------------------------ Administration → Suivi médical
+  // Noms lus par les outils d'accessibilité des champs des tranches (0.112.0)
+  var LIB_TRANCHE = { jusqua: 'Durée d’hospitalisation : jusqu’au jour', entretien: 'Délai entre deux entretiens (jours)', contrat: 'Délai entre deux contrats de soins (jours)' };
   function panneauReglages() {
     var o = opts(), tranches = o.tranches.map(function (t) { return Object.assign({}, t); }), gardes = o.gardes.map(function (g) { return Object.assign({}, g); }), lx = o.lieux.map(function (l) { return Object.assign({}, l); });
     var premier = h('input', { type: 'number', min: 0, max: 30, value: o.premierEntretien, class: 'champ-court' }), na = h('input', { type: 'number', min: 0, max: 30, value: o.nonAttribueApres, class: 'champ-court' });
     var couv = h('input', { type: 'checkbox', checked: o.alerteCouverture });
     var zT = h('tbody'), zG = h('tbody'), zL = h('div', { class: 'pile' });
-    var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
+    var num = function (obj, k, min, max) { var c = h('input', { type: 'number', min: min, max: max, value: obj[k] === null ? '' : obj[k], class: 'champ-court', 'aria-label': LIB_TRANCHE[k] || k, oninput: function () { obj[k] = c.value === '' ? null : +c.value; } }); return c; };
     function dT() {
       U.vider(zT);
       tranches.forEach(function (t, i) {
@@ -593,7 +595,7 @@
       U.vider(zG);
       gardes.forEach(function (g, i) {
         var lib = h('input', { type: 'text', maxlength: 60, value: g.libelle, 'aria-label': 'Type de garde', oninput: function () { g.libelle = lib.value; } });
-        var d = h('input', { type: 'time', value: g.debut, oninput: function () { g.debut = d.value; } }), f = h('input', { type: 'time', value: g.fin, oninput: function () { g.fin = f.value; } });
+        var d = h('input', { type: 'time', value: g.debut, 'aria-label': 'Début de la période', oninput: function () { g.debut = d.value; } }), f = h('input', { type: 'time', value: g.fin, 'aria-label': 'Fin de la période', oninput: function () { g.fin = f.value; } });
         var l = h('select', { 'aria-label': 'Lieu', onchange: function () { g.lieu = l.value; } }, lieuxChoix().map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === g.lieu }); }));
         zG.appendChild(h('tr', {}, h('td', {}, lib), h('td', {}, 'de ', d, ' à ', f, g.fin < g.debut ? h('small', { class: 'muted', text: ' (lendemain)' }) : null), h('td', {}, l), h('td', {}, bouton('Retirer', function () { gardes.splice(i, 1); dG(); }, 'petit danger'))));
       });
