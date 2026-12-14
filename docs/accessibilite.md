@@ -20,7 +20,24 @@
 
 ## 3. Résultats du relevé du 14 décembre 2026
 
-RESULTATS
+**242 écrans analysés** (121 en thème clair, 121 en thème sombre) : toutes les fenêtres des modules et de l'administration, chacun de leurs onglets, l'écran de connexion et la page « Aujourd'hui ».
+
+| Relevé | Règles en défaut | Détail |
+| --- | --- | --- |
+| Premier relevé | 5 règles, 229 éléments | voir ci-dessous |
+| Après corrections (version 0.112.0) | **aucune** | — |
+
+Défauts trouvés et corrigés :
+
+| Règle (critère RGAA) | Écran | Défaut | Correction |
+| --- | --- | --- | --- |
+| `label` (11.1) | Administration › Suivi médical | Champs des tranches de durée et des horaires de garde sans nom lu par les lecteurs d'écran | Nom donné à chaque champ |
+| `aria-required-children` (7.1) | Congés › Tableau du service | Tableau déclaré comme tableau de données sans lignes ni cellules | Déclaré comme groupe nommé ; une vraie structure de tableau est à revoir à l'audit manuel |
+| `nested-interactive` (7.1) | Agenda › grille horaire | Élément de l'agenda déclaré comme bouton, alors qu'il contient lui-même des boutons | Déclaré comme groupe nommé, toujours ouvert par Entrée |
+| `label-content-name-mismatch` (2.5.3 du WCAG) | Agenda, Demandes de travaux | Nom lu différent du texte affiché (commande vocale impossible) | Le nom lu est le texte affiché |
+| `color-contrast` (3.2) | Demandes de travaux, Vue d'ensemble (transmissions), Patients (thème sombre), Audits internes (thème sombre) | Demandes traitées et cases vides grisées par transparence ; badges du mode d'hospitalisation trop foncés en thème sombre ; légendes des graphiques | Plus de transparence sur du texte (bord en pointillé pour les demandes traitées) ; couleurs ajustées en thème sombre ; légendes sur fond propre |
+
+Un relevé sans défaut **ne vaut pas conformité** : il ne dit rien de l'usage au clavier ni avec un lecteur d'écran (§ 4).
 
 ## 4. Audit manuel à faire
 
