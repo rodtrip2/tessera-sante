@@ -419,7 +419,7 @@
    * Un fichier illisible remplacé est d'abord mis en quarantaine.
    * Retourne { remis: [chemin], invalides: [chemin], dejaPresents: n }.
    */
-  Dossier.prototype.reparerDepuisCopie = async function (copie, illisibles, verifier) {
+  Dossier.prototype.reparerDepuisCopie = async function (copie, illisibles, verifier, filtreEffacements) {
     if (!copie || copie.format !== 'SIC-sauvegarde' || !Array.isArray(copie.fichiers)) throw new Error('Ce fichier n’est pas une copie de sauvegarde de l’outil.');
     var res = { remis: [], invalides: [], dejaPresents: 0 }, presents = new Set();
     var journaux = await this.journauxPresents();
@@ -428,7 +428,7 @@
       if (dj) (await dj.nomsEvenements()).forEach(function (n) { presents.add(n); });
     }
     illisibles = illisibles || new Set();
-    var effaces = await this.nomsEffaces();
+    var effaces = await this.nomsEffaces(filtreEffacements);
     for (var i = 0; i < copie.fichiers.length; i++) {
       var f = copie.fichiers[i], c = cheminSur(f.chemin);
       if (!c) continue;
@@ -868,13 +868,20 @@
     var dir = await this.sousDossier(['effacements'], true);
     await this.ecrireFichier(dir, id + '.json', new TextEncoder().encode(JSON.stringify(objet, null, 1)));
   };
-  /** Noms des fichiers de saisie effacés (toutes les marques). */
-  Dossier.prototype.nomsEffaces = async function () {
+  /**
+   * Noms des fichiers de saisie effacés. `filtre` (async, marque → vrai si elle est authentique) : fourni par la session
+   * (0.109.0, tests d'attaque) ; une marque glissée sur le partage par un agent (non signée par un administrateur, sans
+   * prise d'acte au journal) est ignorée et comptée dans `refusees` (tableau facultatif). Sans filtre : toutes les marques.
+   */
+  Dossier.prototype.nomsEffaces = async function (filtre, refusees) {
     var noms = new Set(), dir;
     try { dir = await this.sousDossier(['effacements'], false); } catch (e) { return noms; }
     for await (var f of dir.values()) {
       if (f.kind !== 'file' || !/\.json$/.test(f.name)) continue;
-      try { var o = JSON.parse(new TextDecoder().decode(new Uint8Array(await (await f.getFile()).arrayBuffer()))); (o.noms || []).forEach(function (n) { noms.add(n); }); } catch (e) { /* marque illisible */ }
+      var o;
+      try { o = JSON.parse(new TextDecoder().decode(new Uint8Array(await (await f.getFile()).arrayBuffer()))); } catch (e) { continue; /* marque illisible */ }
+      if (filtre && !(await filtre(o))) { if (refusees) refusees.push(f.name); continue; }
+      (Array.isArray(o.noms) ? o.noms : []).forEach(function (n) { noms.add(n); });
     }
     return noms;
   };
@@ -965,20 +972,25 @@
   Dossier.prototype.synchroniserAvec = async function (autre, options) {
     options = options || {};
     var a = await inventaire(this.handle, EXCLUS_MIROIR, FICHIERS_RACINE), b = await inventaire(autre.handle, EXCLUS_MIROIR, FICHIERS_RACINE);
-    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null, effaces: 0 };
+    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null, effaces: 0, marquesRefusees: [] };
     var chemins = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !a[k]; }));
     // Saisies effacées (ANS-5, 0.103.0) : marques des deux dossiers réunies ; les fichiers listés sont supprimés des deux
     // côtés et jamais recopiés
     var effaces = new Set();
-    [await this.nomsEffaces(), await autre.nomsEffaces()].forEach(function (s) { s.forEach(function (n) { effaces.add(n); }); });
+    [await this.nomsEffaces(options.filtreEffacements, res.marquesRefusees), await autre.nomsEffaces(options.filtreEffacements, res.marquesRefusees)].forEach(function (s) { s.forEach(function (n) { effaces.add(n); }); });
     for (var i = 0; i < chemins.length; i++) {
       var c = chemins[i], x = a[c], y = b[c];
       if (c === 'coffre.json') continue;
       // Clés d'un document effacé (0.34.0) : supprimées des deux côtés, jamais recopiées depuis l'autre dossier
       var ke = /^documents-cles\/(DC[0-9a-f]{8,32})\.json$/.exec(c);
+      // Session (0.109.0) : seulement si l'effacement du document figure au journal du module ; une marque « .efface »
+      // glissée sur le partage par un agent ne fait rien supprimer
       if (ke && (a['documents-cles/' + ke[1] + '.efface'] || b['documents-cles/' + ke[1] + '.efface'])) {
-        if (x) await x.parent.removeEntry(x.nom); if (y) await y.parent.removeEntry(y.nom);
-        continue;
+        if (!options.documentEfface || options.documentEfface(ke[1])) {
+          if (x) await x.parent.removeEntry(x.nom); if (y) await y.parent.removeEntry(y.nom);
+          continue;
+        }
+        res.marquesRefusees.push('documents-cles/' + ke[1] + '.efface');
       }
       if (effaces.size && /(^|\/)evenements\//.test(c) && effaces.has(c.split('/').pop())) {
         if (x) await x.parent.removeEntry(x.nom); if (y) await y.parent.removeEntry(y.nom);
