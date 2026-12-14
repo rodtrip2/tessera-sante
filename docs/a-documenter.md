@@ -25,3 +25,10 @@ Demande du porteur (« Fais les points 2 et 3 », 14 décembre 2026) : une clé 
 - **Administration** : la liste des moyens de déblocage nomme la clé de chaque emballage « mot de passe et clé ».
 - **À documenter** : `kit/06` (guide utilisateur : clé de rechange, clé perdue), `kit/14` (responsable de la sécurité informatique : une copie de l'enveloppe par clé, ajout soumis à une clé déjà associée), `docs/fiche-technique.md` § 6 (second facteur), `docs/architecture.md` § 4 ; `CHANGELOG.md` : entrée 0.110.0.
 - **Tests** : `tests/second-facteur.test.js` (deux tests). Écran non couvert par le parcours (clés de sécurité indisponibles en mode démonstration).
+
+## Version 0.111.0 — Test de charge : clés P-384 et traces des consultations (14 décembre 2026)
+
+- **Mesures** (flux GitHub « Test de charge », `.github/workflows/charge.yml`, nouvelles options `--p384` et `--consultations` de `scripts/charge.cjs`) : rapport à jour, `docs/test-de-charge.md` § 1 et § 3 ter.
+- **Constat** : vérifier une signature P-384 coûte 6 à 7 fois plus qu'en P-256 ; connexion d'un poste à 10 services sur 2 ans : environ 1 minute de calcul en P-256, 5 minutes si toutes les saisies sont en P-384. Traces des consultations : + 43 Mo et + 11 000 fichiers par service et par an, sans effet sur les temps de réponse.
+- **Interface** : le panneau « Courbe des nouvelles clés » chiffre ce coût (« environ 6 fois plus de calcul »).
+- **À documenter** : `kit/14` et `docs/cryptographie.md` (coût mesuré de P-384 à la connexion, à la place de « calculs un peu plus longs ») ; `docs/fiche-technique.md` (dimensionnement : traces des consultations) ; `CHANGELOG.md` : entrée 0.111.0.

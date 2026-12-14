@@ -1,6 +1,6 @@
 # Tessera Santé — test de charge, espace disque et quotas
 
-*Test du 16 novembre 2026 (version 0.84.1), complété par les améliorations de la version 0.85.0 (§ 3 bis), sur données fictives. Destinataires : porteur du projet, service informatique (DSI ou direction du numérique, selon l'établissement), responsable de la sécurité informatique (RSSI). Script : `scripts/charge.cjs`, relançable à volonté avec d'autres hypothèses.*
+*Test du 16 novembre 2026 (version 0.84.1), complété par les améliorations de la version 0.85.0 (§ 3 bis) et par les mesures du 14 décembre 2026 (version 0.108.0 : clés P-384 et traces des consultations, § 3 ter), sur données fictives. Destinataires : porteur du projet, service informatique (DSI ou direction du numérique, selon l'établissement), responsable de la sécurité informatique (RSSI). Script : `scripts/charge.cjs`, relançable à volonté avec d'autres hypothèses.*
 
 ## 1. En bref
 
@@ -11,6 +11,7 @@
   1. la **première lecture** d'un poste à la connexion (vérification de chaque saisie) : deux fois plus rapide ;
   2. le **recalcul complet** fait toutes les 10 minutes (l'écran se figeait plusieurs secondes) : trois fois plus court, et une fois par heure seulement ;
   3. la **mémoire** du navigateur, chaque poste chargeant les données de **tous les services** sur toutes les années : divisée par trois à quatre.
+- **14 décembre 2026 (§ 3 ter)** : les **traces des consultations** (désactivées par défaut) ajoutent environ **45 Mo et 11 000 fichiers par service et par an**. Les **clés P-384** (réglage « Courbe des nouvelles clés », P-256 par défaut) multiplient par **6 à 7** le calcul de vérification des signatures : la connexion d'un poste passe d'environ 1 minute à **5 minutes de calcul** à 10 services sur 2 ans si toutes les saisies sont signées en P-384. Le reste ne change pas.
 - **Quotas** : inutiles pour les saisies ordinaires. **Utiles pour les documents et les pièces jointes**, seuls capables de remplir le partage. Ils doivent être réglables par agent et par service, et **ne jamais bloquer** une saisie d'Isolement et contention.
 
 ## 2. Méthode
@@ -95,6 +96,29 @@ Ces améliorations sont couvertes par des tests : tous les tests existants (dont
 
 **Ce qui reste** : la mémoire et le temps de connexion croissent toujours avec le nombre de services et d'années, car chaque poste charge tout l'établissement. Vers 10 services sur 5 ans (2,6 millions de saisies), il faut compter environ 2,8 Go, près de la limite d'un onglet de navigateur. Il faudra alors **ne charger que l'année en cours et la précédente**, et lire les années plus anciennes à la demande (registre, statistiques, droit d'accès) : c'est un changement de fond, à décider avant un déploiement de cette taille. La vérification des signatures pourrait aussi être gardée en mémoire sur le poste, entre deux connexions ; c'est un choix de sécurité à soumettre au responsable de la sécurité informatique.
 
+## 3 ter. Mesures du 14 décembre 2026 (version 0.108.0) : clés P-384 et traces des consultations
+
+Mesures faites sur GitHub (flux « Test de charge », `.github/workflows/charge.yml`, poste de 4 cœurs), avec les mêmes hypothèses qu'au § 2, plus deux options du script :
+
+- `--p384` : toutes les saisies signées par des clés d'agents en P-384 (réglage « Courbe des nouvelles clés » passé en P-384 et toutes les clés renouvelées ; en pratique, les saisies plus anciennes restent signées en P-256) ;
+- `--consultations` : traces des consultations activées (ANS-3, désactivées par défaut), 120 ouvertures de dossier par service et par jour, écrites par lots de 4 traces en moyenne (un lot par agent, au plus 25 traces, au plus tard 20 secondes après la première).
+
+| Établissement simulé | Calcul de la connexion : P-256 | P-384 | Recalcul complet | Après une saisie | Mémoire | Place sur le partage : sans traces | avec traces |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 service, 1 an | 3 s | 16 s | 0,3 s | 8 ms | 0,07 Go | 0,30 Go | 0,34 Go |
+| 3 services, 3 ans | 26 s | 144 s | 2,1 s | 70 ms | 0,5 Go | 2,7 Go | 3,1 Go |
+| 10 services, 2 ans | 64 s | 314 s | 6,3 s | 210 ms | 1,1 Go | 6,0 Go | 6,8 Go |
+
+*Calcul de la connexion : déchiffrement et vérification des signatures, sans la lecture du partage. Le poste de GitHub est environ trois fois plus rapide que celui du test de novembre : les temps en P-256 ne sont pas à comparer avec ceux du § 3.*
+
+**Ce qu'il faut en retenir** :
+
+1. **P-384 : un coût réel à la connexion.** Vérifier une signature P-384 demande 0,28 ms contre 0,04 ms en P-256 (par lots de 64), soit 6 à 7 fois plus ; signer une saisie, 3,2 ms contre 0,2 ms (sans effet perceptible pour l'agent). Le chiffrement, le recalcul des modules et la mémoire ne changent pas. Le panneau de l'administration le signale désormais. **P-256 reste le bon réglage par défaut** ; P-384 se justifie pour un établissement qui veut une marge de sécurité plus longue et accepte des connexions plus lentes, ou après le **chargement par année** (§ 3 bis, « Ce qui reste »), qui bornerait le nombre de signatures vérifiées. Garder sur le poste la liste des saisies déjà vérifiées (même paragraphe) supprimerait l'essentiel de ce coût ; c'est un choix à soumettre au responsable de la sécurité informatique.
+2. **Traces des consultations** : un lot moyen fait 1,5 Ko et occupe un bloc de 4 Ko. À 120 ouvertures de dossier par service et par jour : **+ 43 Mo et + 11 000 fichiers par service et par an** (+ 15 % de place, + 21 % de fichiers). Les traces sont hors du journal : elles ne sont ni lues à la connexion ni recalculées, et sont supprimées par mois entier à la fin de leur durée de conservation (5 ans par défaut). Elles ne pèsent sur aucun temps de réponse.
+3. **Effacement des données échues** (ANS-5) : il réduit la place et le nombre de fichiers au-delà des durées de conservation fixées par l'établissement ; non simulé (durées « non fixées » par défaut).
+
+Commande : `node --expose-gc --max-old-space-size=12000 scripts/charge.cjs 10 2 --p384 --consultations` (ou le flux GitHub, scénarios réglables au lancement).
+
 ## 4. Espace disque nécessaire par service
 
 | Poste | Par service et par an | Remarque |
@@ -109,6 +133,7 @@ Ces améliorations sont couvertes par des tests : tous les tests existants (dont
 | Dossier de secours (serveur ou poste) | ≈ 300 Mo de plus | Une copie complète par dossier de secours |
 | Données cliniques (option) | + 15 Mo | |
 | Pièces jointes de la messagerie (option) | + 450 Mo | 2 pièces de 600 Ko par jour |
+| Traces des consultations (option, 0.101.0) | + 45 Mo | 120 ouvertures de dossier par jour ; 11 000 fichiers de plus par an |
 | Dossier des exports | selon l'usage | Décomptes, registres, statistiques en PDF ou CSV, purgeables (*Sauvegardes et exports*) |
 
 **Pour dimensionner le partage**, avec une marge de 50 % pour les usages plus intenses que l'hypothèse :
@@ -172,6 +197,6 @@ Le service informatique peut aussi poser un quota sur le partage lui-même (gest
 
 ```
 node --expose-gc --max-old-space-size=6000 scripts/charge.cjs \
-  <services> <années> [--clinique] [--pieces] \
+  <services> <années> [--clinique] [--pieces] [--p384] [--consultations [n]] \
   [--disque <dossier>] [--json <fichier>]
 ```
