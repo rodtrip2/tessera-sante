@@ -147,3 +147,66 @@ test('Enveloppe double : la clé puis le mot de passe, dans cet ordre', async ()
   await assert.rejects(C.deballerDouble(emb, autre, 'un mot de passe (fictif)', true));
   await assert.rejects(C.deballerDouble(emb, k, 'autre', true));
 });
+
+test('Plusieurs clés de sécurité : clé de rechange, changement de mot de passe et retrait d’une clé perdue', async () => {
+  const { racine } = await equipe();
+  branchee = 'cle-1';
+  const cadre = await co(racine, 'cadre', 'mot de passe cadre');
+  await assert.rejects(cadre.ajouterCleSecondFacteur('mot de passe cadre', 'Rechange (fictive)'), /Associez d’abord/);
+  await cadre.activerSecondFacteur('mot de passe cadre', 'Clé 1 (fictive)');
+  // Ajout : une clé associée et le mot de passe actuel sont exigés
+  await assert.rejects(cadre.ajouterCleSecondFacteur('mauvais mot de passe', 'Rechange (fictive)'), /incorrect/);
+  // La nouvelle clé est enregistrée par la clé branchée au moment de la création : on simule le changement de clé
+  const creer = C.creerCleSecurite;
+  C.creerCleSecurite = async (...a) => { branchee = 'cle-2'; try { return await creer(...a); } finally { branchee = 'cle-1'; } };
+  await cadre.ajouterCleSecondFacteur('mot de passe cadre', 'Rechange (fictive)');
+  C.creerCleSecurite = creer;
+  assert.deepEqual(cadre.mesClesSecondFacteur().map((c) => c.libelle), ['Clé 1 (fictive)', 'Rechange (fictive)']);
+  assert.ok(cadre.evts.some((e) => e.type === 'COMPTE' && e.data.action === 'CLE_AJOUT'));
+  // Chacune des deux clés ouvre la session avec le mot de passe ; aucune sans lui
+  for (const k of ['cle-1', 'cle-2']) {
+    branchee = k;
+    assert.equal((await co(racine, 'cadre', 'mot de passe cadre')).detientCle('isocont'), true);
+    await assert.rejects(co(racine, 'cadre', 'autre mot de passe'), /incorrect/);
+  }
+  // Changement de mot de passe : la seconde clé est présentée à son tour et gardée
+  branchee = 'cle-1';
+  let r = await cadre.changerMonMotDePasse('nouveau mot de passe cadre', { presenter: async () => { branchee = 'cle-2'; return true; } });
+  assert.deepEqual(r, { cles: 2, abandonnees: [] });
+  for (const k of ['cle-1', 'cle-2']) { branchee = k; await co(racine, 'cadre', 'nouveau mot de passe cadre'); }
+  // Clé 2 perdue : retirée ; la clé personnelle est renouvelée, la clé 1 reste
+  branchee = 'cle-1';
+  const c2 = await co(racine, 'cadre', 'nouveau mot de passe cadre');
+  const perdue = c2.mesClesSecondFacteur().find((c) => c.libelle === 'Rechange (fictive)').id;
+  const publiqueAvant = c2.coffre.agents[c2.utilisateur.id].publique;
+  await assert.rejects(c2.retirerCleSecondFacteur(perdue, 'mauvais mot de passe'), /incorrect/);
+  r = await c2.retirerCleSecondFacteur(perdue, 'nouveau mot de passe cadre');
+  assert.deepEqual(r, { cles: 1, abandonnees: [] });
+  assert.notEqual(c2.coffre.agents[c2.utilisateur.id].publique, publiqueAvant, 'clé personnelle renouvelée');
+  assert.deepEqual(c2.mesClesSecondFacteur().map((c) => c.libelle), ['Clé 1 (fictive)']);
+  branchee = 'cle-2';
+  await assert.rejects(co(racine, 'cadre', 'nouveau mot de passe cadre'), /Clé non reconnue/);
+  branchee = 'cle-1';
+  const c3 = await co(racine, 'cadre', 'nouveau mot de passe cadre');
+  assert.equal(c3.detientCle('isocont'), true);
+  assert.deepEqual(c3.saisiesEcartees(), []);
+});
+
+test('Plusieurs clés : une clé non présentée au changement de mot de passe est retirée ; au plus 5 clés', async () => {
+  const { racine } = await equipe();
+  branchee = 'k1';
+  const cadre = await co(racine, 'cadre', 'mot de passe cadre');
+  await cadre.activerSecondFacteur('mot de passe cadre', 'K1 (fictive)');
+  const creer = C.creerCleSecurite;
+  for (let i = 2; i <= 5; i++) {
+    C.creerCleSecurite = async (...a) => { branchee = 'k' + i; try { return await creer(...a); } finally { branchee = 'k1'; } };
+    await cadre.ajouterCleSecondFacteur('mot de passe cadre', 'K' + i + ' (fictive)');
+  }
+  C.creerCleSecurite = creer;
+  assert.equal(cadre.mesClesSecondFacteur().length, 5);
+  await assert.rejects(cadre.ajouterCleSecondFacteur('mot de passe cadre', 'K6 (fictive)'), /déjà 5/);
+  // Sans `presenter` (ou refus) : seule la clé présentée est gardée
+  const r = await cadre.changerMonMotDePasse('nouveau mot de passe cadre');
+  assert.equal(r.cles, 1); assert.equal(r.abandonnees.length, 4);
+  assert.deepEqual(cadre.mesClesSecondFacteur().map((c) => c.libelle), ['K1 (fictive)']);
+});
