@@ -154,7 +154,7 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 
 ### Clés de sécurité (optionnel ; second facteur exigible par rôle)
 - YubiKey série 5 (FIDO2, fonction *hmac-secret*), micrologiciel 5.2 ou plus récent, ou toute clé FIDO2 compatible PRF.
-- Deux usages *(existant, 0.75.0)* : clé qui ouvre seule la session (en remplacement du mot de passe), ou **second facteur** — mot de passe **et** clé, exigible par l'administrateur rôle par rôle (désactivé par défaut) ; code (PIN) de la clé exigible. Une clé par agent concerné ; page servie en HTTPS.
+- Deux usages *(existant, 0.75.0)* : clé qui ouvre seule la session (en remplacement du mot de passe), ou **second facteur** — mot de passe **et** clé, exigible par l'administrateur rôle par rôle (désactivé par défaut) ; code (PIN) de la clé exigible. Jusqu'à 5 clés par agent associées au mot de passe (clé de rechange, 0.110.0) ; page servie en HTTPS.
 - Ports USB autorisés pour les clés de sécurité par la politique de l'établissement.
 - Sous Windows, la prise en charge de PRF dépend de la version du système et du navigateur : **test obligatoire sur un poste type**.
 
@@ -233,6 +233,15 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 | Essais de connexion limités | Sur chaque poste : 5 essais libres, puis attente de 30 secondes doublée à chaque échec, 15 minutes au plus (0.104.0) |
 | Courbe des nouvelles clés | Réglage de l'administrateur : P-256 (par défaut) ou P-384 avec signatures SHA-384 ; détail au § 6 (0.107.0, 0.108.0) |
 
+### Mécanismes ajoutés le 14 décembre 2026 *(existant, versions 0.109 à 0.112)*
+
+| Mécanisme | Mise en œuvre |
+| --- | --- |
+| Marques d'effacement authentifiées | Une marque d'effacement n'est suivie (dossier de secours, réparation depuis une copie) que si une prise d'acte de l'effacement écrite par un administrateur figure au journal, ou si la marque est signée par un administrateur attesté ; une marque « document effacé » seulement si l'effacement du document figure au journal du module Documents. Les marques refusées sont ignorées et tracées. Défaut trouvé par les tests d'attaque : une marque glissée sur le partage faisait supprimer des saisies du dossier de secours (0.109.0) |
+| Plusieurs clés de sécurité par agent | Jusqu'à 5 clés associées au mot de passe. Chacune ferme sa propre copie de l'enveloppe du mot de passe (l'enveloppe intérieure est reprise telle quelle). Ajouter une clé exige une clé déjà associée et le mot de passe actuel ; retirer une clé perdue renouvelle la clé personnelle de l'agent, pour que la clé retirée n'ouvre plus rien, même avec l'historique du coffre (0.110.0) |
+| Test de charge sur GitHub | Flux « Test de charge » : coût mesuré de P-384 et place des traces des consultations (`docs/test-de-charge.md` § 3 ter) (0.111.0) |
+| Relevé d'accessibilité | Flux « Accessibilité » : axe-core, critères WCAG 2.1 A et AA (base du RGAA 4.1), 242 écrans en thèmes clair et sombre ; aucun défaut après corrections ; axe-core n'entre jamais dans l'application (`docs/accessibilite.md`) (0.112.0) |
+
 ## 5. Dossier de données et droits
 
 - Créer un dossier dédié, par exemple `\\serveur\donnees\TesseraSante`, **un par périmètre de confidentialité** (un établissement, un pôle). Tous les modules y sont rangés.
@@ -252,7 +261,7 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 | Clé d'un module | AES-GCM 256 ; chiffre les saisies et réglages du module ; remise, chiffrée pour lui (ECDH + HKDF-SHA-256), à chaque agent qui y a droit (rôle dans le module et service où il est activé) | existant |
 | Remise d'une clé | L'administrateur chiffre la clé du module avec la partie publique de l'agent : il n'a pas besoin de connaître son mot de passe, et rien ne passe par un serveur. Une clé nouvelle qui ne découle pas d'un acte de l'administrateur attend sa confirmation | existant (confirmation : 0.71.0) |
 | Signature des saisies | ECDSA P-256, SHA-256 (P-384, SHA-384, pour une clé personnelle en P-384) ; clé tirée de la clé personnelle (HKDF-SHA-256, contexte propre) ; parties publiques attestées dans l'état signé (`signatures`, `admins`, `saisiesSignees`) ; chaîne de liens signés au changement de mot de passe ; vérification de chaque saisie à la lecture (≈ 0,15 ms par saisie) | existant (0.72.0) |
-| Second facteur | Emballage par mot de passe (PBKDF2) refermé dans une seconde enveloppe AES-GCM dont la clé est tirée du secret PRF de la clé de sécurité ; code de la clé exigible (`userVerification: required`) | existant (0.75.0), désactivé par défaut |
+| Second facteur | Emballage par mot de passe (PBKDF2) refermé dans une seconde enveloppe AES-GCM dont la clé est tirée du secret PRF de la clé de sécurité ; code de la clé exigible (`userVerification: required`) ; jusqu'à 5 clés par agent, chacune avec sa copie de l'enveloppe (0.110.0) | existant (0.75.0), désactivé par défaut |
 | Retrait d'un droit | Suppression de l'enveloppe de l'agent, puis **nouvelle génération** de la clé du module pour les saisies à venir. Les générations précédentes restent remises aux agents qui gardent l'accès et à tout nouvel agent : ils lisent tout l'historique ; seul l'agent retiré ne reçoit pas la nouvelle. Automatique (retrait d'un rôle, compte désactivé, module désactivé pour ses services). Générations tirées d'une clé maîtresse (HKDF-SHA-256) détenue par l'administrateur et le code de secours ; nouvelle clé maîtresse au retrait d'un administrateur | existant |
 | Emballage par mot de passe | PBKDF2-SHA-256, 600 000 itérations, sel aléatoire de 128 bits | existant |
 | Emballage par clé de sécurité | Secret WebAuthn PRF (*hmac-secret*) calculé dans la clé, dérivé par HKDF-SHA-256 | existant |
@@ -389,7 +398,10 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - Firefox et Safari ne permettent pas d'ouvrir un dossier réseau.
 - Pas de connexion avec la session Windows à ce stade (étudiée pour plus tard).
 - Les saisies sont signées et les droits de leur auteur contrôlés à la lecture (0.72.0 à 0.74.0). Restent hors de ce contrôle : les permissions « pour soi » qui dépendent de l'état du module, les données ajoutées, les traces des comptes ; un coffre ancien n'exige la signature qu'après décision de l'administrateur. Les enveloppes, en clair dans le coffre, laissent voir quels comptes détiennent les clés maîtresses (administrateurs).
-- Second facteur essayé avec l'authentificateur virtuel de Chrome : essai avec une vraie clé à faire en recette ; une seule clé par agent associée au mot de passe.
+- Second facteur essayé avec l'authentificateur virtuel de Chrome et des clés simulées dans les tests : essai avec de vraies clés (dont deux clés pour un même agent) à faire en recette. Au changement de mot de passe, une clé que l'agent ne présente pas est retirée et doit être réenregistrée.
+- Clés P-384 : vérifier une saisie signée en P-384 demande 6 à 7 fois plus de calcul qu'en P-256 ; la connexion d'un poste s'allonge d'autant pour les saisies concernées (environ 5 minutes de calcul au lieu de 1 à 10 services sur 2 ans si toutes les saisies étaient en P-384 ; `docs/test-de-charge.md` § 3 ter).
+- Marques d'effacement : la restauration d'une copie complète dans un dossier vide, avant toute connexion, suit encore toutes les marques de la copie (une saisie écartée à tort se retrouve par « Réparer depuis une copie », qui contrôle les marques) ; une marque « document effacé » glissée bloque l'écriture d'une nouvelle version du document (la clé reste lisible) ; un agent qui peut écrire sur le partage peut toujours supprimer des fichiers (détecté par le contrôle d'intégrité, réparé depuis le dossier de secours ou une copie).
+- Accessibilité : un relevé automatique sans défaut ne vaut pas conformité au RGAA ; l'audit manuel (clavier, lecteur d'écran) reste à faire (`docs/accessibilite.md`).
 - Horloge du poste : si le partage reprend la date du poste au lieu de la sienne, aucun écart n'est mesurable.
 - Une donnée protégée « par l'écran » (droits plus restreints que son module) reste chiffrée par la clé du module : un agent du module techniquement compétent pourrait la lire ; seule la protection par clé propre l'en empêche.
 - Consultation tracée d'un message chiffré, bris de glace, limites « patients présents » : garanties par l'application et la traçabilité, pas par la cryptographie (la clé est détenue par les rôles concernés).

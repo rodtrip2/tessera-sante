@@ -103,5 +103,7 @@ Ces points seront rassemblés **par interlocuteur** dans le kit, un document par
 - Identité des patients (0.102.0, cellule d'identitovigilance) : affichage RNIV par défaut, mode de création des fiches, règle des homonymes, reprise du statut de l'identité depuis l'export du DPI.
 - Conservation et effacement (fonction « effacement-donnees », livrée désactivée, 0.103.0 à 0.106.0) : durées par type de donnée (patients, registre, organisation, audits, documents, personnel), messagerie à 12 mois effaçants, procédure d'archivage et garde du code d'ouverture, rotation des sauvegardes (délégué, responsable de la sécurité informatique, direction juridique, ressources humaines).
 - Connexion (0.104.0, responsable de la sécurité informatique) : seuils des essais limités (5 essais, 30 s doublées, 15 min) ; en-tête `require-trusted-types-for 'script'` servi par l'intranet.
-- Courbe des nouvelles clés (0.108.0, responsable de la sécurité informatique) : P-256 par défaut ou P-384, migration par « Tout renouveler ».
+- Courbe des nouvelles clés (0.108.0, responsable de la sécurité informatique) : P-256 par défaut ou P-384, migration par « Tout renouveler » ; coût mesuré de P-384 à la connexion (0.111.0) ; vérifications de signatures gardées sur le poste.
+- Plusieurs clés de sécurité par agent (0.110.0, responsable de la sécurité informatique) : 5 au plus.
+- Accessibilité (0.112.0) : niveau visé (RGAA 4.1, niveau AA), publication de la déclaration par l'établissement, essai avec un lecteur d'écran par un agent volontaire.
 - Points propres au module Isocont : `docs/consignes-isocont.md` § 13.

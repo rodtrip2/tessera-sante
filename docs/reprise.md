@@ -1,4 +1,4 @@
-# Reprise du projet — état au 14 décembre 2026 (version 0.108.1)
+# Reprise du projet — état au 14 décembre 2026 (version 0.112.1)
 
 *Point d'entrée pour une nouvelle session de travail (nouveau projet Claude, autre outil, autre contributeur). À lire après `CLAUDE.md`, qui fait foi pour les règles. À tenir à jour à la fin de chaque grande étape.*
 
@@ -13,7 +13,7 @@
 | Règles métier d'Isocont | `docs/consignes-isocont.md` |
 | Pistes pour plus tard (ne pas développer sans demande) | `docs/evolutions-futures.md` |
 | Historique détaillé des décisions | `docs/historique-decisions.md` |
-| Documentation reportée en attente | `docs/a-documenter.md` (vide au 13 décembre 2026) |
+| Documentation reportée en attente | `docs/a-documenter.md` (vide au 14 décembre 2026) |
 | Journal des versions | `CHANGELOG.md` |
 | Signalement des failles | `SECURITY.md` |
 
@@ -39,6 +39,11 @@
 - 0.104.0 : petits points du pilote (S5 / J8 Trusted Types, S9 identifiants masqués et essais limités, S11, F5 / Q5).
 - 0.107.0, 0.108.0 : courbe P-384 pour les nouvelles clés (PQ-3), P-256 par défaut.
 - 0.108.1 : documentation à jour.
+- 0.109.0 : tests d'attaque, marques d'effacement authentifiées (défaut corrigé).
+- 0.110.0 : plusieurs clés de sécurité par agent (5 au plus).
+- 0.111.0 : test de charge refait sur GitHub (`charge.yml`) : coût de P-384, traces des consultations.
+- 0.112.0 : relevé automatique d'accessibilité sur GitHub (`accessibilite.yml`), corrections, `docs/accessibilite.md`.
+- 0.112.1 : documentation à jour.
 
 **En attente d'avis ou de décision (hors code)**
 - Responsable de la sécurité informatique : fiche `kit/14` (§ 4 bis : chiffrement post-quantique et composant tiers ML-KEM ; § 6 : points à arbitrer).
@@ -48,7 +53,7 @@
 **Lots de l'audit restant à faire** (liste de travail du porteur)
 - Cryptographie : PQ-6 (Argon2id, quand les navigateurs le proposeront) ; PQ-5 (signatures hybrides) **mis de côté**.
 - Référentiels de l'Agence du numérique en santé : ANS-1 (second facteur obligatoire sur les modules patients) **mis de côté** jusqu'aux évolutions du système d'information des établissements ; ANS-2 et ANS-6 en version 2 ; ANS-7 à ANS-10 : documents de l'établissement.
-- Avant d'étendre : J6 (accessibilité RGAA), J7 (avis de la cellule d'identitovigilance), Q2 / Q4 (tests d'attaque, relecture extérieure du socle), F1 / F2 (critères de passage) ; plusieurs clés de sécurité par agent ; test de charge à refaire sur la version actuelle.
+- Avant d'étendre : J6 (accessibilité : relevé automatique fait, audit manuel et déclaration à faire), J7 (avis de la cellule d'identitovigilance), Q4 (relecture extérieure du socle), F1 / F2 (critères de passage) ; vérifications de signatures gardées sur le poste (à soumettre au responsable de la sécurité informatique) ; chargement par année au-delà de 10 services.
 
 ## 4. Pour démarrer une session
 

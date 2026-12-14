@@ -65,7 +65,7 @@ L'Agence nationale de la sécurité des systèmes d'information (ANSSI) a publi�
 - l'**activation** : à l'activation, chaque clé personnelle créée ensuite est équipée ; pour la meilleure protection, faire ensuite « Tout renouveler » (les clés remises avant en enveloppes classiques ont pu être copiées) ; coffre plus volumineux (environ 2,1 ko par enveloppe hybride) ;
 - ce qui reste **classique** : signatures des saisies et attestation du coffre (ECDSA ; signatures hybrides mises de côté par le porteur, une signature ne pouvant être falsifiée qu'une fois l'ordinateur quantique disponible) ; mot de passe (PBKDF2, en attendant Argon2id dans les navigateurs).
 
-**Courbe des nouvelles clés** (0.107.0 et 0.108.0, lot PQ-3) : réglage de l'administrateur (Réglages généraux, Sécurité et clés), **P-256 par défaut** ou P-384 avec signatures ECDSA SHA-384. Une clé passe en P-384 à sa recréation (mot de passe, nouveau compte, code de secours) ; « Tout renouveler » migre tout, clé de signature du coffre comprise. Rien n'est rechiffré ; HKDF et HMAC restent en SHA-256 ; deux clés de courbes différentes sont refusées. Gain face aux ordinateurs classiques seulement (le quantique relève du chiffrement hybride ci-dessus) ; calculs un peu plus longs.
+**Courbe des nouvelles clés** (0.107.0 et 0.108.0, lot PQ-3) : réglage de l'administrateur (Réglages généraux, Sécurité et clés), **P-256 par défaut** ou P-384 avec signatures ECDSA SHA-384. Une clé passe en P-384 à sa recréation (mot de passe, nouveau compte, code de secours) ; « Tout renouveler » migre tout, clé de signature du coffre comprise. Rien n'est rechiffré ; HKDF et HMAC restent en SHA-256 ; deux clés de courbes différentes sont refusées. Gain face aux ordinateurs classiques seulement (le quantique relève du chiffrement hybride ci-dessus). Coût mesuré au test de charge du 14 décembre 2026 : vérifier une signature P-384 demande 6 à 7 fois plus de calcul ; à 10 services sur 2 ans, la connexion d'un poste passerait d'environ 1 à 5 minutes de calcul si toutes les saisies étaient en P-384. **P-256 reste le réglage recommandé** ; garder sur le poste la liste des saisies déjà vérifiées réduirait ce coût, c'est un choix à vous soumettre.
 
 Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modules patients, en attendant les évolutions du système d'information des établissements (certains ne l'ont pas encore mis en place) ; il reste exigible par rôle (§ 6).
 
@@ -79,6 +79,9 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 | **Identifiants masqués** | Le coffre ne montre plus la liste des identifiants (empreinte SHA-256 salée par coffre) | 0.104 |
 | **Essais limités sur chaque poste** | 5 essais libres, puis attente de 30 secondes doublée à chaque échec, 15 minutes au plus | 0.104 |
 | **Courbe P-384** | § 4 bis | 0.107, 0.108 |
+| **Marques d'effacement authentifiées** | Défaut trouvé par les tests d'attaque du 14 décembre 2026 et corrigé : un agent qui pouvait écrire sur le partage y glissait une fausse marque d'effacement, et le dossier de secours supprimait alors les saisies désignées des deux côtés. Désormais une marque n'est suivie que si l'effacement est pris en acte au journal par un administrateur, ou si elle est signée par un administrateur attesté ; une marque refusée est ignorée et tracée | 0.109 |
+| **Plusieurs clés de sécurité par agent** | Jusqu'à 5 clés associées au mot de passe (clé de rechange), chacune avec sa copie de l'enveloppe ; ajout soumis à une clé déjà associée et au mot de passe actuel ; retrait d'une clé perdue avec renouvellement de la clé personnelle (la clé perdue n'ouvre plus rien, même avec l'historique du coffre) | 0.110 |
+| **Test de charge** | Refait sur GitHub : coût de P-384 (§ 4 bis) et place des traces des consultations (+ 43 Mo et 11 000 fichiers par service et par an, sans effet sur les temps de réponse) | 0.111 |
 
 ## 5. Limites assumées
 
@@ -91,7 +94,8 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - **Traçabilité des consultations** : garantie par l'application ; une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace ; traces en attente (20 secondes au plus) perdues si le navigateur est fermé brutalement.
 - **Effacement** : les sauvegardes, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
 - **Poste compromis** (enregistreur de frappe) et **exports ouverts sur un poste** : hors du périmètre de l'application.
-- **Second facteur** essayé avec l'authentificateur virtuel de Chrome ; essai avec une vraie clé à faire en recette.
+- **Second facteur** essayé avec l'authentificateur virtuel de Chrome et des clés simulées ; essai avec de vraies clés (dont deux pour un même agent) à faire en recette. Au changement de mot de passe, une clé non présentée est retirée (à réenregistrer).
+- **Marques d'effacement** : la restauration d'une copie complète dans un dossier vide, avant toute connexion, suit encore les marques de la copie (« Réparer depuis une copie » les contrôle) ; un agent qui peut écrire sur le partage peut toujours supprimer des fichiers, ce que le contrôle d'intégrité détecte et que le dossier de secours répare.
 
 ## 6. Points à arbitrer
 
@@ -112,7 +116,9 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Seuils des essais de connexion (5 essais, 30 secondes doublées, 15 minutes au plus).
 - [ ] Courbe des nouvelles clés : P-256 (défaut) ou P-384, et migration par « Tout renouveler ».
 - [ ] En-tête `Content-Security-Policy` servi par l'intranet, complété par `require-trusted-types-for 'script'; trusted-types tessera` (fiche technique, § 4).
-- [ ] Suites proposées : relecture extérieure du socle, tests d'attaque complémentaires, test de charge.
+- [ ] Nombre maximal de clés de sécurité par agent (5 proposé).
+- [ ] Vérifications de signatures gardées sur le poste entre deux connexions (réduirait la durée de connexion, surtout en P-384).
+- [ ] Suites proposées : relecture extérieure du socle (tests d'attaque complémentaires et test de charge faits le 14 décembre 2026).
 
 ## 7. Documents de référence
 
