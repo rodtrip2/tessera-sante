@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Test de charge (données fictives, scripts/charge.cjs), lancé sur GitHub pour économiser les crédits de la session
+# (demande du porteur du 12 décembre 2026). À la main (workflow_dispatch) ou à l'envoi d'une branche test-de-charge-*.
+# Résultats dans le journal de la tâche, le résumé et l'artefact « test-de-charge » (lignes JSON).
+name: Test de charge
+
+on:
+  push:
+    branches: ['test-de-charge-*']
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 'Scénarios séparés par « ; » (arguments de scripts/charge.cjs)'
+        required: false
+        default: '1 1 ; 1 1 --p384 --consultations ; 3 3 ; 3 3 --p384 --consultations ; 10 2 ; 10 2 --p384 --consultations'
+
+permissions:
+  contents: read
+
+jobs:
+  charge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1   # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Scénarios
+        env:
+          SCENARIOS: ${{ inputs.scenarios || '1 1 ; 1 1 --p384 --consultations ; 3 3 ; 3 3 --p384 --consultations ; 10 2 ; 10 2 --p384 --consultations' }}
+        run: |
+          echo "Poste : $(nproc) cœurs, $(free -g | awk '/Mem/{print $2}') Go de mémoire" | tee -a "$GITHUB_STEP_SUMMARY"
+          IFS=';' read -ra LISTE <<< "$SCENARIOS"
+          for sc in "${LISTE[@]}"; do
+            sc="$(echo "$sc" | xargs)"
+            [ -z "$sc" ] && continue
+            if ! [[ "$sc" =~ ^[0-9.\ ]+(\ --(p384|consultations|clinique|pieces)(\ [0-9]+)?)*$ ]]; then echo "Scénario refusé : $sc"; exit 1; fi
+            echo "::group::$sc"
+            # shellcheck disable=SC2086
+            node --expose-gc --max-old-space-size=12000 scripts/charge.cjs $sc --json charge.jsonl | tee sortie.txt
+            echo "::endgroup::"
+            { echo "### $sc"; echo '```'; cat sortie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: test-de-charge
+          path: charge.jsonl

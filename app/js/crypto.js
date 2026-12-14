@@ -301,6 +301,19 @@
     return deballerMotDePasse({ sel: emb.sel, iterations: emb.iterations, cle: b64(interne) }, motDePasse, brut);
   }
 
+  /**
+   * Plusieurs clés de sécurité pour un même mot de passe (0.110.0) : copie d'un emballage à deux enveloppes, refermée par
+   * une autre clé (`facteur`). `k` : clé d'emballage de la clé déjà associée, qui ouvre la première enveloppe. L'enveloppe
+   * du mot de passe est reprise telle quelle : même mot de passe, aucun calcul PBKDF2, aucune donnée en clair.
+   */
+  async function copierDouble(emb, k, facteur) {
+    var interne = await dechiffrerOctets(k, deb64(emb.cle), 'emballage double');
+    var n = {};
+    Object.keys(emb).forEach(function (c) { if (c !== 'id' && c !== 'cle2' && c !== 'cle') n[c] = emb[c]; });
+    n.cle = b64(interne);
+    return surEmballer(n, facteur);
+  }
+
   // ------------------------------------------------ Trousseau (étape 4 du plan d'architecture)
   // Briques standard de Web Crypto uniquement : ECDH, HKDF-SHA-256, AES-GCM 256.
   // Courbes (lot PQ-3, 0.107.0) : P-256 par défaut, P-384 possible pour les nouvelles clés. Une partie publique P-384
@@ -631,7 +644,7 @@
     chiffrerJSON: chiffrerJSON, dechiffrerJSON: dechiffrerJSON, cleUsagePersonnel: cleUsagePersonnel,
     emballerMotDePasse: emballerMotDePasse, deballerMotDePasse: deballerMotDePasse, identifiantMasque: identifiantMasque,
     nouveauCodeSecours: nouveauCodeSecours, nouveauMotDePasseProvisoire: nouveauMotDePasseProvisoire, ITERATIONS_PROVISOIRE: ITERATIONS_SECOURS, emballerCodeSecours: emballerCodeSecours, deballerCodeSecours: deballerCodeSecours,
-    webauthnDisponible: webauthnDisponible, emballerCleSecurite: emballerCleSecurite, deballerCleSecurite: deballerCleSecurite, creerCleSecurite: creerCleSecurite, evaluerCles: evaluerCles, surEmballer: surEmballer, deballerDouble: deballerDouble, cleDepuisPRF: cleDepuisPRF,
+    webauthnDisponible: webauthnDisponible, emballerCleSecurite: emballerCleSecurite, deballerCleSecurite: deballerCleSecurite, creerCleSecurite: creerCleSecurite, evaluerCles: evaluerCles, surEmballer: surEmballer, deballerDouble: deballerDouble, copierDouble: copierDouble, cleDepuisPRF: cleDepuisPRF,
     empreinte: empreinte, ITERATIONS_MDP: ITERATIONS_MDP,
     chiffrerOctets: chiffrerOctets, dechiffrerOctets: dechiffrerOctets, generationFichier: generationFichier,
     nouvellePaire: nouvellePaire, exporterPublique: exporterPublique, importerPublique: importerPublique,

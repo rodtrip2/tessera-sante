@@ -8,6 +8,9 @@
  *     --disque <dir>   écrit aussi les fichiers chiffrés de la première année du premier service dans <dir> (mesure réelle
  *                      de la place occupée et du temps de lecture du dossier)
  *     --json <fichier> ajoute le résultat (une ligne JSON) à <fichier>
+ *     --p384           clés des agents en P-384 (réglage « Courbe des nouvelles clés », 0.108.0) : signatures ECDSA P-384
+ *     --consultations [n] traces des consultations activées (0.101.0, désactivées par défaut) : n ouvertures de dossier
+ *                      par service et par jour (défaut 120), écrites par lots (en moyenne 4 traces par lot)
  *
  * Mesure, sous Node (ordres de grandeur proches d'un navigateur récent ; un poste hospitalier peut être 2 à 3 fois plus
  * lent) :
@@ -41,14 +44,16 @@ require(R + 'module-vehicules.js');
 require(R + 'module-vue.js');
 ['messagerie', 'documents', 'conges', 'heures', 'formations', 'controles', 'travaux', 'salles', 'infos', 'equipe', 'retours', 'clinique']
   .forEach(m => require(R + 'module-' + m + '.js'));
+const CS = SIC.consultations = require(R + 'consultations.js');
 const M = SIC.model, C = SIC.crypto, SG = require(R + 'signatures.js'), N = require(R + 'noyau-journal.js');
 SIC.groupes = require(R + 'groupes.js'); SIC.noyauJournal = N; SIC.documents = require(R + 'module-documents.js');
 SIC.comptes = require(R + 'comptes.js'); SIC.trousseau = require(R + 'trousseau.js'); require(R + 'store.js'); require(R + 'session.js');
 
 const args = process.argv.slice(2), opt = n => args.indexOf(n) >= 0, val = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const positionnels = args.filter((a, i) => !/^--/.test(a) && !/^--/.test(args[i - 1] || ''));
+const positionnels = args.filter((a, i) => !/^--/.test(a) && !(/^--/.test(args[i - 1] || '') && args[i - 1] !== '--clinique' && args[i - 1] !== '--pieces' && args[i - 1] !== '--p384'));
 const NB_SERVICES = +positionnels[0] || 3, ANNEES = +positionnels[1] || 1, JOURS = Math.round(365 * ANNEES), LITS = 20, AGENTS = 35;
-const CLINIQUE = opt('--clinique'), PIECES = opt('--pieces'), DISQUE = val('--disque'), JSON_SORTIE = val('--json');
+const CLINIQUE = opt('--clinique'), PIECES = opt('--pieces'), DISQUE = val('--disque'), JSON_SORTIE = val('--json'), P384 = opt('--p384');
+const CONSULTATIONS = opt('--consultations') ? (+val('--consultations') || 120) : 0, TRACES_PAR_LOT = 4;
 
 // Hypothèses de volume, par service et par jour (moyennes) : unité de 20 lits, 35 agents, usage quotidien de tous les modules
 const VOLUMES = {
@@ -77,7 +82,7 @@ const TAILLE_VERSION = k => (k % 20 === 0 ? 300000 : k % 4 === 0 ? 40000 : 8000)
 
 let seq = 0;
 const t0 = new Date(2026, 0, 1, 8).getTime(), H = 36e5, J = 864e5;
-const SIG = 'M'.repeat(86) + '==';   // signature ECDSA P-256 en base64 (88 caractères) : même taille que la vraie
+const SIG = P384 ? 'ecdsa-p384-sha384:' + 'M'.repeat(128) : 'M'.repeat(86) + '==';   // même taille que la vraie signature (P-256 ou P-384)
 function ev(jour, type, data, by) {
   const at = new Date(t0 + jour * J + (seq % 600) * 6e4).toISOString();
   by = by || ('a' + (seq % AGENTS));
@@ -183,10 +188,10 @@ const BLOC = 4096, alloue = o => Math.ceil(o / BLOC) * BLOC;
 const MODULE_DE = {};
 
 (async () => {
-  const res = { services: NB_SERVICES, annees: ANNEES, clinique: CLINIQUE, pieces: PIECES };
+  const res = { services: NB_SERVICES, annees: ANNEES, clinique: CLINIQUE, pieces: PIECES, p384: P384, consultations: CONSULTATIONS };
   const g0 = performance.now(), { evts, piecesOctets } = generer();
   res.saisies = evts.length;
-  console.log(`\n${NB_SERVICES} service(s) × ${ANNEES} an(s)${CLINIQUE ? ', données cliniques' : ''}${PIECES ? ', pièces jointes' : ''} : ${evts.length.toLocaleString('fr-FR')} saisies, soit ${Math.round(evts.length / NB_SERVICES / JOURS)} par service et par jour (${Math.round(performance.now() - g0)} ms de génération)`);
+  console.log(`\n${NB_SERVICES} service(s) × ${ANNEES} an(s)${CLINIQUE ? ', données cliniques' : ''}${PIECES ? ', pièces jointes' : ''}${P384 ? ', clés P-384' : ''}${CONSULTATIONS ? ', consultations tracées' : ''} : ${evts.length.toLocaleString('fr-FR')} saisies, soit ${Math.round(evts.length / NB_SERVICES / JOURS)} par service et par jour (${Math.round(performance.now() - g0)} ms de génération)`);
 
   // ------------------------------------------------------------------ Volume par module
   const mods = SIC.modules.liste(), typeModule = {};
@@ -199,7 +204,9 @@ const MODULE_DE = {};
   // ------------------------------------------------------------------ Octets réels : chiffrement et signature d'un échantillon par type
   console.log('\nVolume sur le partage (chiffrement AES-GCM et signature ECDSA réels, échantillon par type de saisie)');
   const cle = await C.importerCleOctets(crypto.getRandomValues(new Uint8Array(32)));
-  const paire = await SG.paireAgent(crypto.getRandomValues(new Uint8Array(32)));
+  const paire = P384
+    ? await SG.paireAgent(new Uint8Array(await crypto.subtle.exportKey('pkcs8', (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-384' }, true, ['deriveBits'])).privateKey)))
+    : await SG.paireAgent(crypto.getRandomValues(new Uint8Array(32)));
   const tailleType = {}, echantillon = {};
   for (const e of evts) { (echantillon[e.type] = echantillon[e.type] || []); if (echantillon[e.type].length < 40) echantillon[e.type].push(e); }
   let tSigne = 0, nSigne = 0, tVerif = 0, tDechiffre = 0, nLu = 0;
@@ -238,13 +245,35 @@ const MODULE_DE = {};
   }
   const instantanes = logique;          // un instantané par mois clos : copie consolidée des saisies du mois
   const pieces = piecesOctets.reduce((a, b) => a + alloue(b + 36), 0);
-  const total = alloc + instantanes + pieces;
+  // Traces des consultations (option, 0.101.0) : lots chiffrés (clé propre, emballée pour 2 clés de lecture), signés
+  let consultOctets = 0, consultFichiers = 0;
+  if (CONSULTATIONS) {
+    const lecture = await C.nouvellePaire('p256'), pubLecture = lecture.publicKey;
+    let somme = 0, sommeAlloc = 0;
+    for (let k = 0; k < 40; k++) {
+      const traces = [];
+      for (let t = 0; t < TRACES_PAR_LOT; t++) traces.push(CS.trace({ ecran: ['fiche', 'isocont', 'fiche', 'fiche'][t % 4], patient: 'U1P' + (k * 7 + t), service: 'U1', hors: t === 3 && k % 5 === 0 }, t0 + k * J));
+      const k8 = C.aleatoire(32), cles = {};
+      for (const nom of ['r-e', 'r-c.U1']) cles[nom] = { g: 1, env: await C.envelopper(k8, pubLecture, 'consultations:x:' + nom + ':1') };
+      const cleLot = await C.importerCleOctets(k8);
+      const objet = { v: 1, id: 'a' + k + '-' + String(k).padStart(6, '0') + '-0123456789ab', by: 'a' + k, at: new Date(t0 + k * J).toISOString(), n: k + 1, mois: '2026-01', cles, ct: C.b64(await C.chiffrerJSON(cleLot, { traces }, 'consultations:x')) };
+      await SG.signerSaisie(objet, paire);
+      const n = JSON.stringify(objet).length;
+      somme += n; sommeAlloc += alloue(n);
+    }
+    consultFichiers = Math.round(CONSULTATIONS * NB_SERVICES * JOURS / TRACES_PAR_LOT);
+    consultOctets = consultFichiers * sommeAlloc / 40;
+    console.log(`  traces des consultations (${CONSULTATIONS} par service et par jour, ${TRACES_PAR_LOT} par lot) : lot moyen ${Math.round(somme / 40)} octets ; ${consultFichiers.toLocaleString('fr-FR')} fichiers, ${Go(consultOctets)} occupés, soit ${Mo(consultOctets / NB_SERVICES / ANNEES)} par service et par an`);
+    Object.assign(res, { consultationsParJour: CONSULTATIONS, consultationsFichiers: consultFichiers, consultationsOctets: consultOctets });
+  }
+  const total = alloc + instantanes + pieces + consultOctets;
   const parServiceAn = total / NB_SERVICES / ANNEES;
   console.log(`  saisie moyenne : ${Math.round(logique / evts.length)} octets (hors documents : ${Math.round(logiqueHorsDocs / (evts.length - (parModule.documents || 0)))}) ; place occupée par fichier (blocs de 4 Ko) : ${Math.round(alloc / evts.length)} octets`);
   console.log(`  fichiers de saisies : ${Go(logique)} de contenu, ${Go(alloc)} occupés sur le disque (${(alloc / logique).toFixed(1)} × le contenu)`);
   console.log(`  instantanés mensuels : ${Go(instantanes)} ; pièces jointes : ${Go(pieces)}`);
   console.log(`  total : ${Go(total)}, soit ${Mo(parServiceAn)} par service et par an ; documents : ${Mo((parModuleOctets.documents || 0) / NB_SERVICES / ANNEES)} par service et par an`);
   console.log('  place occupée par module, par service et par an : ' + Object.keys(parModuleOctets).sort((a, b) => parModuleOctets[b] - parModuleOctets[a]).map(k => k + ' ' + Mo(parModuleOctets[k] / NB_SERVICES / ANNEES)).join(', '));
+  if (consultFichiers) console.log(`  dont fichiers des traces des consultations : ${consultFichiers.toLocaleString('fr-FR')}, soit ${Math.round(consultFichiers / NB_SERVICES / ANNEES).toLocaleString('fr-FR')} par service et par an (hors fichiers des saisies ci-dessous)`);
   console.log(`  fichiers : ${(evts.length + piecesOctets.length).toLocaleString('fr-FR')} (+ ${12 * ANNEES} instantanés par journal), soit ${Math.round((evts.length + piecesOctets.length) / NB_SERVICES / ANNEES).toLocaleString('fr-FR')} par service et par an`);
   Object.assign(res, { octetsSaisies: logique, octetsAlloues: alloc, octetsInstantanes: instantanes, octetsPieces: pieces, octetsTotal: total, moParServiceAn: parServiceAn / 1048576,
     moDocumentsParServiceAn: (parModuleOctets.documents || 0) / NB_SERVICES / ANNEES / 1048576, fichiers: evts.length + piecesOctets.length,
