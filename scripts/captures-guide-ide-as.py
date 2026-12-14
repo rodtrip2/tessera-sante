@@ -54,7 +54,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='+ Nouvelle mesure').click(); time.sleep(0.8)
     d = a.locator('dialog')
     champ(d, 'Patient').select_option(label='+ Nouveau patient'); time.sleep(0.3)
-    champ(d, 'IPP').fill('900210'); champ(d, 'Nom').fill('HOTEL (fictif)'); champ(d, 'Prénom').fill('Lou')
+    champ(d, 'IPP').fill('900210'); champ(d, 'Nom').fill('HOTEL (fictif)'); champ(d, 'Premier prénom de naissance').fill('Lou')
     champ(d, 'Date de naissance (obligatoire)').fill('1988-05-12')
     champ(d, "Mode d'hospitalisation").select_option(index=0)
     champ(d, 'Type de mesure').select_option('Isolement')

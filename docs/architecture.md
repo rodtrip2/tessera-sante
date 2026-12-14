@@ -81,6 +81,7 @@ Trois constats :
 | Formation | génération d'un jeu fictif (facultatif) | `demo.js` |
 | Fournitures | nom, version, champs renvoyés, accès requis | `isocont.echeancesJLD` v1 |
 | Besoins | fourniture attendue, facultative ou non | `patients` (obligatoire) |
+| Conservation (0.105.0) | catégorie de durée, saisies datées regroupées en éléments, champ ou fonction qui donne l'élément, durée propre au module, option `parAnnee` | messagerie : messages, durée du module (12 mois par défaut) |
 
 Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des services, activation des modules, `INTEGRITE`) restent dans le journal du socle. Tant qu'un seul module est actif, l'écran d'accueil des modules est sauté.
 
@@ -90,7 +91,7 @@ Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des ser
 
 | Clé | Qui la détient | Ce qu'elle ouvre |
 | --- | --- | --- |
-| Clé personnelle (paire ECDH P-256, Web Crypto) | l'agent : partie privée emballée par son mot de passe ou sa YubiKey ; partie publique en clair dans le coffre | son trousseau |
+| Clé personnelle (paire ECDH P-256, ou P-384 au choix de l'établissement depuis 0.108.0, Web Crypto) | l'agent : partie privée emballée par son mot de passe ou sa YubiKey ; partie publique en clair dans le coffre | son trousseau |
 | Clé de plateforme (AES-GCM 256) | tous les comptes actifs | comptes, services, rôles affectés, journal du socle (aucune donnée de patient) |
 | Clé d'un module (AES-GCM 256, par générations) | les agents qui y ont droit, et l'administrateur | les saisies et réglages de ce module |
 | Code de secours (**un seul pour la plateforme**) | l'établissement, sous scellé | la clé de plateforme et toutes les clés de module |
@@ -131,6 +132,8 @@ Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des ser
   - **remise des clés** : enveloppes hybrides pour tout détenteur équipé ; l'administrateur refait les anciennes (`appliquerDroits`, `hybrides`) ;
   - **clés de destinataires** (messagerie, documents, coordonnées, tâches partagées) : paire ML-KEM tirée de la génération (`paireKEMDepuisOctets`), partie publique de la génération courante dans `coffre.kemGroupes`, empreinte dans l'état attesté (`kemGroupes`), établie à la connexion suivante de l'administrateur ; enveloppes hybrides ; partie attestée absente ou différente : chiffrement refusé, jamais de retour au chiffrement classique ;
   - désactivée après usage : plus de nouvelle paire, les existantes restent employées. Protection complète : agents équipés puis *Tout renouveler* (des générations remises avant en enveloppes classiques ont pu être copiées). Limites : signatures et attestation restent ECDSA (lot PQ-5 mis de côté) ; environ 2,1 ko de plus par enveloppe hybride ou clé de destinataire.
+- **Identifiants masqués** (0.104.0, constat S9) : à chaque écriture du coffre, l'identifiant de connexion des emballages par mot de passe est remplacé par une empreinte (`ident` = SHA-256 du sel propre au coffre `selIdentifiants` et de l'identifiant) ; la connexion retrouve l'emballage par ce calcul ; un ancien coffre est converti à sa prochaine écriture. **Essais limités** sur chaque poste : 5 essais libres, puis attente de 30 secondes doublée à chaque échec, 15 minutes au plus (stockage du navigateur ; frein aux essais à la main, la protection d'une copie du coffre reste PBKDF2).
+- **Courbe des nouvelles clés** (0.107.0 et 0.108.0, lot PQ-3, décisions du porteur du 13 décembre 2026) : réglage de l'administrateur, **P-256 par défaut** ou P-384 (signatures ECDSA SHA-384), inscrit dans l'état attesté (`etat.courbe`, absent en P-256). Une clé ne change de courbe qu'à sa recréation (mot de passe changé ou réinitialisé, nouveau compte, compte d'intervenant, nouveau code de secours) ; *Tout renouveler* passe tout en P-384, clé de signature du coffre comprise. **Témoin P-384** (`temoin384`) créé dès le passage en P-384 et gardé ensuite : les preuves de continuité et des clés de signature se calculent avec le témoin de la courbe de l'ancienne clé. La clé de signature des saisies suit la courbe de la clé personnelle. HKDF et HMAC restent en SHA-256 ; les paires de groupe (messagerie) restent en P-256 ; rien n'est rechiffré. Gain classique seulement (le quantique relève de PQ-4).
 - **Limites assumées** : hors du contrôle à la lecture, les permissions « pour soi » qui dépendent de l'état du module, les données ajoutées et les contrôles fins de l'écriture (service visé, règles métier) ; un coffre d'avant 0.72.0 n'exige la signature qu'après décision de l'administrateur ; les enveloppes « m » révèlent quels comptes sont administrateurs ; les identifiants de connexion sont lisibles dans le coffre ; les octets des clés reçues restent en mémoire pendant la session.
 
 ## 5. Modules par service
@@ -178,6 +181,7 @@ Module de référence, partagé par tous les modules qui concernent des patients
 | Champ | Source |
 | --- | --- |
 | IPP, nom, prénom, noms de naissance et d'usage, date de naissance, sexe | import du DPI ou saisie |
+| Identité selon le référentiel national d'identitovigilance (RNIV, 0.102.0) : premier prénom de naissance (champ « prénom »), prénom utilisé, lieu de naissance (facultatif), statut de l'identité (provisoire, récupérée, validée, qualifiée), attributs « douteuse » et « fictive » ; matricule INS jamais stocké, téléservice INSi jamais appelé | import du DPI ou saisie ; changements de statut et d'attributs datés |
 | Séjour : entrée, sortie, unité ; chambre et lit | import du DPI ou saisie |
 | Médecin de 1re ligne, médecin de 2e ligne | saisie dans Tessera (distincts du médecin responsable du DPI) ; importables plus tard si le DPI les porte |
 | Référents soignants (plusieurs) | saisie dans Tessera, parmi les comptes du service, nom libre possible |
@@ -470,6 +474,25 @@ Feuille de staff clinique et notes cliniques rattachées au séjour (décisions 
 
 **Cryptographie, intelligence artificielle et menace quantique** (0.97.0 à 0.100.0, après l'avis de l'ANSSI du 4 décembre 2026). Inventaire `docs/cryptographie.md` (lot PQ-1) et politique de signalement des failles `SECURITY.md` ; identifiants d'algorithme (PQ-2) ; analyse du code par CodeQL sur chaque demande de fusion, sur `main` et chaque lundi (PQ-7, `.github/workflows/codeql.yml`) ; chiffrement post-quantique hybride des clés (PQ-4, § 4). Décisions du porteur du 12 décembre 2026 : bibliothèque externe acceptée pour ML-KEM seulement, à ses conditions (`docs/cryptographie.md` § 5) ; signatures hybrides (PQ-5) et second facteur obligatoire sur les modules patients (lot ANS-1, en attente des évolutions du système d'information des établissements) mis de côté.
 
+## 7 duodecies. Demandes du porteur du 13 décembre 2026 (versions 0.101.0 à 0.108.0)
+
+Lots de l'audit pris dans l'ordre validé par le porteur : traçabilité des consultations (ANS-3), identité des patients (ANS-4), conservation et effacement (ANS-5, = J4), petits points du pilote, courbe P-384 (PQ-3). Détail : `docs/historique-decisions.md`.
+
+**Traçabilité des consultations** (0.101.0, `consultations.js`, `ui-consultations.js`). Fonction soumise à avis `tracabilite-consultations`, **livrée désactivée**. Seules les fiches sont tracées, pas les listes : fiche du patient, mesures d'isolement et de contention du patient, données cliniques du séjour (avec mention du bris de glace), exports au nom du patient ; ouverture du registre et purge toujours tracées. Une trace : date et heure, agent, patient, service, écran, mention « hors de ses services ». Traces **hors du journal** (purgeables), dans `consultations\AAAA\MM\`, un fichier par lot (25 traces au plus, écrit 20 secondes après la première), clé propre à chaque lot emballée pour les clés de lecture `r-e` (établissement) et `r-c.<service>`, lot signé comme une saisie, numérotation par agent (lot manquant signalé). Réglage `consultations` : conservation **5 ans par défaut** (choix du porteur), écrans tracés, rôles lecteurs (cadre, cadre supérieur, directeur des soins ; l'administrateur lit toujours). Purge des mois échus par l'administrateur. Limite : une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace.
+
+**Identité des patients** (0.102.0, `identite.js`, `ui-identite.js`). Champs de la fiche : § 7. Affichage selon le RNIV (« NOM DE NAISSANCE Prénom, né(e) le…, sexe », puis le nom et le prénom utilisés s'ils diffèrent) : réglage **désactivé par défaut**, recommandé par le kit ; l'Agenda garde ses initiales. Repères « identité douteuse », « identité fictive », « identité provisoire », « homonyme » ; panneau « Doublons possibles (identité) » avec fusion par le cadre. Création des fiches : « libre » par défaut, ou « IPP obligatoire », ou « import du DPI seulement » (contrôlé à l'écriture, vaut aussi pour Isocont). Réglage `identitePatients` ; simples réglages, hors de l'onglet Validations. Import du DPI : colonnes « Premier prénom de naissance », « Prénom utilisé », « Lieu de naissance », « Statut de l'identité » (§ 8).
+
+**Conservation et effacement des données échues** (0.103.0, 0.105.0, 0.106.0 ; `conservation.js`, `ui-conservation.js`). Fonction soumise à avis `effacement-donnees`, **livrée désactivée**, déclenchée à la main par l'administrateur (rubrique « Conservation des données » de l'onglet Patients). Durées « non fixée » par défaut : patients et registre d'isolement et de contention (en années) ; organisation du service, audits, documents, congés et absences, heures, formations, entretiens (en mois) ; messagerie, contrôles et instantanés gardent la durée réglée dans leur module, devenue effaçante. Règles :
+- un patient est échu quand sa dernière activité (sortie, fin de mesure, dernière saisie) dépasse sa durée ; séjour ou mesure en cours : jamais échu ; avec une mesure, les deux durées s'appliquent ;
+- un élément d'un module (rendez-vous, réservation, demande, message, contrôle, audit, instantané, document effacé) regroupe les saisies de même identifiant ; répétition sans fin : jamais échue ; un élément qui concerne aussi un patient non échu est gardé ; un document rattaché à un patient suit le patient ;
+- données du personnel : par **année civile close**, une fois la durée passée depuis la fin de l'année ; soldes annuels inchangés ; fiches des agents non concernées.
+
+Étapes : contrôle d'intégrité sans anomalie ; **archive chiffrée** relisible par Tessera (code d'ouverture affiché une fois, dossier des exports `archives-effacement`) ; marque `effacements/<id>.json` ; lots d'import mêlés réécrits sans les patients échus ; fichiers supprimés avec leur empreinte SHA-256 ; prise d'acte d'intégrité (`INTEGRITE`, `effacement`) qui déclare repères et maillons du chaînage. Les marques sont respectées par le dossier de secours, la réparation et la sauvegarde. Limites : sauvegardes du service informatique, miroir robocopy et historique du coffre gardent leurs copies jusqu'à leur propre rotation.
+
+**Petits points du pilote** (0.104.0, constats S5 / J8, S9, S11, F5 / Q5). Formulation validée par le porteur sur ce qui sort du réseau (aucune donnée saisie ; pendant le pilote, GitHub Pages voit l'adresse du poste et l'heure, jamais les données ; synchronisation de l'agenda de la messagerie si l'établissement l'active). **Trusted Types** : directive `require-trusted-types-for 'script'; trusted-types tessera`, règle unique dans `confiance.js` (adresses des scripts de l'application, HTML seulement pour l'analyse du contenu collé). Identifiants masqués et essais limités (§ 4). En-têtes de licence complétés ; README et description de l'application à jour (19 modules).
+
+**Courbe P-384** (0.107.0 et 0.108.0, lot PQ-3) : § 4 et `docs/cryptographie.md`.
+
 ## 8. Imports
 
 ### Liste des patients exportée du DPI (décisions des 4 au 7 novembre 2026)
@@ -485,6 +508,7 @@ Export CSV fait par un agent depuis le DPI, importé dans Tessera (requête plan
 - **Modèle d'import mémorisé** (par établissement, ou par service si les exports diffèrent), dans l'export des réglages.
 - **Source de chaque champ** : un champ « à renseigner dans Tessera » n'est jamais touché par l'import ; une correction manuelle d'un champ importé n'est pas écrasée (écart signalé).
 - **Patients absents de la liste** : sortie proposée, jamais appliquée d'office.
+- **Identité selon le RNIV** (0.102.0) : colonnes « Premier prénom de naissance », « Prénom utilisé », « Lieu de naissance », « Statut de l'identité » (valeurs reconnues : provisoire, récupérée, validée, qualifiée et leurs abréviations PROV, RECUP, VALI, QUAL ; valeur non reconnue signalée).
 
 **Export « patients présents » de Sillage** (exemple fourni le 7 novembre 2026, colonnes confirmées par le porteur) : séparateur `;`, encodage Windows-1252.
 
@@ -714,5 +738,10 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Barre des modules | En bas ou à gauche, au choix de l'agent, rétractable ou non ; menu « Modules » avec épinglage pour tous ; favoris par rôle en option de l'établissement | 12 déc. 2026 |
 | Publication | Pour le moment, production depuis `main` par demande de fusion validée en « Squash and merge » ; tests faits au maximum sur GitHub | 12 déc. 2026 |
 | Chiffrement post-quantique | Identifiants d'algorithme, inventaire, CodeQL ; ML-KEM-1024 hybride (bibliothèque externe figée) pour les clés, fonction soumise à avis livrée désactivée ; signatures hybrides et second facteur obligatoire mis de côté | 12 déc. 2026 |
+| Traçabilité des consultations | Fiches tracées, pas les listes ; traces hors du journal, purgeables ; fonction soumise à avis livrée désactivée ; conservation 5 ans par défaut, réglable | 13 déc. 2026 |
+| Identité des patients | Premier prénom de naissance et prénom utilisé ; matricule INS non stocké, statut de l'identité seulement ; affichage RNIV en réglage désactivé par défaut ; création libre par défaut (options IPP obligatoire, import seulement) ; simples réglages | 13 déc. 2026 |
+| Conservation et effacement | Suppression des fichiers déclarée au journal, archive chiffrée relisible avant ; durées non fixées par défaut ; registre inclus avec sa durée ; livré désactivé, déclenché par l'administrateur ; éléments des modules déclarés dans leur contrat ; personnel par année civile close | 13 déc. 2026 |
+| Sortie du réseau | Formulation validée : aucune donnée saisie ne sort ; GitHub Pages voit l'adresse et l'heure pendant le pilote ; synchronisation de l'agenda si activée | 13 déc. 2026 |
+| Courbe des nouvelles clés | Réglage de l'administrateur, P-256 par défaut ; clés en P-384 à leur recréation ; *Tout renouveler* pour tout passer, attestation comprise ; HKDF et HMAC en SHA-256, signatures en SHA-384 ; rien n'est rechiffré | 13 déc. 2026 |
 
 **Questions restantes** : ajout de l'IPP à l'export de Sillage (à demander à l'administrateur du DPI) ; devenir du dépôt `Suivi-mesures-isocont` une fois Tessera en service.

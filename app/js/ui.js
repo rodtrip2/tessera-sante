@@ -1449,14 +1449,19 @@
     var s = App.session, mesCles = (s.coffre.emballages || []).filter(function (e) { return e.methode === 'cle' && e.userId === s.utilisateur.id; }).length;
     var avis = s.coffre.version === 2 && mesCles ? h('p', { class: 'alerte', text: 'Votre clé personnelle sera renouvelée : vos clés de sécurité (' + mesCles + ') seront retirées et seront à réenregistrer.' }) : null;
     var double = !!s.connexionDouble, cleDispo = s.coffre.version === 2 && !s.formation && C.webauthnDisponible() && s.utilisateur.id !== 'secours';
-    if (double) avis = h('p', { class: 'info', text: 'Votre connexion demande le mot de passe et votre clé de sécurité : la clé vous sera demandée pour enregistrer le nouveau mot de passe.' });
+    var nbCles = double ? s.mesClesSecondFacteur().length : 0;
+    if (double) avis = h('p', { class: 'info', text: nbCles > 1
+      ? 'Votre connexion demande le mot de passe et une clé de sécurité : présentez l’une de vos ' + nbCles + ' clés, puis chacune des autres pour la garder (une clé non présentée sera retirée).'
+      : 'Votre connexion demande le mot de passe et votre clé de sécurité : la clé vous sera demandée pour enregistrer le nouveau mot de passe.' });
     var boutons = [
       { texte: 'Annuler' },
       { texte: 'Changer', classe: 'primaire', action: async function () {
         verifierNouveauMotDePasse(a.value, b.value);
-        await App.session.changerMonMotDePasse(a.value);
-        toast('Mot de passe modifié.');
+        var r = await App.session.changerMonMotDePasse(a.value, { presenter: presenterCle });
+        toast('Mot de passe modifié.' + (r && r.abandonnees && r.abandonnees.length ? ' Clé(s) non présentée(s), retirée(s) : ' + r.abandonnees.join(', ') + '.' : ''));
       } }];
+    // Plusieurs clés de sécurité (0.110.0) : liste, clé de rechange, retrait d'une clé perdue
+    if (double && cleDispo) boutons.splice(1, 0, { texte: 'Mes clés de sécurité…', action: function () { setTimeout(modaleMesCles, 0); } });
     // Second facteur (0.75.0) : associer une clé de sécurité au mot de passe (ou la remplacer), avec ce nouveau mot de passe
     if (cleDispo) boutons.splice(1, 0, { texte: double ? 'Changer, avec une nouvelle clé' : 'Changer et associer une clé de sécurité', action: async function () {
       verifierNouveauMotDePasse(a.value, b.value);
@@ -1468,6 +1473,38 @@
     modale('Changer mon mot de passe', h('div', { class: 'pile' }, avis, h('label', {}, 'Nouveau mot de passe', a), h('label', {}, 'Confirmation', b),
       h('small', { class: 'muted', text: consigneMotDePasse() }),
       cleDispo && !double ? h('small', { class: 'muted', text: 'Second facteur : en associant une clé de sécurité, la connexion demandera la clé puis le mot de passe ; sans la clé, le mot de passe seul n’ouvrira plus rien.' }) : null), boutons, { focus: a });
+  }
+
+  /** Demande à l'agent de présenter une autre de ses clés de sécurité (changement de mot de passe, retrait d'une clé). */
+  function presenterCle(libelle) {
+    return SIC.ui.confirmer('Présentez maintenant votre clé « ' + libelle + ' » pour la garder.\n\nAnnuler : cette clé sera retirée (à réenregistrer plus tard).');
+  }
+  /** Clés de sécurité associées au mot de passe de l'agent (0.110.0) : clé de rechange, retrait d'une clé perdue. */
+  function modaleMesCles() {
+    var s = App.session, cles = s.mesClesSecondFacteur(), max = SIC.Session.MAX_CLES_FACTEUR || 5;
+    var mdp = h('input', { type: 'password', autocomplete: 'current-password' });
+    var lib = h('input', { type: 'text', maxlength: '60', value: 'Clé de rechange', 'aria-label': 'Nom de la nouvelle clé' });
+    var choix = null;
+    var liste = h('ul', { class: 'liste-simple' }, cles.map(function (c) {
+      var r = h('input', { type: 'radio', name: 'cle-retrait', value: c.id, onchange: function () { choix = c.id; } });
+      return h('li', {}, h('label', {}, cles.length > 1 ? r : null, ' ' + c.libelle + (c.uv ? ' (avec code)' : '') + ' — ' + c.rpId));
+    }));
+    modale('Mes clés de sécurité', h('div', { class: 'pile' },
+      h('p', { text: 'Chacune de ces clés, avec votre mot de passe, ouvre votre session. Gardez une clé de rechange en lieu sûr : si vous perdez votre clé, vous continuez avec l’autre, sans passer par l’administrateur.' }),
+      liste,
+      h('label', {}, 'Votre mot de passe actuel', mdp),
+      cles.length < max ? h('label', {}, 'Nom de la clé à ajouter', lib) : h('small', { class: 'muted', text: 'Nombre maximal de clés atteint (' + max + ').' }),
+      h('small', { class: 'muted', text: 'Ajouter : présentez d’abord une clé déjà associée, puis branchez la nouvelle. Retirer (clé perdue) : votre clé personnelle est renouvelée pour que la clé retirée n’ouvre plus rien ; présentez l’une des clés gardées, puis chacune des autres.' })),
+      [{ texte: 'Fermer' },
+        cles.length > 1 ? { texte: 'Retirer la clé cochée', classe: 'danger', action: async function () {
+          if (!choix) throw new Error('Cochez la clé à retirer.');
+          var r = await s.retirerCleSecondFacteur(choix, mdp.value, presenterCle);
+          toast('Clé retirée, clé personnelle renouvelée.' + (r && r.abandonnees && r.abandonnees.length ? ' Clé(s) non présentée(s), retirée(s) aussi : ' + r.abandonnees.join(', ') + '.' : ''));
+        } } : null,
+        cles.length < max ? { texte: 'Ajouter une clé', classe: 'primaire', action: async function () {
+          await s.ajouterCleSecondFacteur(mdp.value, lib.value.trim() || 'Clé de rechange');
+          toast('Clé de sécurité ajoutée.');
+        } } : null].filter(Boolean), { focus: mdp });
   }
 
   // ================================================================ Administration
@@ -1671,7 +1708,7 @@
     var deblocage = h('section', { class: 'panneau' }, h('h2', { text: 'Moyens de déblocage de la clé de données' }),
       h('p', { class: 'muted', text: 'Gardez au moins deux clés de sécurité d’administration (dont une au coffre) et le code de secours papier. Une clé est liée à l’adresse du site : à enregistrer dans chaque mode de déploiement utilisé.' }),
       h('div', { class: 'table-wrap' }, h('table', {}, h('tbody', {}, embs.map(function (e) {
-        var lib = e.methode === 'mdp' ? 'Mot de passe — ' + s.nomAuteur(e.userId) : e.methode === 'cle' ? (e.libelle || 'Clé de sécurité') + ' — ' + s.nomAuteur(e.userId) + ' — ' + e.rpId : 'Code de secours papier';
+        var lib = e.methode === 'mdp' ? (e.cle2 ? 'Mot de passe et clé « ' + (e.cle2.libelle || 'Clé de sécurité') + ' »' : 'Mot de passe') + ' — ' + s.nomAuteur(e.userId) : e.methode === 'cle' ? (e.libelle || 'Clé de sécurité') + ' — ' + s.nomAuteur(e.userId) + ' — ' + e.rpId : 'Code de secours papier';
         return h('tr', {}, h('td', {}, h('span', { class: 'badge', text: e.methode === 'mdp' ? 'mot de passe' : e.methode === 'cle' ? 'clé de sécurité' : 'secours' })), h('td', { text: lib }),
           h('td', { class: 'actions-ligne' }, e.methode === 'cle' ? h('button', { class: 'btn petit danger', onclick: async function () {
             // Trousseau : sa propre clé → mot de passe demandé, clé personnelle renouvelée (une clé perdue ne sert plus)
