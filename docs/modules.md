@@ -1,6 +1,6 @@
 # Écrire un module pour Tessera Santé
 
-*Guide du développeur de modules — version 0.114.0 (15 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+*Guide du développeur de modules — version 0.115.0 (15 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
 
 Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
 
@@ -9,7 +9,7 @@ Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, dro
 | Voie | Qui relit le code | État |
 | --- | --- | --- |
 | **Contribution au dépôt** : demande de fusion sur `rodtrip2/tessera-sante`, relue par le porteur du projet | le porteur du projet, aidé du contrôle automatique et des tests sur GitHub | ouverte (0.114.0) |
-| **Module ajouté par l'établissement** : fichiers posés à part dans l'installation de l'établissement, chargés seulement si leur empreinte a été approuvée par l'administrateur, livrés désactivés | le service informatique et le responsable de la sécurité informatique (RSSI) de l'établissement | prochaine étape |
+| **Module ajouté par l'établissement** : fichiers posés à part dans l'installation de l'établissement, chargés seulement si leur empreinte a été approuvée par l'administrateur, livrés désactivés | le service informatique et le responsable de la sécurité informatique (RSSI) de l'établissement | ouverte (0.115.0, § 8) ; fonction soumise à avis, livrée désactivée |
 
 **Pourquoi la relecture compte** : un module s'exécute dans la même page que le socle. Il pourrait donc, techniquement, lire les clés ouvertes de l'agent connecté. Les règles « un module ne voit jamais le coffre, les clés ni les comptes » tiennent par le contrôle automatique et par la relecture, pas par une barrière technique. Un module n'est jamais utilisé sur des données réelles sans avoir été relu.
 
@@ -109,3 +109,16 @@ Le porteur du projet (ou, pour un module ajouté par l'établissement, son respo
 - que les données concernant une personne sont reprises dans le droit d'accès et ont une durée de conservation ;
 - que le jeu de démonstration montre les cas de figure du module ;
 - que les textes respectent le § 2 (Interface).
+
+## 8. Ajouter un module à son établissement
+
+Un établissement peut utiliser un module qui n'est pas dans le dépôt du projet. Le module ne s'exécute qu'après l'approbation de l'empreinte exacte de ses fichiers par l'administrateur : un fichier modifié ensuite sur le serveur n'est pas chargé.
+
+1. **Relecture** : le responsable de la sécurité informatique (ou une personne qu'il désigne) relit le module (§ 7) et lance le contrôle automatique.
+2. **Activation de la fonction** : Administration → Validations → « Modules ajoutés par l'établissement » (responsable de la sécurité informatique, service informatique), livrée désactivée.
+3. **Dépôt des fichiers** : le service informatique pose les fichiers dans `modules-etablissement\<identifiant>\` à côté du dossier `app` (par exemple `\\serveur\applis\TesseraSante\modules-etablissement\pharmacie\module-pharmacie.js` et `ui-pharmacie.js`), puis lance le script de mise à jour (`mettre-a-jour-tessera.cmd`) : il recopie ce dossier dans `app\etablissement\` à chaque mise à jour. Le contrôle d'intégrité de l'application (`verifier-outil.ps1`) ne compte pas ces fichiers comme « en trop ».
+4. **Approbation** : Administration → Modules installés → « Approuver un module » : l'administrateur choisit les mêmes fichiers sur son poste ; Tessera les lit sans les exécuter, applique les règles de forme du § 2 et calcule leur empreinte. Un module qui ne respecte pas une règle ne peut pas être approuvé. L'approbation (fichiers, empreintes, date, auteur, référence de la relecture) est inscrite au journal.
+5. **Chargement** : à la connexion suivante, Tessera charge les fichiers approuvés ; le navigateur vérifie lui-même leur empreinte (contrôle d'intégrité des scripts). Un module qui ne se déclare pas au format 2, ou qui déclare d'autres modules que lui-même, est écarté. L'écran « Modules installés » montre l'état de chaque module : chargé, refusé (avec la raison), ou fonction désactivée.
+6. **Clés** : la clé du module est créée à la connexion suivante de l'administrateur, puis remise aux agents qui y ont droit ; le module s'active ensuite service par service comme les autres.
+
+Limites : Tessera doit être servi par le serveur web de l'établissement (le contrôle d'intégrité des scripts n'est pas garanti quand la page est ouverte comme fichier) ; un module de l'établissement n'est pas gardé dans la copie hors réseau du poste ; retirer l'approbation arrête le chargement à la connexion suivante, les données du module restent conservées.

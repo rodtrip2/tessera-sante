@@ -129,7 +129,8 @@ try {
   $racine = (Resolve-Path -LiteralPath $Dossier).ProviderPath.TrimEnd('\', '/')
   foreach ($f in (Get-ChildItem -LiteralPath $Dossier -Recurse -File -Force)) {
     $rel = $f.FullName.Substring($racine.Length + 1) -replace '\\', '/'
-    if ($rel -ne $NOM_EMPREINTES -and -not $attendus.ContainsKey($rel.ToLowerInvariant())) { $ecarts += ('fichier en trop : ' + $rel) }
+    # Modules de l'établissement (0.115.0) : hors de la liste des empreintes, contrôlés par Tessera à l'empreinte approuvée
+    if ($rel -ne $NOM_EMPREINTES -and -not $rel.ToLowerInvariant().StartsWith('etablissement/') -and -not $attendus.ContainsKey($rel.ToLowerInvariant())) { $ecarts += ('fichier en trop : ' + $rel) }
   }
 
   $version = (Get-Content -LiteralPath $ref -TotalCount 1 -Encoding UTF8) -replace '^#\s*', '' -replace '\s+—.*$', ''

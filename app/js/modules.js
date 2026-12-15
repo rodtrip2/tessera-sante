@@ -162,6 +162,8 @@
         c.interface = Object.assign(c.interface || {}, interfaceModule);
         return c;
       },
+      /** Retire un module de l'établissement refusé au chargement (0.115.0) : jamais un module livré. */
+      retirer: function (id) { var i = liste.map(function (x) { return x.id; }).indexOf(id); if (i >= 0 && !liste[i].livre) liste.splice(i, 1); },
       obtenir: function (id) { return liste.filter(function (x) { return x.id === id; })[0] || null; },
       liste: function () { return liste.slice(); },
       /**
