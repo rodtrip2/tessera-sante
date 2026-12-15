@@ -106,6 +106,67 @@
 
   var LECTURE_COMPLETE = 10 * 60000;   // lecture complète des journaux : à la connexion, puis toutes les 10 minutes
   var RECALCUL_GARANTIE = 60 * 60000;  // recalcul complet de garantie : au plus une fois par heure (0.85.0)
+  /**
+   * Journaux lus en même temps sur le partage (0.116.0, demande du porteur du 15 décembre 2026) : chacun attend les
+   * réponses du serveur de fichiers ; les lire par groupes de quatre raccourcit la connexion sans charger le partage
+   * (chaque journal lit déjà ses fichiers par lots de 32). Résultat identique à une lecture l'un après l'autre.
+   */
+  var JOURNAUX_EN_PARALLELE = 4;
+  // ------------------------------------------- Chronomètre de l'ouverture (0.116.0, demande du porteur du 15 décembre 2026)
+  /**
+   * Temps de chaque étape de la dernière ouverture de session sur ce poste, affiché dans « À propos » pour savoir où
+   * passe le temps (déverrouillage, lecture du partage, vérification des signatures, calcul des modules, premier écran).
+   * Gardé en mémoire seulement : rien n'est écrit sur le partage ni dans le journal.
+   */
+  function horloge() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+  function debutChrono(s, mode) { s.chronoEnCours = { mode: mode, le: Date.now(), debut: horloge(), etapes: {}, journaux: {}, saisies: 0 }; }
+  function chronoAjouter(s, etape, ms) { var c = s.chronoEnCours; if (c) c.etapes[etape] = (c.etapes[etape] || 0) + ms; }
+  /** Données prêtes (session ouverte, première lecture faite) : l'interface ajoute ensuite l'affichage par `chronoFin`. */
+  function chronoPret(s) { var c = s.chronoEnCours; if (!c) return; c.pret = horloge() - c.debut; s.chronoOuverture = c; }
+  Session.prototype.chronoAjouter = function (etape, ms) { chronoAjouter(this, etape, ms); };
+  /** Fin de l'ouverture : premier écran affiché. */
+  Session.prototype.chronoFin = function () {
+    var c = this.chronoEnCours; if (!c) return null;
+    c.total = horloge() - c.debut; this.chronoOuverture = c; this.chronoEnCours = null;
+    return c;
+  };
+  /**
+   * Mesures de la dernière ouverture : { mode, le, total, pret, etapes: { deverrouillage, lecture, verification, calcul,
+   * affichage, … } (ms), journaux: { nom: ms }, saisies } ; null avant toute connexion.
+   */
+  Session.prototype.chronometre = function () { return this.chronoOuverture || null; };
+  Session.horloge = horloge;
+  function secondes(ms) { return ms == null || !isFinite(ms) ? '—' : (ms < 100 ? '< 0,1 s' : (Math.round(ms / 100) / 10).toFixed(1).replace('.', ',') + ' s'); }
+  Session.secondes = secondes;
+  /**
+   * Lignes du chronomètre affichées dans « À propos » : `demarrage` (chargement de l'outil, mesuré par l'interface :
+   * { page, scripts, ecran, fichiers, enCache }, instants en ms depuis l'ouverture de l'onglet) et `ouverture`
+   * (`chronometre()`). Rend { avant: [{ libelle, duree, detail }], connexion: [...], journaux: [{ nom, duree }] }.
+   */
+  Session.lignesChrono = function (demarrage, ouverture) {
+    var res = { avant: [], connexion: [], journaux: [] }, d = demarrage, o = ouverture;
+    function l(liste, libelle, ms, detail) { liste.push({ libelle: libelle, duree: secondes(ms), ms: ms, detail: detail || '' }); }
+    if (d && d.scripts != null) {
+      if (d.page != null) l(res.avant, 'Page reçue du serveur', d.page);
+      l(res.avant, 'Chargement des scripts de l’outil', d.scripts - (d.page || 0), d.fichiers ? d.fichiers + ' fichiers' + (d.enCache != null ? ', dont ' + d.enCache + ' depuis le cache du poste' : '') : '');
+      if (d.ecran != null) {
+        l(res.avant, 'Lecture du dossier et du coffre', d.ecran - d.scripts);
+        l(res.avant, 'Total : premier écran affiché', d.ecran);
+      }
+    }
+    if (o) {
+      var e = o.etapes || {};
+      l(res.connexion, 'Déverrouillage (' + o.mode + ', clés)', e.deverrouillage);
+      l(res.connexion, 'Lecture du partage', e.lecture, (o.saisies || 0) + ' saisie' + (o.saisies > 1 ? 's' : '') + ' lue' + (o.saisies > 1 ? 's' : ''));
+      l(res.connexion, 'Vérification des signatures', e.verification);
+      l(res.connexion, 'Calcul des modules', e.calcul);
+      if (o.total != null && o.pret != null) l(res.connexion, 'Premier écran (jeu de données, modules de l’établissement, affichage)', o.total - o.pret);
+      l(res.connexion, 'Total de la connexion', o.total != null ? o.total : o.pret);
+      res.journaux = Object.keys(o.journaux || {}).map(function (n) { return { nom: n, ms: o.journaux[n], duree: secondes(o.journaux[n]) }; })
+        .sort(function (a, b) { return b.ms - a.ms; }).slice(0, 5);
+    }
+    return res;
+  };
   function nouveauJournal(nom, dossier, cle) { return { nom: nom, dossier: dossier, cle: cle, evts: [], connus: new Set(), rejetes: [], reperesLus: {} }; }
   /** Journaux du jeu de données actif. */
   /**
@@ -993,6 +1054,7 @@
   };
 
   Session.prototype.connexionMotDePasse = async function (login, motDePasse) {
+    debutChrono(this, 'mot de passe');
     login = login.trim().toLowerCase();
     var reste = Session.essais.reste();
     if (reste > 0) throw new Error('Trop d’essais incorrects sur ce poste : réessayez dans ' + (reste < 60000 ? Math.ceil(reste / 1000) + ' secondes' : Math.ceil(reste / 60000) + ' minutes') + '.');
@@ -1009,12 +1071,15 @@
     var val = SIC.comptes.validite(u, Date.now());
     if (val.expire) { this.verrouiller(); throw new Error('Ce compte temporaire a expiré (dernier jour d’accès : ' + u.finValidite.split('-').reverse().join('/') + '). Demandez sa prolongation à l’administrateur.'); }
     this.utilisateur = u;
+    if (this.chronoEnCours) chronoAjouter(this, 'deverrouillage', horloge() - this.chronoEnCours.debut);
     await apresOuverture(this, trouve, motDePasse);
     await this.synchroniser();
     await apresSynchro(this);
+    chronoPret(this);
   };
 
   Session.prototype.connexionCleSecurite = async function () {
+    debutChrono(this, 'clé de sécurité');
     var embs = this.coffre.emballages.filter(function (e) { return e.methode === 'cle'; });
     var r = await C.deballerCleSecurite(embs, v2(this), politique(this).codeCle);
     this.connexionDouble = false;
@@ -1024,12 +1089,15 @@
     if (u && SIC.comptes.validite(u, Date.now()).expire) { this.verrouiller(); throw new Error('Ce compte temporaire a expiré : demandez sa prolongation à l’administrateur.'); }
     if (r.emballage.userId && (!u || !u.actif)) { this.verrouiller(); throw new Error('Ce compte est désactivé.'); }
     this.utilisateur = u && u.actif ? u : { id: 'secours', login: 'secours', nom: 'Déblocage par clé de sécurité', roles: ['ADMIN'], actif: true };
+    if (this.chronoEnCours) chronoAjouter(this, 'deverrouillage', horloge() - this.chronoEnCours.debut);
     await apresOuverture(this, null, null);
     await this.synchroniser();
     await apresSynchro(this);
+    chronoPret(this);
   };
 
   Session.prototype.connexionCodeSecours = async function (code) {
+    debutChrono(this, 'code de secours');
     var emb = this.coffre.emballages.filter(function (e) { return e.methode === 'secours'; })[0];
     if (!emb) throw new Error('Aucun code de secours enregistré.');
     var secret;
@@ -1037,9 +1105,11 @@
     if (v2(this)) await ouvrirAvecPrivee(this, T.SECOURS, secret); else trousseauV1(this, secret);
     await lireComptes(this);
     this.utilisateur = { id: 'secours', login: 'secours', nom: 'Déblocage par code de secours', roles: ['ADMIN'], actif: true };
+    if (this.chronoEnCours) chronoAjouter(this, 'deverrouillage', horloge() - this.chronoEnCours.debut);
     await apresOuverture(this, emb, code);
     await this.synchroniser();
     await apresSynchro(this);
+    chronoPret(this);
   };
 
   /**
@@ -3300,6 +3370,40 @@
     return suite;
   };
   async function synchroniserUneFois(s) { return Session.prototype.synchroniserUneFois.call(s); }
+  /**
+   * Lit les saisies nouvelles d'un journal et vérifie leurs signatures : { evenements, interruption, duree, verification }
+   * (durées en ms). Un journal momentanément illisible rend son erreur sans empêcher la lecture des autres.
+   */
+  async function lireJournal(s, j) {
+    var t0 = horloge(), res = { evenements: [], interruption: null, duree: 0, verification: 0 }, d = null, r;
+    try {
+      d = await dossierJournal(s, j, false);
+      if (!d) { res.duree = horloge() - t0; return res; }   // journal pas encore créé (aucune saisie)
+      // Lecture rapide (mois en cours et précédent) entre deux lectures complètes (0.21.1, test de charge) : la liste
+      // des fichiers des mois clos n'est relue qu'à la connexion puis toutes les LECTURE_COMPLETE millisecondes
+      var complete = !j.lectureComplete || Date.now() - j.lectureComplete >= LECTURE_COMPLETE;
+      r = await d.lireNouveaux(j.cle, j.connus, complete ? undefined : { recents: true });
+      if (complete && !r.interrompu) {
+        j.lectureComplete = Date.now();
+        // Recalcul complet de garantie (0.85.0, test de charge) : au plus une fois par heure, et non plus à chaque lecture
+        // complète ; une saisie arrivée en retard, une annulation ou une correction de fiche le déclenchent toujours aussitôt
+        if (!s.recalculCompletLe || Date.now() - s.recalculCompletLe >= RECALCUL_GARANTIE) { s.recalculCompletLe = Date.now(); N.oublierEtats(); }
+      }
+    } catch (e) { res.interruption = e; res.duree = horloge() - t0; return res; }   // journal momentanément illisible : les autres sont lus quand même
+    if (r.interrompu) res.interruption = new Error(r.interrompu);
+    // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort)
+    var lus = {}; r.evenements.forEach(function (e) { lus[e.id + '.enc'] = true; });
+    var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom]) parNom[x.nom] = x; });
+    r.rejetes.forEach(function (x) { var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
+    j.rejetes = Object.keys(parNom).map(function (n) { return parNom[n]; });
+    var t1 = horloge();
+    r.evenements = await verifierLues(s, j, r.evenements);
+    res.verification = horloge() - t1;
+    j.evts = j.evts.concat(r.evenements);
+    res.evenements = r.evenements;
+    res.duree = horloge() - t0;
+    return res;
+  }
   Session.prototype.synchroniserUneFois = async function () {
     if (!this.cle) return 0;
     if (this.derniereSynchro && Date.now() - (this.dernierCoffre || 0) > 60000) {
@@ -3329,32 +3433,26 @@
         }
       } catch (e) { /* coffre momentanément illisible : nouvelle tentative plus tard */ }
     }
-    var js = journaux(this), nouveaux = [], epoque = this.epoque || 0, interruption = null;
+    var js = journaux(this), nouveaux = [], epoque = this.epoque || 0, interruption = null, s = this;
+    var parJournal = new Array(js.length), t0 = horloge();
+    // Journaux lus par groupes en parallèle (0.116.0) ; résultats repris ensuite dans l'ordre des journaux
+    for (var g0 = 0; g0 < js.length; g0 += JOURNAUX_EN_PARALLELE) {
+      await Promise.all(js.slice(g0, g0 + JOURNAUX_EN_PARALLELE).map(function (j, i) {
+        return lireJournal(s, j).then(function (x) { parJournal[g0 + i] = x; });
+      }));
+    }
     for (var k = 0; k < js.length; k++) {
-      var j = js[k], d = null, r;
-      try {
-        d = await dossierJournal(this, j, false);
-        if (!d) continue;   // journal pas encore créé (aucune saisie)
-        // Lecture rapide (mois en cours et précédent) entre deux lectures complètes (0.21.1, test de charge) : la liste
-        // des fichiers des mois clos n'est relue qu'à la connexion puis toutes les LECTURE_COMPLETE millisecondes
-        var complete = !j.lectureComplete || Date.now() - j.lectureComplete >= LECTURE_COMPLETE;
-        r = await d.lireNouveaux(j.cle, j.connus, complete ? undefined : { recents: true });
-        if (complete && !r.interrompu) {
-          j.lectureComplete = Date.now();
-          // Recalcul complet de garantie (0.85.0, test de charge) : au plus une fois par heure, et non plus à chaque lecture
-          // complète ; une saisie arrivée en retard, une annulation ou une correction de fiche le déclenchent toujours aussitôt
-          if (!this.recalculCompletLe || Date.now() - this.recalculCompletLe >= RECALCUL_GARANTIE) { this.recalculCompletLe = Date.now(); N.oublierEtats(); }
-        }
-      } catch (e) { interruption = e; continue; }   // journal momentanément illisible : les autres sont lus quand même
-      if (r.interrompu) interruption = new Error(r.interrompu);
-      // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort)
-      var lus = {}; r.evenements.forEach(function (e) { lus[e.id + '.enc'] = true; });
-      var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom]) parNom[x.nom] = x; });
-      r.rejetes.forEach(function (x) { var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
-      j.rejetes = Object.keys(parNom).map(function (n) { return parNom[n]; });
-      r.evenements = await verifierLues(this, j, r.evenements);
-      j.evts = j.evts.concat(r.evenements);
-      nouveaux = nouveaux.concat(r.evenements);
+      var x = parJournal[k];
+      if (x.interruption) interruption = x.interruption;
+      nouveaux = nouveaux.concat(x.evenements);
+    }
+    if (s.chronoEnCours) {
+      var lu = horloge() - t0, verif = parJournal.reduce(function (t, x) { return t + x.verification; }, 0);
+      // Vérification comptée en temps de calcul (sommée sur les journaux) ; lecture = durée totale moins ce calcul
+      chronoAjouter(s, 'verification', Math.min(verif, lu));
+      chronoAjouter(s, 'lecture', Math.max(0, lu - verif));
+      s.chronoEnCours.saisies += nouveaux.length;
+      js.forEach(function (j, i) { s.chronoEnCours.journaux[j.nom] = (s.chronoEnCours.journaux[j.nom] || 0) + parJournal[i].duree; });
     }
     // Effacement fait sur un autre poste (ANS-5, 0.103.0) : les saisies effacées et les lots réécrits sortent de la mémoire
     var effaces = idsEffaces(nouveaux);
@@ -3372,7 +3470,9 @@
     if (nouveaux.length || !this.etat) {
       this.evts = this.evts.concat(nouveaux);
       allegerContenus(this, nouveaux);
+      var tc = horloge();
       this.recalculer({ source: 'synchro', nouveaux: nouveaux.length });
+      chronoAjouter(this, 'calcul', horloge() - tc);
     } else this.notifier({ source: 'synchro', nouveaux: 0 });
     return nouveaux.length;
   };

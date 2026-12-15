@@ -6,7 +6,13 @@
  * styles, images), jamais les données, qui restent dans le dossier choisi.
  * - Installation : chaque fichier listé dans EMPREINTES-SHA256.txt est téléchargé puis contrôlé par son empreinte
  *   SHA-256 ; au moindre écart, l'installation échoue et rien n'est gardé.
- * - Utilisation : réseau d'abord (version à jour, cache rafraîchi), cache si le réseau ne répond pas.
+ * - Utilisation (0.116.0, demande du porteur du 15 décembre 2026, ouverture plus rapide) : cache d'abord. Les fichiers
+ *   de la version installée, déjà contrôlés par leurs empreintes, sont servis sans attendre le réseau. Seule la page
+ *   (index.html) est demandée au réseau, pour garder l'adaptation du script de mise à jour : elle est servie si elle
+ *   appartient à la version en cache (même empreinte, adaptation retirée), sinon la page en cache l'est, pour que page
+ *   et scripts restent de la même version. Une nouvelle version publiée change ce script (version.js importé) : le
+ *   navigateur l'installe en arrière-plan et elle sert à l'ouverture suivante. Réseau pour un fichier absent du cache,
+ *   jamais mis en cache sans contrôle de son empreinte.
  * Les requêtes vers d'autres sites ne sont jamais traitées (et la page n'en fait aucune).
  */
 'use strict';
@@ -16,6 +22,8 @@ importScripts('js/version.js', 'js/canal.js');
 // Cache propre à chaque version (stable, bêta, développement : même site, chemins différents)
 var CACHE = 'sic-outil' + (self.SIC.suffixeCanal || '');
 var DELAI_RESEAU = 4000;
+// Page : réseau attendu au plus 1,5 s quand la page en cache peut la remplacer (0.116.0)
+var DELAI_PAGE = 1500;
 
 function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').toUpperCase(); }
 
@@ -63,18 +71,41 @@ function avecDelai(promesse, ms) {
   });
 }
 
+/** Empreinte de la page en cache (version installée), relue dans EMPREINTES-SHA256.txt du cache. */
+async function empreintePage() {
+  var e = await caches.match('EMPREINTES-SHA256.txt', { cacheName: CACHE });
+  if (!e) return null;
+  var m = /^([0-9A-F]{64})\s+app\/index\.html$/m.exec(await e.text());
+  return m ? m[1] : null;
+}
+
+/** Page : réseau (adaptation à jour) si elle est de la version en cache, sinon page en cache ; cache si pas de réseau. */
+async function page(req) {
+  var enCache = (await caches.match(req, { cacheName: CACHE })) || (await caches.match('index.html', { cacheName: CACHE }));
+  try {
+    var r = await avecDelai(fetch(req, { cache: 'no-cache' }), enCache ? DELAI_PAGE : DELAI_RESEAU);
+    if (!enCache || !r.ok) return r.ok || !enCache ? r : enCache;
+    var attendue = await empreintePage();
+    var recue = hex(await crypto.subtle.digest('SHA-256', sansAdaptation(await r.clone().arrayBuffer())));
+    return attendue && recue === attendue ? r : enCache;
+  } catch (e) {
+    if (enCache) return enCache;
+    throw e;
+  }
+}
+
 self.addEventListener('fetch', function (ev) {
   var req = ev.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.indexOf(new URL('./', self.registration.scope).pathname) !== 0) return;
   ev.respondWith((async function () {
+    if (req.mode === 'navigate') return page(req);
+    // Fichier de l'application : version installée, contrôlée par son empreinte (cache d'abord)
+    if (!url.search) { var enCache = await caches.match(req, { cacheName: CACHE }); if (enCache) return enCache; }
     try {
-      var r = await avecDelai(fetch(req, { cache: 'no-cache' }), DELAI_RESEAU);
-      if (r.ok && !url.search) { var c = await caches.open(CACHE); c.put(req, r.clone()); }
-      return r;
+      return await avecDelai(fetch(req, { cache: 'no-cache' }), DELAI_RESEAU);
     } catch (e) {
-      var enCache = await caches.match(req, { ignoreSearch: true, cacheName: CACHE });
-      if (enCache) return enCache;
-      if (req.mode === 'navigate') { var index = await caches.match('index.html', { cacheName: CACHE }); if (index) return index; }
+      var secours = await caches.match(req, { ignoreSearch: true, cacheName: CACHE });
+      if (secours) return secours;
       throw e;
     }
   })());

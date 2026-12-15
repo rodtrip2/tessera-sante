@@ -409,8 +409,12 @@
     App.anomalie = App.session.coffre ? null : await App.dossier.anomalie();
     App.deplacement = null; App.secours = false;
     if (App.dossier.mode === 'reseau') {
-      try { App.deplacement = await App.dossier.lireDeplacement(); } catch (e) { /* lecture impossible */ }
-      try { var em = await App.dossier.lireEtatMiroir(); App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false; } catch (e) { /* lecture impossible */ }
+      // Deux lectures indépendantes faites en même temps (0.116.0)
+      var lu = await Promise.all([
+        App.dossier.lireDeplacement().catch(function () { return null; }),   // lecture impossible
+        App.dossier.lireEtatMiroir().catch(function () { return null; })]);
+      App.deplacement = lu[0] || null;
+      var em = lu[1]; App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false;
     }
     rendre();
   }
@@ -485,6 +489,7 @@
       // Modules de l'établissement approuvés (0.115.0) : chargés après la connexion, empreintes vérifiées
       if (SIC.ui.modulesInstalles) await SIC.ui.modulesInstalles.chargerApresConnexion();
       demarrerMinuteurs(); rendre();
+      if (App.session && App.session.chronoFin) App.session.chronoFin();   // chronomètre de l'ouverture (0.116.0)
     }
     var form = h('form', { class: 'pile', onsubmit: async function (ev) {
       ev.preventDefault(); erreurDans(zoneErr, null); bouton.disabled = true; bouton.textContent = 'Déverrouillage…';
@@ -589,7 +594,29 @@
    * Ouverture de l'outil : si ce poste a déjà un dossier réseau dont l'accès est encore accordé par le navigateur,
    * il est rouvert directement (invite de connexion) ; sinon, écran d'accueil (« Reprendre » demande l'accès).
    */
+  /**
+   * Chronomètre du chargement de l'outil (0.116.0) : page reçue, scripts exécutés (début de `demarrer`), premier écran
+   * affiché ; nombre de fichiers chargés et part servie par le cache du poste. Affiché dans « À propos ».
+   */
+  function debutDemarrage() {
+    var c = { scripts: SIC.Session.horloge(), page: null, ecran: null, fichiers: 0, enCache: null };
+    try {
+      var nav = performance.getEntriesByType('navigation')[0];
+      if (nav) c.page = nav.responseEnd;
+      var res = performance.getEntriesByType('resource').filter(function (r) { return r.initiatorType === 'script' || r.initiatorType === 'link'; });
+      c.fichiers = res.length;
+      // Fichier venu d'un cache (navigateur ou outil gardé hors réseau) : rien de transféré sur le réseau
+      c.enCache = res.filter(function (r) { return r.transferSize === 0 && r.decodedBodySize > 0; }).length;
+    } catch (e) { /* mesures indisponibles dans ce navigateur */ }
+    App.chronoDemarrage = c;
+  }
+  function finDemarrage() { var c = App.chronoDemarrage; if (c && c.ecran == null) c.ecran = SIC.Session.horloge(); }
+
   async function demarrer() {
+    debutDemarrage();
+    try { await ouvrirPrecedent(); } finally { finDemarrage(); }
+  }
+  async function ouvrirPrecedent() {
     var prec = null;
     try { prec = await SIC.Dossier.precedent(); } catch (e) { prec = null; }
     if (prec && prec.mode === 'reseau' && prec.handle && prec.handle.queryPermission) {
