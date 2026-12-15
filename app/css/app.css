@@ -1316,6 +1316,8 @@ span.suivi-fmt { box-shadow: inset 0 -2px 0 #7e57c2; }
 section.panneau.repliable.replie { padding-bottom: 10px; padding-top: 10px; margin-bottom: 8px; }
 section.panneau.repliable.replie > h2 { margin: 0; }
 .replis-commandes { margin: 0 0 10px; }
+/* Dans une grille de cartes (véhicules…) : les boutons occupent toute une ligne, pas la place d'une carte (0.112.2) */
+.replis-commandes { grid-column: 1 / -1; align-self: start; }
 fieldset.role.repliable.replie { padding-top: 4px; padding-bottom: 4px; }
 fieldset.role > legend.repliable-titre { font-weight: 600; }
 .onglets-locaux { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }

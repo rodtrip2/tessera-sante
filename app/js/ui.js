@@ -1349,7 +1349,14 @@
   }
 
   /** Saisies du journal visibles par l'agent connecté (niveau de ses rôles, Rôles et accès). */
-  function journalVisible() { return droits().journalVisible(st().journal, App.session.compteEffectif(), config(), function (e) { return moduleActif().saisies.services(st(), e); }); }
+  function journalVisible() {
+    var etat = st();
+    return droits().journalVisible(etat.journal, App.session.compteEffectif(), config(), function (e) { return moduleActif().saisies.services(etat, e); }, {
+      apercu: !!App.session.apercu,
+      peut: function (droit) { return App.session.peut(droit); },
+      droitLecture: function (e) { return SIC.modules.droitLectureJournal ? SIC.modules.droitLectureJournal(etat, e) : null; }
+    });
+  }
   /** Conflits dont les deux saisies sont visibles par l'agent connecté. */
   function conflitsVisibles() {
     var etat = st();
