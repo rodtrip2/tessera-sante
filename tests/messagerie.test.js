@@ -195,3 +195,17 @@ test('Sondages : création réservée aux rôles autorisés (cadre par défaut),
   const st = MS.reduire([message({ sondage: dates })]);
   assert.deepEqual(st.messages.M1.sondage.options.map(o => [o.jour, o.heure]), [['2026-11-20', '14:00'], ['2026-11-21', '']]);
 });
+
+test('Journal : la trace d’une consultation tracée (motif) est réservée à l’encadrement, à la direction et aux auditeurs', () => {
+  const trace = ev('cadre', 'CONSULTATION', { message: 'M1', motif: 'Enquête interne ou administrative', precision: 'fictif', informer: false, nom: 'Cadre (fictif)' });
+  const cfg = {};
+  for (const r of ['IDE', 'AS', 'SECRETAIRE', 'MEDECIN']) assert.equal(MS.journalReserve(trace, [r], cfg), false, r);
+  for (const r of ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS', 'ADMIN']) assert.equal(MS.journalReserve(trace, [r], cfg), true, r);
+  // Rôle d'auditeur : rôle créé avec l'accès « Consulter un message chiffré »
+  const cfgAud = { roles: { AUDITEUR: { libelle: 'Auditeur (fictif)', acces: [], accesModules: { messagerie: ['messagerie.consulter'] }, services: false, journal: 'siennes' } } };
+  assert.equal(MS.journalReserve(trace, ['AUDITEUR'], cfgAud), true);
+  // IDE à qui le cadre aurait ouvert le journal complet : toujours rien
+  assert.equal(MS.journalReserve(trace, ['IDE'], { roles: { IDE: { journal: 'complet' } } }), false);
+  // Les autres saisies de la messagerie ne sont pas concernées
+  assert.equal(MS.journalReserve(message(), ['IDE'], cfg), true);
+});

@@ -116,6 +116,11 @@ with sync_playwright() as p:
             if a.locator('.erreur').count(): echecs.append(m + ' / ' + t + ' : ' + a.locator('.erreur').first.inner_text()[:150])
         verifier(len(tabs) > 0, m + ' : ' + str(len(tabs)) + ' onglets')
 
+    # Cartes des véhicules (0.112.2) : « Tout déplier / Tout replier » sur toute la ligne, pas dans une case de la grille
+    fenetre(a, 'Véhicules', False); a.locator('nav.onglets button', has_text='Véhicules').first.click(); time.sleep(0.8)
+    larg = a.evaluate("() => { var g = document.querySelector('.grille-vehicules'), c = g && g.querySelector(':scope > .replis-commandes'); return g && c ? [g.getBoundingClientRect().width, c.getBoundingClientRect().width] : null; }")
+    verifier(larg is not None and larg[1] >= larg[0] - 2, 'véhicules : commandes de repli sur toute la largeur de la grille')
+
     print('Tableaux et affichage (0.26.0)')
     fenetre(a, 'Administration'); a.locator('nav.onglets button', has_text='Journal').first.click(); time.sleep(1.5)
     th = a.locator('th.triable', has_text='Auteur').first

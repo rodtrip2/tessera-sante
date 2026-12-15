@@ -1360,7 +1360,17 @@
   }
 
   /** Saisies du journal visibles par l'agent connecté (niveau de ses rôles, Rôles et accès). */
-  function journalVisible() { return droits().journalVisible(st().journal, App.session.compteEffectif(), config(), function (e) { return moduleActif().saisies.services(st(), e); }); }
+  // Aperçu d'un rôle : les saisies de l'administrateur ne comptent pas comme celles de l'agent simulé (0.112.2).
+  // Saisies réservées par leur module (`saisies.journalReserve`, ex. consultations tracées de la messagerie) : montrées
+  // à leur auteur et aux rôles que le module désigne, quel que soit le niveau de journal du rôle.
+  function journalVisible() {
+    var cpt = App.session.compteEffectif(), cfg = config();
+    if (cpt && App.session.apercu) cpt = Object.assign({}, cpt, { id: null });
+    return droits().journalVisible(st().journal, cpt, cfg, function (e) { return moduleActif().saisies.services(st(), e); }).filter(function (e) {
+      var m = SIC.modules.moduleDuType(e.type), f = m && m.saisies && m.saisies.journalReserve;
+      return !f || (cpt && cpt.id && e.by === cpt.id) || f(e, cpt ? cpt.roles : [], cfg);
+    });
+  }
   /** Conflits dont les deux saisies sont visibles par l'agent connecté. */
   function conflitsVisibles() {
     var etat = st();
@@ -1399,7 +1409,7 @@
     var portee = complet ? null : h('p', { class: 'muted', text: niveau === 'siennes' ? 'Vous voyez vos propres saisies (réglage de vos rôles).' : 'Vous voyez les saisies concernant vos services et vos propres saisies (réglage de vos rôles).' });
     interfaceModule().journal.preparer();
     return h('div', {},
-      h('div', { class: 'barre' }, h('h1', { text: 'Journal des saisies' }), h('div', { class: 'espace' }), h('small', { class: 'muted', text: (complet ? etat.journal.length + ' saisies' : visibles.length + ' saisies affichées') + ', chacune dans un fichier chiffré distinct, jamais modifié.' })),
+      h('div', { class: 'barre' }, h('h1', { text: 'Journal des saisies' }), h('div', { class: 'espace' }), h('small', { class: 'muted', text: (complet && visibles.length === etat.journal.length ? etat.journal.length + ' saisies' : visibles.length + ' saisies affichées') + ', chacune dans un fichier chiffré distinct, jamais modifié.' })),
       portee, rejetes, manquants, blocConflits,
       h('div', { class: 'table-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Saisi le', 'Auteur', 'Action', 'Détail', ''].map(function (t) { return h('th', { text: t }); }))),
