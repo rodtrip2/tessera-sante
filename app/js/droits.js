@@ -216,14 +216,29 @@
      * portant sur ses services ; `siennes` ses propres saisies ; `aucun` rien.
      * `servicesSaisie(e)` : services concernés par une saisie, fournis par le module (le socle ignore le métier).
      */
-    function journalVisible(journal, compte, config, servicesSaisie) {
+    /**
+     * Saisies du journal visibles par un compte. `options` (0.112.2) :
+     * - `droitLecture(e)` : droit exigé pour voir une saisie confidentielle (consultation tracée d'un message : motif
+     *   d'enquête), ou null ; une telle saisie n'est montrée, quel que soit le niveau du journal, qu'à son auteur, à
+     *   l'administrateur et aux rôles qui ont ce droit (`peut(droit)`) ;
+     * - `apercu` : aperçu de l'affichage d'un rôle par l'administrateur : ses propres saisies ne comptent pas comme
+     *   « siennes » (un agent de ce rôle ne les verrait pas).
+     */
+    function journalVisible(journal, compte, config, servicesSaisie, options) {
+      var o = options || {};
       var niveau = niveauJournal(compte && compte.roles, config);
-      if (niveau === 'complet') return journal;
       if (niveau === 'aucun' || !compte) return [];
-      var mien = function (e) { return e.by === compte.id; };
-      if (niveau === 'siennes') return journal.filter(mien);
+      var mien = function (e) { return !o.apercu && e.by === compte.id; };
+      var admin = (compte.roles || []).indexOf('ADMIN') >= 0;
+      var permis = function (e) {
+        var droit = o.droitLecture ? o.droitLecture(e) : null;
+        return !droit || admin || mien(e) || !!(o.peut && o.peut(droit));
+      };
+      if (niveau === 'complet') return o.droitLecture ? journal.filter(permis) : journal;
+      if (niveau === 'siennes') return journal.filter(function (e) { return mien(e) && permis(e); });
       var mesSv = servicesDe(compte, config);
       return journal.filter(function (e) {
+        if (!permis(e)) return false;
         if (mien(e)) return true;
         return servicesSaisie(e).some(function (x) { return mesSv.indexOf(x) >= 0; });
       });
