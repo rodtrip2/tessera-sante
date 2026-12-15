@@ -48,8 +48,35 @@
           lien(urlSignalement('signaler-un-probleme.yml'), 'Signaler un problème', 'btn primaire'),
           lien(urlSignalement('demande-amelioration.yml'), 'Demander une amélioration', 'btn'),
           copie),
-        h('small', { class: 'muted', text: 'Les liens s’ouvrent dans un nouvel onglet sur GitHub (compte gratuit nécessaire) et demandent un accès à Internet, souvent indisponible depuis le réseau de l’hôpital : faites alors le signalement depuis un autre poste, en notant la version (' + SIC.VERSION + '). L’outil lui-même n’envoie jamais aucune donnée.' }))
+        h('small', { class: 'muted', text: 'Les liens s’ouvrent dans un nouvel onglet sur GitHub (compte gratuit nécessaire) et demandent un accès à Internet, souvent indisponible depuis le réseau de l’hôpital : faites alors le signalement depuis un autre poste, en notant la version (' + SIC.VERSION + '). L’outil lui-même n’envoie jamais aucune donnée.' })),
+      sectionChrono()
     ];
+  }
+
+  /**
+   * Chronomètre de l'ouverture sur ce poste (0.116.0, demande du porteur du 15 décembre 2026) : où passe le temps avant
+   * l'écran de connexion et pendant la connexion. Mesures gardées en mémoire, jamais écrites ni transmises.
+   */
+  function sectionChrono() {
+    var App = U.App || {}, l = SIC.Session.lignesChrono(App.chronoDemarrage, App.session && App.session.chronometre ? App.session.chronometre() : null);
+    function tableau(titre, lignes) {
+      if (!lignes.length) return null;
+      return h('div', { class: 'pile' }, h('h3', { text: titre }),
+        h('table', { class: 'tableau-chrono' }, h('tbody', {}, lignes.map(function (x) {
+          return h('tr', {}, h('th', { scope: 'row', text: x.libelle }), h('td', { text: x.duree }), h('td', { class: 'muted', text: x.detail }));
+        }))));
+    }
+    var texte = ['Version ' + SIC.VERSION].concat(l.avant.concat(l.connexion).map(function (x) { return x.libelle + ' : ' + x.duree + (x.detail ? ' (' + x.detail + ')' : ''); }))
+      .concat(l.journaux.map(function (j) { return 'Journal ' + j.nom + ' : ' + j.duree; })).join('\n');
+    var copie = h('button', { class: 'btn', type: 'button', onclick: async function () {
+      try { await navigator.clipboard.writeText(texte); U.toast('Mesures copiées.'); } catch (e) { U.toast('Copie impossible : recopiez les mesures.'); }
+    } }, 'Copier les mesures');
+    return h('section', { class: 'panneau' }, h('h2', { text: 'Vitesse d’ouverture sur ce poste' }),
+      h('p', { class: 'muted', text: 'Temps mesurés à la dernière ouverture de l’outil et à la dernière connexion sur ce poste, pour repérer ce qui ralentit. Ces mesures restent dans le navigateur : elles ne sont ni enregistrées ni transmises.' }),
+      tableau('Avant l’écran de connexion', l.avant),
+      tableau('Dernière connexion', l.connexion),
+      l.journaux.length ? h('p', { class: 'muted', text: 'Lectures les plus longues (journaux lus en même temps) : ' + l.journaux.map(function (j) { return j.nom + ' ' + j.duree; }).join(', ') + '.' }) : null,
+      l.avant.length || l.connexion.length ? h('div', { class: 'actions gauche' }, copie) : h('p', { class: 'muted', text: 'Aucune mesure pour le moment.' }));
   }
 
   /** Fenêtre « À propos », accessible à tous les agents depuis l'en-tête. */

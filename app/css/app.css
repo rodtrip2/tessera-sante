@@ -1779,3 +1779,6 @@ dialog.dialog-modules { width: min(640px, calc(100vw - 32px)); }
 .segment-choix:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 small.bloc { display: block; font-weight: 400; margin-top: 2px; }
 @media (max-width: 560px) { .bouton-punaise span { display: none; } .bouton-punaise { min-width: 0; } }
+/* Chronomètre de l'ouverture (À propos, 0.116.0) */
+table.tableau-chrono th { text-align: left; font-weight: 500; }
+table.tableau-chrono td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 6em; }
