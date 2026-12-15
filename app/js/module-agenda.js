@@ -1086,6 +1086,13 @@
     id: 'agenda',
     libelle: 'Agenda du service',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18', 'M8 3v4', 'M16 3v4', 'M7 14h3v3H7z'], theme: 'organisation', epingle: { rang: 3, roles: ['IDE', 'AS', 'SECRETAIRE'] }, rangAdmin: 3,
+    // Clés propres (0.113.0) : Mes tâches (0.26.5), une clé de liste par agent (`t-a.<compte>`), tenue par le trousseau :
+    // elle survit à une réinitialisation du mot de passe et à « Tout renouveler »
+    // (la clé de liste d'un agent ne lui est remise qu'à lui ; l'administrateur l'a toujours)
+    cles: { prefixes: ['t-a.'], noms: function (config, comptes) { return (comptes || []).filter(function (c) { return c && c.actif !== false && c.id !== 'secours'; }).map(function (c) { return 't-a.' + c.id; }); },
+      remise: function (nom, compte) { return compte.id === nom.slice(4); } },
     icone: 'AG',
     acces: ACCES,
     droits: D,

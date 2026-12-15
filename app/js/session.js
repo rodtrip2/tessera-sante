@@ -246,20 +246,21 @@
   function DOCM() { return SIC.documents || null; }
   function clesDeclarees(s) {
     return modulesDeclares().concat(CH() && s.etat ? CH().clesPropres(config(s)).map(function (x) { return x.nom; }) : [])
-      // Chiffrement réservé aux destinataires (0.24.0) : clés des services, rôles, groupes, agents et de la consultation
-      .concat(MSG() && s.etat && SIC.modules && SIC.modules.obtenir('messagerie') ? MSG().clesNecessaires(config(s), s.comptes || []) : [])
-      // Mes tâches (0.26.5, décision du porteur du 11 novembre 2026) : une clé de liste par agent (`t-a.<compte>`), tenue par
-      // le trousseau : elle survit à une réinitialisation du mot de passe et à « Tout renouveler »
-      .concat(SIC.modules && SIC.modules.obtenir('agenda') ? clesTaches(s.comptes || []) : [])
-      // Équipe (0.27.0) : coordonnées personnelles des agents (`e-p.<service>`) et des médecins (`e-m.<service>`)
-      .concat(SIC.modules && SIC.modules.obtenir('equipe') && s.etat ? clesEquipe(config(s)) : [])
-      // Documents (0.34.0) : clés de partage des documents (agents, services, rôles des services, groupes)
-      .concat(DOCM() && s.etat && SIC.modules && SIC.modules.obtenir('documents') ? DOCM().clesNecessaires(config(s), s.comptes || []) : [])
+      // Clés propres déclarées par les modules (`cles` du contrat, 0.113.0) : messagerie (destinataires), Mes tâches de
+      // l'agenda (une clé de liste par agent), Équipe (coordonnées), Documents (partages)…
+      .concat(clesDesModules(s))
       // Traçabilité des consultations (0.101.0) : clés de lecture des traces, par service et pour l'établissement
       .concat(CS() && s.etat ? CS().clesNecessaires(config(s)) : []);
   }
-  function clesEquipe(cfg) { var r = []; (cfg.services || []).forEach(function (x) { r.push('e-p.' + x.code, 'e-m.' + x.code); }); return r; }
-  function clesTaches(comptes) { return comptes.filter(function (c) { return c && c.actif !== false && c.id !== 'secours'; }).map(function (c) { return 't-a.' + c.id; }); }
+  function clesDesModules(s) {
+    var r = [];
+    (SIC.modules ? SIC.modules.liste() : []).forEach(function (m) { if (m.cles && typeof m.cles.noms === 'function') r = r.concat(m.cles.noms(config(s), s.comptes || [], !!s.etat) || []); });
+    return r;
+  }
+  /** Module qui déclare le préfixe d'une clé propre (null : clé du socle ou d'un module). */
+  function moduleDeCle(nom) {
+    return (SIC.modules ? SIC.modules.liste() : []).filter(function (m) { return m.cles && (m.cles.prefixes || []).some(function (p) { return String(nom).indexOf(p) === 0; }); })[0] || null;
+  }
   /** Trousseau ouvert : `cle` = jeu de la plateforme (comptes, journal du socle, préférences, traces). */
   function installerTrousseau(s, trousseau, privee8, cleV1) {
     s.trousseau = trousseau; s.privee8 = privee8 || null; s.cleV1 = cleV1 || null;
@@ -744,22 +745,10 @@
         if (dc.perimetre === 'pole') { var svp = CH().servicesDuPerimetre(cfg, lc.perimetre); return !!lc.perimetre && (compte.services || []).some(function (x) { return svp.indexOf(x) >= 0; }); }
         return true;
       }
-      // Équipe (0.27.0) : coordonnées personnelles d'un service, remises au cadre du service (et aux rôles d'encadrement à venir)
-      if (/^e-[pm]\./.test(nom)) {
-        var sve = nom.slice(4), rse = compte.roles || [], de = SIC.modules.obtenir('equipe') && SIC.modules.obtenir('equipe').droits;
-        var lecteurs = nom.charAt(2) === 'm' ? ['CADRE', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'] : ['CADRE'];
-        if (!rse.some(function (r) { return lecteurs.indexOf(r) >= 0; })) return false;
-        return (de && de.voitTousServices(rse, cfg)) || (compte.services || []).indexOf(sve) >= 0;
-      }
-      // Mes tâches (0.26.5) : la clé de liste d'un agent ne lui est remise qu'à lui (l'administrateur l'a toujours, ci-dessus)
-      if (/^t-a\./.test(nom)) return compte.id === nom.slice(4);
-      // Documents (0.34.0) : clés de partage, remises aux membres du module selon l'agent, son service, son rôle, ses groupes
-      if (/^k-/.test(nom) && DOCM()) return DOCM().aDroitCle(nom, compte, cfg, !!(regles.documents && regles.documents(compte)));
-      // Messagerie (0.24.0) : clés des destinataires (services, rôles, groupes, agent) et de la consultation tracée
-      if (/^m-/.test(nom) && MSG()) {
-        var md = SIC.modules.obtenir('messagerie').droits, rs = compte.roles || [];
-        return MSG().aDroitCle(nom, compte, cfg, { messagerie: !!(regles.messagerie && regles.messagerie(compte)), consulter: md.peut(rs, 'CONSULTATION', cfg) });
-      }
+      // Clés propres déclarées par un module (`cles` du contrat, 0.113.0 : Équipe, Mes tâches, Documents, Messagerie…) :
+      // remises selon la règle du module ; sans règle, aux seuls agents qui ont droit au module
+      var mc = moduleDeCle(nom);
+      if (mc) return typeof mc.cles.remise === 'function' ? !!mc.cles.remise(nom, compte, cfg, !!(regles[mc.id] && regles[mc.id](compte))) : !!(regles[mc.id] && regles[mc.id](compte));
       // Traçabilité des consultations (0.101.0) : clés de lecture des traces, remises aux rôles lecteurs réglés
       if (CS() && CS().estCle(nom)) { var Mx = socle('model', './model.js'); return CS().aDroitCle(nom, compte, cfg, !!(Mx && Mx.voitTousServices(compte.roles, cfg))); }
       // Module de référence (Patients) : sa clé suit les droits aux modules qui en dépendent

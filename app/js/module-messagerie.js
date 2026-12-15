@@ -561,6 +561,11 @@
     id: 'messagerie',
     libelle: 'Messagerie',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M3 6h18v12H3z', 'M3 7l9 6 9-6'], theme: 'organisation', epingle: { rang: 5, roles: ['IDE', 'AS', 'SECRETAIRE'] },
+    // Clés propres (0.113.0) : chiffrement réservé aux destinataires (services, rôles, groupes, agents, consultation)
+    cles: { prefixes: ['m-'], noms: function (config, comptes, avecEtat) { return avecEtat ? clesNecessaires(config, comptes) : []; },
+      remise: function (nom, compte, config, membre) { return aDroitCle(nom, compte, config, { messagerie: membre, consulter: D.peut(compte.roles || [], 'CONSULTATION', config) }); } },
     icone: 'MS',
     acces: ACCES,
     droits: D,

@@ -1,2 +1,2 @@
 // SPDX-License-Identifier: EUPL-1.2
-(self.SIC = self.SIC || {}).VERSION = '0.112.1';
+(self.SIC = self.SIC || {}).VERSION = '0.113.0';

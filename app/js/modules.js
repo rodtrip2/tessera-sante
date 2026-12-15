@@ -14,6 +14,16 @@
  *   formation    { generer(config) } : saisies fictives du jeu de formation (facultatif)
  *   fournitures  [{ nom, version, champs, acces, publication }] : données lues par d'autres modules
  *   besoins      [{ fourniture, version, obligatoire }] : fournitures attendues d'autres modules
+ *   0.113.0 — présentation et intégration déclarées (un module s'ajoute sans modifier le socle) :
+ *   dessin       icône : tracés SVG d'un dessin au trait 24 × 24
+ *   theme        thème de son onglet d'administration : 'soins', 'organisation' (par défaut) ou 'equipe'
+ *   rangAdmin    rang parmi les premiers onglets d'administration (Isocont 1, Patients 2, Agenda 3) ; sans rang : à la suite
+ *   epingle      favoris proposés : { rang, roles } (barre des modules, après « Aujourd'hui »)
+ *   cles         clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) } ; sans
+ *                remise, une clé n'est remise qu'aux agents qui ont droit au module
+ *   avis         fonctions soumises à avis : [{ code, libelle, interlocuteurs, categorie, description, ou, masquerModule }],
+ *                ajoutées à l'onglet « Validations », livrées désactivées
+ *   conservation `duree: { libelle, depart, personnel }` : catégorie de durée propre au module, ajoutée aux réglages
  *   interface    ajoutée par le fichier d'interface du module (navigateur) : { vues, journal, admin }
  *   indispensable vrai pour un module que l'administrateur ne peut pas arrêter (0.43.0 : Équipe, prêts de droits) ;
  *                un module de référence (Patients) est toujours indispensable
@@ -28,6 +38,10 @@
   'use strict';
 
   var MOTIF_ID = /^[a-z][a-z0-9-]{1,30}$/;
+  var MOTIF_TRACE = /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]{1,400}$/;
+  var THEMES = ['soins', 'organisation', 'equipe'];
+  // Préfixes des clés propres du socle (données ajoutées, traces des consultations)
+  var PREFIXES_SOCLE = ['d-', 'r-'];
   var MOTIF_FOURNITURE = /^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9]{1,40}$/;
 
   function erreur(id, texte) { return new Error('Module « ' + (id || '?') + ' » : ' + texte); }
@@ -71,6 +85,20 @@
       if (!b || !MOTIF_FOURNITURE.test(String(b.fourniture || '')) || !(b.version >= 1)) throw erreur(id, 'besoin mal décrit (fourniture, version).');
       if (b.fourniture.split('.')[0] === id) throw erreur(id, 'un module ne dépend pas de lui-même.');
     });
+    // Présentation et intégration déclarées (0.113.0) : un module s'ajoute sans modifier le socle
+    if (c.dessin !== undefined && (!Array.isArray(c.dessin) || !c.dessin.length || c.dessin.some(function (d) { return typeof d !== 'string' || !MOTIF_TRACE.test(d); }))) throw erreur(id, 'icône : liste de tracés SVG (lettres M, L, H, V, C, S, Q, T, A, Z et nombres).');
+    if (c.theme !== undefined && THEMES.indexOf(c.theme) < 0) throw erreur(id, 'thème de l’administration : ' + THEMES.join(', ') + '.');
+    if (c.epingle !== undefined && (!c.epingle || !Array.isArray(c.epingle.roles) || c.epingle.roles.some(function (r) { return !/^[A-Z][A-Z0-9_]{1,30}$/.test(r); }))) throw erreur(id, 'favoris proposés : { rang, roles: [codes des rôles] }.');
+    if (c.cles !== undefined) {
+      if (!c.cles || typeof c.cles.noms !== 'function' || !Array.isArray(c.cles.prefixes) || !c.cles.prefixes.length) throw erreur(id, 'clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) }.');
+      c.cles.prefixes.forEach(function (p) { if (!/^[a-z][a-z0-9]{0,3}[-.]([a-z][-.])?$/.test(p) || PREFIXES_SOCLE.some(function (q) { return p.indexOf(q) === 0 || q.indexOf(p) === 0; })) throw erreur(id, 'préfixe de clé invalide ou réservé au socle : ' + p + '.'); });
+    }
+    (Array.isArray(c.avis) ? c.avis : (c.avis === undefined ? [] : [null])).forEach(function (a) {
+      if (!a || !MOTIF_ID.test(String(a.code || '')) || !String(a.libelle || '').trim() || !Array.isArray(a.interlocuteurs) || !a.interlocuteurs.length) throw erreur(id, 'fonction soumise à avis : code, libellé et interlocuteurs obligatoires.');
+    });
+    [].concat(c.conservation || []).forEach(function (d) {
+      if (d && d.duree !== undefined && (!d.duree || !String(d.duree.libelle || '').trim())) throw erreur(id, 'conservation : durée propre sans libellé.');
+    });
     return c;
   }
 
@@ -85,6 +113,12 @@
         var types = {};
         liste.forEach(function (m) { m.saisies.types.forEach(function (t) { types[t] = m.id; }); });
         c.saisies.types.forEach(function (t) { if (types[t]) throw erreur(c.id, 'type de saisie « ' + t + ' » déjà déclaré par « ' + types[t] + ' ».'); });
+        // Préfixes de clés propres et fonctions soumises à avis : jamais partagés entre deux modules (0.113.0)
+        var prefixes = c.cles ? c.cles.prefixes : [], avis = (c.avis || []).map(function (a) { return a.code; });
+        liste.forEach(function (m) {
+          (m.cles ? m.cles.prefixes : []).forEach(function (p) { prefixes.forEach(function (q) { if (p.indexOf(q) === 0 || q.indexOf(p) === 0) throw erreur(c.id, 'préfixe de clé « ' + q + ' » en conflit avec « ' + m.id + ' ».'); }); });
+          (m.avis || []).forEach(function (a) { if (avis.indexOf(a.code) >= 0) throw erreur(c.id, 'fonction soumise à avis « ' + a.code + ' » déjà déclarée par « ' + m.id + ' ».'); });
+        });
         c.migrations = c.migrations || []; c.fournitures = c.fournitures || []; c.besoins = c.besoins || [];
         liste.push(c);
         return c;
