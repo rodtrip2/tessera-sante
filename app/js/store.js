@@ -7,6 +7,7 @@
  *   evenements/AAAA/MM/JJ/<nom>.enc   une saisie = un fichier chiffré, jamais modifié (dossier du jour depuis la
  *                                     0.33.0 ; les saisies plus anciennes restent dans evenements/AAAA/MM/)
  *   instantanes/AAAA-MM.enc           copie consolidée des saisies d'un mois clos
+ *   instantanes/AAAA-MM-JJ.enc        copie consolidée d'un jour clos du mois en cours ou précédent (0.118.0)
  *   coffre-historique/rev-N.json      versions du coffre, la dernière comprise (les 30 dernières)
  *   reperes/<agent>.enc               repère d'intégrité : nombre et dernière saisie de chaque agent
  *
@@ -765,12 +766,12 @@
         var cleMois = an.name + '-' + mois.name;
         if (options && options.recents && moisClos(cleMois, maintenant)) continue;
         // Fichiers du mois (ancien rangement) et des dossiers du jour ; lecture rapide : jours récents seulement
-        var fichiers = [], chemins = {}, base = 'evenements/' + an.name + '/' + mois.name + '/';
+        var fichiers = [], chemins = {}, jourDe = {}, base = 'evenements/' + an.name + '/' + mois.name + '/';
         for await (var f of mois.values()) {
           if (f.kind === 'file' && /\.enc$/.test(f.name)) { fichiers.push(f); chemins[f.name] = base + f.name; }
           else if (f.kind === 'directory' && /^\d{2}$/.test(f.name)) {
             if (options && options.recents && cleMois + '-' + f.name < limiteJours) continue;
-            for await (var g of f.values()) if (g.kind === 'file' && /\.enc$/.test(g.name)) { fichiers.push(g); chemins[g.name] = base + f.name + '/' + g.name; }
+            for await (var g of f.values()) if (g.kind === 'file' && /\.enc$/.test(g.name)) { fichiers.push(g); chemins[g.name] = base + f.name + '/' + g.name; jourDe[g.name] = cleMois + '-' + f.name; }
           }
         }
         var nouveaux = fichiers.filter(function (x) { return !connus.has(x.name); });
@@ -780,6 +781,18 @@
         if (clos) {
           var snap = await dossier.lireInstantane(cle, cleMois);
           if (snap) snap.evenements.forEach(function (e) { duMois[e.id + '.enc'] = e; });
+        }
+        // Instantanés des jours clos du mois en cours et du précédent (0.118.0, lot D de l'ouverture plus rapide) : un
+        // jour d'avant-hier ou plus ancien a sa copie groupée, comme un mois clos, au lieu d'un fichier lu par saisie
+        var joursClos = [], snapsJours = {};
+        if (!clos && !(options && options.sansInstantanes)) {
+          var vus = {};
+          nouveaux.forEach(function (x) { var j = jourDe[x.name]; if (j && j < limiteJours && !vus[j]) { vus[j] = true; joursClos.push(j); } });
+          await parLots(joursClos, 8, async function (j) {
+            var sj = await dossier.lireInstantane(cle, j);
+            snapsJours[j] = sj;
+            if (sj) sj.evenements.forEach(function (e) { if (jourDe[e.id + '.enc'] === j) duMois[e.id + '.enc'] = e; });
+          });
         }
         // Fichiers restants lus par lots en parallèle (le partage répond à plusieurs demandes à la fois ; test de charge
         // du 16 novembre 2026) ; résultat et diagnostics identiques à une lecture une à une, dans l'ordre des fichiers
@@ -804,6 +817,23 @@
           var evts = fichiers.map(function (x) { return duMois[x.name]; });
           if (!snap || snap.evenements.length !== evts.length) {
             try { await dossier.ecrireInstantane(cle, cleMois, evts); res.instantanes++; } catch (err) { /* sans conséquence */ }
+          }
+          // Mois clos : ses instantanés de jours ne servent plus
+          if (!snap || snap.evenements.length !== evts.length) { try { await dossier.supprimerInstantanesJours(cleMois); } catch (err) { /* sans conséquence */ } }
+        }
+        // Instantané d'un jour clos : seulement si tous ses fichiers sont lisibles et en main
+        if (joursClos.length) {
+          var echoues = {};
+          echecs.forEach(function (x) { echoues[jourDe[x.f.name]] = true; });
+          for (var jj = 0; jj < joursClos.length; jj++) {
+            var jour = joursClos[jj];
+            if (echoues[jour]) continue;
+            var duJour = fichiers.filter(function (x) { return jourDe[x.name] === jour; });
+            if (!duJour.every(function (x) { return duMois[x.name]; })) continue;
+            var sjr = snapsJours[jour];
+            if (!sjr || sjr.evenements.length !== duJour.length) {
+              try { await dossier.ecrireInstantane(cle, jour, duJour.map(function (x) { return duMois[x.name]; })); res.instantanes++; } catch (err) { /* sans conséquence */ }
+            }
           }
         }
       }
@@ -857,7 +887,17 @@
   };
   /** Supprime l'instantané d'un mois de ce journal (il contient les saisies effacées ; reconstruit ensuite). */
   Dossier.prototype.supprimerInstantane = async function (cleMois) {
+    try { await this.supprimerInstantanesJours(cleMois); } catch (e) { /* aucun instantané de jour */ }
     try { var dir = await this.sousDossier(['instantanes'], false); await dir.removeEntry(cleMois + '.enc'); return true; } catch (e) { return false; }
+  };
+  /** Supprime les instantanés des jours d'un mois (« AAAA-MM-JJ.enc », 0.118.0) : mois devenu clos, ou effacement. */
+  Dossier.prototype.supprimerInstantanesJours = async function (cleMois) {
+    var dir;
+    try { dir = await this.sousDossier(['instantanes'], false); } catch (e) { return 0; }
+    var noms = [];
+    for await (var f of dir.values()) if (f.kind === 'file' && f.name.indexOf(cleMois + '-') === 0 && /^\d{4}-\d{2}-\d{2}\.enc$/.test(f.name)) noms.push(f.name);
+    for (var i = 0; i < noms.length; i++) await dir.removeEntry(noms[i]);
+    return noms.length;
   };
   /**
    * Marque d'effacement (dossier des données) : effacements/<id>.json, en clair, liste des noms des fichiers de saisie

@@ -160,7 +160,7 @@
     if (o) {
       var e = o.etapes || {};
       l(res.connexion, 'Déverrouillage (' + o.mode + ', clés)', e.deverrouillage);
-      l(res.connexion, 'Lecture du partage', e.lecture, (o.saisies || 0) + ' saisie' + (o.saisies > 1 ? 's' : '') + ' lue' + (o.saisies > 1 ? 's' : ''));
+      l(res.connexion, 'Lecture du partage', e.lecture, (o.saisies || 0) + ' saisie' + (o.saisies > 1 ? 's' : '') + ' lue' + (o.saisies > 1 ? 's' : '') + (o.memoire ? ', dont ' + o.memoire + ' reprise' + (o.memoire > 1 ? 's' : '') + ' de la copie du poste' : ''));
       l(res.connexion, 'Vérification des signatures', e.verification);
       l(res.connexion, 'Calcul des modules', e.calcul);
       if (o.total != null && o.pret != null) l(res.connexion, 'Premier écran (jeu de données, modules de l’établissement, affichage)', o.total - o.pret);
@@ -486,8 +486,9 @@
     // sur deux cœurs, davantage sur un poste qui en a plus) ; résultat dans l'ordre des saisies, identique
     var LOT = 64, resultats = new Array(evts.length);
     for (var i = 0; i < evts.length; i += LOT) {
-      var lot = evts.slice(i, i + LOT), rs = await Promise.all(lot.map(function (e) { return SG().verifierSaisie(e, c.ctx); }));
-      for (var k = 0; k < rs.length; k++) resultats[i + k] = rs[k];
+      var lot = evts.slice(i, i + LOT), sorties = lot.map(function () { return {}; });
+      var rs = await Promise.all(lot.map(function (e, n) { return SG().verifierSaisie(e, c.ctx, sorties[n]); }));
+      for (var k = 0; k < rs.length; k++) { resultats[i + k] = rs[k]; if (sorties[k].cle) { j.clesVerif = j.clesVerif || {}; j.clesVerif[lot[k].id] = sorties[k].cle; } }
     }
     for (i = 0; i < evts.length; i++) {
       var r = resultats[i];
@@ -3378,7 +3379,13 @@
    * (durées en ms). Un journal momentanément illisible rend son erreur sans empêcher la lecture des autres.
    */
   async function lireJournal(s, j) {
-    var t0 = horloge(), res = { evenements: [], interruption: null, duree: 0, verification: 0 }, d = null, r;
+    var t0 = horloge(), res = { evenements: [], interruption: null, duree: 0, verification: 0, memoire: 0 }, d = null, r;
+    // Saisies gardées sur le poste (0.119.0), à la première lecture du journal : ni relues ni revérifiées
+    if (!j.memoireLue) {
+      j.memoireLue = true;
+      var gardees = await chargerMemoire(s, j);
+      if (gardees.length) { j.evts = j.evts.concat(gardees); res.evenements = gardees; res.memoire = gardees.length; }
+    }
     try {
       d = await dossierJournal(s, j, false);
       if (!d) { res.duree = horloge() - t0; return res; }   // journal pas encore créé (aucune saisie)
@@ -3403,10 +3410,66 @@
     r.evenements = await verifierLues(s, j, r.evenements);
     res.verification = horloge() - t1;
     j.evts = j.evts.concat(r.evenements);
-    res.evenements = r.evenements;
+    res.evenements = res.evenements.concat(r.evenements);
+    if (complete && !r.interrompu) j.lectureFaite = true;   // copie du poste tenue à jour après le calcul (majMemoire)
     res.duree = horloge() - t0;
     return res;
   }
+
+  // ------------------------------------------- Saisies gardées sur le poste (0.119.0, lot E, memoire-poste.js)
+  function MP() { return SIC.memoirePoste || null; }
+  /** Paramètres de la copie du poste pour un journal, ou null (formation, secours, coffre version 1, stockage absent). */
+  // Clé tirée de la clé personnelle de l'agent connecté (comme ses préférences) : lui seul peut relire ou fabriquer sa copie
+  async function optionsMemoire(s, j) {
+    if (!MP() || s.formation || !v2(s) || !SG() || !s.coffre || !s.coffre.creeLe || !s.utilisateur || !s.privee8 || s.utilisateur.id === 'secours') return null;
+    if (s.stockageMemoire === undefined) s.stockageMemoire = typeof indexedDB !== 'undefined' ? MP().stockageNavigateur(SIC.suffixeCanal || '') : null;
+    if (!s.stockageMemoire) return null;
+    var k = await cleAncienne(s, MP().FONCTION);
+    return k ? { stockage: s.stockageMemoire, C: C, cle: k.cle, dossierId: s.coffre.creeLe, agentId: s.utilisateur.id, journal: j.nom } : null;
+  }
+  async function chargerMemoire(s, j) {
+    var o = null;
+    try { o = await optionsMemoire(s, j); } catch (e) { o = null; }
+    if (!o) return [];
+    try {
+      var c = await contexteSignatures(s);
+      var r = await MP().charger(Object.assign(o, { ctx: c.ctx }));
+      j.memoireMois = r.mois;
+      var res = r.evenements.filter(function (e) { return !j.connus.has(e.id + '.enc'); });
+      j.clesVerif = j.clesVerif || {};
+      res.forEach(function (e) { j.connus.add(e.id + '.enc'); j.clesVerif[e.id] = r.cles[e.id]; });
+      return res;
+    } catch (e) { return []; }   // copie du poste illisible : tout est relu sur le partage
+  }
+  /**
+   * Après le calcul : fonction activée → copie du poste mise à jour pour les journaux lus en entier (mois changés
+   * seulement) ; désactivée → copie de l'agent effacée du poste (une fois par session). Fait en arrière-plan.
+   */
+  function majMemoire(s) {
+    var V = socle('validations', './validations.js');
+    if (!s.etat || !V) return null;
+    var actif = V.actif(config(s), MP() ? MP().FONCTION : 'memoire-poste'), js = journaux(s);
+    s.fileMemoire = (s.fileMemoire || Promise.resolve()).then(async function () {
+      if (!actif) {
+        if (s.memoireEffacee) return;
+        var o = await optionsMemoire(s, js[0] || { nom: '' });
+        if (o) { await MP().effacer(o.stockage, o.dossierId, o.agentId); s.memoireEffacee = true; }
+        return;
+      }
+      s.memoireEffacee = false;
+      for (var i = 0; i < js.length; i++) {
+        var j = js[i];
+        if (!j.lectureFaite) continue;
+        var o2 = await optionsMemoire(s, j);
+        if (!o2) return;
+        j.memoireMois = j.memoireMois || {};
+        await MP().enregistrer(Object.assign(o2, { evenements: j.evts, cles: j.clesVerif || {}, deja: j.memoireMois }));
+        j.lectureFaite = false;
+      }
+    }).catch(function () { /* copie du poste non tenue : tout sera relu sur le partage */ });
+    return s.fileMemoire;
+  }
+  Session.prototype.attendreMemoire = function () { return this.fileMemoire || Promise.resolve(); };
   Session.prototype.synchroniserUneFois = async function () {
     if (!this.cle) return 0;
     if (this.derniereSynchro && Date.now() - (this.dernierCoffre || 0) > 60000) {
@@ -3455,6 +3518,7 @@
       chronoAjouter(s, 'verification', Math.min(verif, lu));
       chronoAjouter(s, 'lecture', Math.max(0, lu - verif));
       s.chronoEnCours.saisies += nouveaux.length;
+      s.chronoEnCours.memoire = (s.chronoEnCours.memoire || 0) + parJournal.reduce(function (t, x) { return t + x.memoire; }, 0);
       js.forEach(function (j, i) { s.chronoEnCours.journaux[j.nom] = (s.chronoEnCours.journaux[j.nom] || 0) + parJournal[i].duree; });
     }
     // Effacement fait sur un autre poste (ANS-5, 0.103.0) : les saisies effacées et les lots réécrits sortent de la mémoire
@@ -3477,6 +3541,7 @@
       this.recalculer({ source: 'synchro', nouveaux: nouveaux.length });
       chronoAjouter(this, 'calcul', horloge() - tc);
     } else this.notifier({ source: 'synchro', nouveaux: 0 });
+    majMemoire(this);
     return nouveaux.length;
   };
 

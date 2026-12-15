@@ -68,3 +68,25 @@ Suite du choix du porteur (15 décembre 2026 : lenteur surtout ressentie **avant
 - **Chronomètre** : ligne « Reste de l'outil, chargé ensuite » (durée, nombre de fichiers, échec éventuel).
 - **Tests** : `tests/ouverture-rapide.test.js` (chaque fichier chargé une fois, écrans d'avant la connexion, Trusted Types, attente avant connexion et initialisation) ; parcours des écrans (ligne du chronomètre).
 - **Documents à mettre à jour** : `docs/fiche-technique.md` (chargement de l'outil), `docs/architecture.md`, `CLAUDE.md`, `CHANGELOG.md` (entrée 0.117.0).
+
+## 0.118.0 — Ouverture plus rapide, lot 3 (D) : instantanés des jours clos (15 décembre 2026)
+
+- **Instantanés des jours clos** (`store.js`, `lireNouveaux`) : seuls les mois clos (avant le mois précédent) avaient une copie groupée ; le mois en cours et le précédent étaient relus fichier par fichier à chaque connexion (jusqu'à 8 000 fichiers par service). Un jour d'avant-hier ou plus ancien de ces deux mois a désormais sa copie groupée chiffrée, `instantanes/AAAA-MM-JJ.enc` (même clé que le journal, données associées `snap:AAAA-MM-JJ`), écrite seulement quand tous les fichiers du jour sont lisibles, réécrite si une saisie arrive en retard. Comme pour les mois : la liste des fichiers du jour reste lue (une saisie effacée ou absente n'est jamais rendue), seul le contenu vient de la copie ; signatures toujours vérifiées.
+- **Nettoyage** : les instantanés des jours d'un mois sont supprimés quand le mois devient clos (instantané du mois écrit) et lors d'un effacement (`supprimerInstantane` → `supprimerInstantanesJours`).
+- **Sauvegarde, dossier de secours, robocopy** : inchangés (le dossier `instantanes` est déjà exclu, reconstruit automatiquement).
+- **Tests** : `tests/ouverture-rapide.test.js` (instantané écrit pour le jour clos seulement, relu d'un seul fichier, saisie en retard, effacement, fichier illisible).
+- **Documents à mettre à jour** : `docs/architecture.md` (journal du socle, instantanés), `docs/fiche-technique.md` (performances), `docs/test-de-charge.md` (§ 4 : place des instantanés, nombre de fichiers lus à la connexion), `CHANGELOG.md`.
+
+## 0.119.0 — Ouverture plus rapide, lot 4 (E) : saisies déjà vérifiées gardées sur le poste (15 décembre 2026)
+
+Choix du porteur (15 décembre 2026, « E puis F » ; G abandonné : la page Aujourd'hui rassemble presque tous les modules).
+
+- **Fonction soumise à avis « memoire-poste »** (« Connexion plus rapide : saisies déjà vérifiées gardées sur le poste »), interlocuteurs : responsable de la sécurité informatique, délégué à la protection des données ; **livrée désactivée** (onglet Validations).
+- **Fonctionnement** (`app/js/memoire-poste.js`, nouveau ; `session.js` : `chargerMemoire`, `majMemoire`, `optionsMemoire`) : activée, le navigateur garde une copie des saisies déjà lues **et dont la signature a été vérifiée**, par dossier (date de création du coffre), par agent, par journal et par mois (base IndexedDB `tessera-memoire`, suffixe du canal), chiffrée AES-GCM par une clé tirée de la clé personnelle de l'agent (`perso:memoire-poste:<agent>`, comme ses préférences) : seul cet agent, connecté, peut la relire ou la fabriquer. À la connexion suivante, ces saisies ne sont ni relues sur le partage ni revérifiées ; seules les nouvelles le sont. Une saisie n'est reprise que si la clé qui avait vérifié sa signature est toujours une clé valide de son auteur (`reprise`), sinon elle est relue et vérifiée. Copie tenue à jour en arrière-plan après chaque lecture complète (mois changés seulement ; mois vidé par un effacement retiré).
+- **Effacement** : les saisies effacées ne reviennent jamais de la copie (prise d'acte de l'effacement lue avec le reste, copie réécrite sans elles).
+- **Désactivation** : la copie de chaque agent est effacée du poste à sa connexion suivante. Le partage reste la seule référence (la copie n'est pas une sauvegarde).
+- `signatures.js` : `verifierSaisie(evt, ctx, sortie)` rend la clé qui a vérifié.
+- **Chronomètre** : « dont N reprises de la copie du poste ».
+- **Tests** : `tests/memoire-poste.test.js`, `tests/memoire-poste-effacement.test.js`.
+- **Points à valider** : responsable de la sécurité informatique et délégué à la protection des données (copie chiffrée de données de santé sur le disque du poste, clé personnelle de l'agent, profils Windows partagés, chiffrement du disque du poste, effacement à la désactivation) ; à ajouter à `kit/13`, `kit/14` et `CLAUDE.md` § 7.
+- **Documents à mettre à jour** : `docs/fiche-technique.md` (mécanisme existant, désactivé), `docs/cryptographie.md` (nouvel usage de clé dérivée `perso:memoire-poste`), `docs/test-de-charge.md`, `CHANGELOG.md`.

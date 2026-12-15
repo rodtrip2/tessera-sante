@@ -120,13 +120,15 @@
    * encore en vigueur), 'ancienne' (non signée, exigence pas en vigueur) ou un motif d'écart : 'non-signee',
    * 'au-nom-d-un-autre', 'signature'.
    */
-  async function verifierSaisie(evt, ctx) {
+  // `sortie` (facultatif, 0.119.0) : reçoit `cle`, la clé qui a vérifié la signature (résultat 'ok'), pour les saisies
+  // gardées sur le poste (memoire-poste.js)
+  async function verifierSaisie(evt, ctx, sortie) {
     if (!evt || typeof evt !== 'object') return 'signature';
     if (!evt.sig) return ctx.strict ? 'non-signee' : 'ancienne';
     var sg = evt.sg || evt.by;
     if (evt.sg && evt.sg !== evt.by && ctx.admins.indexOf(evt.sg) < 0) return 'au-nom-d-un-autre';
     var k = ctx.cles[sg] || { cles: [], enAttente: [] }, texte = texteSaisie(evt), i;
-    for (i = 0; i < k.cles.length; i++) if (await C.verifierSignatureRapide(k.cles[i], texte, evt.sig)) return 'ok';
+    for (i = 0; i < k.cles.length; i++) if (await C.verifierSignatureRapide(k.cles[i], texte, evt.sig)) { if (sortie) sortie.cle = k.cles[i]; return 'ok'; }
     if (!ctx.strict) for (i = 0; i < k.enAttente.length; i++) if (await C.verifierSignatureRapide(k.enAttente[i], texte, evt.sig)) return 'provisoire';
     // Sans exigence : un signataire dont aucune clé n'est connue (coffre pas encore relu, compte d'avant 0.72.0) est
     // accepté comme une saisie ancienne ; une signature fausse pour une clé connue est écartée
