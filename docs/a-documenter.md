@@ -30,6 +30,10 @@ Demande du porteur (15 décembre 2026) : permettre à d'autres développeurs d'a
 - **Tests** : `tests/module-exemple.test.js`.
 - **Point à valider** (porteur) : liste des licences acceptées ; règles du contrôle automatique.
 
+## Version 0.114.1 (15 décembre 2026, décision du porteur)
+
+- **Journal, consultation tracée d'un message** : le **directeur des soins** lit toujours la trace d'une consultation (et son annulation), comme l'administrateur, même si son rôle n'a pas le droit « Consulter un message chiffré » (réponse « oui » du porteur le 15 décembre 2026). Fichier : `app/js/droits.js` (`journalVisible`) ; test : `tests/messagerie.test.js`. À écrire avec l'entrée 0.112.2 (architecture, guide de la messagerie, kit, `CHANGELOG.md`).
+
 ## 0.115.0 — Modules d'autres développeurs, étape 3 : modules ajoutés par l'établissement (15 décembre 2026)
 
 Choix du porteur (15 décembre 2026) : ouvrir aussi l'ajout de modules par l'établissement, hors du dépôt du projet.

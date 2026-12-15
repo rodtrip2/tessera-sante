@@ -219,6 +219,9 @@ test('Journal : la consultation tracée (motif d’enquête) n’est lue que par
   assert.equal(ids(droits.journalVisible(journal, { id: 'audit', roles: ['IDE'], services: ['A'] }, cfgC, services, opts(true))), 'j0001,j0002,j0003');
   assert.equal(ids(droits.journalVisible(journal, { id: 'cadre', roles: ['IDE'], services: ['A'] }, config, services, opts(false))), 'j0001,j0002,j0003');
   assert.equal(ids(droits.journalVisible(journal, { id: 'adm', roles: ['ADMIN'], services: [] }, config, services, opts(false))), 'j0001,j0002,j0003');
+  // Directeur des soins, même sans le droit de consulter : la voit (décision du porteur du 15 décembre 2026)
+  assert.equal(ids(droits.journalVisible(journal, { id: 'ds', roles: ['DIRECTEUR_SOINS'], services: [] }, Object.assign({}, config, { roles: { DIRECTEUR_SOINS: { journal: 'complet' } } }), services, opts(false))), 'j0001,j0002,j0003');
+  assert.equal(ids(droits.journalVisible(journal, { id: 'ide2', roles: ['IDE'], services: ['A'] }, cfgC, services, opts(false))), 'j0001');
   // Aperçu d'un rôle par l'auteur : ses propres saisies ne comptent plus comme « siennes »
   assert.equal(ids(droits.journalVisible(journal, { id: 'cadre', roles: ['IDE'], services: ['A'] }, config, services, opts(false, true))), 'j0001');
   // Sans options : comportement inchangé
