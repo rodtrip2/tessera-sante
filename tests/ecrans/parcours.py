@@ -86,7 +86,7 @@ with sync_playwright() as p:
     print('À propos : vitesse d’ouverture sur ce poste (0.116.0)')
     a.evaluate('SIC.ui.apropos.modale()'); time.sleep(0.8)   # bouton rangé dans le menu « Plus » de l’en-tête
     chrono = a.locator('dialog[open] section.panneau', has_text='Vitesse d’ouverture sur ce poste')
-    verifier(chrono.count() == 1 and 'Chargement des scripts de l’outil' in chrono.inner_text() and 'Total : premier écran affiché' in chrono.inner_text(), 'à propos : chronomètre de l’ouverture (scripts, dossier, premier écran)')
+    verifier(chrono.count() == 1 and 'Chargement des scripts de l’outil' in chrono.inner_text() and 'Total : premier écran affiché' in chrono.inner_text() and 'Reste de l’outil, chargé ensuite' in chrono.inner_text(), 'à propos : chronomètre de l’ouverture (scripts, dossier, premier écran, reste de l’outil chargé ensuite)')
     capture(a, 'apropos-chronometre')
     a.keyboard.press('Escape'); time.sleep(0.5)
 

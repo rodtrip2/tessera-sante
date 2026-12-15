@@ -58,7 +58,8 @@
    * l'écran de connexion et pendant la connexion. Mesures gardées en mémoire, jamais écrites ni transmises.
    */
   function sectionChrono() {
-    var App = U.App || {}, l = SIC.Session.lignesChrono(App.chronoDemarrage, App.session && App.session.chronometre ? App.session.chronometre() : null);
+    var App = U.App || {}, dem = App.chronoDemarrage ? Object.assign({}, App.chronoDemarrage, { suite: SIC.chargement ? SIC.chargement.etat() : null }) : null;
+    var l = SIC.Session.lignesChrono(dem, App.session && App.session.chronometre ? App.session.chronometre() : null);
     function tableau(titre, lignes) {
       if (!lignes.length) return null;
       return h('div', { class: 'pile' }, h('h3', { text: titre }),

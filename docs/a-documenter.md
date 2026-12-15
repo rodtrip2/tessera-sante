@@ -57,3 +57,14 @@ Question du porteur (15 décembre 2026) : comment accélérer l'ouverture de Tes
 - **Tests** : `tests/ouverture-rapide.test.js` ; parcours des écrans : « À propos : vitesse d'ouverture » (capture `apropos-chronometre`).
 - **Points à valider** : responsable de la sécurité informatique et service informatique : cache d'abord sur les postes hors réseau (mise à jour prise à l'ouverture suivante) ; mesures sur un vrai partage réseau avec le chronomètre (`docs/test-de-charge.md` § 7).
 - **Documents à mettre à jour** : `docs/fiche-technique.md` (performances, mise en cache), `docs/test-de-charge.md` (lecture en parallèle des journaux, chronomètre pour les mesures sur place), `kit/` (guide d'installation : cache recommandé pour les postes lents), `CHANGELOG.md` (entrée 0.116.0).
+
+## 0.117.0 — Ouverture plus rapide, lot 2 (B) : écran de connexion affiché avant le reste de l'outil (15 décembre 2026)
+
+Suite du choix du porteur (15 décembre 2026 : lenteur surtout ressentie **avant l'écran de connexion**).
+
+- **Chargement en deux temps** (`app/js/chargement.js`, nouveau) : la page ne charge plus que 89 fichiers au lieu de 159 avant le premier écran (socle, logique des modules, `ui.js` et les écrans d'avant la connexion : `ui-sauvegarde`, `ui-formation`, `ui-version`, `ui-miroir`, `ui-hors-reseau`, `ui-verrou`). Les 71 autres (écrans des modules et jeu de démonstration, environ la moitié du code, liste `SUITE`) sont chargés juste après l'affichage du premier écran, dans le même ordre, pendant que l'agent tape son mot de passe. La connexion (mot de passe, clé de sécurité, code de secours) et l'initialisation d'un dossier attendent leur fin (`SIC.chargement.pret()`, bouton « Chargement de l'outil… » si l'agent est plus rapide). Échec de chargement d'un fichier : message clair sur l'écran (recharger, faire vérifier l'installation).
+- **Sécurité** : fichiers du même dossier que la page (`script-src 'self'`), contrôlés par les empreintes de l'application et par la règle Trusted Types (`confiance.js` : seuls les fichiers de la liste `SUITE` sont acceptés en plus des adresses déjà admises).
+- **Règle pour les développeurs** : un nouvel écran de module s'ajoute à la liste `SUITE` de `chargement.js`, et non plus à `index.html` (`docs/modules.md` mis à jour) ; à reporter dans `CLAUDE.md` § 3 (interface en fenêtres) et `docs/architecture.md` § 3.
+- **Chronomètre** : ligne « Reste de l'outil, chargé ensuite » (durée, nombre de fichiers, échec éventuel).
+- **Tests** : `tests/ouverture-rapide.test.js` (chaque fichier chargé une fois, écrans d'avant la connexion, Trusted Types, attente avant connexion et initialisation) ; parcours des écrans (ligne du chronomètre).
+- **Documents à mettre à jour** : `docs/fiche-technique.md` (chargement de l'outil), `docs/architecture.md`, `CLAUDE.md`, `CHANGELOG.md` (entrée 0.117.0).

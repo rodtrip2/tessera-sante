@@ -128,3 +128,36 @@ test('Outil gardé hors réseau : fichiers servis par le cache d’abord, page c
   assert.match(sw, /sansAdaptation\(await r\.clone\(\)\.arrayBuffer\(\)\)/);
   assert.match(sw, /recue === attendue \? r : enCache/);
 });
+
+test('Chargement en deux temps (0.117.0) : chaque fichier chargé une fois, écrans des modules après le premier écran', () => {
+  const fs = require('fs'), path = require('path');
+  require('../app/js/confiance.js');
+  require('../app/js/chargement.js');
+  const L = globalThis.SIC.chargement, T = globalThis.SIC.confiance;
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  const page = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const tous = page.concat(L.SUITE);
+  const fichiers = fs.readdirSync(path.join(__dirname, '..', 'app', 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f);
+  assert.deepEqual(fichiers.filter((f) => !tous.includes(f)), [], 'tout fichier de app/js est chargé');
+  assert.deepEqual(tous.filter((f, i) => tous.indexOf(f) !== i), [], 'aucun fichier chargé deux fois');
+  // Page : seulement les écrans d'avant la connexion ; chargement.js avant ui.js, main.js en dernier
+  const ecransPage = page.filter((f) => /^js\/ui-/.test(f)).sort();
+  assert.deepEqual(ecransPage, ['js/ui-formation.js', 'js/ui-hors-reseau.js', 'js/ui-miroir.js', 'js/ui-sauvegarde.js', 'js/ui-verrou.js', 'js/ui-version.js']);
+  assert.ok(page.indexOf('js/chargement.js') < page.indexOf('js/ui.js') && page[page.length - 1] === 'js/main.js');
+  assert.ok(L.SUITE.includes('js/demo.js') && L.SUITE.length > 60);
+  // Trusted Types : les fichiers de la liste sont acceptés, aucun autre
+  assert.equal(String(T.script('js/ui-agenda.js')), 'js/ui-agenda.js');
+  for (const u of ['js/session.js', 'js/ui-agenda.js?x', '../js/ui-agenda.js', 'js/inconnu.js']) assert.throws(() => T.script(u), /refusée/, u);
+  // L'interface attend la fin du chargement avant la connexion et l'initialisation d'un dossier
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'ui.js'), 'utf8');
+  assert.match(ui, /async function apres\(jeu\) \{\s+await outilCharge\(bouton\);/);
+  assert.match(ui, /await outilCharge\(bouton\);[^\n]*\n\s+bouton\.textContent = 'Chiffrement en cours…';\n\s+var code = await App\.session\.initialiser/);
+});
+
+test('Chronomètre : reste de l’outil chargé après le premier écran', () => {
+  const l = Session.lignesChrono({ page: 100, scripts: 1100, ecran: 1300, fichiers: 89, suite: { debut: 1300, fin: 2500, fichiers: 71 } }, null);
+  const s = l.avant.find((x) => /Reste de l’outil/.test(x.libelle));
+  assert.equal(s.duree, '1,2 s');
+  assert.match(s.detail, /71 fichiers/);
+  assert.match(Session.lignesChrono({ scripts: 1, ecran: 2, suite: { debut: 2, fin: null, fichiers: 71 } }, null).avant.find((x) => /Reste/.test(x.libelle)).detail, /en cours/);
+});

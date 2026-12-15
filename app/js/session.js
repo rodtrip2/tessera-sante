@@ -140,7 +140,7 @@
   Session.secondes = secondes;
   /**
    * Lignes du chronomètre affichées dans « À propos » : `demarrage` (chargement de l'outil, mesuré par l'interface :
-   * { page, scripts, ecran, fichiers, enCache }, instants en ms depuis l'ouverture de l'onglet) et `ouverture`
+   * { page, scripts, ecran, fichiers, enCache, suite: { debut, fin, fichiers, erreur } }, instants en ms depuis l'ouverture de l'onglet) et `ouverture`
    * (`chronometre()`). Rend { avant: [{ libelle, duree, detail }], connexion: [...], journaux: [{ nom, duree }] }.
    */
   Session.lignesChrono = function (demarrage, ouverture) {
@@ -153,6 +153,9 @@
         l(res.avant, 'Lecture du dossier et du coffre', d.ecran - d.scripts);
         l(res.avant, 'Total : premier écran affiché', d.ecran);
       }
+      // Reste de l'outil chargé après le premier écran, pendant la saisie du mot de passe (0.117.0)
+      if (d.suite && d.suite.debut != null) l(res.avant, 'Reste de l’outil, chargé ensuite', d.suite.fin != null ? d.suite.fin - d.suite.debut : null,
+        d.suite.erreur ? 'échec : ' + d.suite.erreur : d.suite.fin == null ? 'en cours' : d.suite.fichiers + ' fichiers, pendant la saisie du mot de passe');
     }
     if (o) {
       var e = o.etapes || {};

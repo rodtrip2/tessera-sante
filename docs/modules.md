@@ -98,7 +98,7 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 1. Partir de `exemples/module-pharmacie/` : copier les deux fichiers, changer l'identifiant, le préfixe des types et le contenu.
 2. Écrire les tests de la logique sous Node (`tests/<id>.test.js`), avec des données fictives.
 3. Lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme ».
-4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, les charger dans `app/index.html` (logique avec les autres modules, interface avec les autres interfaces), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
+4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
 
 ## 7. Relecture
 
