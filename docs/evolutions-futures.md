@@ -329,17 +329,23 @@ Pistes proposées le 13 novembre 2026 lors d'un tour d'horizon des besoins non c
 
 Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande du porteur du 16 novembre 2026. La version 0.85.0 a déjà traité la connexion, le recalcul et la mémoire.
 
-### Chargement par année
+### Chargement par année (état arrêté signé, reporté le 15 décembre 2026)
 
 - **Fonctionnement envisagé** : chaque poste charge l'année en cours et la précédente ; les années plus anciennes sont lues à la demande, pour le registre, les statistiques et le droit d'accès. La fiche patient garde ce qu'il faut de l'historique (séjours, modes).
 - **Pourquoi** : la mémoire et le temps de connexion croissent avec le nombre de services et d'années, car chaque poste charge tout l'établissement. Vers 10 services sur 5 ans (2,6 millions de saisies), il faudrait environ 2,8 Go, près de la limite d'un onglet de navigateur.
-- **À trancher** : à décider avant un déploiement de plus de quelques services ; autre possibilité : un dossier par pôle.
+- **Choix du porteur (15 décembre 2026, lot F de l'ouverture plus rapide)** : la connexion partirait d'un **état arrêté** au 1er janvier de l'année précédente, photographie chiffrée de l'état de chaque module, **signée par un administrateur** (produite automatiquement à la première connexion d'un administrateur en janvier ; une photographie non signée est refusée et tout l'historique relu), livrée désactivée (avis du responsable de la sécurité informatique). Les années anciennes seraient relues à la demande pour le registre et les statistiques d'une période ancienne, l'export du droit d'accès, la recherche des données échues et le contrôle complet d'intégrité.
+- **Reporté par le porteur le même jour**, au vu de l'analyse suivante :
+  - **annulations et corrections tardives** : une saisie récente peut annuler ou corriger une saisie antérieure à la photographie ; il faudrait alors tout relire ;
+  - **chaînage d'intégrité** : chaque saisie cite la précédente du même agent ; sans les anciennes, de faux fichiers manquants seraient signalés ;
+  - **saisies arrivées en retard** (poste hors réseau) datées d'avant la photographie ;
+  - **cloisonnement des clés** : l'état d'un module mêle plusieurs journaux (Patients alimente Isolement et contention) et l'administrateur ne détient pas forcément toutes les clés, il ne pourrait pas signer la photographie de chaque module ;
+  - **reprise des 18 modules**, registre légal compris, pour rendre leur état photographiable ;
+  - **gain** : utile seulement vers 10 services sur 5 ans ; la copie des saisies vérifiées gardée sur le poste (0.119.0) et les instantanés des jours clos (0.118.0) suppriment déjà l'essentiel du temps de connexion.
+- **À reprendre** si les mesures du chronomètre (À propos → « Vitesse d'ouverture sur ce poste ») ou la mémoire du navigateur le justifient ; autre possibilité : un dossier par pôle.
 
 ### Vérification des signatures gardée sur le poste
 
-- **Fonctionnement envisagé** : le poste garde l'empreinte des saisies déjà vérifiées ; à la connexion suivante, seules les saisies nouvelles ou modifiées sont vérifiées.
-- **Gain attendu** : connexion beaucoup plus courte au bout de quelques années.
-- **À trancher** : choix de sécurité à soumettre au responsable de la sécurité informatique (où garder ces empreintes, comment empêcher leur falsification sur le poste).
+- **Fait en 0.119.0** (fonction soumise à avis « memoire-poste », livrée désactivée) : le poste garde une copie chiffrée par la clé personnelle de l'agent des saisies déjà lues et vérifiées (voir `docs/a-documenter.md`).
 
 ### Quotas des documents et des pièces jointes
 
