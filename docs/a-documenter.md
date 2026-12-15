@@ -29,3 +29,7 @@ Demande du porteur (15 décembre 2026) : permettre à d'autres développeurs d'a
 - **Contrôle automatique** : `node scripts/verifier-module.mjs <logique.js> [interface.js…]` : règles de forme (licence, HTML interprété, attribut style, alert, eval, connexions sortantes, adresses web, accès aux clés et au coffre, require, stockage du navigateur), déclaration du contrat parmi les modules livrés, jeu de démonstration (types du module, « (fictif) », reconstitution). Un module conforme reste à relire.
 - **Tests** : `tests/module-exemple.test.js`.
 - **Point à valider** (porteur) : liste des licences acceptées ; règles du contrôle automatique.
+
+## Version 0.114.1 (15 décembre 2026, décision du porteur)
+
+- **Journal, consultation tracée d'un message** : le **directeur des soins** lit toujours la trace d'une consultation (et son annulation), comme l'administrateur, même si son rôle n'a pas le droit « Consulter un message chiffré » (réponse « oui » du porteur le 15 décembre 2026). Fichier : `app/js/droits.js` (`journalVisible`) ; test : `tests/messagerie.test.js`. À écrire avec l'entrée 0.112.2 (architecture, guide de la messagerie, kit, `CHANGELOG.md`).
