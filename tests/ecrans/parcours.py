@@ -88,7 +88,7 @@ with sync_playwright() as p:
     chrono = a.locator('dialog[open] section.panneau', has_text='Vitesse d’ouverture sur ce poste')
     verifier(chrono.count() == 1 and 'Chargement des scripts de l’outil' in chrono.inner_text() and 'Total : premier écran affiché' in chrono.inner_text(), 'à propos : chronomètre de l’ouverture (scripts, dossier, premier écran)')
     capture(a, 'apropos-chronometre')
-    a.locator('dialog[open]').get_by_role('button', name='Fermer').click(); time.sleep(0.5)
+    a.keyboard.press('Escape'); time.sleep(0.5)
 
     print('Aujourd’hui, recherche, annulation, retour sur sa position (0.26.4)')
     verifier(a.evaluate('SIC.ui.App.fenetre') == 'aujourdhui' and a.locator('.aj-bloc').count() >= 3, 'connexion : page « Aujourd’hui » (agenda du jour, tâches, ce qui vous attend)')
