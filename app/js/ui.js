@@ -445,7 +445,9 @@
       try {
         SIC.motsDePasse.verifier(mdp.value, { login: login.value, nom: nom.value });
         if (mdp.value !== mdp2.value) throw new Error('Les deux mots de passe ne correspondent pas.');
-        bouton.disabled = true; bouton.textContent = 'Chiffrement en cours…';
+        bouton.disabled = true;
+        await outilCharge(bouton);   // jeu de démonstration et écrans des modules (0.117.0)
+        bouton.textContent = 'Chiffrement en cours…';
         var code = await App.session.initialiser({ nom: nom.value, login: login.value, motDePasse: mdp.value });
         if (demo.checked) { bouton.textContent = 'Chargement des données fictives…'; await SIC.chargerDemo(App.session); }
         afficherCodeSecours(code, true);
@@ -485,6 +487,7 @@
     var bouton = h('button', { class: 'btn primaire', type: 'submit' }, 'Se connecter');
     var choix = SIC.ui.formation.choixConnexion();
     async function apres(jeu) {
+      await outilCharge(bouton);   // écrans des modules chargés pendant la saisie du mot de passe (0.117.0)
       await SIC.ui.formation.appliquerChoix(jeu);   // données réelles ou mode formation
       // Modules de l'établissement approuvés (0.115.0) : chargés après la connexion, empreintes vérifiées
       if (SIC.ui.modulesInstalles) await SIC.ui.modulesInstalles.chargerApresConnexion();
@@ -610,7 +613,21 @@
     } catch (e) { /* mesures indisponibles dans ce navigateur */ }
     App.chronoDemarrage = c;
   }
-  function finDemarrage() { var c = App.chronoDemarrage; if (c && c.ecran == null) c.ecran = SIC.Session.horloge(); }
+  function finDemarrage() {
+    var c = App.chronoDemarrage; if (c && c.ecran == null) c.ecran = SIC.Session.horloge();
+    // Reste de l'outil (écrans des modules, démonstration) chargé une fois le premier écran affiché (0.117.0)
+    if (SIC.chargement) SIC.chargement.lancer().catch(function (e) { App.message = e.message; if (!(App.session && App.session.cle)) rendre(); });
+  }
+  /**
+   * Attend la fin du chargement de l'outil avant la connexion ou l'initialisation d'un dossier (0.117.0) ; le bouton
+   * l'indique si l'agent a été plus rapide que le chargement.
+   */
+  async function outilCharge(bouton) {
+    if (!SIC.chargement) return;
+    var p = SIC.chargement.lancer();
+    if (bouton && !SIC.chargement.etat().fin) bouton.textContent = 'Chargement de l’outil…';
+    await p;
+  }
 
   async function demarrer() {
     debutDemarrage();
