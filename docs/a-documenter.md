@@ -10,3 +10,7 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Aperçu de l'affichage d'un rôle** : les saisies propres de l'administrateur ne sont plus montrées comme « vos propres saisies » dans le journal de l'aperçu (un agent de ce rôle ne les verrait pas).
 - **Véhicules, cartes repliables** : les boutons « Tout déplier / Tout replier » occupent toute une ligne d'une grille de cartes (`.replis-commandes { grid-column: 1 / -1 }`) au lieu de prendre la place d'une carte (colonne vide à gauche).
 - `CHANGELOG.md` : entrée 0.112.2 à écrire.
+
+## Version 0.112.3 (15 décembre 2026, décision du porteur)
+
+- **Journal, consultation tracée d'un message** : le **directeur des soins** lit toujours la trace d'une consultation (et son annulation), comme l'administrateur, même si son rôle n'a pas le droit « Consulter un message chiffré » (réponse « oui » du porteur le 15 décembre 2026). Fichier : `app/js/droits.js` (`journalVisible`) ; test : `tests/messagerie.test.js`. À écrire avec l'entrée 0.112.2 (architecture, guide de la messagerie, kit, `CHANGELOG.md`).

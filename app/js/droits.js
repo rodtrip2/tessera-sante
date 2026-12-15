@@ -220,7 +220,7 @@
      * Saisies du journal visibles par un compte. `options` (0.112.2) :
      * - `droitLecture(e)` : droit exigé pour voir une saisie confidentielle (consultation tracée d'un message : motif
      *   d'enquête), ou null ; une telle saisie n'est montrée, quel que soit le niveau du journal, qu'à son auteur, à
-     *   l'administrateur et aux rôles qui ont ce droit (`peut(droit)`) ;
+     *   l'administrateur, au directeur des soins et aux rôles qui ont ce droit (`peut(droit)`) ;
      * - `apercu` : aperçu de l'affichage d'un rôle par l'administrateur : ses propres saisies ne comptent pas comme
      *   « siennes » (un agent de ce rôle ne les verrait pas).
      */
@@ -229,7 +229,8 @@
       var niveau = niveauJournal(compte && compte.roles, config);
       if (niveau === 'aucun' || !compte) return [];
       var mien = function (e) { return !o.apercu && e.by === compte.id; };
-      var admin = (compte.roles || []).indexOf('ADMIN') >= 0;
+      // Administrateur et directeur des soins (décision du porteur du 15 décembre 2026) : lisent toujours ces saisies
+      var admin = (compte.roles || []).some(function (r) { return r === 'ADMIN' || r === 'DIRECTEUR_SOINS'; });
       var permis = function (e) {
         var droit = o.droitLecture ? o.droitLecture(e) : null;
         return !droit || admin || mien(e) || !!(o.peut && o.peut(droit));
