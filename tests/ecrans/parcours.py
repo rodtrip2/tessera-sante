@@ -84,7 +84,7 @@ with sync_playwright() as p:
     a.get_by_text('J’ai noté le code de secours').click(); a.get_by_role('button', name='Continuer').click(); time.sleep(4)
 
     print('À propos : vitesse d’ouverture sur ce poste (0.116.0)')
-    a.get_by_role('button', name='À propos').first.click(); time.sleep(0.8)
+    a.evaluate('SIC.ui.apropos.modale()'); time.sleep(0.8)   # bouton rangé dans le menu « Plus » de l’en-tête
     chrono = a.locator('dialog[open] section.panneau', has_text='Vitesse d’ouverture sur ce poste')
     verifier(chrono.count() == 1 and 'Chargement des scripts de l’outil' in chrono.inner_text() and 'Total : premier écran affiché' in chrono.inner_text(), 'à propos : chronomètre de l’ouverture (scripts, dossier, premier écran)')
     capture(a, 'apropos-chronometre')
