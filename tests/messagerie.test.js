@@ -196,16 +196,31 @@ test('Sondages : création réservée aux rôles autorisés (cadre par défaut),
   assert.deepEqual(st.messages.M1.sondage.options.map(o => [o.jour, o.heure]), [['2026-11-20', '14:00'], ['2026-11-21', '']]);
 });
 
-test('Journal : la trace d’une consultation tracée (motif) est réservée à l’encadrement, à la direction et aux auditeurs', () => {
-  const trace = ev('cadre', 'CONSULTATION', { message: 'M1', motif: 'Enquête interne ou administrative', precision: 'fictif', informer: false, nom: 'Cadre (fictif)' });
-  const cfg = {};
-  for (const r of ['IDE', 'AS', 'SECRETAIRE', 'MEDECIN']) assert.equal(MS.journalReserve(trace, [r], cfg), false, r);
-  for (const r of ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS', 'ADMIN']) assert.equal(MS.journalReserve(trace, [r], cfg), true, r);
-  // Rôle d'auditeur : rôle créé avec l'accès « Consulter un message chiffré »
-  const cfgAud = { roles: { AUDITEUR: { libelle: 'Auditeur (fictif)', acces: [], accesModules: { messagerie: ['messagerie.consulter'] }, services: false, journal: 'siennes' } } };
-  assert.equal(MS.journalReserve(trace, ['AUDITEUR'], cfgAud), true);
-  // IDE à qui le cadre aurait ouvert le journal complet : toujours rien
-  assert.equal(MS.journalReserve(trace, ['IDE'], { roles: { IDE: { journal: 'complet' } } }), false);
-  // Les autres saisies de la messagerie ne sont pas concernées
-  assert.equal(MS.journalReserve(message(), ['IDE'], cfg), true);
+test('Journal : la consultation tracée (motif d’enquête) n’est lue que par son auteur, l’administrateur et les rôles qui consultent (0.112.2)', () => {
+  const droits = SIC.model.droits;
+  const config = { services: [{ code: 'A' }] };
+  const msg = { id: 'j0001', at: '2026-12-01T10:00:00.000Z', by: 'ideA', type: 'MESSAGE', data: { id: 'm1', services: ['A'], chiffre: true } };
+  const cons = { id: 'j0002', at: '2026-12-02T10:00:00.000Z', by: 'cadre', type: 'CONSULTATION', data: { message: 'm1', motif: 'Enquête interne ou administrative', precision: 'fictif' } };
+  const ann = { id: 'j0003', at: '2026-12-02T11:00:00.000Z', by: 'cadre', type: 'ANNULATION', data: { cible: 'j0002', motif: 'erreur' } };
+  const journal = [msg, cons, ann];
+  const etat = { journal, parId: { j0001: msg, j0002: cons, j0003: ann } };
+  assert.equal(SIC.modules.droitLectureJournal(etat, cons), 'CONSULTATION');
+  assert.equal(SIC.modules.droitLectureJournal(etat, ann), 'CONSULTATION');
+  assert.equal(SIC.modules.droitLectureJournal(etat, msg), null);
+  const services = (e) => (e.data.services || []);
+  const opts = (peut, apercu) => ({ apercu, peut: () => peut, droitLecture: (e) => SIC.modules.droitLectureJournal(etat, e) });
+  const ids = (l) => l.map((e) => e.id).join(',');
+  // IDE du service, même au niveau « complet » : ne voit pas la consultation ni son annulation
+  const ide = { id: 'ideA', roles: ['IDE'], services: ['A'] };
+  assert.equal(ids(droits.journalVisible(journal, ide, config, services, opts(false))), 'j0001');
+  const cfgC = Object.assign({}, config, { roles: { IDE: { journal: 'complet' } } });
+  assert.equal(ids(droits.journalVisible(journal, ide, cfgC, services, opts(false))), 'j0001');
+  // Rôle qui a le droit de consulter, auteur, administrateur : la voient
+  assert.equal(ids(droits.journalVisible(journal, { id: 'audit', roles: ['IDE'], services: ['A'] }, cfgC, services, opts(true))), 'j0001,j0002,j0003');
+  assert.equal(ids(droits.journalVisible(journal, { id: 'cadre', roles: ['IDE'], services: ['A'] }, config, services, opts(false))), 'j0001,j0002,j0003');
+  assert.equal(ids(droits.journalVisible(journal, { id: 'adm', roles: ['ADMIN'], services: [] }, config, services, opts(false))), 'j0001,j0002,j0003');
+  // Aperçu d'un rôle par l'auteur : ses propres saisies ne comptent plus comme « siennes »
+  assert.equal(ids(droits.journalVisible(journal, { id: 'cadre', roles: ['IDE'], services: ['A'] }, config, services, opts(false, true))), 'j0001');
+  // Sans options : comportement inchangé
+  assert.equal(ids(droits.journalVisible(journal, ide, cfgC, services)), 'j0001,j0002,j0003');
 });

@@ -557,19 +557,6 @@
     return [];
   }
 
-  /**
-   * Trace d'une consultation tracée dans le journal (0.112.2, demande du porteur) : motif et précision d'une démarche
-   * qui peut relever d'une enquête, donc réservés à l'encadrement et à la direction (cadre, cadre supérieur, directeur
-   * des soins, administrateur) et aux rôles qui ont eux-mêmes le droit de consulter (auditeur) ; l'auteur garde la vue de
-   * ses propres consultations (règle du socle). Les autres saisies de la messagerie suivent le niveau de journal du rôle.
-   */
-  var VOIENT_CONSULTATIONS = ['ADMIN', 'CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'];
-  function journalReserve(e, roles, config) {
-    if (!e || e.type !== 'CONSULTATION') return true;
-    roles = roles || [];
-    return roles.some(function (r) { return VOIENT_CONSULTATIONS.indexOf(r) >= 0; }) || D.peut(roles, 'CONSULTATION', config || {});
-  }
-
   var contrat = {
     id: 'messagerie',
     libelle: 'Messagerie',
@@ -579,7 +566,10 @@
     droits: D,
     // Conservation (lot ANS-5, deuxième étape, 0.105.0) : objets datés effacés une fois leur durée passée
     conservation: { categorie: 'messagerie', libelle: 'Messagerie (durée réglée dans le module)', mois: function (config) { return options(config).conservationMois; }, objets: { MESSAGE: 'id', MESSAGE_REPONSE: 'message', MESSAGE_LU: 'message', MESSAGE_RETRAIT: 'message', MESSAGE_ARCHIVE: 'message', MESSAGE_RELANCE: 'message', VOTE: 'message', SONDAGE_CLOTURE: 'message', CONSULTATION: 'message' } },
-    saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: function (st, e) { return cibles(st, e); }, journalReserve: journalReserve },
+    saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: function (st, e) { return cibles(st, e); },
+      // Journal (0.112.2) : la consultation tracée (motif d'enquête) n'est lue au journal que par son auteur,
+      // l'administrateur et les rôles qui ont le droit de consulter (cadre, auditeur)
+      journalRestreint: { CONSULTATION: 'CONSULTATION' } },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { messagerie: controlerCadre, etiquettesCommunes: controlerEtiquettes } },
     vues: { onglets: [{ code: 'recus', libelle: 'Reçus' }, { code: 'envoyes', libelle: 'Envoyés' }, { code: 'informations', libelle: 'Informations' }, { code: 'archives', libelle: 'Archives' },
       { code: 'consultation', libelle: 'Consultation', droit: 'CONSULTATION' }] },
@@ -592,7 +582,7 @@
   return { contrat: contrat, reduire: reduire, droits: D, ACCES: ACCES, TYPES: TYPES, ACCUSES: ACCUSES, REPONSES: REPONSES, RATTACHABLES: RATTACHABLES, INFORMATIONS: INFORMATIONS,
     TYPES_PIECES_DEFAUT: TYPES_PIECES_DEFAUT, MAX_PIECES: MAX_PIECES, MAX_RATTACHES: MAX_RATTACHES,
     options: options, estDestinataire: estDestinataire, servicesDe: servicesDe, destinatairesResolus: destinatairesResolus, suiviLectures: suiviLectures,
-    CHIFFREMENTS: CHIFFREMENTS, MOTIFS_CONSULTATION: MOTIFS_CONSULTATION, journalReserve: journalReserve, clesNecessaires: clesNecessaires, aDroitCle: aDroitCle, clesPourMessage: clesPourMessage,
+    CHIFFREMENTS: CHIFFREMENTS, MOTIFS_CONSULTATION: MOTIFS_CONSULTATION, clesNecessaires: clesNecessaires, aDroitCle: aDroitCle, clesPourMessage: clesPourMessage,
     GENRES_SONDAGE: GENRES_SONDAGE, MAX_OPTIONS: MAX_OPTIONS, sondageOuvert: sondageOuvert, resultats: resultats, participation: participation,
     concerne: concerne, reponsesVisibles: reponsesVisibles, situation: situation, liste: liste, enAttente: enAttente, messagesDe: messagesDe,
     affichable: affichable, ext: ext, normaliser: normaliser, controler: controler, controlerDestinataires: controlerDestinataires, controlerCadre: controlerCadre, jourISO: jourISO, plusJours: plusJours };
