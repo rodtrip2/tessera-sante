@@ -68,3 +68,11 @@ Suite du choix du porteur (15 décembre 2026 : lenteur surtout ressentie **avant
 - **Chronomètre** : ligne « Reste de l'outil, chargé ensuite » (durée, nombre de fichiers, échec éventuel).
 - **Tests** : `tests/ouverture-rapide.test.js` (chaque fichier chargé une fois, écrans d'avant la connexion, Trusted Types, attente avant connexion et initialisation) ; parcours des écrans (ligne du chronomètre).
 - **Documents à mettre à jour** : `docs/fiche-technique.md` (chargement de l'outil), `docs/architecture.md`, `CLAUDE.md`, `CHANGELOG.md` (entrée 0.117.0).
+
+## 0.118.0 — Ouverture plus rapide, lot 3 (D) : instantanés des jours clos (15 décembre 2026)
+
+- **Instantanés des jours clos** (`store.js`, `lireNouveaux`) : seuls les mois clos (avant le mois précédent) avaient une copie groupée ; le mois en cours et le précédent étaient relus fichier par fichier à chaque connexion (jusqu'à 8 000 fichiers par service). Un jour d'avant-hier ou plus ancien de ces deux mois a désormais sa copie groupée chiffrée, `instantanes/AAAA-MM-JJ.enc` (même clé que le journal, données associées `snap:AAAA-MM-JJ`), écrite seulement quand tous les fichiers du jour sont lisibles, réécrite si une saisie arrive en retard. Comme pour les mois : la liste des fichiers du jour reste lue (une saisie effacée ou absente n'est jamais rendue), seul le contenu vient de la copie ; signatures toujours vérifiées.
+- **Nettoyage** : les instantanés des jours d'un mois sont supprimés quand le mois devient clos (instantané du mois écrit) et lors d'un effacement (`supprimerInstantane` → `supprimerInstantanesJours`).
+- **Sauvegarde, dossier de secours, robocopy** : inchangés (le dossier `instantanes` est déjà exclu, reconstruit automatiquement).
+- **Tests** : `tests/ouverture-rapide.test.js` (instantané écrit pour le jour clos seulement, relu d'un seul fichier, saisie en retard, effacement, fichier illisible).
+- **Documents à mettre à jour** : `docs/architecture.md` (journal du socle, instantanés), `docs/fiche-technique.md` (performances), `docs/test-de-charge.md` (§ 4 : place des instantanés, nombre de fichiers lus à la connexion), `CHANGELOG.md`.

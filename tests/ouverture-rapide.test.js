@@ -161,3 +161,51 @@ test('Chronomètre : reste de l’outil chargé après le premier écran', () =>
   assert.match(s.detail, /71 fichiers/);
   assert.match(Session.lignesChrono({ scripts: 1, ecran: 2, suite: { debut: 2, fin: null, fichiers: 71 } }, null).avant.find((x) => /Reste/.test(x.libelle)).detail, /en cours/);
 });
+
+test('Instantanés des jours clos (0.118.0) : un jour d’avant-hier ou plus ancien est relu d’un seul fichier', async () => {
+  const C = globalThis.SIC.crypto;
+  const racine = new Repertoire('racine'), d = new Dossier(racine, 'reseau');
+  const cle = await C.importerCle(C.b64(C.aleatoire(32)));
+  const now = Date.now(), at = (ms) => new Date(ms).toISOString();
+  const evt = (t, n) => ({ v: 1, id: t.replace(/[-:]/g, '').replace(/\.\d+/, '') + '_a1_' + n, at: t, by: 'a1', type: 'NOTE', data: {} });
+  // Jour clos : 5 jours avant (mois en cours ou précédent, jamais un mois clos), à midi UTC ; jour récent : aujourd'hui
+  const jourClos = new Date(now - 5 * 864e5).toISOString().slice(0, 10), midi = Date.parse(jourClos + 'T12:00:00Z');
+  for (let i = 1; i <= 3; i++) await d.ecrireEvenement(cle, evt(at(midi + i * 1000), '0000000' + i));
+  await d.ecrireEvenement(cle, evt(at(now), '00000009'));
+  const instantanes = () => racine.e.has('instantanes') ? [...racine.e.get('instantanes').e.keys()].sort() : [];
+  // Compteur des fichiers de saisie ouverts
+  let ouverts = 0;
+  const lireFichiers = (r) => { for (const v of r.e.values()) { if (v.kind === 'directory') lireFichiers(v); else if (!v.espion) { const g = v.getFile.bind(v); v.getFile = async () => { ouverts++; return g(); }; v.espion = true; } } };
+
+  let r = await d.lireNouveaux(cle, new Set());
+  assert.equal(r.evenements.length, 4);
+  assert.deepEqual(instantanes(), [jourClos + '.enc'], 'instantané du jour clos écrit, pas du jour en cours');
+  // Deuxième poste : le jour clos vient de son instantané, seul le jour récent est lu fichier par fichier
+  lireFichiers(racine.e.get('evenements')); ouverts = 0;
+  r = await d.lireNouveaux(cle, new Set());
+  assert.equal(r.evenements.length, 4);
+  assert.equal(ouverts, 1, 'une seule saisie lue à part (aujourd’hui)');
+  assert.equal(r.instantanes, 0);
+  // Saisie arrivée en retard dans le jour clos : lue à part, instantané réécrit
+  await d.ecrireEvenement(cle, evt(at(midi + 9000), '00000004'));
+  r = await d.lireNouveaux(cle, new Set());
+  assert.equal(r.evenements.length, 5);
+  assert.equal(r.instantanes, 1);
+  const snap = await d.lireInstantane(cle, jourClos);
+  assert.equal(snap.evenements.length, 4);
+  // Saisie effacée (fichier supprimé) : jamais rendue par l'instantané ; effacement → instantanés des jours supprimés
+  const nom = r.evenements.find((e) => e.id.endsWith('00000001')).id + '.enc';
+  await d.supprimerEvenement(nom);
+  r = await d.lireNouveaux(cle, new Set());
+  assert.ok(!r.evenements.some((e) => e.id + '.enc' === nom));
+  await d.supprimerInstantane(jourClos.slice(0, 7));
+  assert.deepEqual(instantanes().filter((n) => n.startsWith(jourClos.slice(0, 7))), []);
+  // Fichier illisible dans le jour clos : pas d'instantané pour ce jour
+  const racine2 = new Repertoire('r2'), d2 = new Dossier(racine2, 'reseau');
+  const n2 = await d2.ecrireEvenement(cle, evt(at(midi), '00000001'));
+  const j = jourClos.split('-');
+  racine2.e.get('evenements').e.get(j[0]).e.get(j[1]).e.get(j[2]).e.get(n2).data = new Uint8Array(10);
+  r = await d2.lireNouveaux(cle, new Set());
+  assert.equal(r.rejetes.length, 1);
+  assert.ok(!racine2.e.has('instantanes') || racine2.e.get('instantanes').e.size === 0);
+});
