@@ -176,6 +176,20 @@
       },
       /** Module qui déclare un type de saisie (null : saisie du socle ou inconnue). */
       moduleDuType: function (type) { return liste.filter(function (m) { return m.saisies.types.indexOf(type) >= 0; })[0] || null; },
+      /**
+       * Droit exigé pour lire une saisie au journal (0.112.2) : `saisies.journalRestreint[type]` du module qui la déclare,
+       * pour une saisie confidentielle (consultation tracée d'un message) ; une annulation suit la saisie qu'elle vise.
+       * null : saisie lisible selon le niveau du journal.
+       */
+      droitLectureJournal: function (etat, e, profondeur) {
+        if (!e) return null;
+        if (e.type === 'ANNULATION' && e.data && e.data.cible && etat && etat.parId && (profondeur || 0) < 5) {
+          var c = etat.parId[e.data.cible];
+          return c ? reg.droitLectureJournal(etat, c, (profondeur || 0) + 1) : null;
+        }
+        var m = reg.moduleDuType(e.type), r = m && m.saisies && m.saisies.journalRestreint;
+        return (r && r[e.type]) || null;
+      },
       /** Modules qui ont besoin d'une fourniture du module `id`. */
       dependants: function (id) { return liste.filter(function (m) { return m.besoins.some(function (b) { return b.fourniture.split('.')[0] === id; }); }); },
       /** Besoins non satisfaits : [{ module, fourniture, version, obligatoire }]. */
