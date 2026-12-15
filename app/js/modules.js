@@ -14,6 +14,9 @@
  *   formation    { generer(config) } : saisies fictives du jeu de formation (facultatif)
  *   fournitures  [{ nom, version, champs, acces, publication }] : données lues par d'autres modules
  *   besoins      [{ fourniture, version, obligatoire }] : fournitures attendues d'autres modules
+ *   0.114.0 — format et compatibilité : contrat (1 ou 2), socle (version exigée), auteur, licence, depot ; au format 2
+ *                (modules d'autres développeurs) : auteur, licence, socle, icône et jeu de démonstration obligatoires,
+ *                types de saisie préfixés par l'identifiant (`PHARMACIE_…`)
  *   0.113.0 — présentation et intégration déclarées (un module s'ajoute sans modifier le socle) :
  *   dessin       icône : tracés SVG d'un dessin au trait 24 × 24
  *   theme        thème de son onglet d'administration : 'soins', 'organisation' (par défaut) ou 'equipe'
@@ -40,6 +43,17 @@
   var MOTIF_ID = /^[a-z][a-z0-9-]{1,30}$/;
   var MOTIF_TRACE = /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]{1,400}$/;
   var THEMES = ['soins', 'organisation', 'equipe'];
+  var FORMATS = [1, 2];
+  // Licences acceptées pour un module d'un autre développeur : l'EUPL-1.2 et les licences compatibles qu'elle liste
+  var LICENCES = ['EUPL-1.2', 'GPL-2.0-only', 'GPL-3.0-only', 'AGPL-3.0-only', 'LGPL-2.1-only', 'LGPL-3.0-only', 'MPL-2.0', 'EPL-1.0', 'CECILL-2.1', 'OSL-3.0', 'CC-BY-SA-3.0'];
+  /** Préfixe des types de saisie d'un module au format 2 : son identifiant en majuscules, tirets remplacés, suivi de « _ ». */
+  function prefixeTypes(id) { return String(id).toUpperCase().replace(/-/g, '_') + '_'; }
+  function comparer(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1; }
+    return 0;
+  }
+  function versionSocle() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); return (g && g.SIC && g.SIC.VERSION) || ''; }
   // Préfixes des clés propres du socle (données ajoutées, traces des consultations)
   var PREFIXES_SOCLE = ['d-', 'r-'];
   var MOTIF_FOURNITURE = /^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9]{1,40}$/;
@@ -85,6 +99,24 @@
       if (!b || !MOTIF_FOURNITURE.test(String(b.fourniture || '')) || !(b.version >= 1)) throw erreur(id, 'besoin mal décrit (fourniture, version).');
       if (b.fourniture.split('.')[0] === id) throw erreur(id, 'un module ne dépend pas de lui-même.');
     });
+    // Format du contrat et compatibilité (0.114.0) : contrat 1 (modules livrés avant 0.114.0) ou 2 (modules d'autres
+    // développeurs) ; version du socle exigée ; auteur et licence
+    var fmt = c.contrat === undefined ? 1 : c.contrat;
+    if (FORMATS.indexOf(fmt) < 0) throw erreur(id, 'format de contrat inconnu (' + FORMATS.join(' ou ') + ').');
+    if (c.socle !== undefined) {
+      if (!/^\d+\.\d+\.\d+$/.test(String(c.socle))) throw erreur(id, 'version du socle exigée au format 1.2.3.');
+      var vs = versionSocle();
+      if (vs && comparer(c.socle, vs) > 0) throw erreur(id, 'demande le socle ' + c.socle + ' ou plus récent (version installée : ' + vs + ').');
+    }
+    if (fmt >= 2) {
+      if (!String(c.auteur || '').trim()) throw erreur(id, 'auteur obligatoire (nom ou organisation).');
+      if (LICENCES.indexOf(c.licence) < 0) throw erreur(id, 'licence : ' + LICENCES.join(', ') + '.');
+      if (!c.socle) throw erreur(id, 'version du socle exigée obligatoire.');
+      var pre = prefixeTypes(id);
+      c.saisies.types.forEach(function (t) { if (String(t).indexOf(pre) !== 0) throw erreur(id, 'type de saisie « ' + t + ' » : il doit commencer par « ' + pre + ' ».'); });
+      if (!c.formation) throw erreur(id, 'jeu de démonstration obligatoire (formation.generer).');
+      if (!c.dessin) throw erreur(id, 'icône obligatoire (dessin).');
+    }
     // Présentation et intégration déclarées (0.113.0) : un module s'ajoute sans modifier le socle
     if (c.dessin !== undefined && (!Array.isArray(c.dessin) || !c.dessin.length || c.dessin.some(function (d) { return typeof d !== 'string' || !MOTIF_TRACE.test(d); }))) throw erreur(id, 'icône : liste de tracés SVG (lettres M, L, H, V, C, S, Q, T, A, Z et nombres).');
     if (c.theme !== undefined && THEMES.indexOf(c.theme) < 0) throw erreur(id, 'thème de l’administration : ' + THEMES.join(', ') + '.');
@@ -234,5 +266,8 @@
   var registre = nouveau();
   registre.nouveau = nouveau;
   registre.valider = valider;
+  registre.prefixeTypes = prefixeTypes;
+  registre.LICENCES = LICENCES;
+  registre.comparerVersions = comparer;
   return registre;
 });
