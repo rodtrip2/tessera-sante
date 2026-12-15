@@ -75,6 +75,8 @@
     id: 'isocont',
     libelle: 'Isolement et contention',
     version: '1.67.1',          // règles d'Isocont reprises (Suivi-mesures-isocont 1.67.1)
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16', 'M2 21h20', 'M9 10h6v6H9z', 'M12 13v1'], theme: 'soins', epingle: { rang: 4, roles: ['IDE', 'AS'] }, rangAdmin: 1,
     icone: 'IC',
 
     // Accès cochables pour les rôles, et droits liés (règles du socle, données du module : model.js)

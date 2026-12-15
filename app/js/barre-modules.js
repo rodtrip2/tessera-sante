@@ -15,23 +15,28 @@
  * en bas ou à gauche de l'écran, avec ou sans rétractation automatique.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.SIC = root.SIC || {}).barreModules = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(function () { return require('./modules.js'); });
+  else (root.SIC = root.SIC || {}).barreModules = factory(function () { return root.SIC.modules; });
+})(typeof self !== 'undefined' ? self : this, function (registreModules) {
   'use strict';
   var MOTIF = /^[a-z][a-z0-9-]{1,30}$/;
-  // Favoris proposés (demande du porteur du 13 novembre 2026) ; l'établissement les remplace rôle par rôle
-  var DEFAUTS = {
-    IDE: ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie'],
-    AS: ['aujourdhui', 'patients', 'agenda', 'isocont', 'messagerie'],
-    SECRETAIRE: ['aujourdhui', 'agenda', 'suivi', 'messagerie']
-  };
+  // Favoris proposés (demande du porteur du 13 novembre 2026) ; l'établissement les remplace rôle par rôle.
+  // 0.113.0 : chaque module déclare dans son contrat `epingle: { rang, roles }` ; « Aujourd'hui » (socle) vient en tête.
+  // Livrés : IDE et AS (Aujourd'hui, Patients, Agenda, Isocont, Messagerie), secrétaire (Aujourd'hui, Agenda, Suivi médical, Messagerie).
+  function defautsProposes() {
+    var reg = null; try { reg = registreModules(); } catch (e) { reg = null; }
+    var mods = reg && typeof reg.liste === 'function' ? reg.liste().filter(function (m) { return m.epingle && Array.isArray(m.epingle.roles); }) : [];
+    mods = mods.map(function (m, i) { return { id: m.id, rang: +m.epingle.rang || 100, i: i, roles: m.epingle.roles }; }).sort(function (a, b) { return a.rang - b.rang || a.i - b.i; });
+    var d = {};
+    mods.forEach(function (m) { m.roles.forEach(function (r) { (d[r] = d[r] || ['aujourdhui']).push(m.id); }); });
+    return d;
+  }
   function liste(v) { var vus = {}; return (Array.isArray(v) ? v : []).filter(function (x) { return typeof x === 'string' && MOTIF.test(x) && !vus[x] && (vus[x] = 1); }); }
 
   /** Réglage de l'établissement (`config.barreModules`) : { active, defauts: { ROLE: [modules] } }. */
   function options(config) {
     var v = (config && config.barreModules) || {}, d = {};
-    var src = v.defauts && typeof v.defauts === 'object' ? v.defauts : DEFAUTS;
+    var src = v.defauts && typeof v.defauts === 'object' ? v.defauts : defautsProposes();
     Object.keys(src).forEach(function (r) { if (/^[A-Z][A-Z0-9_]{1,30}$/.test(r)) d[r] = liste(src[r]); });
     return { active: v.active === true, defauts: d };
   }
@@ -77,5 +82,5 @@
     a = a && typeof a === 'object' ? a : {};
     return { position: POSITIONS.indexOf(a.barre) >= 0 ? a.barre : 'bas', retractable: a.retractable === true };
   }
-  return { DEFAUTS: DEFAUTS, POSITIONS: POSITIONS, presentation: presentation, options: options, epingles: epingles, boutons: boutons, epingler: epingler, deplacer: deplacer, pastilleMenu: pastilleMenu };
+  return { defautsProposes: defautsProposes, POSITIONS: POSITIONS, presentation: presentation, options: options, epingles: epingles, boutons: boutons, epingler: epingler, deplacer: deplacer, pastilleMenu: pastilleMenu };
 });

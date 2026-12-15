@@ -1,0 +1,111 @@
+# Écrire un module pour Tessera Santé
+
+*Guide du développeur de modules — version 0.114.0 (15 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+
+Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
+
+## 1. Deux façons de distribuer un module
+
+| Voie | Qui relit le code | État |
+| --- | --- | --- |
+| **Contribution au dépôt** : demande de fusion sur `rodtrip2/tessera-sante`, relue par le porteur du projet | le porteur du projet, aidé du contrôle automatique et des tests sur GitHub | ouverte (0.114.0) |
+| **Module ajouté par l'établissement** : fichiers posés à part dans l'installation de l'établissement, chargés seulement si leur empreinte a été approuvée par l'administrateur, livrés désactivés | le service informatique et le responsable de la sécurité informatique (RSSI) de l'établissement | prochaine étape |
+
+**Pourquoi la relecture compte** : un module s'exécute dans la même page que le socle. Il pourrait donc, techniquement, lire les clés ouvertes de l'agent connecté. Les règles « un module ne voit jamais le coffre, les clés ni les comptes » tiennent par le contrôle automatique et par la relecture, pas par une barrière technique. Un module n'est jamais utilisé sur des données réelles sans avoir été relu.
+
+## 2. Règles d'un module (charte)
+
+Les règles marquées ✔ sont vérifiées par `scripts/verifier-module.mjs` ; les autres le sont à la relecture.
+
+**Licence et forme**
+- ✔ Licence EUPL-1.2 ou compatible (liste : `SIC.modules.LICENCES`), en-tête `// SPDX-License-Identifier: …` en première ligne de chaque fichier.
+- ✔ HTML, CSS et JavaScript sans dépendance ni étape de construction ; aucun script, cadre ni service extérieur ; aucune connexion sortante (`fetch`, `XMLHttpRequest`, `WebSocket`…) ; aucune adresse web dans le code (sauf `depot` dans le contrat).
+- ✔ Écran construit avec l'aide `h()` du socle : jamais `innerHTML`, `outerHTML`, `document.write`, jamais d'attribut `style` (la règle de sécurité de la page le refuse), jamais `alert`, `confirm`, `prompt` (utiliser `SIC.ui.alerte`, `await SIC.ui.confirmer(…)`, `await SIC.ui.demander(…)`), jamais `eval` ni `new Function`.
+- ✔ Le module ne lit le socle que par l'objet global `SIC` (aucun `require`), ne touche pas au stockage du navigateur (`localStorage`, `indexedDB`).
+- Logique métier séparée de l'interface (deux fichiers), avec ses tests sous Node.
+
+**Données et sécurité**
+- ✔ Jamais d'accès au trousseau, au coffre, aux clés, aux comptes ni au chiffrement (`SIC.crypto`, `SIC.Dossier`, `trousseau`, `coffre`…).
+- Le module n'écrit que dans son propre journal, par `session.enregistrer(type, data)` ; il ne lit un autre module que par une **fourniture** déclarée, en lecture seule.
+- ✔ Ses types de saisie commencent par son identifiant en majuscules (`pharmacie` → `PHARMACIE_COMMANDE`).
+- Toute saisie datée déclare sa conservation (§ 3, `conservation`) ; toute donnée concernant une personne figure dans l'export du droit d'accès (`interface.droitAcces`).
+- ✔ Aucune donnée réelle : le module fournit son jeu de démonstration, marqué « (fictif) ».
+
+**Fonctionnement**
+- Une fonction qui demande un avis (délégué à la protection des données, ressources humaines, direction des soins…) est déclarée dans `avis` : elle est livrée désactivée et apparaît dans l'onglet « Validations ». Un module qui porte des données cliniques est entièrement soumis à avis (`masquerModule: true`).
+- Toute option qui change un comportement est désactivée par défaut ; tout réglage a une valeur par défaut, validée à la lecture.
+- Une fourniture publiée ne change jamais de sens : une nouvelle version s'ajoute à côté de l'ancienne.
+
+**Interface**
+- Français, vocabulaire du soin et du droit ; sigles écrits en toutes lettres à leur première mention (« délégué à la protection des données (DPO, référent RGPD) », « service informatique » et jamais « DSI » seul).
+- Thème clair et sombre par les classes et variables du socle ; textes de 12 px au moins ; contraste conforme (relevé d'accessibilité sur GitHub).
+
+## 3. Le contrat du module
+
+Le fichier de logique déclare un objet au registre : `SIC.modules.declarer(contrat)`. Le registre refuse un contrat incomplet, avec un message qui dit quoi corriger.
+
+| Élément | Obligatoire | Contenu |
+| --- | --- | --- |
+| `id` | oui | identifiant : minuscules, chiffres, tirets (`pharmacie`) |
+| `libelle`, `version` | oui | nom affiché ; version du module (`1.0.0`) |
+| `contrat` | oui (2) | format du contrat : `2` pour un module d'un autre développeur |
+| `socle` | oui | plus petite version de Tessera compatible (`0.114.0`) ; refusé si Tessera est plus ancien |
+| `auteur`, `licence`, `depot` | auteur et licence | nom ou organisation ; licence (`EUPL-1.2`…) ; adresse du dépôt du module |
+| `dessin` | oui | icône : tracés SVG d'un dessin au trait 24 × 24 (`['M8 3h8v4H8z', …]`) |
+| `theme` | non | groupe de l'onglet d'administration : `soins`, `organisation` (par défaut), `equipe` |
+| `epingle` | non | favoris proposés : `{ rang, roles: ['IDE'] }` (barre des modules, après « Aujourd'hui ») |
+| `acces` | oui | accès cochables pour les rôles : `[{ code, libelle, types }]` |
+| `droits` | oui | `SIC.droits.creer({ roles, droits, acces, typesAdmin, rolesFournis, module, lireAcces, … })` |
+| `saisies` | oui | `{ types, reduire(evts), controler(type, data, ctx), cibles(etat, e), champ(e) }` |
+| `reglages` | oui | `{ defaut, groupes, exclus }` : valeurs par défaut et export des réglages |
+| `vues` | oui | `{ onglets: [{ code, libelle }] }` ; les écrans sont fournis par l'interface |
+| `formation` | oui | `{ generer(config) }` : saisies fictives `[{ at, type, data }]` |
+| `fournitures` | non | données lues par d'autres modules : `[{ nom: 'pharmacie.enAttente', version: 1, champs, lire(etat, options) }]` |
+| `besoins` | non | fournitures attendues : `[{ fourniture: 'equipe.referents', version: 1, obligatoire: false }]` |
+| `avis` | non | fonctions soumises à avis : `[{ code, libelle, interlocuteurs: ['dpo', 'rssi', 'si', 'rh', 'soins', 'juridique', 'representants'], categorie: 'clinique' \| 'personnel' \| 'autre', description, ou, masquerModule }]` |
+| `conservation` | si saisies datées | `{ categorie, libelle, objets: { TYPE: 'champ' }, duree: { libelle, depart, personnel } }` : `duree` ajoute une durée propre au module dans les réglages de conservation |
+| `cles` | non | clés propres : `{ prefixes: ['ph-'], noms(config, comptes, avecEtat), remise(nom, compte, config, membre) }` ; sans `remise`, la clé n'est remise qu'aux agents qui ont droit au module ; préfixes `d-` et `r-` réservés au socle |
+| `migrations` | non | étapes numérotées `[{ numero: 1, libelle, appliquer }]` |
+
+Ce que le socle fait à partir du contrat, sans autre code : clé du module remise aux seuls agents qui y ont droit, activation par service et arrêt, rôles selon le service, journal chiffré du module (`modules/<id>/`), annulations, contrôle d'intégrité, onglet d'administration, rubriques du cadre, export et import des réglages, onglet Validations, conservation et effacement des données échues, icône, barre des modules.
+
+## 4. L'interface du module
+
+Le fichier d'interface complète le contrat : `SIC.modules.completerInterface(id, { … })`.
+
+| Élément | Contenu |
+| --- | --- |
+| `vues` | `{ <code de l'onglet>: function () { return élément } }` |
+| `journal` | `{ resume(e), action(e), libelleType(type), effetAnnulation(e) }` : libellés du journal commun |
+| `admin` | `{ onglets: function () { return [[code, libellé, [panneaux]]]; }, cadre: function () { return [panneaux]; } }` |
+| `pastille` | `function () { return nombre }` : nombre à traiter, sur l'icône |
+| `informations` | `function () { return [{ id, titre, detail, ouvrir }] }` : informations de l'agent |
+| `droitAcces` | `function (etat, patient) { return [{ libelle, entete, cellules }] }` : export du droit d'accès |
+
+Ce que l'interface peut utiliser : `SIC.ui` (`h`, `modale`, `toast`, `alerte`, `confirmer`, `demander`, `services`, `rendreContenu`, `exporter`, `App.service`) et la session `SIC.ui.App.session` : `ouvert(id)`, `etatModule(id)`, `peut(type)`, `enregistrer(type, data)`, `compteEffectif()`, `roles()`, `nomAuteur(id)`. Rien d'autre.
+
+Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config, peut(type), compte, comptes }`. Il lève une erreur dont le message est montré à l'agent.
+
+## 5. Utilisations croisées entre modules
+
+- **Lire** chez un autre module : déclarer le besoin (`besoins`), puis `SIC.modules.lire('equipe.referents', etatDuFournisseur, options)`. Besoin obligatoire absent : le module ne peut pas fonctionner ; besoin facultatif absent : la fonction qui en dépend est masquée.
+- **Fournir** : déclarer la fourniture avec sa version et ses champs ; ne jamais changer le sens d'une version publiée.
+- **Agir** chez un autre module : jamais directement (un module n'écrit jamais dans le journal d'un autre). L'ouverture d'un formulaire d'un autre module, prérempli et validé par l'agent, est prévue dans une étape suivante.
+- Pas de dépendance circulaire : le registre la refuse.
+
+## 6. Démarche
+
+1. Partir de `exemples/module-pharmacie/` : copier les deux fichiers, changer l'identifiant, le préfixe des types et le contenu.
+2. Écrire les tests de la logique sous Node (`tests/<id>.test.js`), avec des données fictives.
+3. Lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme ».
+4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, les charger dans `app/index.html` (logique avec les autres modules, interface avec les autres interfaces), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
+
+## 7. Relecture
+
+Le porteur du projet (ou, pour un module ajouté par l'établissement, son responsable de la sécurité informatique) vérifie au minimum :
+
+- que le module ne lit que ce que le § 4 lui ouvre, et n'envoie rien hors du poste ;
+- que les fonctions qui demandent un avis sont déclarées dans `avis` ;
+- que les données concernant une personne sont reprises dans le droit d'accès et ont une durée de conservation ;
+- que le jeu de démonstration montre les cas de figure du module ;
+- que les textes respectent le § 2 (Interface).

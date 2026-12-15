@@ -38,7 +38,7 @@
   function panneau() {
     var o = CV.options(cfg());
     var champsCat = {};
-    CV.CATEGORIES.forEach(function (c) { champsCat[c.code] = champMois(o[c.code + 'Mois'], 'Durée de conservation : ' + c.libelle + ' (mois)'); });
+    CV.categories().forEach(function (c) { champsCat[c.code] = champMois(o[c.code + 'Mois'], 'Durée de conservation : ' + c.libelle + ' (mois)'); });
     var decls = s() && s().declarationsConservation ? s().declarationsConservation() : [];
     var autresDurees = decls.filter(function (d) { return LIB_CAT[d.categorie]; });
     var pAns = champAns(o.patientsAns, 'Durée de conservation des données des patients (années)');
@@ -110,15 +110,15 @@
       h('small', { class: 'muted', text: 'Un patient qui a eu une mesure d’isolement ou de contention n’est échu qu’une fois les deux durées passées ; sans durée pour le registre, il n’est jamais échu. Un séjour ou une mesure en cours retient toujours le patient.' }),
       h('h3', { text: 'Autres données des modules' }),
       h('p', { class: 'muted', text: 'Chaque élément (rendez-vous, réservation, demande, audit…) est échu quand sa dernière activité dépasse la durée : date prévue, fin de sa répétition, dernière saisie. Une répétition sans fin le garde toujours. Un document n’est concerné qu’une fois supprimé (corbeille vidée) : un document en usage n’est jamais effacé.' }),
-      h('div', { class: 'grille-2' }, CV.CATEGORIES.filter(function (c) { return !c.personnel; }).map(function (c) { return h('label', {}, c.libelle + ' (mois)', champsCat[c.code]); })),
+      h('div', { class: 'grille-2' }, CV.categories().filter(function (c) { return !c.personnel; }).map(function (c) { return h('label', {}, c.libelle + ' (mois)', champsCat[c.code]); })),
       autresDurees.length ? h('ul', { class: 'muted' }, autresDurees.map(function (d) { return h('li', { text: d.libelle + ' : ' + CV.libMois(d.mois) + ' (' + LIB_CAT[d.categorie] + ')' }); })) : null,
       h('h3', { text: 'Données du personnel' }),
       h('p', { class: 'muted', text: 'Durées à fixer avec les ressources humaines et le délégué à la protection des données. Effacement par année civile close : une donnée n’est échue qu’une fois la durée passée depuis la fin de son année. Les soldes de congés et d’heures sont calculés année par année : ceux des années gardées ne changent pas. Les fiches des agents (coordonnées, référents) ne sont pas concernées.' }),
-      h('div', { class: 'grille-2' }, CV.CATEGORIES.filter(function (c) { return c.personnel; }).map(function (c) { return h('label', {}, c.libelle + ' (mois, depuis la fin de l’année)', champsCat[c.code]); })),
+      h('div', { class: 'grille-2' }, CV.categories().filter(function (c) { return c.personnel; }).map(function (c) { return h('label', {}, c.libelle + ' (mois, depuis la fin de l’année)', champsCat[c.code]); })),
       U.boutonEnregistrer(async function () {
         var v = { patientsAns: +pAns.value || 0, registreAns: +rAns.value || 0 };
         [pAns, rAns].forEach(function (c) { if (c.value && !(+c.value >= 1 && +c.value <= CV.MAX_ANS)) throw new Error('Durée : de 1 à ' + CV.MAX_ANS + ' ans, ou vide (non fixée).'); });
-        CV.CATEGORIES.forEach(function (c) {
+        CV.categories().forEach(function (c) {
           var x = champsCat[c.code];
           if (x.value && !(+x.value >= 1 && +x.value <= CV.MAX_MOIS)) throw new Error('Durée : de 1 à ' + CV.MAX_MOIS + ' mois, ou vide (non fixée).');
           v[c.code + 'Mois'] = +x.value || 0;

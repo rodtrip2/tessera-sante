@@ -4,7 +4,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.self = globalThis;
+globalThis.SIC = { rules: require('../app/js/rules.js'), crypto: require('../app/js/crypto.js') };
+globalThis.SIC.model = require('../app/js/model.js');
+globalThis.SIC.modules = require('../app/js/modules.js');
 const B = require('../app/js/barre-modules.js');
+// Favoris proposés déclarés par les modules (`epingle` du contrat, 0.113.0)
+['isocont', 'patients', 'agenda', 'messagerie', 'suivi'].forEach((m) => require('../app/js/module-' + m + '.js'));
 
 const dispo = ['aujourdhui', 'patients', 'isocont', 'agenda', 'vehicules', 'messagerie', 'equipe', 'admin'];
 
