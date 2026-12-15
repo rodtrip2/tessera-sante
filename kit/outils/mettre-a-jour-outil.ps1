@@ -196,6 +196,19 @@ function Lire-Adaptation {
   return ,$l
 }
 
+# Modules ajoutés par l'établissement (0.115.0, docs/modules.md) : dossier « modules-etablissement » à côté de « app »,
+# recopié dans « app\etablissement » à chaque mise à jour. Tessera ne charge que les fichiers approuvés par
+# l'administrateur, à l'empreinte près ; ces fichiers ne font pas partie de la liste des empreintes de l'application.
+function Copier-Modules-Etablissement([string]$dossierApp) {
+  $src = Join-Path (Split-Path -Parent $Destination) 'modules-etablissement'
+  if (-not (Test-Path -LiteralPath $src -PathType Container)) { return }
+  $dst = Join-Path $dossierApp 'etablissement'
+  if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }
+  New-Item -ItemType Directory -Path $dst -Force | Out-Null
+  Get-ChildItem -LiteralPath $src -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dst -Recurse -Force }
+  Ecrire-Journal ('Modules de l''établissement recopiés dans ' + $dst + ' (chargés seulement après approbation dans Tessera).')
+}
+
 function Controler-Dossier([string]$dossier, $origines = @(), [string]$donnees = '') {
   # Retourne la liste des écarts (vide = conforme). $origines : adresses que index.html doit autoriser, $donnees :
   # données fixées (adaptation locale) ; $origines = $null : accepter l'adaptation qu'il contient (retour en arrière)
@@ -220,7 +233,7 @@ function Controler-Dossier([string]$dossier, $origines = @(), [string]$donnees =
   $racine = (Resolve-Path -LiteralPath $dossier).ProviderPath.TrimEnd('\', '/')
   foreach ($f in (Get-ChildItem -LiteralPath $dossier -Recurse -File -Force)) {
     $rel = $f.FullName.Substring($racine.Length + 1) -replace '\\', '/'
-    if ($rel -ne $NOM_EMPREINTES -and -not $attendus.ContainsKey($rel.ToLowerInvariant())) { $ecarts += ('fichier en trop : ' + $rel) }
+    if ($rel -ne $NOM_EMPREINTES -and -not $rel.ToLowerInvariant().StartsWith('etablissement/') -and -not $attendus.ContainsKey($rel.ToLowerInvariant())) { $ecarts += ('fichier en trop : ' + $rel) }
   }
   return ,$ecarts
 }
@@ -413,7 +426,7 @@ function Executer {
       if ((Test-Path -LiteralPath $listeAct) -and (Get-FileHash -LiteralPath $listeAct -Algorithm SHA256).Hash -eq $hashListe -and -not $Forcer) {
         $ecartsAct = Controler-Dossier $Destination $ORIGINES $DONNEES
         if ($ecartsAct.Count -eq 0) {
-          if (-not $Simulation) { Ranger-Reference $Destination $ORIGINES $DONNEES }
+          if (-not $Simulation) { Ranger-Reference $Destination $ORIGINES $DONNEES; Copier-Modules-Etablissement $Destination }
           Ecrire-Journal ('Déjà à jour : version ' + $vAct + ' en place et conforme à ses empreintes (' + $TEXTE_ORIGINES + ').')
           Mettre-A-Jour-Outils $srcOutils $baseOutils $temp
           return 0
@@ -434,6 +447,7 @@ function Executer {
     # ---------------------------------------------------------------- 4. Copie, second contrôle, échange
     if (Test-Path -LiteralPath $nouveau) { Remove-Item -LiteralPath $nouveau -Recurse -Force }
     Copy-Item -LiteralPath $app -Destination $nouveau -Recurse -Force
+    Copier-Modules-Etablissement $nouveau
     Appliquer-Adaptation $nouveau $ORIGINES $DONNEES
     $ecarts = Controler-Dossier $nouveau $ORIGINES $DONNEES
     if ($ecarts.Count -gt 0) {

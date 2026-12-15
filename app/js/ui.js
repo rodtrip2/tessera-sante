@@ -482,6 +482,8 @@
     var choix = SIC.ui.formation.choixConnexion();
     async function apres(jeu) {
       await SIC.ui.formation.appliquerChoix(jeu);   // données réelles ou mode formation
+      // Modules de l'établissement approuvés (0.115.0) : chargés après la connexion, empreintes vérifiées
+      if (SIC.ui.modulesInstalles) await SIC.ui.modulesInstalles.chargerApresConnexion();
       demarrerMinuteurs(); rendre();
     }
     var form = h('form', { class: 'pile', onsubmit: async function (ev) {
@@ -894,7 +896,7 @@
     if (App.fenetre === 'admin') {
       // Validations (13 novembre 2026) : fonctions soumises à avis, consultées par le cadre, modifiées par l'administrateur
       if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
-      return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
+      return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['admin-installes', 'Modules installés'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
     }
     var id = App.fenetre === 'patients' ? 'patients' : (App.session ? App.session.moduleAffiche() : null);
     var m = id && SIC.modules.obtenir(id);
@@ -912,7 +914,7 @@
   function groupesAdmin(liste) {
     var ordre = ['Général', 'Patients et soins', 'Organisation', 'Équipe'], g = {};
     liste.forEach(function (o) {
-      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && m[2] !== 'accueil' ? themeAdmin(m[2]) : 'Général';
+      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && ['accueil', 'installes'].indexOf(m[2]) < 0 ? themeAdmin(m[2]) : 'Général';
       (g[t] = g[t] || []).push(o);
     });
     return ordre.filter(function (t) { return g[t]; }).map(function (t) { return { titre: t, onglets: g[t] }; });
@@ -1267,6 +1269,7 @@
     vues.aujourdhui = function () { return SIC.ui.vueAujourdhui ? SIC.ui.vueAujourdhui() : vues.aucun(); };
     vues.usage = function () { return SIC.ui.usage ? SIC.ui.usage.vue() : h('p', { class: 'muted', text: 'Mesure d’usage indisponible.' }); };
     vues.validations = function () { return SIC.ui.validations ? SIC.ui.validations.vue() : h('p', { class: 'muted', text: 'Validations indisponibles.' }); };
+    vues['admin-installes'] = function () { return SIC.ui.modulesInstalles ? SIC.ui.modulesInstalles.vue() : h('p', { class: 'muted', text: 'Écran indisponible.' }); };
     vues['admin-accueil'] = function () { return SIC.ui.vueAccueilAdmin ? SIC.ui.vueAccueilAdmin() : vueAdmin('general'); };
     modulesCadre().forEach(function (m) { vues['cadre-' + m.id] = function () { return h('div', { class: 'pile' }, m.interface.admin.cadre()); }; });
     var mAff = moduleAffiche(), vuesAff = (mAff.interface && mAff.interface.vues) || {}, vuesModule = interfaceModule().vues || {};

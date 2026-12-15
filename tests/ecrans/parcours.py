@@ -145,6 +145,17 @@ with sync_playwright() as p:
     verifier(a.locator('dialog[open]', has_text='Raccourcis clavier').count() == 1, 'raccourcis clavier : aide')
     a.keyboard.press('Escape'); time.sleep(0.3)
 
+    print('Modules installés : modules livrés et modules de l’établissement (0.115.0)')
+    fenetre(a, 'Administration')
+    a.locator('nav.onglets button', has_text='Modules installés').first.click(); time.sleep(1)
+    txt = a.locator('main').inner_text()
+    verifier('Modules livrés avec Tessera' in txt and 'isocont.echeancesJLD v1' in txt and 'Projet Tessera Santé' in txt, 'modules installés : modules livrés, fournitures et auteur')
+    verifier('Fonction désactivée' in txt and 'Aucun module approuvé' in txt, 'modules installés : modules de l’établissement, fonction livrée désactivée')
+    a.get_by_role('button', name='+ Approuver un module').click(); time.sleep(0.5)
+    verifier(a.locator('dialog[open]', has_text='Approuver un module de l’établissement').count() == 1, 'modules installés : choix des fichiers à approuver')
+    capture(a, 'admin-modules-installes')
+    a.keyboard.press('Escape'); time.sleep(0.3)
+
     print('Validations : fonctions soumises à avis, par interlocuteur (13 novembre 2026)')
     fenetre(a, 'Administration')
     a.locator('nav.onglets button', has_text='Accueil').first.click(); time.sleep(1)
