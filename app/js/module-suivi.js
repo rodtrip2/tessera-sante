@@ -487,6 +487,8 @@
     id: 'suivi',
     libelle: 'Suivi médical',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M9 3h6v4H9z', 'M6 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1', 'M12 11v6', 'M9 14h6'], theme: 'soins', epingle: { rang: 4, roles: ['SECRETAIRE'] },
     icone: 'SM',
     acces: ACCES,
     droits: D,

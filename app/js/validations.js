@@ -16,9 +16,9 @@
  * dans l'export du droit d'accès.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.SIC = root.SIC || {}).validations = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(function () { return require('./modules.js'); });
+  else (root.SIC = root.SIC || {}).validations = factory(function () { return root.SIC.modules; });
+})(typeof self !== 'undefined' ? self : this, function (registreModules) {
   'use strict';
 
   /** Interlocuteurs, dans l'ordre d'affichage de l'onglet « Validations ». */
@@ -98,7 +98,30 @@
   function texte(v, max) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max || 200) : ''; }
   function dateValide(v) { return typeof v === 'string' && MOTIF_DATE.test(v) && !isNaN(Date.parse(v + 'T12:00:00Z')) ? v : ''; }
   function interlocuteur(code) { return INTERLOCUTEURS.filter(function (i) { return i.code === code; })[0] || null; }
-  function fonction(code) { return CATALOGUE.filter(function (f) { return f.code === code; })[0] || null; }
+  /**
+   * Fonctions soumises à avis déclarées par les modules (`avis` du contrat, 0.113.0) : ajoutées au catalogue sans
+   * toucher au socle. Une fonction déclarée par un module est toujours nouvelle (livrée désactivée) ; `masquerModule`
+   * masque la fenêtre du module tant qu'elle est désactivée. Un code déjà pris par le socle est ignoré.
+   */
+  function declarees() {
+    var reg = null; try { reg = registreModules(); } catch (e) { reg = null; }
+    if (!reg || typeof reg.liste !== 'function') return [];
+    var codes = {}, res = [];
+    CATALOGUE.forEach(function (f) { codes[f.code] = 1; });
+    reg.liste().forEach(function (m) {
+      (Array.isArray(m.avis) ? m.avis : []).forEach(function (a) {
+        if (!a || !a.code || codes[a.code]) return;
+        codes[a.code] = 1;
+        res.push({ code: a.code, libelle: a.libelle, categorie: ['clinique', 'personnel'].indexOf(a.categorie) >= 0 ? a.categorie : 'autre',
+          interlocuteurs: (a.interlocuteurs || []).filter(function (i) { return interlocuteur(i); }), existante: false,
+          modules: a.masquerModule ? [m.id] : undefined, description: a.description || '', ou: a.ou || '', module: m.id });
+      });
+    });
+    return res;
+  }
+  /** Catalogue complet : fonctions du socle et des modules livrés avec Tessera, puis fonctions déclarées par les modules. */
+  function catalogue() { return CATALOGUE.concat(declarees()); }
+  function fonction(code) { return catalogue().filter(function (f) { return f.code === code; })[0] || null; }
 
   /** Réglage lu et validé : { etats: { code: { etat, date, auteur, reference, dpoInforme } } }, codes inconnus écartés. */
   function normaliser(v) {
@@ -123,12 +146,12 @@
   function actif(config, code) { var e = etat(config, code); return !e || e.etat !== 'desactive'; }
   /** Un module est masqué quand une fonction du catalogue qui le désigne est désactivée. */
   function moduleAutorise(id, config) {
-    return CATALOGUE.every(function (f) { return !f.modules || f.modules.indexOf(id) < 0 || actif(config, f.code); });
+    return catalogue().every(function (f) { return !f.modules || f.modules.indexOf(id) < 0 || actif(config, f.code); });
   }
   /** Une donnée ajoutée (définition normalisée de champs.js) est-elle affichée ? */
   function champAutorise(def, config) {
     if (!def) return true;
-    return CATALOGUE.every(function (f) {
+    return catalogue().every(function (f) {
       if (!f.champs || actif(config, f.code)) return true;
       if (f.champs.indexOf('clinique') >= 0 && def.clinique === true) return false;
       if (f.champs.indexOf('agent') >= 0 && def.entite === 'agent') return false;
@@ -139,12 +162,12 @@
   /** Fonctions rangées par interlocuteur (une fonction figure chez chacun de ses interlocuteurs), groupes vides écartés. */
   function parInterlocuteur(config) {
     return INTERLOCUTEURS.map(function (i) {
-      return { interlocuteur: i, fonctions: CATALOGUE.filter(function (f) { return f.interlocuteurs.indexOf(i.code) >= 0; }).map(function (f) { return { fonction: f, etat: etat(config, f.code) }; }) };
+      return { interlocuteur: i, fonctions: catalogue().filter(function (f) { return f.interlocuteurs.indexOf(i.code) >= 0; }).map(function (f) { return { fonction: f, etat: etat(config, f.code) }; }) };
     }).filter(function (g) { return g.fonctions.length; });
   }
   /** Fonctions activées sur accord hiérarchique seulement (rappel au cadre et à la direction). */
   function aRappeler(config) {
-    return CATALOGUE.filter(function (f) { return etat(config, f.code).etat === 'accord'; });
+    return catalogue().filter(function (f) { return etat(config, f.code).etat === 'accord'; });
   }
   /** Le rappel est-il montré à ces rôles ? Jamais aux autres agents. */
   function voitRappel(roles) { return (roles || []).some(function (r) { return ROLES_RAPPEL.indexOf(r) >= 0; }); }
@@ -180,7 +203,7 @@
   }
 
   return {
-    INTERLOCUTEURS: INTERLOCUTEURS, CATALOGUE: CATALOGUE, ETATS: ETATS, ROLES_RAPPEL: ROLES_RAPPEL,
+    INTERLOCUTEURS: INTERLOCUTEURS, CATALOGUE: CATALOGUE, catalogue: catalogue, ETATS: ETATS, ROLES_RAPPEL: ROLES_RAPPEL,
     interlocuteur: interlocuteur, fonction: fonction, normaliser: normaliser, etat: etat, actif: actif,
     moduleAutorise: moduleAutorise, champAutorise: champAutorise, parInterlocuteur: parInterlocuteur,
     aRappeler: aRappeler, voitRappel: voitRappel, changer: changer, resume: resume

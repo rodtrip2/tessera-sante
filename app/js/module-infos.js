@@ -119,6 +119,8 @@
     id: 'infos',
     libelle: 'Informations du service',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M12 11v6', 'M12 7.5v.5'], theme: 'organisation',
     icone: 'IS',
     acces: ACCES,
     droits: D,

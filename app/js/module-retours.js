@@ -130,6 +130,8 @@
     id: 'retours',
     libelle: 'Retours sur Tessera',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M4 4h16v12H8l-4 4z', 'M12 7v4', 'M12 13.5v.5'], theme: 'organisation',
     icone: 'RT',
     acces: ACCES,
     droits: D,

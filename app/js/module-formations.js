@@ -220,6 +220,8 @@
     id: 'formations',
     libelle: 'Formations',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M3 9l9-5 9 5-9 5z', 'M7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5', 'M21 9v6'], theme: 'equipe',
     icone: 'FO',
     acces: ACCES,
     droits: D,

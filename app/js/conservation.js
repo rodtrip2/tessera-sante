@@ -25,9 +25,9 @@
  * instantanés) servent telles quelles ; les autres sont réglées par catégorie, « non fixée » par défaut.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.SIC = root.SIC || {}).conservation = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(function () { return require('./modules.js'); });
+  else (root.SIC = root.SIC || {}).conservation = factory(function () { return root.SIC.modules; });
+})(typeof self !== 'undefined' ? self : this, function (registreModules) {
   'use strict';
 
   var FONCTION = 'effacement-donnees';
@@ -47,6 +47,24 @@
     { code: 'formations', libelle: 'Formations des agents (sessions, inscriptions)', depart: 'fin de l’année civile de la formation', personnel: true },
     { code: 'entretiens', libelle: 'Entretiens des agents', depart: 'fin de l’année civile de la dernière mise à jour', personnel: true }
   ];
+  /**
+   * Catégories déclarées par les modules (0.113.0) : `conservation.duree` du contrat ({ libelle, depart, personnel })
+   * ajoute la catégorie du module aux réglages de conservation, sans toucher au socle. Code déjà pris : ignoré.
+   */
+  function categories() {
+    var reg = null; try { reg = registreModules(); } catch (e) { reg = null; }
+    var res = CATEGORIES.slice(), codes = {};
+    res.forEach(function (c) { codes[c.code] = 1; });
+    if (!reg || typeof reg.liste !== 'function') return res;
+    reg.liste().forEach(function (m) {
+      [].concat(m.conservation || []).forEach(function (d) {
+        if (!d || !d.duree || !/^[a-z][a-z0-9-]{1,30}$/.test(String(d.categorie || '')) || codes[d.categorie]) return;
+        codes[d.categorie] = 1;
+        res.push({ code: d.categorie, libelle: String(d.duree.libelle || d.libelle || m.libelle), depart: String(d.duree.depart || 'dernière saisie de l’élément'), personnel: d.duree.personnel === true || undefined, module: m.id });
+      });
+    });
+    return res;
+  }
   var MAX_MOIS = 1200;
   var FORMAT_ARCHIVE = 'tessera-archive-effacement';
   var J = 864e5;
@@ -57,7 +75,7 @@
   /** Réglages validés : { patientsAns, registreAns, organisationMois, auditsMois, documentsMois } (0 : durée non fixée). */
   function options(config) {
     var r = (config && config.conservation) || {}, o = { patientsAns: ans(r.patientsAns), registreAns: ans(r.registreAns) };
-    CATEGORIES.forEach(function (c) { o[c.code + 'Mois'] = mois(r[c.code + 'Mois']); });
+    categories().forEach(function (c) { o[c.code + 'Mois'] = mois(r[c.code + 'Mois']); });
     return o;
   }
   function normaliser(v) { var o = options({ conservation: v }), r = {}; Object.keys(o).forEach(function (k) { if (o[k]) r[k] = o[k]; }); return r; }
@@ -66,7 +84,7 @@
   function resume(v) {
     var o = options({ conservation: v });
     return 'données des patients : ' + libAns(o.patientsAns) + ' ; registre d’isolement et de contention : ' + libAns(o.registreAns) +
-      CATEGORIES.map(function (c) { return ' ; ' + c.code + ' : ' + libMois(o[c.code + 'Mois']); }).join('');
+      categories().map(function (c) { return ' ; ' + c.code + ' : ' + libMois(o[c.code + 'Mois']); }).join('');
   }
   /** Durée des patients fixée (première étape). */
   function fixee(config) { return options(config).patientsAns > 0; }
@@ -303,7 +321,7 @@
     return { creeLe: a.creeLe || '', par: a.par || '', durees: a.durees || {}, patients: (a.patients || []).length, objets: (a.objets || []).length, saisies: n };
   }
 
-  return { FONCTION: FONCTION, TYPES: TYPES, CATEGORIES: CATEGORIES, MAX_ANS: MAX_ANS, MAX_MOIS: MAX_MOIS, libMois: libMois, moisCategorie: moisCategorie,
+  return { FONCTION: FONCTION, TYPES: TYPES, CATEGORIES: CATEGORIES, categories: categories, MAX_ANS: MAX_ANS, MAX_MOIS: MAX_MOIS, libMois: libMois, moisCategorie: moisCategorie,
     objetsEchus: objetsEchus, activiteSaisie: activiteSaisie, FORMAT_ARCHIVE: FORMAT_ARCHIVE, options: options, normaliser: normaliser, resume: resume, fixee: fixee, libAns: libAns,
     deplier: deplier, patientsDesSaisies: patientsDesSaisies, activites: activites, echus: echus, annulees: annulees, plan: plan, parAgent: parAgent,
     contenuArchive: contenuArchive, resumeArchive: resumeArchive, J: J };

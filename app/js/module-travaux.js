@@ -247,6 +247,8 @@
     id: 'travaux',
     libelle: 'Demandes de travaux',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z'], theme: 'organisation',
     icone: 'TR',
     acces: ACCES,
     droits: D,

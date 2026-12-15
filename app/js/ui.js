@@ -844,35 +844,17 @@
   // Une fenêtre par module, avec ses propres onglets ; une barre en bas de l'écran pour passer de l'une à l'autre,
   // chaque module avec son icône. Patients et Administration ont leur fenêtre ; le journal est un onglet de chacune.
   var NS_SVG = 'http://www.w3.org/2000/svg';
-  // Icônes dessinées au trait (24 × 24), couleur du texte
+  // Icônes dessinées au trait (24 × 24), couleur du texte. Icônes du socle ; celle de chaque module est déclarée dans son contrat (`dessin`, 0.113.0)
   var ICONES = {
     aujourdhui: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
-    patients: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.5a4 4 0 0 1 0 7', 'M19 14.5a6 6 0 0 1 3 5.5v1'],
-    isocont: ['M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16', 'M2 21h20', 'M9 10h6v6H9z', 'M12 13v1'],
-    agenda: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18', 'M8 3v4', 'M16 3v4', 'M7 14h3v3H7z'],
     admin: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
-    suivi: ['M9 3h6v4H9z', 'M6 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1', 'M12 11v6', 'M9 14h6'],
-    vue: ['M3 4h18v16H3z', 'M3 9h18', 'M3 14h18', 'M9 4v16', 'M15 4v16'],
-    messagerie: ['M3 6h18v12H3z', 'M3 7l9 6 9-6'],
-    infos: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M12 11v6', 'M12 7.5v.5'],
-    equipe: ['M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7', 'M2.5 20c.6-3.6 3.2-6 6.5-6s5.9 2.4 6.5 6', 'M16 4.3a3.5 3.5 0 0 1 0 6.4', 'M18 14.4c1.9.8 3.2 2.9 3.5 5.6'],
-    salles: ['M4 21V4h16v17', 'M2 21h20', 'M9 21v-6h6v6', 'M8 8h3', 'M13 8h3', 'M8 11h3', 'M13 11h3'],
-    travaux: ['M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z'],
-    retours: ['M4 4h16v12H8l-4 4z', 'M12 7v4', 'M12 13.5v.5'],
-    controles: ['M9 4h6v3H9z', 'M7 5H5v15h14V5h-2', 'M8.5 12.5l2 2 4-4.5'],
-    audits: ['M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13z', 'M15.5 15.5L20 20', 'M8 10.5l1.8 1.8 3.2-3.6'],
-    clinique: ['M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
-    heures: ['M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z', 'M12 7v5l3 2', 'M17 3l2 2'],
-    formations: ['M3 9l9-5 9 5-9 5z', 'M7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5', 'M21 9v6'],
-    conges: ['M3 5h18v16H3z', 'M3 10h18', 'M8 2v5', 'M16 2v5', 'M8 15l2.5 2.5L16 13'],
-    documents: ['M6 2h8l5 5v15H6z', 'M14 2v5h5', 'M9 12h7', 'M9 15h7', 'M9 18h5'],
-    vehicules: ['M5 17h14v-5l-2-5H7l-2 5z', 'M3 12h18', 'M7 17v2', 'M17 17v2', 'M7.5 14.5h1', 'M15.5 14.5h1'],
     module: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z']
   };
   function icone(id) {
     var svg = document.createElementNS(NS_SVG, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'icone-module'); svg.setAttribute('aria-hidden', 'true');
-    (ICONES[id] || ICONES.module).forEach(function (d) { var p = document.createElementNS(NS_SVG, 'path'); p.setAttribute('d', d); svg.appendChild(p); });
+    var m = SIC.modules && SIC.modules.obtenir(id), d = m && Array.isArray(m.dessin) && m.dessin.length ? m.dessin : (ICONES[id] || ICONES.module);
+    d.forEach(function (t) { var p = document.createElementNS(NS_SVG, 'path'); p.setAttribute('d', t); svg.appendChild(p); });
     return svg;
   }
   /** Fenêtres ouvertes à l'agent : Patients (clé détenue), modules accessibles, Administration (administrateur). */
@@ -893,9 +875,13 @@
   }
   /** Onglets de l'administration (décision du 8 novembre 2026) : réglages généraux, puis un onglet par module. */
   function estOngletAdmin(o) { return o === 'admin' || /^admin-/.test(String(o || '')); }
+  // Ordre : modules qui déclarent un rang (`rangAdmin` : Isocont, Patients, Agenda), puis les autres modules qui ont des
+  // rubriques d'administration (`interface.admin.onglets`), dans l'ordre de leur déclaration (0.113.0)
   function modulesAdmin() {
-    return [['isocont', 'Isolement et contention'], ['patients', 'Patients'], ['agenda', 'Agenda du service']].filter(function (x) { return SIC.modules.obtenir(x[0]); })
-      .concat(SIC.modules.liste().filter(function (m) { return ['isocont', 'patients', 'agenda'].indexOf(m.id) < 0 && m.interface && m.interface.admin && m.interface.admin.onglets; }).map(function (m) { return [m.id, m.libelle]; }));
+    var l = SIC.modules.liste();
+    return l.filter(function (m) { return m.rangAdmin > 0; }).sort(function (a, b) { return a.rangAdmin - b.rangAdmin; })
+      .concat(l.filter(function (m) { return !(m.rangAdmin > 0) && m.interface && m.interface.admin && m.interface.admin.onglets; }))
+      .map(function (m) { return [m.id, m.libelle]; });
   }
   /** Modules dont certains réglages sont ouverts au cadre dans sa fenêtre Administration (`interface.admin.cadre`, 0.21.0). */
   function modulesCadre() {
@@ -917,13 +903,16 @@
     if (limiteAuxSiens() && id === 'agenda') res = res.filter(function (o) { return o[0] === 'agenda' || o[0] === 'mon-agenda'; });
     return res;
   }
-  /** Thèmes des onglets de l'administration (0.81.0, constat E2) : un module inconnu rejoint « Organisation ». */
-  var THEMES_ADMIN = { patients: 'Patients et soins', isocont: 'Patients et soins', suivi: 'Patients et soins', clinique: 'Patients et soins', vue: 'Patients et soins', controles: 'Patients et soins', audits: 'Patients et soins',
-    equipe: 'Équipe', conges: 'Équipe', formations: 'Équipe', heures: 'Équipe' };
+  /**
+   * Thèmes des onglets de l'administration (0.81.0, constat E2) : déclarés par chaque module (`theme` : 'soins',
+   * 'organisation', 'equipe', 0.113.0) ; un module sans thème rejoint « Organisation ».
+   */
+  var THEMES_ADMIN = { soins: 'Patients et soins', organisation: 'Organisation', equipe: 'Équipe' };
+  function themeAdmin(id) { var m = SIC.modules.obtenir(id); return (m && THEMES_ADMIN[m.theme]) || 'Organisation'; }
   function groupesAdmin(liste) {
     var ordre = ['Général', 'Patients et soins', 'Organisation', 'Équipe'], g = {};
     liste.forEach(function (o) {
-      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && m[2] !== 'accueil' ? (THEMES_ADMIN[m[2]] || 'Organisation') : 'Général';
+      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && m[2] !== 'accueil' ? themeAdmin(m[2]) : 'Général';
       (g[t] = g[t] || []).push(o);
     });
     return ordre.filter(function (t) { return g[t]; }).map(function (t) { return { titre: t, onglets: g[t] }; });

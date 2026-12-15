@@ -364,6 +364,8 @@
     id: 'salles',
     libelle: 'Salles et bureaux',
     version: '0.1.0',
+    // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
+    dessin: ['M4 21V4h16v17', 'M2 21h20', 'M9 21v-6h6v6', 'M8 8h3', 'M13 8h3', 'M8 11h3', 'M13 11h3'], theme: 'organisation',
     icone: 'SB',
     acces: ACCES,
     droits: D,
