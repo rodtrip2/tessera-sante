@@ -172,7 +172,11 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Essayer dans un cadre isolé').click(); time.sleep(1)
     cadre = a.frame_locator('dialog[open] iframe.cadre-isole')
     try: cadre.locator('h1', has_text='Commandes de pharmacie').wait_for(timeout=15000)
-    except Exception: print('  diagnostic cadre isolé : ' + a.locator('dialog[open]').inner_text()[-600:])
+    except Exception:
+        time.sleep(8)
+        print('  diagnostic cadre isolé : ' + a.locator('dialog[open]').inner_text()[-300:])
+        print('  diagnostic console : ' + ' | '.join(erreurs[-12:]))
+        print('  diagnostic cadres : ' + ' | '.join(f.url for f in a.frames))
     verifier(cadre.locator('h1', has_text='Commandes de pharmacie').count() == 1, 'cadre isolé : écran du module d’exemple affiché')
     cadre.get_by_role('button', name='+ Commander').click(); time.sleep(0.5)
     cadre.locator('dialog[open] input[type=text]').fill('Compresses (fictif)')
