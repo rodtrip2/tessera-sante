@@ -52,7 +52,8 @@
           return h('li', {}, 'Module ' + (m ? m.libelle : x.id) + ' ' + x.version + ' ou plus récent' + (x.obligatoire ? '' : ' (facultatif)') + ' : ' + x.raison + ' ', h('span', { class: 'badge ' + (ok ? 'ok' : x.obligatoire ? 'bad' : 'warn'), text: ok ? 'présent' : 'absent' }));
         }),
         h('li', { class: 'muted', text: d.donnees.length ? 'Données lues chez d’autres modules : voir les permissions « Lire … ».' : 'Ne lit aucune donnée d’un autre module.' })),
-      f.fournit.length ? h('p', { class: 'muted', text: 'Fournit aux autres modules : ' + f.fournit.map(function (x) { return x.nom + ' (v' + x.version + ')'; }).join(', ') + '.' }) : null);
+      f.fournit.length ? h('p', { class: 'muted', text: 'Fournit aux autres modules : ' + f.fournit.map(function (x) { return x.nom + ' (v' + x.version + ')'; }).join(', ') + '.' }) : null,
+      SIC.permissions.avertissements(f).map(function (t) { return h('p', { class: 'alerte', role: 'note', text: t }); }));
   }
   /**
    * Permissions demandées, rangées par niveau, avec leur raison. `cases` (facultatif) : { id → case à cocher } pour
