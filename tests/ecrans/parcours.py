@@ -181,7 +181,8 @@ with sync_playwright() as p:
     verifier(cadre.locator('li', has_text='Compresses (fictif)').count() == 1, 'cadre isolé : saisie transmise au socle puis renvoyée au module')
     verifier('Incident' not in a.locator('dialog[open]').inner_text(), 'cadre isolé : aucun incident pour le module d’exemple')
     capture(a, 'admin-modules-cadre-isole')
-    a.keyboard.press('Escape'); time.sleep(0.3)
+    # La touche Échap irait au cadre (qui a le focus) : fermeture par le bouton de la fenêtre
+    a.locator('dialog[open] > .tete button[aria-label="Fermer"]').click(); time.sleep(0.3)
     # Module espion (fictif) : tentative d'envoi hors du poste bloquée, signalée, module arrêté
     a.get_by_role('button', name='+ Approuver un module').click(); time.sleep(0.5)
     esp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modules', 'espion')
@@ -195,7 +196,7 @@ with sync_playwright() as p:
     capture(a, 'admin-modules-cadre-incident')
     # La connexion refusée au module espion est signalée dans la console : ces messages attendus sont retirés des erreurs du navigateur
     for x in [x for x in erreurs if 'exemple.invalid' in x or 'Content Security Policy' in x or 'Failed to fetch' in x]: erreurs.remove(x)
-    a.keyboard.press('Escape'); time.sleep(0.3)
+    a.locator('dialog[open] > .tete button[aria-label="Fermer"]').click(); time.sleep(0.3)
 
     print('Validations : fonctions soumises à avis, par interlocuteur (13 novembre 2026)')
     fenetre(a, 'Administration')
