@@ -102,7 +102,11 @@
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
   /** Clés propres à une donnée détenues par la session (journaux `modules\d-<id>\`). */
-  function clesPropresDetenues(s) { return Object.keys(s.trousseau || {}).filter(function (n) { return /^d-/.test(n) && aCle(s, n); }).sort(); }
+  // Clés qui portent un journal : clés propres des données ajoutées (« d- »), et clés par service déclarées sans code par
+  // un module (0.123.0 : `cles.journal`)
+  function clesPropresDetenues(s) {
+    return Object.keys(s.trousseau || {}).filter(function (n) { var mc; return (/^d-/.test(n) || ((mc = moduleDeCle(n)) && typeof mc.cles.journal === 'function')) && aCle(s, n); }).sort();
+  }
 
   var LECTURE_COMPLETE = 10 * 60000;   // lecture complète des journaux : à la connexion, puis toutes les 10 minutes
   var RECALCUL_GARANTIE = 60 * 60000;  // recalcul complet de garantie : au plus une fois par heure (0.85.0)
@@ -235,6 +239,16 @@
       return jp;
     }
     var m = SIC.modules && SIC.modules.moduleDuType ? SIC.modules.moduleDuType(type) : null;
+    // Clés propres par service déclarées sans code (0.123.0) : saisie rangée sous la clé du service qu'elle concerne
+    if (m && m.cles && typeof m.cles.journal === 'function') {
+      var nk = m.cles.journal(type, data);
+      if (nk) {
+        var jk = js.filter(function (x) { return x.nom === nk; })[0];
+        if (jk) return jk;
+        throw new Error(s.coffre && s.coffre.cles && !s.coffre.cles[nk] ? 'La clé de « ' + (m.libelle || m.id) + ' » pour ce service n’est pas encore créée : elle le sera à la prochaine connexion d’un administrateur.'
+          : 'Vous n’avez pas la clé de « ' + (m.libelle || m.id) + ' » pour ce service : saisie impossible.');
+      }
+    }
     // Clé du module pas encore créée (coffre d'avant ce module, en attente de l'administrateur) : module affiché, comme avant
     if (m && v2(s) && s.coffre && !s.coffre.cles[m.id]) m = null;
     var nom = m ? m.id : idModule(), j = js.filter(function (x) { return x.nom === nom; })[0];

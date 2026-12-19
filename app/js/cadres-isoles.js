@@ -163,11 +163,13 @@
     if (!estObjet(d.droitsParRole)) err.push('droits par rôle absents');
     if (!Array.isArray(d.acces)) err.push('accès absents');
     if (!Array.isArray(d.onglets) || !d.onglets.length) err.push('au moins un onglet');
-    if (d.cles) err.push('clés propres : non disponibles dans un cadre isolé');
+    // Clés propres (0.123.0, choix du porteur du 19 décembre 2026) : seulement déclarées sans code, une par service
+    var dc = d.cles;
+    if (dc && !(estObjet(dc) && dc.par === 'service' && typeof dc.prefixe === 'string')) err.push('clés propres : dans un cadre isolé, seulement « une clé par service » déclarée sans code ({ par: \'service\', prefixe })');
     var pr = prefixeReglages(d.id);
     Object.keys(estObjet(d.reglages) ? d.reglages : {}).forEach(function (k) { if (k.indexOf(pr) !== 0) err.push('réglage « ' + texte(k, 60) + ' » : il doit commencer par « ' + pr + ' »'); });
     (Array.isArray(d.fournitures) ? d.fournitures : []).forEach(function (f) { if (!estObjet(f) || String(f.nom).indexOf(d.id + '.') !== 0) err.push('donnée fournie « ' + texte(String(f && f.nom), 60) + ' » : elle doit commencer par « ' + d.id + '. »'); });
-    if ((d.permissions || []).some(function (p) { return p && p.id === 'cles-propres'; })) err.push('permission « cles-propres » : non disponible dans un cadre isolé');
+    if (dc && !(d.permissions || []).some(function (p) { return p && p.id === 'cles-propres'; })) err.push('clés propres : permission « cles-propres » à demander');
     return err;
   }
 
@@ -195,7 +197,7 @@
       fournitures: (c.fournitures || []).map(function (f) { return { nom: f.nom, version: f.version, libelle: f.libelle, niveau: f.niveau, champs: Array.isArray(f.champs) ? f.champs.slice() : undefined }; }),
       admin: admin,
       droitAcces: typeof itf.droitAcces === 'function',
-      cles: !!c.cles
+      cles: c.cles ? (c.cles.declaration ? { par: c.cles.declaration.par, prefixe: c.cles.declaration.prefixe } : true) : null
     };
   }
 
@@ -238,6 +240,7 @@
       isole: true, etablissement: true
     };
     if (conservation) c.conservation = conservation;
+    if (estObjet(d.cles) && d.cles.par === 'service') c.cles = { par: 'service', prefixe: texte(d.cles.prefixe, 12) };   // développée par le registre
     return c;
   }
 

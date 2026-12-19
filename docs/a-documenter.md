@@ -134,3 +134,15 @@ Demande du porteur (19 décembre 2026) : donner aux modules isolés ce qui leur 
 - **Fichiers** : `app/js/cadres-isoles.js`, `app/js/ui-cadres-isoles.js`, `app/js/cadre/hote.js`, `app/js/ui-qualite.js`, `app/js/ui-modules-installes.js`, `app/js/demo.js`, `app/css/app.css`, `exemples/module-pharmacie/`, `tests/cadres-isoles.test.js`, `tests/ecrans/parcours.py`.
 - **Documents** : `docs/modules.md` § 9 (règles propres à un module isolé : retirer les limites levées) ; `docs/fiche-technique.md` ; `CHANGELOG.md` (entrée 0.122.0).
 - **Point à valider** (responsable de la sécurité informatique, délégué à la protection des données) : modules de l'établissement chargés aussi en mode formation ; copie des données fournies tenue en mémoire du poste.
+
+## 0.123.0 — Clés propres d'un module isolé : une clé par service, déclarée sans code (19 décembre 2026)
+
+Choix du porteur (19 décembre 2026, carte « Une clé par service, sans code ») : le cadre isolé ne voit jamais une clé ni ne décide à qui la remettre ; une règle déclarée, appliquée par le socle.
+
+- **Contrat** (`modules.js`, `clesParService`) : `cles: { par: 'service', prefixe: 'ph-' }` est développé par le registre : une clé `<prefixe>s.<service>` par service de l'établissement (même là où le module est arrêté, pour garder les données lisibles ; codes de service sûrs seulement), remise aux agents affectés au service qui ont droit au module (`remise`), et `journal(type, data)` qui range la saisie d'un service sous sa clé. Forme ouverte aussi aux modules dans la page.
+- **Session** (`session.js`) : `journalPour` range une saisie du module dans le journal de la clé de son service (message si la clé n'est pas encore créée ou pas détenue) ; `clesPropresDetenues` ouvre un journal pour ces clés comme pour les clés des données ajoutées ; la clé est créée à la connexion suivante d'un administrateur.
+- **Cadre isolé** (`cadres-isoles.js`) : seule cette forme est acceptée, avec la permission `cles-propres` ; le descripteur renvoie la déclaration d'origine.
+- **Tests** : `tests/cles-service-isoles.test.js` (saisie de U1 lue par le seul agent de U1, saisie dans un autre service refusée), `tests/cadres-isoles.test.js`.
+- **Documents** : `docs/modules.md` § 3 (élément `cles`) et § 9 ; `docs/architecture.md` § 4 (clés propres) ; `docs/cryptographie.md` (inventaire des clés) ; `CHANGELOG.md`.
+- **Rôles qui voient tous les services** (directeur des soins, administrateur de garde, rôles réglés « tous services ») : ils reçoivent les clés de tous les services, comme la clé du module (question du porteur du 19 décembre 2026).
+- **Point à valider** (responsable de la sécurité informatique) : remise des clés par service aux agents affectés au service et aux rôles « tous services » ; agent de plusieurs services.

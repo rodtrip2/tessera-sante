@@ -27,7 +27,11 @@
  *   rangAdmin    rang parmi les premiers onglets d'administration (Isocont 1, Patients 2, Agenda 3) ; sans rang : à la suite
  *   epingle      favoris proposés : { rang, roles } (barre des modules, après « Aujourd'hui »)
  *   cles         clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) } ; sans
- *                remise, une clé n'est remise qu'aux agents qui ont droit au module
+ *                remise, une clé n'est remise qu'aux agents qui ont droit au module ; forme déclarée sans code (0.123.0,
+ *                choix du porteur du 19 décembre 2026, seule permise à un module isolé) : { par: 'service', prefixe: 'ph-' },
+ *                une clé par service (`<prefixe>s.<service>`), remise aux agents du service qui ont droit au module et
+ *                aux rôles qui voient tous les services ;
+ *                chaque saisie qui porte `data.service` est rangée dans le journal de la clé de ce service
  *   avis         fonctions soumises à avis : [{ code, libelle, interlocuteurs, categorie, description, ou, masquerModule }],
  *                ajoutées à l'onglet « Validations », livrées désactivées
  *   conservation `duree: { libelle, depart, personnel }` : catégorie de durée propre au module, ajoutée aux réglages
@@ -62,6 +66,35 @@
   function versionSocle() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); return (g && g.SIC && g.SIC.VERSION) || ''; }
   // Préfixes des clés propres du socle (données ajoutées, traces des consultations)
   var PREFIXES_SOCLE = ['d-', 'r-'];
+  /**
+   * Clés propres déclarées sans code (0.123.0) : une clé par service, nommée `<prefixe>s.<code>`,
+   * remise aux agents affectés au service qui ont droit au module ; `journal(type, data)` range la saisie d'un service
+   * sous sa clé. La déclaration d'origine est gardée (`declaration`) pour le cadre isolé.
+   */
+  function clesParService(c, d) {
+    var id = c.id;
+    if (d.par !== 'service' || typeof d.prefixe !== 'string') throw erreur(id, 'clés propres déclarées : { par: \'service\', prefixe: \'ph-\' }.');
+    var pre = d.prefixe, sp = pre + 's.';
+    function code(nom) { return String(nom).indexOf(sp) === 0 ? String(nom).slice(sp.length) : null; }
+    return {
+      declaration: { par: 'service', prefixe: pre }, prefixes: [pre],
+      noms: function (config, comptes, avecEtat) {
+        if (!avecEtat) return [];
+        // Tous les services, même ceux où le module est arrêté : les données déjà saisies restent lisibles
+        return ((config && config.services) || []).map(function (x) { return x && x.code; }).filter(function (sv) { return typeof sv === 'string' && /^[A-Za-z0-9 _-]{1,40}$/.test(sv); }).map(function (sv) { return sp + sv; });
+      },
+      // Agents affectés au service, et rôles qui voient tous les services (directeur des soins, cadre supérieur…), comme
+      // pour la clé du module ; le service peut être arrêté pour le module : les données déjà saisies restent lisibles
+      remise: function (nom, compte, config, membre) {
+        var sv = code(nom);
+        if (!(membre && compte && sv)) return false;
+        var tous = false;
+        try { tous = !!(c.droits && typeof c.droits.voitTousServices === 'function' && c.droits.voitTousServices(compte.roles || [], config || {})); } catch (e) { tous = false; }
+        return tous || (compte.services || []).indexOf(sv) >= 0;
+      },
+      journal: function (type, data) { var sv = data && data.service; return typeof sv === 'string' && sv && sv !== '*' ? sp + sv : null; }
+    };
+  }
   var MOTIF_FOURNITURE = /^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9]{1,40}$/;
 
   function erreur(id, texte) { return new Error('Module « ' + (id || '?') + ' » : ' + texte); }
@@ -143,6 +176,7 @@
     if (c.dessin !== undefined && (!Array.isArray(c.dessin) || !c.dessin.length || c.dessin.some(function (d) { return typeof d !== 'string' || !MOTIF_TRACE.test(d); }))) throw erreur(id, 'icône : liste de tracés SVG (lettres M, L, H, V, C, S, Q, T, A, Z et nombres).');
     if (c.theme !== undefined && THEMES.indexOf(c.theme) < 0) throw erreur(id, 'thème de l’administration : ' + THEMES.join(', ') + '.');
     if (c.epingle !== undefined && (!c.epingle || !Array.isArray(c.epingle.roles) || c.epingle.roles.some(function (r) { return !/^[A-Z][A-Z0-9_]{1,30}$/.test(r); }))) throw erreur(id, 'favoris proposés : { rang, roles: [codes des rôles] }.');
+    if (c.cles && c.cles.par !== undefined) c.cles = clesParService(c, c.cles);
     if (c.cles !== undefined) {
       if (!c.cles || typeof c.cles.noms !== 'function' || !Array.isArray(c.cles.prefixes) || !c.cles.prefixes.length) throw erreur(id, 'clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) }.');
       c.cles.prefixes.forEach(function (p) { if (!/^[a-z][a-z0-9]{0,3}[-.]([a-z][-.])?$/.test(p) || PREFIXES_SOCLE.some(function (q) { return p.indexOf(q) === 0 || q.indexOf(p) === 0; })) throw erreur(id, 'préfixe de clé invalide ou réservé au socle : ' + p + '.'); });
