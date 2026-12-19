@@ -20,19 +20,28 @@ const lire = (f) => ({ nom: f, texte: fs.readFileSync(ex(f), 'utf8') });
 const integ = (t) => 'sha256-' + crypto.createHash('sha256').update(t).digest('base64');
 
 test('Analyse des fichiers choisis par l’administrateur : module d’exemple conforme, logique en premier', () => {
-  const a = ME.analyser([lire('ui-pharmacie.js'), lire('module-pharmacie.js')], Charte);
+  const a = ME.analyser([lire('ui-pharmacie.js'), lire('module.json'), lire('module-pharmacie.js')], Charte);
   assert.equal(a.id, 'pharmacie');
   assert.deepEqual(a.erreurs, []);
   assert.deepEqual(a.fichiers.map((f) => f.nom), ['module-pharmacie.js', 'ui-pharmacie.js']);
-  assert.deepEqual(a.declaration, { libelle: 'Commandes de pharmacie (exemple)', version: '1.0.0', auteur: 'Projet Tessera Santé (exemple fictif)', licence: 'EUPL-1.2' });
+  assert.deepEqual(a.declaration, { libelle: 'Commandes de pharmacie (exemple)', version: '1.1.0', auteur: 'Projet Tessera Santé (exemple fictif)', licence: 'EUPL-1.2' });
+  assert.equal(a.fiche.identifiant, 'tessera-sante.exemples/pharmacie');
+  assert.deepEqual(a.fiche.permissions.map((p) => p.id), ['notifier']);
 });
 
 test('Analyse : fichier de logique absent, nom inattendu, règle de forme, contrat 1, identifiant réservé', () => {
   assert.match(ME.analyser([lire('ui-pharmacie.js')], Charte).erreurs[0].texte, /module-<identifiant>\.js/);
   const mauvais = { nom: 'module-essai.js', texte: "// SPDX-License-Identifier: EUPL-1.2\nel.innerHTML = x;\nvar c = { contrat: 1 };" };
   const e = ME.analyser([mauvais, { nom: 'autre.js', texte: '// SPDX-License-Identifier: EUPL-1.2' }], Charte).erreurs.map((x) => x.texte).join(' | ');
-  assert.match(e, /HTML interprété/); assert.match(e, /contrat 2 attendu/); assert.match(e, /nom de fichier attendu/);
-  assert.match(ME.analyser([{ nom: 'module-admin.js', texte: '// SPDX-License-Identifier: EUPL-1.2\ncontrat: 2' }], Charte).erreurs[0].texte, /réservé/);
+  assert.match(e, /HTML interprété/); assert.match(e, /contrat 3 attendu/); assert.match(e, /nom de fichier attendu/); assert.match(e, /module\.json/);
+  assert.match(ME.analyser([{ nom: 'module-admin.js', texte: '// SPDX-License-Identifier: EUPL-1.2\ncontrat: 3' }], Charte).erreurs[0].texte, /réservé/);
+  // Fiche illisible, d'un autre module, ou permission inconnue
+  const js = lire('module-pharmacie.js'), fiche = JSON.parse(lire('module.json').texte);
+  const avecFiche = (f) => ME.analyser([js, { nom: 'module.json', texte: typeof f === 'string' ? f : JSON.stringify(f) }], Charte).erreurs.map((x) => x.texte).join(' | ');
+  assert.match(avecFiche('{ pas du json'), /illisible/);
+  assert.match(avecFiche(Object.assign({}, fiche, { id: 'autre', identifiant: 'x.fr/autre' })), /différent du fichier/);
+  assert.match(avecFiche(Object.assign({}, fiche, { permissions: [{ id: 'reseau', raison: 'Envoyer', obligatoire: true }] })), /permission inconnue/);
+  assert.match(avecFiche(Object.assign({}, fiche, { identifiant: 'pharmacie' })), /identifiant unique/);
 });
 
 test('Empreinte au format du contrôle d’intégrité des scripts', async () => {
@@ -42,12 +51,16 @@ test('Empreinte au format du contrôle d’intégrité des scripts', async () =>
 
 test('Approbation : réglage validé, refus d’une approbation incomplète, retrait', () => {
   const f = [{ nom: 'module-pharmacie.js', integrite: integ('a') }, { nom: 'ui-pharmacie.js', integrite: integ('b') }];
-  const v = ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fichiers: f, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
+  const fiche = JSON.parse(lire('module.json').texte);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fichiers: f }), /incomplète/, 'sans fiche');
+  const v = ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fiche: fiche, fichiers: f, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
+  assert.equal(ME.fiche({ modulesEtablissement: v }, 'pharmacie').identifiant, 'tessera-sante.exemples/pharmacie');
+  assert.equal(ME.approuves({ modulesEtablissement: v }).pharmacie.version, '1.1.0', 'version (dossier chargé) tirée de la fiche approuvée');
   assert.deepEqual(Object.keys(v.modules), ['pharmacie']);
   assert.deepEqual(ME.approuves({ modulesEtablissement: v }).pharmacie.fichiers, f);
-  assert.throws(() => ME.approuver({}, 'pharmacie', { fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);
   assert.throws(() => ME.approuver({}, 'journal', { fichiers: f }), /réservé/);
-  assert.throws(() => ME.approuver({}, 'pharmacie', { fichiers: [{ nom: '../index.js', integrite: integ('a') }] }), /incomplète/);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: [{ nom: '../index.js', integrite: integ('a') }] }), /incomplète/);
   assert.deepEqual(ME.retirer({ modulesEtablissement: v }, 'pharmacie').modules, {});
   // Réglage altéré : entrée écartée à la lecture
   assert.deepEqual(ME.approuves({ modulesEtablissement: { modules: { pharmacie: { fichiers: [{ nom: 'module-pharmacie.js', integrite: 'x' }] } } } }), {});
@@ -55,12 +68,14 @@ test('Approbation : réglage validé, refus d’une approbation incomplète, ret
 
 test('Socle : adresses de scripts permises, fonction soumise à avis désactivée, réglage non exporté, modules livrés jamais retirés', () => {
   const c = globalThis.SIC.confiance;
-  assert.equal(c.script('etablissement/pharmacie/module-pharmacie.js'), 'etablissement/pharmacie/module-pharmacie.js');
-  assert.equal(ME.adresse('pharmacie', 'ui-pharmacie.js'), 'etablissement/pharmacie/ui-pharmacie.js');
-  for (const u of ['etablissement/../js/x.js', 'etablissement/pharmacie/x.html', 'https://exemple.invalid/x.js', 'etablissement/x/y/z.js']) assert.throws(() => c.script(u), /refusée/, u);
+  // Un dossier par version (0.120.0) : la version approuvée est celle qui est chargée
+  assert.equal(c.script('etablissement/pharmacie/1.1.0/module-pharmacie.js'), 'etablissement/pharmacie/1.1.0/module-pharmacie.js');
+  assert.equal(ME.adresse('pharmacie', '1.1.0', 'ui-pharmacie.js'), 'etablissement/pharmacie/1.1.0/ui-pharmacie.js');
+  for (const u of ['etablissement/pharmacie/module-pharmacie.js', 'etablissement/pharmacie/../1.1.0/x.js', 'etablissement/pharmacie/1.1/x.js', 'etablissement/../js/x.js', 'etablissement/pharmacie/x.html', 'https://exemple.invalid/x.js', 'etablissement/x/y/z.js']) assert.throws(() => c.script(u), /refusée/, u);
   assert.equal(V.etat({}, 'modules-etablissement').etat, 'desactive');
   assert.ok(V.catalogue().filter((f) => f.code === 'modules-etablissement')[0].interlocuteurs.includes('rssi'));
   assert.equal(M.REGLAGES_EXCLUS.modulesEtablissement, 1);
+  assert.equal(M.REGLAGES_EXCLUS.permissionsModules, 1);
   const r = registre.nouveau();
   r.declarer({ id: 'livre', libelle: 'Livré (fictif)', version: '1.0.0', acces: [], reference: true, saisies: { types: ['LIVRE_X'], reduire: () => ({}) }, reglages: { defaut: {} }, vues: { onglets: [] } });
   r.obtenir('livre').livre = true;

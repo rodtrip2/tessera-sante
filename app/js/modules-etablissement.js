@@ -12,6 +12,12 @@
  *      empreinte (contrôle d'intégrité des scripts) : un fichier modifié sur le serveur n'est pas exécuté.
  * Fonction soumise à avis « modules-etablissement » (responsable de la sécurité informatique, service informatique),
  * livrée désactivée : tant qu'elle l'est, aucun module de l'établissement n'est chargé.
+ * 0.120.0 — fiche de déclaration (module.json) : identifiant unique, permissions et dépendances, lue sans exécuter le code
+ * et approuvée avec les fichiers ; l'administrateur accorde ou refuse chaque permission (permissions.js) ; au chargement,
+ * le contrat (format 3) doit annoncer exactement ce que dit la fiche approuvée.
+ * 0.120.0 — un dossier par version (« modules-etablissement\<id>\<version>\ ») : une version déposée n'écrase pas la
+ * précédente ; Tessera charge la version approuvée, qui reste en service jusqu'à l'approbation de la suivante ; le
+ * dossier d'une ancienne version peut être gardé pour y revenir (en la réapprouvant), ou supprimé.
  * Limite (à présenter au responsable de la sécurité informatique) : un module chargé s'exécute dans la même page que le
  * socle ; l'approbation fixe le code exécuté, elle ne remplace pas sa relecture.
  */
@@ -30,6 +36,18 @@
   // Identifiants réservés : modules livrés et onglets du socle
   var RESERVES = ['admin', 'aujourdhui', 'journal', 'installes', 'module', 'modules', 'socle', 'formation'];
 
+  function PM() { return (root.SIC && root.SIC.permissions) || (typeof require === 'function' ? require('./permissions.js') : null); }
+  /** Copie de la fiche gardée avec l'approbation (seulement les éléments connus), ou null si elle n'est pas conforme. */
+  function ficheNette(f, id) {
+    var P = PM();
+    if (!P || !f || P.verifierFiche(f, id).length) return null;
+    var d = f.dependances;
+    return { fiche: 1, identifiant: f.identifiant, id: f.id, libelle: texte(f.libelle, 80), version: f.version, auteur: texte(f.auteur, 120), licence: texte(f.licence, 40), depot: texte(f.depot, 300),
+      permissions: f.permissions.map(function (p) { return { id: p.id, raison: texte(p.raison, 200), obligatoire: p.obligatoire }; }),
+      dependances: { socle: d.socle, modules: d.modules.map(function (m) { return { id: m.id, version: m.version, obligatoire: m.obligatoire, raison: texte(m.raison, 200) }; }),
+        donnees: d.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire, raison: texte(b.raison, 200) }; }) },
+      fournit: (f.fournit || []).map(function (x) { return { nom: x.nom, version: x.version }; }), signature: typeof f.signature === 'string' ? f.signature.slice(0, 2000) : null };
+  }
   function texte(v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n || 120) : ''; }
 
   /** Réglage validé (`config.modulesEtablissement`) : { modules: { id: { libelle, version, auteur, licence, fichiers, le, par, reference } } }. */
@@ -41,7 +59,11 @@
       var noms = {}, fichiers = m.fichiers.filter(function (f) { return f && MOTIF_NOM.test(String(f.nom)) && MOTIF_INTEGRITE.test(String(f.integrite)) && !noms[f.nom] && (noms[f.nom] = 1); })
         .map(function (f) { return { nom: f.nom, integrite: f.integrite }; });
       if (fichiers.length !== m.fichiers.length) return;
-      res[id] = { libelle: texte(m.libelle, 80) || id, version: texte(m.version, 20), auteur: texte(m.auteur, 120), licence: texte(m.licence, 40),
+      var fiche = ficheNette(m.fiche, id);
+      if (!fiche) return;
+      // La version approuvée est celle de la fiche : elle désigne le dossier chargé
+      m = Object.assign({}, m, { version: fiche.version });
+      res[id] = { fiche: fiche, identifiant: fiche.identifiant, libelle: texte(m.libelle, 80) || id, version: texte(m.version, 20), auteur: texte(m.auteur, 120), licence: texte(m.licence, 40),
         fichiers: fichiers, le: texte(m.le, 30), par: texte(m.par, 120), reference: texte(m.reference, 300) };
     });
     return { modules: res };
@@ -56,31 +78,46 @@
     if (!n.modules[id]) throw new Error('Approbation incomplète : fichiers et empreintes attendus.');
     return n;
   }
+  /** Permissions et dépendances approuvées d'un module de l'établissement (sa fiche), ou null. */
+  function fiche(config, id) { var m = approuves(config)[id]; return m ? m.fiche : null; }
   function retirer(config, id) { var v = normaliser(config && config.modulesEtablissement); delete v.modules[id]; return v; }
-  /** Adresse d'un fichier approuvé, relative à la page. */
-  function adresse(id, nom) { return DOSSIER + '/' + id + '/' + nom; }
+  /** Adresse d'un fichier approuvé, relative à la page : dossier de la version approuvée. */
+  function adresse(id, version, nom) { return DOSSIER + '/' + id + '/' + version + '/' + nom; }
 
   /**
    * Analyse des fichiers choisis par l'administrateur, lus sans être exécutés : [{ nom, texte }]. Le fichier de logique
-   * s'appelle « module-<id>.js », l'interface « ui-<id>.js » ; les autres fichiers sont refusés. Renvoie
-   * { id, fichiers (logique d'abord), erreurs: [{ fichier, ligne, texte }], declaration: { libelle, version, auteur, licence } }.
+   * s'appelle « module-<id>.js », l'interface « ui-<id>.js », la fiche de déclaration « module.json » (0.120.0) ; les
+   * autres fichiers sont refusés. Renvoie { id, fichiers (scripts, logique d'abord), fiche, erreurs: [{ fichier, ligne,
+   * texte }], declaration: { libelle, version, auteur, licence } }.
    */
   function analyser(fichiers, charte) {
     var err = [], id = null;
     (fichiers || []).forEach(function (f) { var m = /^module-([a-z][a-z0-9-]{1,30})\.js$/.exec(f.nom); if (m) id = id || m[1]; });
     if (!id) return { id: null, fichiers: [], erreurs: [{ fichier: '', ligne: 0, texte: 'fichier de logique « module-<identifiant>.js » absent' }], declaration: {} };
     if (RESERVES.indexOf(id) >= 0) err.push({ fichier: 'module-' + id + '.js', ligne: 0, texte: 'identifiant réservé : ' + id });
-    var ordre = (fichiers || []).filter(function (f) { return f.nom === 'module-' + id + '.js'; }).concat((fichiers || []).filter(function (f) { return f.nom !== 'module-' + id + '.js'; }));
+    var json = (fichiers || []).filter(function (f) { return f.nom === 'module.json'; })[0], fiche = null;
+    var scripts = (fichiers || []).filter(function (f) { return f.nom !== 'module.json'; });
+    var ordre = scripts.filter(function (f) { return f.nom === 'module-' + id + '.js'; }).concat(scripts.filter(function (f) { return f.nom !== 'module-' + id + '.js'; }));
+    if (!json) err.push({ fichier: 'module.json', ligne: 0, texte: 'fiche de déclaration « module.json » absente (identifiant, permissions, dépendances)' });
+    else {
+      var brut = null;
+      try { brut = JSON.parse(String(json.texte || '')); } catch (e) { err.push({ fichier: 'module.json', ligne: 0, texte: 'fiche illisible (JSON) : ' + e.message }); }
+      if (brut) {
+        var ef = PM().verifierFiche(brut, id);
+        ef.forEach(function (t) { err.push({ fichier: 'module.json', ligne: 0, texte: t }); });
+        if (!ef.length) fiche = ficheNette(brut, id);
+      }
+    }
     ordre.forEach(function (f) {
       if (f.nom !== 'module-' + id + '.js' && f.nom !== 'ui-' + id + '.js') err.push({ fichier: f.nom, ligne: 0, texte: 'nom de fichier attendu : module-' + id + '.js ou ui-' + id + '.js' });
       if (charte) err = err.concat(charte.verifierSource(String(f.texte || ''), f.nom));
     });
     if (ordre.length > MAX_FICHIERS) err.push({ fichier: '', ligne: 0, texte: MAX_FICHIERS + ' fichiers au plus' });
     // Déclaration lue dans le texte, sans l'exécuter (affichée à l'administrateur ; contrôlée au chargement)
-    var t0 = String((ordre[0] || {}).texte || ''), d0 = t0.search(new RegExp("\\bid\\s*:\\s*'" + id + "'")), t = d0 >= 0 ? t0.slice(d0) : t0, lire = function (cle) { var m = new RegExp('\\b' + cle + "\\s*:\\s*'([^']{1,120})'").exec(t); return m ? m[1] : ''; };
-    var declaration = { libelle: lire('libelle'), version: lire('version'), auteur: lire('auteur'), licence: lire('licence') };
-    if (!/\bcontrat\s*:\s*2\b/.test(t0)) err.push({ fichier: ordre[0].nom, ligne: 0, texte: 'format de contrat 2 attendu (contrat: 2)' });
-    return { id: id, fichiers: ordre, erreurs: err, declaration: declaration };
+    var t0 = String((ordre[0] || {}).texte || '');
+    var declaration = fiche ? { libelle: fiche.libelle, version: fiche.version, auteur: fiche.auteur, licence: fiche.licence } : { libelle: '', version: '', auteur: '', licence: '' };
+    if (!/\bcontrat\s*:\s*3\b/.test(t0)) err.push({ fichier: ordre[0].nom, ligne: 0, texte: 'format de contrat 3 attendu (contrat: 3)' });
+    return { id: id, fichiers: ordre, fiche: fiche, erreurs: err, declaration: declaration };
   }
   function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return typeof btoa === 'function' ? btoa(s) : Buffer.from(u8).toString('base64'); }
   /** Empreinte au format du contrôle d'intégrité des scripts : « sha256-<base64> ». */
@@ -115,12 +152,14 @@
       if (reg.obtenir(id) || (resultats[id] && resultats[id].etat === 'refuse' && resultats[id].sig === sig(a[id]))) continue;
       var avant = reg.liste().map(function (m) { return m.id; });
       try {
-        for (var i = 0; i < a[id].fichiers.length; i++) await chargerScript(adresse(id, a[id].fichiers[i].nom), a[id].fichiers[i].integrite);
+        for (var i = 0; i < a[id].fichiers.length; i++) await chargerScript(adresse(id, a[id].version, a[id].fichiers[i].nom), a[id].fichiers[i].integrite);
         var autres = reg.liste().filter(function (x) { return avant.indexOf(x.id) < 0 && x.id !== id; });
         if (autres.length) throw new Error('le module déclare d’autres modules que lui-même (' + autres.map(function (x) { return x.id; }).join(', ') + ')');
         var m = reg.obtenir(id);
         if (!m) throw new Error('le fichier de logique ne déclare pas le module « ' + id + ' »');
-        if (m.contrat !== 2) throw new Error('format de contrat 2 attendu');
+        if (m.contrat !== 3) throw new Error('format de contrat 3 attendu');
+        var ecarts = PM().comparer(a[id].fiche, m);
+        if (ecarts.length) throw new Error('le module n’annonce pas ce que dit sa fiche approuvée (' + ecarts.join(', ') + ')');
         m.etablissement = true;
         resultats[id] = { etat: 'charge', texte: '' }; n++;
       } catch (e) {
@@ -133,6 +172,6 @@
   function sig(m) { return m.fichiers.map(function (f) { return f.integrite; }).join('|'); }
   function resultat(id) { return resultats[id] || null; }
 
-  return { FONCTION: FONCTION, DOSSIER: DOSSIER, RESERVES: RESERVES, normaliser: normaliser, approuves: approuves, approuver: approuver, retirer: retirer,
+  return { FONCTION: FONCTION, DOSSIER: DOSSIER, RESERVES: RESERVES, normaliser: normaliser, approuves: approuves, approuver: approuver, fiche: fiche, ficheNette: ficheNette, retirer: retirer,
     adresse: adresse, analyser: analyser, empreinte: empreinte, charger: charger, resultat: resultat };
 });

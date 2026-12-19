@@ -569,7 +569,7 @@
     migrations: [],
     fournitures: [
       // Lue par l'Agenda (décision du porteur du 12 novembre 2026) : un congé validé est une absence de l'agent
-      { nom: 'conges.absences', version: 1, acces: 'lecture', champs: ['agent', 'nom', 'debut', 'fin', 'service'], lire: function (st, o) { return absences(st, o.debut, o.fin); } }
+      { nom: 'conges.absences', version: 1, libelle: 'les absences des agents', niveau: 'sensible', acces: 'lecture', champs: ['agent', 'nom', 'debut', 'fin', 'service'], lire: function (st, o) { return absences(st, o.debut, o.fin); } }
     ],
     besoins: []
   };

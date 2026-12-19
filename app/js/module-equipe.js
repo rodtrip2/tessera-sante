@@ -284,12 +284,12 @@
     migrations: [],
     fournitures: [
       // Numéro et courriel professionnels d'un agent, pour la petite fiche de contact des autres modules
-      { nom: 'equipe.contact', version: 1, acces: 'lecture', champs: ['telPro', 'mailPro', 'fonction'], lire: function (st, o) { var f = fiche(st, o.agent); return { telPro: f.telPro, mailPro: f.mailPro, fonction: f.fonction }; } }
+      { nom: 'equipe.contact', version: 1, libelle: 'les coordonnées professionnelles des agents', niveau: 'sensible', acces: 'lecture', champs: ['telPro', 'mailPro', 'fonction'], lire: function (st, o) { var f = fiche(st, o.agent); return { telPro: f.telPro, mailPro: f.mailPro, fonction: f.fonction }; } }
     ],
     besoins: [],
     indispensable: true   // annuaire et prêts de droits (0.43.0) : jamais arrêté
   };
-  contrat.fournitures.push({ nom: 'equipe.referents', version: 1, acces: 'lecture', champs: ['domaine', 'libelle', 'titulaires', 'suppleants', 'precision'], lire: function (st, o) { return referents(st, o.service); } });
+  contrat.fournitures.push({ nom: 'equipe.referents', version: 1, libelle: 'les référents du service', niveau: 'ordinaire', acces: 'lecture', champs: ['domaine', 'libelle', 'titulaires', 'suppleants', 'precision'], lire: function (st, o) { return referents(st, o.service); } });
 
   /** Boîtes aux lettres du service (`config.boitesMail`, lot A, 14 novembre 2026) : le cadre change seulement celles de ses services. */
   function controlerBoites(ancien, nouveau, compte) {

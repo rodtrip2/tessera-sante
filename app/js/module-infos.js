@@ -130,7 +130,7 @@
     migrations: [],
     fournitures: [
       // Lue par les autres modules (référents, Mon agenda) : contacts d'une page
-      { nom: 'infos.contacts', version: 1, acces: 'lecture', champs: ['nom', 'fonction', 'numero', 'courriel', 'agent', 'rubrique'], lire: function (st, o) { return contacts(st, o.service); } }
+      { nom: 'infos.contacts', version: 1, libelle: 'les contacts utiles du service', niveau: 'ordinaire', acces: 'lecture', champs: ['nom', 'fonction', 'numero', 'courriel', 'agent', 'rubrique'], lire: function (st, o) { return contacts(st, o.service); } }
     ],
     besoins: []
   };

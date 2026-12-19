@@ -84,7 +84,7 @@
   function carte(m) {
     if (m.reference) return carteReference(m);
     var actifs = servicesActifs(m), total = U.tousServices().length, n = 0, nb = saisiesDe(m), reg = ongletReglages(m), ar = arrete(m);
-    try { n = ar ? 0 : m.interface && m.interface.pastille ? m.interface.pastille() || 0 : 0; } catch (e) { n = 0; }
+    try { n = ar || !SIC.modules.permis(m.id, 'notifier', cfg()) ? 0 : m.interface && m.interface.pastille ? m.interface.pastille() || 0 : 0; } catch (e) { n = 0; }
     var choisis = U.tousServices().filter(function (sv) { return m.droits.serviceChoisi(cfg(), sv.code); });
     var etat = ar ? 'Arrêté : masqué pour tous, données et réglages conservés' : !actifs.length ? 'Désactivé' : actifs.length === total ? 'Activé pour tous les services' : 'Activé pour ' + actifs.map(function (x) { return x.libelle; }).join(', ');
     return h('article', { class: 'carte-module' + (actifs.length ? '' : ' desactive') + (ar ? ' arrete' : '') },

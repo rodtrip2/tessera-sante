@@ -8,7 +8,7 @@ Parcours des écrans dans un vrai navigateur (mode démonstration, données fict
 Le script s'arrête avec un code d'erreur si une vérification échoue ou si le navigateur signale une erreur.
 Options : --captures DOSSIER (garde une capture des écrans vérifiés), --url ADRESSE.
 """
-import argparse, sys, time
+import argparse, os, sys, time
 from playwright.sync_api import sync_playwright
 
 p_args = argparse.ArgumentParser()
@@ -156,10 +156,16 @@ with sync_playwright() as p:
     fenetre(a, 'Administration')
     a.locator('nav.onglets button', has_text='Modules installés').first.click(); time.sleep(1)
     txt = a.locator('main').inner_text()
-    verifier('Modules livrés avec Tessera' in txt and 'isocont.echeancesJLD v1' in txt and 'Projet Tessera Santé' in txt, 'modules installés : modules livrés, fournitures et auteur')
+    verifier('Modules livrés avec Tessera' in txt and 'mesures d’isolement et de contention en cours (v1)' in txt and 'Projet Tessera Santé' in txt, 'modules installés : modules livrés, fournitures (libellé) et auteur')
     verifier('Fonction désactivée' in txt and 'Aucun module approuvé' in txt, 'modules installés : modules de l’établissement, fonction livrée désactivée')
     a.get_by_role('button', name='+ Approuver un module').click(); time.sleep(0.5)
     verifier(a.locator('dialog[open]', has_text='Approuver un module de l’établissement').count() == 1, 'modules installés : choix des fichiers à approuver')
+    # 0.120.0 : fiche de déclaration lue, permissions à accorder une à une, dépendances en clair (module d'exemple)
+    ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'exemples', 'module-pharmacie')
+    a.locator('dialog[open] input[type=file]').set_input_files([os.path.join(ex, f) for f in ('module.json', 'module-pharmacie.js', 'ui-pharmacie.js')]); time.sleep(1)
+    dlg = a.locator('dialog[open]').inner_text()
+    verifier('Permissions demandées' in dlg and 'Raison donnée' in dlg and 'Aucune permission ne permet' in dlg and 'Dépendances' in dlg, 'modules installés : permissions demandées avec leur raison, dépendances')
+    verifier('tessera-sante.exemples/pharmacie' in dlg and 'Règles de forme respectées' in dlg, 'modules installés : identifiant unique, module d’exemple conforme')
     capture(a, 'admin-modules-installes')
     a.keyboard.press('Escape'); time.sleep(0.3)
 

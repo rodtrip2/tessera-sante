@@ -14,7 +14,7 @@ test('Module d’exemple conforme au contrôle automatique (logique et interface
   const r = V.verifierModule([ex('module-pharmacie.js'), ex('ui-pharmacie.js')]);
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.contrat.id, 'pharmacie');
-  assert.equal(r.contrat.contrat, 2);
+  assert.equal(r.contrat.contrat, 3);
 });
 
 test('Contrôle de forme : chaque règle de la charte vérifiable est signalée', () => {
@@ -53,15 +53,26 @@ test('Module d’exemple : commandes, retard, fourniture lue par d’autres modu
   assert.ok(SIC.conservation.categories().some((c) => c.code === 'pharmacie'));
 });
 
-test('Format 2 du contrat : auteur, licence, socle, types préfixés, icône et jeu de démonstration exigés', () => {
+test('Formats 2 et 3 du contrat : auteur, licence, socle, types préfixés, icône et jeu de démonstration exigés', () => {
   const r = globalThis.SIC.modules.nouveau(), P = globalThis.SIC.pharmacie;
-  const base = () => Object.assign({}, P.contrat, { id: 'pharma-b', saisies: Object.assign({}, P.contrat.saisies, { types: ['PHARMA_B_X'] }), avis: [], cles: undefined, fournitures: [] });
+  const base = () => Object.assign({}, P.contrat, { id: 'pharma-b', identifiant: 'editeur.fr/pharma-b', saisies: Object.assign({}, P.contrat.saisies, { types: ['PHARMA_B_X'] }), avis: [], cles: undefined, fournitures: [] });
   r.declarer(base());
   const r2 = () => globalThis.SIC.modules.nouveau();
   assert.throws(() => r2().declarer(Object.assign(base(), { auteur: '' })), /auteur/);
   assert.throws(() => r2().declarer(Object.assign(base(), { licence: 'Propriétaire' })), /licence/);
-  assert.throws(() => r2().declarer(Object.assign(base(), { socle: '99.0.0' })), /socle 99\.0\.0/);
+  const dep = (x) => Object.assign({}, P.contrat.dependances, x);
+  assert.throws(() => r2().declarer(Object.assign(base(), { socle: undefined, dependances: dep({ socle: '99.0.0' }) })), /socle 99\.0\.0/);
   assert.throws(() => r2().declarer(Object.assign(base(), { saisies: Object.assign({}, P.contrat.saisies, { types: ['COMMANDE'] }) })), /PHARMA_B_/);
   assert.throws(() => r2().declarer(Object.assign(base(), { formation: undefined })), /démonstration/);
-  assert.throws(() => r2().declarer(Object.assign(base(), { contrat: 3 })), /format de contrat/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { contrat: 4 })), /format de contrat/);
+  // Format 3 : identifiant unique, permissions du catalogue avec raison, dépendances complètes
+  assert.throws(() => r2().declarer(Object.assign(base(), { identifiant: 'pharma-b' })), /identifiant unique/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { identifiant: 'editeur.fr/autre' })), /identifiant unique/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { permissions: [{ id: 'reseau', raison: 'x', obligatoire: true }] })), /permission inconnue/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { permissions: [{ id: 'exporter', raison: '', obligatoire: true }] })), /raison obligatoire/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { socle: undefined, besoins: undefined, dependances: dep({ donnees: [{ fourniture: 'equipe.referents', version: 1, obligatoire: false }] }) })), /raison obligatoire/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { besoins: [{ fourniture: 'equipe.contact', version: 1 }] })), /dependances/);
+  assert.throws(() => r2().declarer(Object.assign(base(), { cles: { prefixes: ['zz-'], noms: () => [] } })), /cles-propres/);
+  // Format 2 : permissions et dépendances refusées (format 3 attendu)
+  assert.throws(() => r2().declarer(Object.assign(base(), { contrat: 2, dependances: undefined, besoins: [], socle: '0.114.0' })), /format de contrat 3/);
 });

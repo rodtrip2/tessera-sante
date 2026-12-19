@@ -167,7 +167,7 @@
     var res = [];
     SIC.modules.liste().forEach(function (m) {
       var f = m.interface && m.interface.informations;
-      if (typeof f !== 'function' || !s().ouvert || !s().ouvert(m.id)) return;
+      if (typeof f !== 'function' || !s().ouvert || !s().ouvert(m.id) || !SIC.modules.permis(m.id, 'notifier', U.config())) return;
       try { (f({ sansPerso: true }) || []).forEach(function (i) { res.push(Object.assign({ module: m.id, libModule: m.libelle }, i)); }); } catch (e) { /* module sans informations */ }
     });
     try {

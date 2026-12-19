@@ -17,6 +17,10 @@
  *   0.114.0 — format et compatibilité : contrat (1 ou 2), socle (version exigée), auteur, licence, depot ; au format 2
  *                (modules d'autres développeurs) : auteur, licence, socle, icône et jeu de démonstration obligatoires,
  *                types de saisie préfixés par l'identifiant (`PHARMACIE_…`)
+ *   0.120.0 — format 3 (modules de l'établissement et place de marché) : format 2, plus identifiant unique
+ *                (« <éditeur>/<id> »), permissions [{ id, raison, obligatoire }] et dependances { socle, modules, donnees }
+ *                à la place de `socle` et `besoins` (permissions.js) ; fournitures : `niveau` (ordinaire, sensible,
+ *                clinique) de la permission de les lire
  *   0.113.0 — présentation et intégration déclarées (un module s'ajoute sans modifier le socle) :
  *   dessin       icône : tracés SVG d'un dessin au trait 24 × 24
  *   theme        thème de son onglet d'administration : 'soins', 'organisation' (par défaut) ou 'equipe'
@@ -43,7 +47,9 @@
   var MOTIF_ID = /^[a-z][a-z0-9-]{1,30}$/;
   var MOTIF_TRACE = /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]{1,400}$/;
   var THEMES = ['soins', 'organisation', 'equipe'];
-  var FORMATS = [1, 2];
+  var FORMATS = [1, 2, 3];
+  // Permissions et dépendances (0.120.0) : permissions.js, chargé avant ce fichier dans la page
+  function PM() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); if (g && g.SIC && g.SIC.permissions) return g.SIC.permissions; return typeof require === 'function' ? require('./permissions.js') : null; }
   // Licences acceptées pour un module d'un autre développeur : l'EUPL-1.2 et les licences compatibles qu'elle liste
   var LICENCES = ['EUPL-1.2', 'GPL-2.0-only', 'GPL-3.0-only', 'AGPL-3.0-only', 'LGPL-2.1-only', 'LGPL-3.0-only', 'MPL-2.0', 'EPL-1.0', 'CECILL-2.1', 'OSL-3.0', 'CC-BY-SA-3.0'];
   /** Préfixe des types de saisie d'un module au format 2 : son identifiant en majuscules, tirets remplacés, suivi de « _ ». */
@@ -108,6 +114,22 @@
       var vs = versionSocle();
       if (vs && comparer(c.socle, vs) > 0) throw erreur(id, 'demande le socle ' + c.socle + ' ou plus récent (version installée : ' + vs + ').');
     }
+    if (fmt >= 3) {
+      var P = PM();
+      if (!P) throw erreur(id, 'permissions indisponibles (permissions.js).');
+      // « socle » et « besoins » sont tirés de « dependances » (déjà présents sur un contrat déjà déclaré : identiques)
+      var derives = c.dependances && Array.isArray(c.dependances.donnees) ? c.dependances.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire }; }) : null;
+      if ((c.besoins !== undefined && JSON.stringify(c.besoins) !== JSON.stringify(derives)) || (c.socle !== undefined && (!c.dependances || c.socle !== c.dependances.socle))) throw erreur(id, 'format 3 : « socle » et « besoins » sont déclarés dans « dependances ».');
+      if (!P.MOTIF_IDENTIFIANT.test(String(c.identifiant || '')) || String(c.identifiant).split('/')[1] !== id) throw erreur(id, 'identifiant unique attendu : « <éditeur>/' + id + ' ».');
+      var ep = P.verifier(c, id);
+      if (ep.length) throw erreur(id, ep[0] + '.');
+      if (c.cles && !c.permissions.some(function (p) { return p.id === 'cles-propres' && p.obligatoire; })) throw erreur(id, 'clés propres : permission « cles-propres » obligatoire à déclarer.');
+      c.socle = c.dependances.socle;
+      c.besoins = c.dependances.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire }; });
+      var vs3 = versionSocle();
+      if (vs3 && comparer(c.socle, vs3) > 0) throw erreur(id, 'demande le socle ' + c.socle + ' ou plus récent (version installée : ' + vs3 + ').');
+    } else if (c.identifiant !== undefined || c.permissions !== undefined || c.dependances !== undefined) throw erreur(id, 'identifiant, permissions et dépendances : format de contrat 3 attendu.');
+    (c.fournitures || []).forEach(function (f) { if (f.niveau !== undefined && ['ordinaire', 'sensible', 'clinique'].indexOf(f.niveau) < 0) throw erreur(id, 'fourniture ' + f.nom + ' : niveau ordinaire, sensible ou clinique.'); });
     if (fmt >= 2) {
       if (!String(c.auteur || '').trim()) throw erreur(id, 'auteur obligatoire (nom ou organisation).');
       if (LICENCES.indexOf(c.licence) < 0) throw erreur(id, 'licence : ' + LICENCES.join(', ') + '.');
@@ -200,7 +222,40 @@
         return valeur;
       },
       /** Module en service (0.43.0) : déclaré et pas arrêté par l'administrateur (les données d'un module arrêté restent lisibles). */
-      enService: function (id, config) { var m = reg.obtenir(id); if (!m) return false; var V = typeof self !== 'undefined' && self.SIC && self.SIC.validations; if (V && !V.moduleAutorise(id, config)) return false; if (m.reference || m.indispensable || !m.droits || !m.droits.arrete) return true; return !m.droits.arrete(config); },
+      enService: function (id, config) { var m = reg.obtenir(id); if (!m) return false; var V = typeof self !== 'undefined' && self.SIC && self.SIC.validations; if (V && !V.moduleAutorise(id, config)) return false; if (reg.suspendu(id, config)) return false; if (m.reference || m.indispensable || !m.droits || !m.droits.arrete) return true; return !m.droits.arrete(config); },
+      /**
+       * Module suspendu (0.120.0) : contrat au format 3 dont une permission obligatoire n'est pas accordée par
+       * l'administrateur, ou dont un module requis manque.
+       */
+      suspendu: function (id, config) {
+        var m = reg.obtenir(id), P = PM();
+        if (!m || m.contrat !== 3 || !P) return false;
+        if (P.situation(config, m, m.id, !m.etablissement).suspendu) return true;
+        return reg.modulesManquants().some(function (x) { return x.module === id && x.obligatoire; });
+      },
+      /** Permission accordée à un module (toujours vrai avant le format 3, qui ne déclare pas de permissions). */
+      permis: function (id, perm, config) { var P = PM(); return !P || P.accordee(config, reg.obtenir(id), perm); },
+      /**
+       * Lecture d'une fourniture pour le compte d'un module (0.120.0) : null si le module ne l'a pas déclarée dans ses
+       * dépendances ou si l'administrateur n'a pas accordé la permission de la lire.
+       */
+      lirePour: function (idModule, nom, etat, options, config) {
+        var m = reg.obtenir(idModule);
+        if (!m || !m.besoins.some(function (b) { return b.fourniture === nom; })) return null;
+        if (!reg.permis(idModule, 'lire:' + nom, config)) return null;
+        return reg.lire(nom, etat, options);
+      },
+      /** Modules requis absents ou trop anciens (format 3) : [{ module, requis, version, obligatoire }]. */
+      modulesManquants: function () {
+        var res = [];
+        liste.forEach(function (m) {
+          ((m.dependances && m.dependances.modules) || []).forEach(function (d) {
+            var x = reg.obtenir(d.id);
+            if (!x || comparer(x.version, d.version) < 0) res.push({ module: m.id, requis: d.id, version: d.version, obligatoire: !!d.obligatoire });
+          });
+        });
+        return res;
+      },
       /** Modules affichés (hors modules de référence). */
       affiches: function () { return liste.filter(function (m) { return !m.reference; }); },
       /**

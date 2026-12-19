@@ -3,9 +3,10 @@
  * Module d'exemple « Commandes de pharmacie » (fictif) — logique et contrat. Interface : ui-pharmacie.js.
  *
  * Exemple pour les développeurs de modules (docs/modules.md) : il n'est pas chargé par Tessera. Il montre un module au
- * format 2 du contrat : identité, auteur et licence, droits, saisies préfixées, réglages, onglets, fourniture lue par
- * d'autres modules, besoin facultatif, fonction soumise à avis livrée désactivée, clés propres, durée de conservation,
- * jeu de démonstration. Commandes de produits par service, sans donnée de patient (sauf fonction soumise à avis).
+ * format 3 du contrat : identité (identifiant unique), auteur et licence, permissions demandées avec leur raison,
+ * dépendances (socle, modules, données lues), fiche de déclaration (module.json), droits, saisies préfixées, réglages,
+ * onglets, fourniture lue par d'autres modules, donnée lue facultative, fonction soumise à avis livrée désactivée,
+ * durée de conservation, jeu de démonstration. Commandes de produits par service, sans donnée de patient (sauf fonction soumise à avis).
  *
  * Le module ne lit le socle que par `SIC` (aucun `require`) : sous Node, le contrôle des modules
  * (scripts/verifier-module.mjs) prépare `SIC` avant de le charger.
@@ -118,9 +119,9 @@
   var contrat = {
     id: 'pharmacie',
     libelle: 'Commandes de pharmacie (exemple)',
-    version: '1.0.0',
-    contrat: 2,
-    socle: '0.114.0',
+    identifiant: 'tessera-sante.exemples/pharmacie',
+    version: '1.1.0',
+    contrat: 3,
     auteur: 'Projet Tessera Santé (exemple fictif)',
     licence: 'EUPL-1.2',
     depot: 'https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie',
@@ -135,10 +136,19 @@
     migrations: [],
     formation: { generer: jeuFictif },
     // Fourniture lue à la volée par d'autres modules (ex. Vue d'ensemble) : numérotée, jamais modifiée une fois publiée
-    fournitures: [{ nom: 'pharmacie.enAttente', version: 1, acces: 'lecture', champs: ['id', 'service', 'produit', 'quantite', 'urgence', 'le'],
+    fournitures: [{ nom: 'pharmacie.enAttente', version: 1, niveau: 'ordinaire', acces: 'lecture', champs: ['id', 'service', 'produit', 'quantite', 'urgence', 'le'],
       lire: function (st, o) { return commandes(st, (o && o.services) || [], 'attente').map(function (c) { return { id: c.id, service: c.service, produit: c.produit, quantite: c.quantite, urgence: c.urgence, le: c.le }; }); } }],
-    // Besoin facultatif : sans le module Équipe, le référent pharmacie n'est simplement pas affiché
-    besoins: [{ fourniture: 'equipe.referents', version: 1, obligatoire: false }],
+    // Permissions demandées (catalogue du socle), chacune avec sa raison, montrée à l'administrateur qui l'accorde ou non
+    permissions: [
+      { id: 'notifier', raison: 'Signaler sur l’icône les commandes en retard de livraison.', obligatoire: false }
+    ],
+    // Dépendances : version du socle, modules requis, données lues chez d'autres modules (lecture = permission « lire: »).
+    // Donnée facultative : sans le module Équipe ou sans la permission, le référent pharmacie n'est pas affiché
+    dependances: {
+      socle: '0.120.0',
+      modules: [],
+      donnees: [{ fourniture: 'equipe.referents', version: 1, obligatoire: false, raison: 'Afficher le référent pharmacie du service à côté des commandes.' }]
+    },
     // Fonction soumise à avis : livrée désactivée, rangée dans l'onglet Validations sous ses interlocuteurs
     avis: [{ code: NOMINATIVE, libelle: 'Commandes de pharmacie au nom d’un patient', categorie: 'clinique', interlocuteurs: ['dpo', 'soins'],
       description: 'Une commande peut porter le nom d’un patient (traitement personnel apporté, produit spécifique). Désactivé : seules les commandes de service sont acceptées.',

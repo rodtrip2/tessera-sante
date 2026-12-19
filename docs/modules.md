@@ -1,6 +1,6 @@
 # Écrire un module pour Tessera Santé
 
-*Guide du développeur de modules — version 0.115.0 (15 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+*Guide du développeur de modules — version 0.120.0 (16 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
 
 Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
 
@@ -48,8 +48,11 @@ Le fichier de logique déclare un objet au registre : `SIC.modules.declarer(cont
 | --- | --- | --- |
 | `id` | oui | identifiant : minuscules, chiffres, tirets (`pharmacie`) |
 | `libelle`, `version` | oui | nom affiché ; version du module (`1.0.0`) |
-| `contrat` | oui (2) | format du contrat : `2` pour un module d'un autre développeur |
-| `socle` | oui | plus petite version de Tessera compatible (`0.114.0`) ; refusé si Tessera est plus ancien |
+| `contrat` | oui (3) | format du contrat : `3` pour un module d'un autre développeur (0.120.0) ; le format 2 (0.114.0) reste lu par le registre, mais le contrôle automatique et l’approbation exigent le format 3 |
+| `identifiant` | oui (3) | identifiant unique au monde : `<éditeur>/<id>` (`mon-hopital.fr/pharmacie`) |
+| `permissions` | oui (3) | ce que le module demande, pris dans le catalogue du socle, avec la raison montrée à l'administrateur : `[{ id: 'exporter', raison: '…', obligatoire: false }]` (§ 3 bis) |
+| `dependances` | oui (3) | `{ socle: '0.120.0', modules: [{ id, version, obligatoire, raison }], donnees: [{ fourniture, version, obligatoire, raison }] }` : remplace `socle` et `besoins` |
+| `socle` | oui (2) | format 2 : plus petite version de Tessera compatible (`0.114.0`) ; refusé si Tessera est plus ancien |
 | `auteur`, `licence`, `depot` | auteur et licence | nom ou organisation ; licence (`EUPL-1.2`…) ; adresse du dépôt du module |
 | `dessin` | oui | icône : tracés SVG d'un dessin au trait 24 × 24 (`['M8 3h8v4H8z', …]`) |
 | `theme` | non | groupe de l'onglet d'administration : `soins`, `organisation` (par défaut), `equipe` |
@@ -60,12 +63,46 @@ Le fichier de logique déclare un objet au registre : `SIC.modules.declarer(cont
 | `reglages` | oui | `{ defaut, groupes, exclus }` : valeurs par défaut et export des réglages |
 | `vues` | oui | `{ onglets: [{ code, libelle }] }` ; les écrans sont fournis par l'interface |
 | `formation` | oui | `{ generer(config) }` : saisies fictives `[{ at, type, data }]` |
-| `fournitures` | non | données lues par d'autres modules : `[{ nom: 'pharmacie.enAttente', version: 1, champs, lire(etat, options) }]` |
-| `besoins` | non | fournitures attendues : `[{ fourniture: 'equipe.referents', version: 1, obligatoire: false }]` |
+| `fournitures` | non | données lues par d'autres modules : `[{ nom: 'pharmacie.enAttente', version: 1, libelle, niveau, champs, lire(etat, options) }]` ; `libelle` et `niveau` (`ordinaire`, `sensible` par défaut, `clinique`) sont montrés à l'administrateur qui accorde la lecture |
+| `besoins` | non (2) | format 2 : fournitures attendues `[{ fourniture: 'equipe.referents', version: 1, obligatoire: false }]` ; au format 3, `dependances.donnees` |
 | `avis` | non | fonctions soumises à avis : `[{ code, libelle, interlocuteurs: ['dpo', 'rssi', 'si', 'rh', 'soins', 'juridique', 'representants'], categorie: 'clinique' \| 'personnel' \| 'autre', description, ou, masquerModule }]` |
 | `conservation` | si saisies datées | `{ categorie, libelle, objets: { TYPE: 'champ' }, duree: { libelle, depart, personnel } }` : `duree` ajoute une durée propre au module dans les réglages de conservation |
 | `cles` | non | clés propres : `{ prefixes: ['ph-'], noms(config, comptes, avecEtat), remise(nom, compte, config, membre) }` ; sans `remise`, la clé n'est remise qu'aux agents qui ont droit au module ; préfixes `d-` et `r-` réservés au socle |
 | `migrations` | non | étapes numérotées `[{ numero: 1, libelle, appliquer }]` |
+
+## 3 bis. Permissions et dépendances (0.120.0)
+
+Comme sur un téléphone, le module dit ce qu'il demande et pourquoi, et l'administrateur accorde ou refuse chaque permission (Administration → Modules installés).
+
+| Permission | Niveau | Ce qu'elle permet |
+| --- | --- | --- |
+| `exporter` | ordinaire | créer des fichiers enregistrés sur le poste (exports) |
+| `importer` | ordinaire | lire un fichier choisi par l'agent sur son poste |
+| `notifier` | ordinaire | afficher un nombre à traiter sur son icône et des informations dans « Aujourd'hui » |
+| `agents` | sensible | lire la liste des agents des services (noms et rôles) |
+| `cles-propres` | sensible | chiffrer une partie de ses données avec des clés propres (obligatoire pour un module qui déclare `cles`) |
+| `donnees-cliniques` | clinique | enregistrer des données cliniques (soumise aussi à l'onglet Validations) |
+| `lire:<fourniture>` | celui de la fourniture | lire une donnée d'un autre module : demandée par `dependances.donnees`, jamais dans `permissions` |
+
+Aucune permission ne permet de se connecter au réseau, de lire les clés, le coffre, les comptes ou les mots de passe, d'écrire dans le journal d'un autre module, ni de lire le dossier des données ou le stockage du poste.
+
+- **Permission facultative refusée** : le module doit masquer la fonction qui en dépend. Il le vérifie par `SIC.modules.permis(id, 'exporter', config)` ; il lit une donnée d'un autre module par `SIC.modules.lirePour(id, 'equipe.referents', etat, options, config)`, qui renvoie `null` si la lecture n'est pas accordée. La pastille et les informations d'« Aujourd'hui » ne sont affichées par le socle que si `notifier` est accordée.
+- **Permission obligatoire non accordée**, ou **module requis absent** : le module est suspendu (masqué, données conservées).
+- **Mise à jour** qui demande une permission nouvelle : elle est « à décider » ; obligatoire, le module reste suspendu jusqu'à la décision de l'administrateur.
+- **Modules officiels** (livrés avec Tessera) : toutes leurs permissions sont accordées tant que l'administrateur n'en a pas décidé autrement.
+- Étape suivante (cadre isolé) : pour un module ajouté par l'établissement, isolé par défaut, ces permissions seront imposées par le navigateur et toute tentative de dépassement sera inscrite au journal. Jusque-là, elles sont vérifiées par le socle là où il est le passage obligé (pastilles, lecture des données d'un autre module, suspension) et, pour le reste, à la relecture.
+
+**Fiche de déclaration** (`module.json`, à côté des fichiers du module) : les mêmes éléments que le contrat, lisibles sans exécuter le code, pour l'écran d'installation et, plus tard, pour un catalogue de modules. Au chargement, le contrat doit annoncer exactement ce que dit la fiche approuvée (identifiant, version, permissions, dépendances, données fournies), sinon le module est écarté.
+
+```json
+{ "fiche": 1, "identifiant": "mon-hopital.fr/pharmacie", "id": "pharmacie", "libelle": "…", "version": "1.1.0",
+  "auteur": "…", "licence": "EUPL-1.2", "depot": "…",
+  "permissions": [{ "id": "notifier", "raison": "…", "obligatoire": false }],
+  "dependances": { "socle": "0.120.0", "modules": [], "donnees": [{ "fourniture": "equipe.referents", "version": 1, "obligatoire": false, "raison": "…" }] },
+  "fournit": [{ "nom": "pharmacie.enAttente", "version": 1 }], "signature": null }
+```
+
+`signature` est réservée à une future signature de l'éditeur (place de marché) ; elle n'est pas encore vérifiée.
 
 Ce que le socle fait à partir du contrat, sans autre code : clé du module remise aux seuls agents qui y ont droit, activation par service et arrêt, rôles selon le service, journal chiffré du module (`modules/<id>/`), annulations, contrôle d'intégrité, onglet d'administration, rubriques du cadre, export et import des réglages, onglet Validations, conservation et effacement des données échues, icône, barre des modules.
 
@@ -97,7 +134,7 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 
 1. Partir de `exemples/module-pharmacie/` : copier les deux fichiers, changer l'identifiant, le préfixe des types et le contenu.
 2. Écrire les tests de la logique sous Node (`tests/<id>.test.js`), avec des données fictives.
-3. Lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme ».
+3. Écrire la fiche `module.json` (§ 3 bis), puis lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme » (la fiche est cherchée à côté du fichier de logique).
 4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
 
 ## 7. Relecture
@@ -116,9 +153,10 @@ Un établissement peut utiliser un module qui n'est pas dans le dépôt du proje
 
 1. **Relecture** : le responsable de la sécurité informatique (ou une personne qu'il désigne) relit le module (§ 7) et lance le contrôle automatique.
 2. **Activation de la fonction** : Administration → Validations → « Modules ajoutés par l'établissement » (responsable de la sécurité informatique, service informatique), livrée désactivée.
-3. **Dépôt des fichiers** : le service informatique pose les fichiers dans `modules-etablissement\<identifiant>\` à côté du dossier `app` (par exemple `\\serveur\applis\TesseraSante\modules-etablissement\pharmacie\module-pharmacie.js` et `ui-pharmacie.js`), puis lance le script de mise à jour (`mettre-a-jour-tessera.cmd`) : il recopie ce dossier dans `app\etablissement\` à chaque mise à jour. Le contrôle d'intégrité de l'application (`verifier-outil.ps1`) ne compte pas ces fichiers comme « en trop ».
-4. **Approbation** : Administration → Modules installés → « Approuver un module » : l'administrateur choisit les mêmes fichiers sur son poste ; Tessera les lit sans les exécuter, applique les règles de forme du § 2 et calcule leur empreinte. Un module qui ne respecte pas une règle ne peut pas être approuvé. L'approbation (fichiers, empreintes, date, auteur, référence de la relecture) est inscrite au journal.
-5. **Chargement** : à la connexion suivante, Tessera charge les fichiers approuvés ; le navigateur vérifie lui-même leur empreinte (contrôle d'intégrité des scripts). Un module qui ne se déclare pas au format 2, ou qui déclare d'autres modules que lui-même, est écarté. L'écran « Modules installés » montre l'état de chaque module : chargé, refusé (avec la raison), ou fonction désactivée.
-6. **Clés** : la clé du module est créée à la connexion suivante de l'administrateur, puis remise aux agents qui y ont droit ; le module s'active ensuite service par service comme les autres.
+3. **Dépôt des fichiers** : le service informatique pose les fichiers de chaque version dans son propre dossier, `modules-etablissement\<identifiant>\<version>\`, à côté du dossier `app` (par exemple `\\serveur\applis\TesseraSante\modules-etablissement\pharmacie\1.1.0\module-pharmacie.js`, `ui-pharmacie.js` et `module.json`), puis lance le script de mise à jour (`mettre-a-jour-tessera.cmd`) : il recopie ce dossier dans `app\etablissement\` à chaque mise à jour, sans qu'une version écrase l'autre (0.120.0). Le contrôle d'intégrité de l'application (`verifier-outil.ps1`) ne compte pas ces fichiers comme « en trop ».
+4. **Approbation** : Administration → Modules installés → « Approuver un module » : l'administrateur choisit les mêmes fichiers sur son poste, fiche `module.json` comprise ; Tessera les lit sans les exécuter, applique les règles de forme du § 2, calcule leur empreinte et montre les permissions demandées (avec leur raison, rangées par niveau) et les dépendances. L'administrateur coche les permissions facultatives qu'il accorde ; les obligatoires sont accordées avec l'approbation. Un module qui ne respecte pas une règle ne peut pas être approuvé. L'approbation (fichiers, empreintes, fiche, date, auteur, référence de la relecture) et les permissions accordées sont inscrites au journal ; « Modifier les permissions » permet d'y revenir.
+5. **Chargement** : à la connexion suivante, Tessera charge les fichiers approuvés ; le navigateur vérifie lui-même leur empreinte (contrôle d'intégrité des scripts). Un module qui ne se déclare pas au format 3, qui n'annonce pas ce que dit sa fiche approuvée, ou qui déclare d'autres modules que lui-même, est écarté. L'écran « Modules installés » montre l'état de chaque module : chargé, refusé (avec la raison), ou fonction désactivée.
+6. **Nouvelle version** : déposée dans son propre dossier (`…\pharmacie\1.2.0\`), elle ne change rien tant qu'elle n'est pas approuvée : la version approuvée reste en service. L'administrateur l'approuve par « Approuver une nouvelle version », en voyant les permissions nouvelles ; elle est chargée à la connexion suivante. Le dossier de l'ancienne version peut ensuite être supprimé, ou gardé pour y revenir en le réapprouvant.
+7. **Clés** : la clé du module est créée à la connexion suivante de l'administrateur, puis remise aux agents qui y ont droit ; le module s'active ensuite service par service comme les autres.
 
 Limites : Tessera doit être servi par le serveur web de l'établissement (le contrôle d'intégrité des scripts n'est pas garanti quand la page est ouverte comme fichier) ; un module de l'établissement n'est pas gardé dans la copie hors réseau du poste ; retirer l'approbation arrête le chargement à la connexion suivante, les données du module restent conservées.

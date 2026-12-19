@@ -498,12 +498,12 @@
     migrations: [],
     fournitures: [
       // Lue par la liste des patients et par l'agenda : derniers entretien et contrat d'un patient, alertes du module
-      { nom: 'suivi.patient', version: 1, acces: 'lecture', champs: ['jour', 'delais', 'entretien', 'contrat'],
+      { nom: 'suivi.patient', version: 1, libelle: 'le suivi médical d’un patient', niveau: 'clinique', acces: 'lecture', champs: ['jour', 'delais', 'entretien', 'contrat'],
         lire: function (st, o) { return suiviPatient(st, o.config, o.patient, o.maintenant || Date.now()); } },
-      { nom: 'suivi.alertes', version: 1, acces: 'lecture', champs: ['type', 'niveau', 'service', 'suivi'],
+      { nom: 'suivi.alertes', version: 1, libelle: 'les alertes du suivi médical', niveau: 'clinique', acces: 'lecture', champs: ['type', 'niveau', 'service', 'suivi'],
         lire: function (st, o) { return alertes(st, o.config, o.fiches, o.services, o.maintenant || Date.now()); } },
       // Lue par Salles et bureaux (0.25.0) : salles occupées par les présences et les entretiens prévus
-      { nom: 'suivi.occupations', version: 1, acces: 'lecture', champs: ['ref', 'salle', 'debut', 'fin', 'titre', 'genre', 'service', 'par'],
+      { nom: 'suivi.occupations', version: 1, libelle: 'les salles occupées par le suivi médical', niveau: 'ordinaire', acces: 'lecture', champs: ['ref', 'salle', 'debut', 'fin', 'titre', 'genre', 'service', 'par'],
         lire: function (st, o) { return occupationsSalles(st, o.config, o.debut, o.fin, o.horaires); } }
     ],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }]
