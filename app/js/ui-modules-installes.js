@@ -202,7 +202,8 @@
             zoneEssai.appendChild(incidents);
             try { await SIC.cadres.essayer(zoneEssai, a, function (inc) { incidents.appendChild(h('li', { class: inc.grave ? 'alerte' : 'muted', text: 'Incident : ' + (SIC.cadresIsoles.NATURES[inc.nature] || inc.nature) + (inc.detail ? ' (' + inc.detail + ')' : '') + (inc.grave ? ' : le module serait suspendu.' : '.') })); }); }
             catch (e) { zoneEssai.appendChild(h('p', { class: 'alerte', text: 'Essai impossible : ' + e.message })); }
-          } }, 'Essayer dans un cadre isolé')), zoneEssai);
+          } }, 'Essayer dans un cadre isolé')));
+          zone.appendChild(zoneEssai);
         }
       } catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Lecture impossible : ' + e.message })); }
     };
