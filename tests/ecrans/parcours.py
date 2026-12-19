@@ -172,13 +172,10 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Essayer dans un cadre isolé').click(); time.sleep(1)
     cadre = a.frame_locator('dialog[open] iframe.cadre-isole')
     try: cadre.locator('h1', has_text='Commandes de pharmacie').wait_for(timeout=15000)
-    except Exception:
-        time.sleep(8)
-        print('  diagnostic cadre isolé : ' + a.locator('dialog[open]').inner_text()[-300:])
-        print('  diagnostic console : ' + ' | '.join(erreurs[-12:]))
-        print('  diagnostic cadres : ' + ' | '.join(f.url for f in a.frames))
+    except Exception: pass
     verifier(cadre.locator('h1', has_text='Commandes de pharmacie').count() == 1, 'cadre isolé : écran du module d’exemple affiché')
-    cadre.get_by_role('button', name='+ Commander').click(); time.sleep(0.5)
+    cadre.get_by_role('button', name='+ Commander').click(); time.sleep(0.8)
+    a.locator('dialog[open] iframe.cadre-isole').scroll_into_view_if_needed()
     cadre.locator('dialog[open] input[type=text]').fill('Compresses (fictif)')
     cadre.locator('dialog[open]').get_by_role('button', name='Commander').click(); time.sleep(1.5)
     verifier(cadre.locator('li', has_text='Compresses (fictif)').count() == 1, 'cadre isolé : saisie transmise au socle puis renvoyée au module')
@@ -196,6 +193,8 @@ with sync_playwright() as p:
     dlg = a.locator('dialog[open]').inner_text()
     verifier('Tentative de connexion au réseau' in dlg and 'serait suspendu' in dlg, 'cadre isolé : tentative de connexion bloquée, signalée, module arrêté')
     capture(a, 'admin-modules-cadre-incident')
+    # La connexion refusée au module espion est signalée dans la console : ces messages attendus sont retirés des erreurs du navigateur
+    for x in [x for x in erreurs if 'exemple.invalid' in x or 'Content Security Policy' in x or 'Failed to fetch' in x]: erreurs.remove(x)
     a.keyboard.press('Escape'); time.sleep(0.3)
 
     print('Validations : fonctions soumises à avis, par interlocuteur (13 novembre 2026)')

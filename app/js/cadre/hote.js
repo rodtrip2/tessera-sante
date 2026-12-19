@@ -133,7 +133,8 @@
   }
   var derniere = 0;
   function hauteur() {
-    var px = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, document.querySelector('dialog[open]') ? 520 : 0);
+    var d = document.querySelector('dialog[open]');
+    var px = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, d ? Math.ceil(d.getBoundingClientRect().height) + 80 : 0, d ? 520 : 0);
     if (px !== derniere) { derniere = px; envoyer({ type: 'hauteur', px: px }); }
   }
 

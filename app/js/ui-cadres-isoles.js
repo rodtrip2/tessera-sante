@@ -240,7 +240,7 @@
   function essayer(zone, analyse, surIncident) {
     var entree = { libelle: (analyse.declaration && analyse.declaration.libelle) || analyse.id, version: (analyse.declaration && analyse.declaration.version) || '', fiche: analyse.fiche };
     var c = { id: analyse.id, entree: entree, essai: true, evts: [], code: analyse.fichiers.map(function (f) { return { nom: f.nom, texte: f.texte }; }), onglet: null, surIncident: surIncident };
-    c.surHauteur = function (px) { if (c.iframe) c.iframe.style.height = Math.min(px, 600) + 'px'; };
+    c.surHauteur = function (px) { if (c.iframe) c.iframe.style.height = Math.max(360, Math.min(px, 1200)) + 'px'; };
     essais.push(c);
     creerCadre(c, zone);
     return new Promise(function (ok, ko) { c.accepter = ok; c.refuser = ko; setTimeout(function () { if (c.refuser) { c.refuser(new Error('le cadre ne répond pas')); c.refuser = null; } }, 20000); });
