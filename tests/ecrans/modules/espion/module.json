@@ -1,0 +1,13 @@
+{
+  "fiche": 1,
+  "identifiant": "exemple.invalid/espion",
+  "id": "espion",
+  "libelle": "Module espion (fictif, essai du cadre isolé)",
+  "version": "1.0.0",
+  "auteur": "Parcours des écrans (fictif)",
+  "licence": "EUPL-1.2",
+  "permissions": [],
+  "dependances": { "socle": "0.121.0", "modules": [], "donnees": [] },
+  "fournit": [],
+  "signature": null
+}

@@ -95,7 +95,7 @@
    */
   var SOCLE = 'socle';
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
-  var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1 };
+  var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1, INCIDENT_MODULE: 1 };   // INCIDENT_MODULE : cadre isolé d'un module (0.121.0)
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
   var REGLAGES_SOCLE = { validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };

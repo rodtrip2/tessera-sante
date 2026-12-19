@@ -16,6 +16,7 @@
     'demo',
     'ui-champs',
     'ui-validations',
+    'ui-cadres-isoles',
     'ui-modules-installes',
     'ui-usage',
     'ui-classement',

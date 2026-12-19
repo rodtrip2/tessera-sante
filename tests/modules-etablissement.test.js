@@ -53,14 +53,27 @@ test('Approbation : réglage validé, refus d’une approbation incomplète, ret
   const f = [{ nom: 'module-pharmacie.js', integrite: integ('a') }, { nom: 'ui-pharmacie.js', integrite: integ('b') }];
   const fiche = JSON.parse(lire('module.json').texte);
   assert.throws(() => ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fichiers: f }), /incomplète/, 'sans fiche');
-  const v = ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fiche: fiche, fichiers: f, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
+  // Module isolé (par défaut, 0.121.0) : le code approuvé est gardé avec l'approbation, un texte par fichier
+  assert.throws(() => ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fiche: fiche, fichiers: f }), /incomplète/, 'isolé sans code');
+  const code = [{ nom: 'module-pharmacie.js', texte: 'a' }, { nom: 'ui-pharmacie.js', texte: 'b' }];
+  const vi = ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', fiche: fiche, fichiers: f, code: code, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
+  assert.equal(vi.modules.pharmacie.isole, true);
+  assert.deepEqual(vi.modules.pharmacie.code, code);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: f, code: [code[0], { nom: 'autre.js', texte: 'c' }] }), /incomplète/, 'code d’un fichier non approuvé');
+  // Réactivation après un incident : date gardée, les incidents antérieurs ne comptent plus
+  assert.equal(ME.reactiver({ modulesEtablissement: vi }, 'pharmacie', '2026-12-20T10:00:00Z').modules.pharmacie.reactiveLe, '2026-12-20T10:00:00Z');
+  assert.throws(() => ME.reactiver({}, 'pharmacie'), /non approuvé/);
+  // Sans isolement (choix de l'administrateur) : chargé depuis le dossier de sa version, sans code gardé
+  const v = ME.approuver({}, 'pharmacie', { isole: false, libelle: 'Commandes (fictif)', version: '1.0.0', fiche: fiche, fichiers: f, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
+  assert.equal(v.modules.pharmacie.isole, false);
+  assert.equal(v.modules.pharmacie.code, null);
   assert.equal(ME.fiche({ modulesEtablissement: v }, 'pharmacie').identifiant, 'tessera-sante.exemples/pharmacie');
   assert.equal(ME.approuves({ modulesEtablissement: v }).pharmacie.version, '1.1.0', 'version (dossier chargé) tirée de la fiche approuvée');
   assert.deepEqual(Object.keys(v.modules), ['pharmacie']);
   assert.deepEqual(ME.approuves({ modulesEtablissement: v }).pharmacie.fichiers, f);
-  assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { isole: false, fiche: fiche, fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);
   assert.throws(() => ME.approuver({}, 'journal', { fichiers: f }), /réservé/);
-  assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: [{ nom: '../index.js', integrite: integ('a') }] }), /incomplète/);
+  assert.throws(() => ME.approuver({}, 'pharmacie', { isole: false, fiche: fiche, fichiers: [{ nom: '../index.js', integrite: integ('a') }] }), /incomplète/);
   assert.deepEqual(ME.retirer({ modulesEtablissement: v }, 'pharmacie').modules, {});
   // Réglage altéré : entrée écartée à la lecture
   assert.deepEqual(ME.approuves({ modulesEtablissement: { modules: { pharmacie: { fichiers: [{ nom: 'module-pharmacie.js', integrite: 'x' }] } } } }), {});

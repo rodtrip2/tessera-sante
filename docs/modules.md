@@ -1,6 +1,6 @@
 # Écrire un module pour Tessera Santé
 
-*Guide du développeur de modules — version 0.120.0 (16 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+*Guide du développeur de modules — version 0.121.0 (19 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
 
 Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
 
@@ -11,7 +11,9 @@ Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, dro
 | **Contribution au dépôt** : demande de fusion sur `rodtrip2/tessera-sante`, relue par le porteur du projet | le porteur du projet, aidé du contrôle automatique et des tests sur GitHub | ouverte (0.114.0) |
 | **Module ajouté par l'établissement** : fichiers posés à part dans l'installation de l'établissement, chargés seulement si leur empreinte a été approuvée par l'administrateur, livrés désactivés | le service informatique et le responsable de la sécurité informatique (RSSI) de l'établissement | ouverte (0.115.0, § 8) ; fonction soumise à avis, livrée désactivée |
 
-**Pourquoi la relecture compte** : un module s'exécute dans la même page que le socle. Il pourrait donc, techniquement, lire les clés ouvertes de l'agent connecté. Les règles « un module ne voit jamais le coffre, les clés ni les comptes » tiennent par le contrôle automatique et par la relecture, pas par une barrière technique. Un module n'est jamais utilisé sur des données réelles sans avoir été relu.
+**Cadre isolé (0.121.0)** : un module ajouté par l'établissement s'exécute par défaut dans un cadre isolé (§ 9), où le navigateur lui impose ses permissions. Les modules officiels du dépôt, relus par le projet, s'exécutent dans la page.
+
+**Pourquoi la relecture compte** : un module qui n'est pas isolé s'exécute dans la même page que le socle. Il pourrait donc, techniquement, lire les clés ouvertes de l'agent connecté. Les règles « un module ne voit jamais le coffre, les clés ni les comptes » tiennent par le contrôle automatique et par la relecture, pas par une barrière technique. Un module n'est jamais utilisé sur des données réelles sans avoir été relu.
 
 ## 2. Règles d'un module (charte)
 
@@ -90,7 +92,7 @@ Aucune permission ne permet de se connecter au réseau, de lire les clés, le co
 - **Permission obligatoire non accordée**, ou **module requis absent** : le module est suspendu (masqué, données conservées).
 - **Mise à jour** qui demande une permission nouvelle : elle est « à décider » ; obligatoire, le module reste suspendu jusqu'à la décision de l'administrateur.
 - **Modules officiels** (livrés avec Tessera) : toutes leurs permissions sont accordées tant que l'administrateur n'en a pas décidé autrement.
-- Étape suivante (cadre isolé) : pour un module ajouté par l'établissement, isolé par défaut, ces permissions seront imposées par le navigateur et toute tentative de dépassement sera inscrite au journal. Jusque-là, elles sont vérifiées par le socle là où il est le passage obligé (pastilles, lecture des données d'un autre module, suspension) et, pour le reste, à la relecture.
+- Module isolé (§ 9) : ces permissions sont imposées par le navigateur et toute tentative de dépassement est inscrite au journal. Module non isolé : elles sont vérifiées par le socle là où il est le passage obligé (pastilles, lecture des données d'un autre module, suspension) et, pour le reste, à la relecture.
 
 **Fiche de déclaration** (`module.json`, à côté des fichiers du module) : les mêmes éléments que le contrat, lisibles sans exécuter le code, pour l'écran d'installation et, plus tard, pour un catalogue de modules. Au chargement, le contrat doit annoncer exactement ce que dit la fiche approuvée (identifiant, version, permissions, dépendances, données fournies), sinon le module est écarté.
 
@@ -160,3 +162,21 @@ Un établissement peut utiliser un module qui n'est pas dans le dépôt du proje
 7. **Clés** : la clé du module est créée à la connexion suivante de l'administrateur, puis remise aux agents qui y ont droit ; le module s'active ensuite service par service comme les autres.
 
 Limites : Tessera doit être servi par le serveur web de l'établissement (le contrôle d'intégrité des scripts n'est pas garanti quand la page est ouverte comme fichier) ; un module de l'établissement n'est pas gardé dans la copie hors réseau du poste ; retirer l'approbation arrête le chargement à la connexion suivante, les données du module restent conservées.
+
+## 9. Cadre isolé (0.121.0)
+
+Un module ajouté par l'établissement s'exécute par défaut dans un **cadre isolé** : une page à part (`app/cadre-module.html`), chargée dans un cadre que le navigateur coupe de Tessera (attribut `sandbox` sans `allow-same-origin`). Le module n'y voit ni les clés, ni le coffre, ni les comptes, ni le dossier des données, ni le stockage du poste, ni les autres modules, et la règle de sécurité du cadre interdit toute connexion et tout chargement extérieur.
+
+**Ce que le module voit dans le cadre** : `SIC.ui` réduit (`h`, `vider`, `modale`, `toast`, `alerte`, `confirmer`, `demander`, `exporter`, `services`, `libService`, `config`, `rendreContenu`, `App.service`) et la session réduite (`ouvert`, `etatModule`, `peut`, `enregistrer`, `compteEffectif`, `roles`, `nomAuteur`). Ses réglages : les siens, l'état de ses fonctions soumises à avis et la liste des services, rien d'autre. Les données d'un autre module : celles dont la lecture est accordée, calculées par le socle pour le service affiché (`SIC.modules.lirePour`).
+
+**Ce que le socle fait** : il remet au cadre le code approuvé (gardé avec l'approbation, empreinte revérifiée ; rien n'est déposé ni lu sur le serveur), puis les saisies déchiffrées du module ; chaque demande du module (saisie, confirmation, export…) est contrôlée (`app/js/cadres-isoles.js` : permission, type de saisie du module, taille) avant d'être faite par le socle, qui chiffre, signe et inscrit au journal. Le module est tenu dans la page par un **mandataire** fait seulement de données : types, droits par rôle, onglets, libellés du journal, avis, conservation.
+
+**Règles propres à un module isolé** : chaque saisie porte le service qu'elle concerne (`data.service`) ; pas de clés propres (`cles`, permission `cles-propres`) ; ses données fournies aux autres modules ne sont pas encore servies ; pas d'onglet d'administration propre ni d'export du droit d'accès propre (étapes suivantes) ; pas de jeu de démonstration chargé dans le mode formation (l'essai avant approbation le remplace).
+
+**Surveillance et incidents** : un premier script (`app/js/cadre/sentinelle.js`), chargé avant le module, signale chaque tentative bloquée par le navigateur (connexion, chargement extérieur, code construit à partir d'un texte…), chaque ouverture de fenêtre et chaque erreur non rattrapée ; le socle note aussi les demandes hors permission et tout rechargement du cadre. Chaque incident est inscrit au journal (saisie du socle `INCIDENT_MODULE`, 20 au plus par module et par connexion). Une tentative de connexion, de sortie du cadre ou d'ouverture de fenêtre **suspend le module** aussitôt, pour tous, jusqu'à sa réactivation par l'administrateur (Administration → Modules installés).
+
+**Essai avant approbation** : « Essayer dans un cadre isolé » lance le module choisi, isolé, avec un service et un agent fictifs, sans rien enregistrer, et montre les incidents.
+
+**Sans isolement** (case décochée à l'approbation, à réserver à un module relu ligne à ligne) : le module est chargé dans la page depuis le dossier de sa version (§ 8).
+
+**Mémoire et vitesse** : chaque module isolé lancé occupe sa propre page (quelques mégaoctets) ; il est lancé après la connexion, sans retarder l'ouverture de Tessera.
