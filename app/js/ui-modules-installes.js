@@ -115,8 +115,10 @@
       h('p', { class: 'muted', text: 'Module non relu par le projet Tessera Santé : sa relecture relève de l’établissement.' }),
       h('p', { class: 'muted', text: 'Identifiant unique : ' + m.fiche.identifiant + (m.fiche.depot ? ' ; dépôt : ' + m.fiche.depot : '') + '.' }),
       blocPermissions(PM.situation(cfg(), m.fiche, id, false).permissions), blocDependances(m.fiche),
-      h('ul', { class: 'liste-simple' }, m.fichiers.map(function (f) { return h('li', {}, h('code', { text: ME.adresse(id, f.nom) }), ' — ', h('code', { text: f.integrite })); })),
-      admin() ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: function () { modalePermissions(id, m.fiche); } }, 'Modifier les permissions'), h('button', { class: 'btn petit', type: 'button', onclick: async function () {
+      h('ul', { class: 'liste-simple' }, m.fichiers.map(function (f) { return h('li', {}, h('code', { text: ME.adresse(id, m.version, f.nom) }), ' — ', h('code', { text: f.integrite })); })),
+      h('p', { class: 'muted', text: 'Une nouvelle version se dépose dans son propre dossier (« modules-etablissement\\' + id + '\\<version>\\ ») : la version ' + m.version + ' reste en service jusqu’à l’approbation de la suivante.' }),
+      admin() ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: function () { modalePermissions(id, m.fiche); } }, 'Modifier les permissions'),
+        h('button', { class: 'btn petit', type: 'button', onclick: modaleApprouver }, 'Approuver une nouvelle version'), h('button', { class: 'btn petit', type: 'button', onclick: async function () {
         if (!(await U.confirmer('Retirer l’approbation du module « ' + m.libelle + ' » ? Il ne sera plus chargé à la prochaine connexion ; ses données sont conservées.'))) return;
         await s().enregistrer('CONFIG', { cle: 'modulesEtablissement', valeur: ME.retirer(cfg(), id) });
         U.toast('Approbation retirée.'); U.rendreContenu();
@@ -145,6 +147,8 @@
         var a = ME.analyser(lus, SIC.charteModules);
         if (a.id && SIC.modules.obtenir(a.id) && !SIC.modules.obtenir(a.id).etablissement) a.erreurs.push({ fichier: '', ligne: 0, texte: 'identifiant déjà pris par un module livré : ' + a.id });
         analyse = a;
+        var avant = a.id && ME.approuves(cfg())[a.id];
+        if (avant && avant.version !== a.declaration.version) zone.appendChild(h('p', { class: 'info', text: 'Nouvelle version de « ' + avant.libelle + ' » : la version ' + avant.version + ', approuvée aujourd’hui, reste en service jusqu’à la prochaine connexion. Ensuite, le dossier « ' + avant.version + ' » peut être supprimé par le service informatique, ou gardé pour pouvoir y revenir (en le réapprouvant).' }));
         zone.appendChild(h('p', {}, h('b', { text: (a.declaration.libelle || a.id || '?') + (a.declaration.version ? ' ' + a.declaration.version : '') }), ' — auteur : ' + (a.declaration.auteur || 'non indiqué') + ', licence : ' + (a.declaration.licence || 'non indiquée')));
         zone.appendChild(a.erreurs.length
           ? h('div', { class: 'alerte' }, h('p', { text: a.erreurs.length + ' règle(s) non respectée(s) : le module ne peut pas être approuvé.' }), h('ul', {}, a.erreurs.map(function (x) { return h('li', { text: x.fichier + (x.ligne ? ' ligne ' + x.ligne : '') + ' : ' + x.texte }); })))
@@ -160,7 +164,7 @@
       } catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Lecture impossible : ' + e.message })); }
     };
     var contenu = h('div', { class: 'pile' },
-      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels qu’ils ont été posés par le service informatique dans le dossier « modules-etablissement ». Ils sont lus sur ce poste, sans être exécutés.' }),
+      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels qu’ils ont été posés par le service informatique dans le dossier de leur version : « modules-etablissement\\<identifiant>\\<version>\\ ». Ils sont lus sur ce poste, sans être exécutés.' }),
       h('label', {}, 'Fichiers', choix), zone, h('label', {}, 'Référence de la relecture (facultative)', reference));
     return U.modale('Approuver un module de l’établissement', contenu, [
       { texte: 'Annuler' },
@@ -172,7 +176,7 @@
         var valeur = ME.approuver(cfg(), analyse.id, entree), accords = lireCases(perms, cases);
         await s().enregistrer('CONFIG', { cle: 'modulesEtablissement', valeur: valeur });
         await enregistrerAccords(analyse.id, accords);
-        U.toast('Module approuvé : il sera chargé à la prochaine connexion.');
+        U.toast('Module approuvé : la version ' + analyse.declaration.version + ' sera chargée à la prochaine connexion.');
       } }
     ], { focus: choix });
   }
@@ -189,7 +193,7 @@
         h('p', { class: actif ? 'muted' : 'alerte', text: actif
           ? 'Fonction activée : les modules approuvés sont chargés après la connexion, seulement si leurs fichiers n’ont pas changé depuis l’approbation.'
           : 'Fonction désactivée (onglet Validations : responsable de la sécurité informatique, service informatique) : aucun module de l’établissement n’est chargé.' }),
-        h('p', { class: 'muted', text: 'Le service informatique pose les fichiers de chaque module dans le dossier « modules-etablissement\\<identifiant>\\ » à côté du dossier « app » ; le script de mise à jour les recopie à chaque mise à jour. Règles et démarche : guide du développeur de modules (docs/modules.md).' }),
+        h('p', { class: 'muted', text: 'Le service informatique pose les fichiers de chaque version d’un module dans son propre dossier, « modules-etablissement\\<identifiant>\\<version>\\ », à côté du dossier « app » ; le script de mise à jour les recopie à chaque mise à jour, sans qu’une version écrase l’autre. Règles et démarche : guide du développeur de modules (docs/modules.md).' }),
         ids.length ? h('div', { class: 'pile' }, ids.map(function (id) { return carteApprouve(id, a[id]); })) : h('p', { class: 'muted', text: 'Aucun module approuvé.' })));
   }
 

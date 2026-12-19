@@ -15,6 +15,9 @@
  * 0.120.0 — fiche de déclaration (module.json) : identifiant unique, permissions et dépendances, lue sans exécuter le code
  * et approuvée avec les fichiers ; l'administrateur accorde ou refuse chaque permission (permissions.js) ; au chargement,
  * le contrat (format 3) doit annoncer exactement ce que dit la fiche approuvée.
+ * 0.120.0 — un dossier par version (« modules-etablissement\<id>\<version>\ ») : une version déposée n'écrase pas la
+ * précédente ; Tessera charge la version approuvée, qui reste en service jusqu'à l'approbation de la suivante ; le
+ * dossier d'une ancienne version peut être gardé pour y revenir (en la réapprouvant), ou supprimé.
  * Limite (à présenter au responsable de la sécurité informatique) : un module chargé s'exécute dans la même page que le
  * socle ; l'approbation fixe le code exécuté, elle ne remplace pas sa relecture.
  */
@@ -58,6 +61,8 @@
       if (fichiers.length !== m.fichiers.length) return;
       var fiche = ficheNette(m.fiche, id);
       if (!fiche) return;
+      // La version approuvée est celle de la fiche : elle désigne le dossier chargé
+      m = Object.assign({}, m, { version: fiche.version });
       res[id] = { fiche: fiche, identifiant: fiche.identifiant, libelle: texte(m.libelle, 80) || id, version: texte(m.version, 20), auteur: texte(m.auteur, 120), licence: texte(m.licence, 40),
         fichiers: fichiers, le: texte(m.le, 30), par: texte(m.par, 120), reference: texte(m.reference, 300) };
     });
@@ -76,8 +81,8 @@
   /** Permissions et dépendances approuvées d'un module de l'établissement (sa fiche), ou null. */
   function fiche(config, id) { var m = approuves(config)[id]; return m ? m.fiche : null; }
   function retirer(config, id) { var v = normaliser(config && config.modulesEtablissement); delete v.modules[id]; return v; }
-  /** Adresse d'un fichier approuvé, relative à la page. */
-  function adresse(id, nom) { return DOSSIER + '/' + id + '/' + nom; }
+  /** Adresse d'un fichier approuvé, relative à la page : dossier de la version approuvée. */
+  function adresse(id, version, nom) { return DOSSIER + '/' + id + '/' + version + '/' + nom; }
 
   /**
    * Analyse des fichiers choisis par l'administrateur, lus sans être exécutés : [{ nom, texte }]. Le fichier de logique
@@ -147,7 +152,7 @@
       if (reg.obtenir(id) || (resultats[id] && resultats[id].etat === 'refuse' && resultats[id].sig === sig(a[id]))) continue;
       var avant = reg.liste().map(function (m) { return m.id; });
       try {
-        for (var i = 0; i < a[id].fichiers.length; i++) await chargerScript(adresse(id, a[id].fichiers[i].nom), a[id].fichiers[i].integrite);
+        for (var i = 0; i < a[id].fichiers.length; i++) await chargerScript(adresse(id, a[id].version, a[id].fichiers[i].nom), a[id].fichiers[i].integrite);
         var autres = reg.liste().filter(function (x) { return avant.indexOf(x.id) < 0 && x.id !== id; });
         if (autres.length) throw new Error('le module déclare d’autres modules que lui-même (' + autres.map(function (x) { return x.id; }).join(', ') + ')');
         var m = reg.obtenir(id);

@@ -55,6 +55,7 @@ test('Approbation : réglage validé, refus d’une approbation incomplète, ret
   assert.throws(() => ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fichiers: f }), /incomplète/, 'sans fiche');
   const v = ME.approuver({}, 'pharmacie', { libelle: 'Commandes (fictif)', version: '1.0.0', fiche: fiche, fichiers: f, le: '2026-12-15T10:00:00Z', par: 'Admin (fictif)' });
   assert.equal(ME.fiche({ modulesEtablissement: v }, 'pharmacie').identifiant, 'tessera-sante.exemples/pharmacie');
+  assert.equal(ME.approuves({ modulesEtablissement: v }).pharmacie.version, '1.1.0', 'version (dossier chargé) tirée de la fiche approuvée');
   assert.deepEqual(Object.keys(v.modules), ['pharmacie']);
   assert.deepEqual(ME.approuves({ modulesEtablissement: v }).pharmacie.fichiers, f);
   assert.throws(() => ME.approuver({}, 'pharmacie', { fiche: fiche, fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);
@@ -67,9 +68,10 @@ test('Approbation : réglage validé, refus d’une approbation incomplète, ret
 
 test('Socle : adresses de scripts permises, fonction soumise à avis désactivée, réglage non exporté, modules livrés jamais retirés', () => {
   const c = globalThis.SIC.confiance;
-  assert.equal(c.script('etablissement/pharmacie/module-pharmacie.js'), 'etablissement/pharmacie/module-pharmacie.js');
-  assert.equal(ME.adresse('pharmacie', 'ui-pharmacie.js'), 'etablissement/pharmacie/ui-pharmacie.js');
-  for (const u of ['etablissement/../js/x.js', 'etablissement/pharmacie/x.html', 'https://exemple.invalid/x.js', 'etablissement/x/y/z.js']) assert.throws(() => c.script(u), /refusée/, u);
+  // Un dossier par version (0.120.0) : la version approuvée est celle qui est chargée
+  assert.equal(c.script('etablissement/pharmacie/1.1.0/module-pharmacie.js'), 'etablissement/pharmacie/1.1.0/module-pharmacie.js');
+  assert.equal(ME.adresse('pharmacie', '1.1.0', 'ui-pharmacie.js'), 'etablissement/pharmacie/1.1.0/ui-pharmacie.js');
+  for (const u of ['etablissement/pharmacie/module-pharmacie.js', 'etablissement/pharmacie/../1.1.0/x.js', 'etablissement/pharmacie/1.1/x.js', 'etablissement/../js/x.js', 'etablissement/pharmacie/x.html', 'https://exemple.invalid/x.js', 'etablissement/x/y/z.js']) assert.throws(() => c.script(u), /refusée/, u);
   assert.equal(V.etat({}, 'modules-etablissement').etat, 'desactive');
   assert.ok(V.catalogue().filter((f) => f.code === 'modules-etablissement')[0].interlocuteurs.includes('rssi'));
   assert.equal(M.REGLAGES_EXCLUS.modulesEtablissement, 1);
