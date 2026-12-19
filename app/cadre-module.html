@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!--
+    Cadre isolé d'un module (0.121.0) : chargé par Tessera dans un cadre sans « allow-same-origin » (origine distincte),
+    il ne peut lire ni les clés, ni le dossier des données, ni le stockage du poste, ni la page de Tessera.
+    Aucune connexion, aucun chargement extérieur : toute tentative est signalée par la surveillance (cadre/sentinelle.js).
+    « blob: » : seulement pour le code du module approuvé, remis par Tessera (cadre/hote.js).
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: blob:; style-src 'self' file:; img-src 'self' data: file:; connect-src 'none'; media-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types tessera-cadre">
+  <meta name="referrer" content="no-referrer">
+  <title>Module isolé</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/cadre/sentinelle.js"></script>
+  <script src="js/version.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/noyau-journal.js"></script>
+  <script src="js/droits.js"></script>
+  <script src="js/exports-rangement.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/permissions.js"></script>
+  <script src="js/modules.js"></script>
+  <script src="js/validations.js"></script>
+  <script src="js/cadres-isoles.js"></script>
+  <script src="js/cadre/hote.js"></script>
+</head>
+<body class="cadre-module">
+  <main id="contenu"></main>
+</body>
+</html>

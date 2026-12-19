@@ -18,6 +18,10 @@
  * 0.120.0 — un dossier par version (« modules-etablissement\<id>\<version>\ ») : une version déposée n'écrase pas la
  * précédente ; Tessera charge la version approuvée, qui reste en service jusqu'à l'approbation de la suivante ; le
  * dossier d'une ancienne version peut être gardé pour y revenir (en la réapprouvant), ou supprimé.
+ * 0.121.0 — cadre isolé (cadres-isoles.js, ui-cadres-isoles.js), par défaut pour tout module de l'établissement : le
+ * code approuvé est gardé avec l'approbation (`code`) et remis au cadre ; aucun fichier n'est déposé ni lu sur le
+ * serveur. Sans isolement (`isole: false`, choix de l'administrateur), le module est chargé dans la page depuis le
+ * dossier de sa version, comme en 0.120.0.
  * Limite (à présenter au responsable de la sécurité informatique) : un module chargé s'exécute dans la même page que le
  * socle ; l'approbation fixe le code exécuté, elle ne remplace pas sa relecture.
  */
@@ -33,6 +37,7 @@
   var MOTIF_NOM = /^[a-z0-9][a-z0-9.-]{0,60}\.js$/;
   var MOTIF_INTEGRITE = /^sha256-[A-Za-z0-9+/]{43}=$/;
   var MAX_FICHIERS = 10;
+  var MAX_CODE = 1024 * 1024;   // 1 Mo par fichier gardé avec l'approbation (module isolé)
   // Identifiants réservés : modules livrés et onglets du socle
   var RESERVES = ['admin', 'aujourdhui', 'journal', 'installes', 'module', 'modules', 'socle', 'formation'];
 
@@ -63,7 +68,13 @@
       if (!fiche) return;
       // La version approuvée est celle de la fiche : elle désigne le dossier chargé
       m = Object.assign({}, m, { version: fiche.version });
-      res[id] = { fiche: fiche, identifiant: fiche.identifiant, libelle: texte(m.libelle, 80) || id, version: texte(m.version, 20), auteur: texte(m.auteur, 120), licence: texte(m.licence, 40),
+      var isole = m.isole !== false, code = null;
+      if (isole) {
+        code = (Array.isArray(m.code) ? m.code : []).filter(function (c) { return c && typeof c.texte === 'string' && c.texte.length <= MAX_CODE && fichiers.some(function (f) { return f.nom === c.nom; }); })
+          .map(function (c) { return { nom: c.nom, texte: c.texte }; });
+        if (code.length !== fichiers.length) return;
+      }
+      res[id] = { isole: isole, code: code, reactiveLe: texte(m.reactiveLe, 30), fiche: fiche, identifiant: fiche.identifiant, libelle: texte(m.libelle, 80) || id, version: texte(m.version, 20), auteur: texte(m.auteur, 120), licence: texte(m.licence, 40),
         fichiers: fichiers, le: texte(m.le, 30), par: texte(m.par, 120), reference: texte(m.reference, 300) };
     });
     return { modules: res };
@@ -78,6 +89,8 @@
     if (!n.modules[id]) throw new Error('Approbation incomplète : fichiers et empreintes attendus.');
     return n;
   }
+  /** Réactivation d'un module isolé suspendu après un incident (les incidents antérieurs ne comptent plus). */
+  function reactiver(config, id, le) { var v = normaliser(config && config.modulesEtablissement); if (!v.modules[id]) throw new Error('Module non approuvé : ' + id + '.'); v.modules[id].reactiveLe = le || new Date().toISOString(); return normaliser(v); }
   /** Permissions et dépendances approuvées d'un module de l'établissement (sa fiche), ou null. */
   function fiche(config, id) { var m = approuves(config)[id]; return m ? m.fiche : null; }
   function retirer(config, id) { var v = normaliser(config && config.modulesEtablissement); delete v.modules[id]; return v; }
@@ -151,6 +164,17 @@
     for (var id in a) {
       if (reg.obtenir(id) || (resultats[id] && resultats[id].etat === 'refuse' && resultats[id].sig === sig(a[id]))) continue;
       var avant = reg.liste().map(function (m) { return m.id; });
+      if (a[id].isole) {
+        try {
+          if (!root.SIC.cadres) throw new Error('cadre isolé indisponible');
+          await root.SIC.cadres.lancer(id, a[id]);
+          resultats[id] = { etat: 'charge', texte: '', isole: true }; n++;
+        } catch (e) {
+          reg.liste().forEach(function (x) { if (avant.indexOf(x.id) < 0) reg.retirer(x.id); });
+          resultats[id] = { etat: 'refuse', texte: e.message, sig: sig(a[id]) };
+        }
+        continue;
+      }
       try {
         for (var i = 0; i < a[id].fichiers.length; i++) await chargerScript(adresse(id, a[id].version, a[id].fichiers[i].nom), a[id].fichiers[i].integrite);
         var autres = reg.liste().filter(function (x) { return avant.indexOf(x.id) < 0 && x.id !== id; });
@@ -169,9 +193,9 @@
     }
     return n;
   }
-  function sig(m) { return m.fichiers.map(function (f) { return f.integrite; }).join('|'); }
+  function sig(m) { return m.fichiers.map(function (f) { return f.integrite; }).join('|') + '|' + (m.reactiveLe || ''); }
   function resultat(id) { return resultats[id] || null; }
 
-  return { FONCTION: FONCTION, DOSSIER: DOSSIER, RESERVES: RESERVES, normaliser: normaliser, approuves: approuves, approuver: approuver, fiche: fiche, ficheNette: ficheNette, retirer: retirer,
+  return { FONCTION: FONCTION, DOSSIER: DOSSIER, RESERVES: RESERVES, normaliser: normaliser, approuves: approuves, approuver: approuver, reactiver: reactiver, fiche: fiche, ficheNette: ficheNette, retirer: retirer,
     adresse: adresse, analyser: analyser, empreinte: empreinte, charger: charger, resultat: resultat };
 });

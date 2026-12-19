@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Aucune connexion sortante, aucun script externe : même un code altéré ne peut rien envoyer sur Internet. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data: file:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types tessera">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data: file:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; frame-src 'self' file:; form-action 'none'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types tessera">
   <meta name="referrer" content="no-referrer">
   <!-- Dossier des données fixé sur place par le script de mise à jour (-Donnees) ; vide : choix libre -->
   <meta name="tessera-donnees" content="">
@@ -34,6 +34,7 @@
   <script src="js/modules.js"></script>
   <script src="js/charte-modules.js"></script>
   <script src="js/modules-etablissement.js"></script>
+  <script src="js/cadres-isoles.js"></script>
   <script src="js/validations.js"></script>
   <script src="js/acces-clinique.js"></script>
   <script src="js/consultations.js"></script>

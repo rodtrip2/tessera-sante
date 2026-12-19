@@ -6,6 +6,8 @@
  * 0.120.0 : fiche de déclaration (module.json) ; permissions accordées ou refusées une à une par l'administrateur, comme
  * sur un téléphone (permissions.js) ; dépendances affichées en clair ; module suspendu si une permission obligatoire
  * n'est pas accordée.
+ * 0.121.0 : cadre isolé par défaut pour les modules de l'établissement (code gardé avec l'approbation), essai isolé
+ * avant l'approbation, incidents et réactivation (ui-cadres-isoles.js).
  */
 (function () {
   'use strict';
@@ -107,16 +109,38 @@
     ]);
   }
 
+  /** Incidents signalés par le cadre isolé du module, et réactivation après une suspension. */
+  function blocIncidents(id, m) {
+    var tous = SIC.cadres ? SIC.cadres.incidents(id) : [], bloquant = SIC.cadresIsoles.incidentBloquant(tous, id, m.reactiveLe || m.le);
+    if (!tous.length) return m.isole ? h('p', { class: 'muted', text: 'Aucun incident signalé.' }) : null;
+    var j = function (iso) { return new Date(Date.parse(iso)).toLocaleString('fr-FR'); };
+    return h('div', { class: 'pile' },
+      h('h4', { text: 'Incidents signalés (' + tous.length + ')' }),
+      bloquant ? h('p', { class: 'alerte', text: 'Module suspendu depuis le ' + j(bloquant.at) + ' : ' + (SIC.cadresIsoles.NATURES[bloquant.data.nature] || bloquant.data.nature).toLowerCase() + '.' }) : null,
+      h('ul', { class: 'liste-simple' }, tous.slice(-5).reverse().map(function (e) {
+        return h('li', { class: e.data.grave ? 'alerte' : 'muted', text: j(e.at) + ' — ' + s().nomAuteur(e.by) + ' — ' + (SIC.cadresIsoles.NATURES[e.data.nature] || e.data.nature) + (e.data.detail ? ' (' + e.data.detail + ')' : '') });
+      })),
+      bloquant && admin() ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: async function () {
+        if (!(await U.confirmer('Réactiver le module « ' + m.libelle + ' » ? Il sera relancé à la prochaine connexion ; un nouvel incident le suspendra de nouveau.'))) return;
+        await s().enregistrer('CONFIG', { cle: 'modulesEtablissement', valeur: ME.reactiver(cfg(), id) });
+        U.toast('Module réactivé : relancé à la prochaine connexion.'); U.rendreContenu();
+      } }, 'Réactiver le module')) : null);
+  }
+
   function carteApprouve(id, m) {
     var e = etatModule(id);
     return h('section', { class: 'panneau' },
       h('div', { class: 'barre' }, h('h3', { text: m.libelle + (m.version ? ' ' + m.version : '') + ' (' + id + ')' }), h('div', { class: 'espace' }), h('span', { class: 'badge ' + e.classe, text: e.texte })),
       h('p', { text: 'Auteur : ' + (m.auteur || 'non indiqué') + ' ; licence : ' + (m.licence || 'non indiquée') + '. Approuvé le ' + jour(m.le) + ' par ' + (m.par || '?') + (m.reference ? ' (référence : ' + m.reference + ')' : '') + '.' }),
       h('p', { class: 'muted', text: 'Module non relu par le projet Tessera Santé : sa relecture relève de l’établissement.' }),
+      h('p', {}, h('span', { class: 'badge ' + (m.isole ? 'ok' : 'warn'), text: m.isole ? 'Cadre isolé' : 'Dans la page (sans isolement)' }), ' ', m.isole
+        ? 'Permissions imposées par le navigateur ; code gardé avec l’approbation.'
+        : 'Chargé depuis le dossier de sa version ; permissions vérifiées par le socle et à la relecture.'),
+      blocIncidents(id, m),
       h('p', { class: 'muted', text: 'Identifiant unique : ' + m.fiche.identifiant + (m.fiche.depot ? ' ; dépôt : ' + m.fiche.depot : '') + '.' }),
       blocPermissions(PM.situation(cfg(), m.fiche, id, false).permissions), blocDependances(m.fiche),
       h('ul', { class: 'liste-simple' }, m.fichiers.map(function (f) { return h('li', {}, h('code', { text: ME.adresse(id, m.version, f.nom) }), ' — ', h('code', { text: f.integrite })); })),
-      h('p', { class: 'muted', text: 'Une nouvelle version se dépose dans son propre dossier (« modules-etablissement\\' + id + '\\<version>\\ ») : la version ' + m.version + ' reste en service jusqu’à l’approbation de la suivante.' }),
+      m.isole ? null : h('p', { class: 'muted', text: 'Une nouvelle version se dépose dans son propre dossier (« modules-etablissement\\' + id + '\\<version>\\ ») : la version ' + m.version + ' reste en service jusqu’à l’approbation de la suivante.' }),
       admin() ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: function () { modalePermissions(id, m.fiche); } }, 'Modifier les permissions'),
         h('button', { class: 'btn petit', type: 'button', onclick: modaleApprouver }, 'Approuver une nouvelle version'), h('button', { class: 'btn petit', type: 'button', onclick: async function () {
         if (!(await U.confirmer('Retirer l’approbation du module « ' + m.libelle + ' » ? Il ne sera plus chargé à la prochaine connexion ; ses données sont conservées.'))) return;
@@ -140,6 +164,15 @@
     var zone = h('div', { class: 'pile' });
     var reference = h('input', { type: 'text', maxlength: 300, placeholder: 'Ex. : avis du responsable de la sécurité informatique du 2 février 2027', 'aria-label': 'Référence de la relecture' });
     var analyse = null;
+    var isole = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Exécuter dans un cadre isolé' });
+    var avisIsole = h('p', { class: 'muted' });
+    function majIsole() {
+      avisIsole.textContent = isole.checked
+        ? 'Cadre isolé : le module ne peut ni lire les clés, les comptes ou les autres modules, ni se connecter au réseau ; ses permissions sont imposées par le navigateur et toute tentative de dépassement est inscrite au journal. Son code est gardé avec l’approbation : aucun fichier n’est à déposer sur le serveur.'
+        : 'Sans isolement : le module s’exécute dans la page de Tessera, avec les mêmes possibilités techniques que le socle. À réserver à un module relu ligne à ligne ; ses fichiers doivent être déposés par le service informatique dans « modules-etablissement\\<identifiant>\\<version>\\ ».';
+      avisIsole.className = isole.checked ? 'muted' : 'alerte';
+    }
+    isole.onchange = majIsole; majIsole();
     choix.onchange = async function () {
       zone.textContent = ''; analyse = null; perms = []; cases = {};
       try {
@@ -148,7 +181,7 @@
         if (a.id && SIC.modules.obtenir(a.id) && !SIC.modules.obtenir(a.id).etablissement) a.erreurs.push({ fichier: '', ligne: 0, texte: 'identifiant déjà pris par un module livré : ' + a.id });
         analyse = a;
         var avant = a.id && ME.approuves(cfg())[a.id];
-        if (avant && avant.version !== a.declaration.version) zone.appendChild(h('p', { class: 'info', text: 'Nouvelle version de « ' + avant.libelle + ' » : la version ' + avant.version + ', approuvée aujourd’hui, reste en service jusqu’à la prochaine connexion. Ensuite, le dossier « ' + avant.version + ' » peut être supprimé par le service informatique, ou gardé pour pouvoir y revenir (en le réapprouvant).' }));
+        if (avant && avant.version !== a.declaration.version) zone.appendChild(h('p', { class: 'info', text: 'Nouvelle version de « ' + avant.libelle + ' » : la version ' + avant.version + ', approuvée aujourd’hui, reste en service jusqu’à la prochaine connexion.' + (avant.isole ? '' : ' Ensuite, le dossier « ' + avant.version + ' » peut être supprimé par le service informatique, ou gardé pour pouvoir y revenir (en le réapprouvant).') }));
         zone.appendChild(h('p', {}, h('b', { text: (a.declaration.libelle || a.id || '?') + (a.declaration.version ? ' ' + a.declaration.version : '') }), ' — auteur : ' + (a.declaration.auteur || 'non indiqué') + ', licence : ' + (a.declaration.licence || 'non indiquée')));
         zone.appendChild(a.erreurs.length
           ? h('div', { class: 'alerte' }, h('p', { text: a.erreurs.length + ' règle(s) non respectée(s) : le module ne peut pas être approuvé.' }), h('ul', {}, a.erreurs.map(function (x) { return h('li', { text: x.fichier + (x.ligne ? ' ligne ' + x.ligne : '') + ' : ' + x.texte }); })))
@@ -161,18 +194,31 @@
           zone.appendChild(blocDependances(a.fiche));
         }
         zone.appendChild(h('ul', { class: 'liste-simple' }, a.fichiers.map(function (f) { return h('li', {}, h('code', { text: f.nom }), ' — ', h('code', { text: f.integrite })); })));
+        if (a.fiche && SIC.cadres) {
+          var zoneEssai = h('div', { class: 'pile' }), incidents = h('ul', { class: 'liste-simple' });
+          zone.appendChild(h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: async function (ev) {
+            ev.currentTarget.disabled = true;
+            zoneEssai.appendChild(h('p', { class: 'muted', text: 'Essai : le module tourne dans un cadre isolé, avec un service et un agent fictifs ; rien n’est enregistré.' }));
+            zoneEssai.appendChild(incidents);
+            try { await SIC.cadres.essayer(zoneEssai, a, function (inc) { incidents.appendChild(h('li', { class: inc.grave ? 'alerte' : 'muted', text: 'Incident : ' + (SIC.cadresIsoles.NATURES[inc.nature] || inc.nature) + (inc.detail ? ' (' + inc.detail + ')' : '') + (inc.grave ? ' : le module serait suspendu.' : '.') })); }); }
+            catch (e) { zoneEssai.appendChild(h('p', { class: 'alerte', text: 'Essai impossible : ' + e.message })); }
+          } }, 'Essayer dans un cadre isolé')));
+          zone.appendChild(zoneEssai);
+        }
       } catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Lecture impossible : ' + e.message })); }
     };
     var contenu = h('div', { class: 'pile' },
-      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels qu’ils ont été posés par le service informatique dans le dossier de leur version : « modules-etablissement\\<identifiant>\\<version>\\ ». Ils sont lus sur ce poste, sans être exécutés.' }),
-      h('label', {}, 'Fichiers', choix), zone, h('label', {}, 'Référence de la relecture (facultative)', reference));
+      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels que l’éditeur du module les a fournis. Ils sont lus sur ce poste, sans être exécutés.' }),
+      h('label', {}, 'Fichiers', choix), zone,
+      h('label', { class: 'case' }, isole, h('span', { text: 'Exécuter dans un cadre isolé (recommandé)' })), avisIsole,
+      h('label', {}, 'Référence de la relecture (facultative)', reference));
     return U.modale('Approuver un module de l’établissement', contenu, [
       { texte: 'Annuler' },
       { texte: 'Approuver', classe: 'primaire', action: async function () {
         if (!analyse || !analyse.id) throw new Error('Choisissez les fichiers du module.');
         if (analyse.erreurs.length) throw new Error('Le module ne respecte pas les règles : il ne peut pas être approuvé.');
         var moi = s().compteEffectif() || {};
-        var entree = Object.assign({}, analyse.declaration, { fiche: analyse.fiche, fichiers: analyse.fichiers.map(function (f) { return { nom: f.nom, integrite: f.integrite }; }), le: new Date().toISOString(), par: moi.nom || '', reference: reference.value.trim() });
+        var entree = Object.assign({}, analyse.declaration, { isole: isole.checked, code: isole.checked ? analyse.fichiers.map(function (f) { return { nom: f.nom, texte: f.texte }; }) : null, fiche: analyse.fiche, fichiers: analyse.fichiers.map(function (f) { return { nom: f.nom, integrite: f.integrite }; }), le: new Date().toISOString(), par: moi.nom || '', reference: reference.value.trim() });
         var valeur = ME.approuver(cfg(), analyse.id, entree), accords = lireCases(perms, cases);
         await s().enregistrer('CONFIG', { cle: 'modulesEtablissement', valeur: valeur });
         await enregistrerAccords(analyse.id, accords);
@@ -191,9 +237,9 @@
         h('div', { class: 'barre' }, h('h2', { text: 'Modules ajoutés par l’établissement' }), h('div', { class: 'espace' }),
           admin() ? h('button', { class: 'btn primaire', type: 'button', onclick: modaleApprouver }, '+ Approuver un module') : null),
         h('p', { class: actif ? 'muted' : 'alerte', text: actif
-          ? 'Fonction activée : les modules approuvés sont chargés après la connexion, seulement si leurs fichiers n’ont pas changé depuis l’approbation.'
+          ? 'Fonction activée : les modules approuvés sont lancés après la connexion, chacun dans un cadre isolé sauf choix contraire de l’administrateur, seulement avec le code approuvé.'
           : 'Fonction désactivée (onglet Validations : responsable de la sécurité informatique, service informatique) : aucun module de l’établissement n’est chargé.' }),
-        h('p', { class: 'muted', text: 'Le service informatique pose les fichiers de chaque version d’un module dans son propre dossier, « modules-etablissement\\<identifiant>\\<version>\\ », à côté du dossier « app » ; le script de mise à jour les recopie à chaque mise à jour, sans qu’une version écrase l’autre. Règles et démarche : guide du développeur de modules (docs/modules.md).' }),
+        h('p', { class: 'muted', text: 'Module isolé (par défaut) : son code est gardé avec l’approbation, rien n’est à déposer sur le serveur. Module sans isolement : le service informatique pose les fichiers de chaque version dans son propre dossier, « modules-etablissement\\<identifiant>\\<version>\\ », à côté du dossier « app ». Règles et démarche : guide du développeur de modules (docs/modules.md).' }),
         ids.length ? h('div', { class: 'pile' }, ids.map(function (id) { return carteApprouve(id, a[id]); })) : h('p', { class: 'muted', text: 'Aucun module approuvé.' })));
   }
 
