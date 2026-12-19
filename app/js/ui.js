@@ -989,7 +989,7 @@
   // Ancien nom (liens internes) : ouvrir le module, c'est ouvrir sa fenêtre
   function ouvrirModule(id) { ouvrirFenetre(id); }
   /** Barre des modules, en bas de l'écran. */
-  function pastilleDe(id) { var m = SIC.modules.obtenir(id); try { return m && m.interface && m.interface.pastille ? m.interface.pastille() : (id === 'admin' && SIC.ui.pastilleGroupes ? SIC.ui.pastilleGroupes() : 0); } catch (e) { return 0; } }
+  function pastilleDe(id) { var m = SIC.modules.obtenir(id); try { if (m && !SIC.modules.permis(id, 'notifier', config())) return 0; return m && m.interface && m.interface.pastille ? m.interface.pastille() : (id === 'admin' && SIC.ui.pastilleGroupes ? SIC.ui.pastilleGroupes() : 0); } catch (e) { return 0; } }
   function boutonModule(f, temporaire) {
     var actif = f.id === App.fenetre, n = pastilleDe(f.id);
     var b = h('button', { type: 'button', class: 'bouton-module' + (actif ? ' actif' : '') + (temporaire ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: f.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (temporaire ? ' (non épinglé)' : ''), onclick: function () { ouvrirFenetre(f.id); } },

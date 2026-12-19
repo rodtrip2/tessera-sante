@@ -452,7 +452,7 @@
     migrations: [],
     fournitures: [
       // Lue par l'Agenda (17 novembre 2026) : contrôles périodiques attendus, faits ou en retard, jour par jour
-      { nom: 'controles.periodiques', version: 1, acces: 'lecture', champs: ['service', 'jour', 'def', 'libelle', 'lieu', 'etat', 'rythme'],
+      { nom: 'controles.periodiques', version: 1, libelle: 'les contrôles périodiques à faire', niveau: 'ordinaire', acces: 'lecture', champs: ['service', 'jour', 'def', 'libelle', 'lieu', 'etat', 'rythme'],
         lire: function (st, o) { return pourAgenda(st, o && o.config, o || {}); } }
     ],
     besoins: [{ fourniture: 'isocont.occupationsCSI', version: 1, obligatoire: false }]

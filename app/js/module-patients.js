@@ -296,7 +296,7 @@
     vues: { onglets: [{ code: 'fiches', libelle: 'Liste des patients' }, { code: 'plan', libelle: 'Plan du service' }] },
     migrations: [],
     fournitures: [
-      { nom: 'patients.fiches', version: 1, acces: 'lecture', calculer: fiches,
+      { nom: 'patients.fiches', version: 1, libelle: 'les fiches des patients (identité, séjour, chambre)', niveau: 'sensible', acces: 'lecture', calculer: fiches,
         champs: ['id', 'ipp', 'nom', 'prenom', 'nomNaissance', 'sexe', 'naissance', 'protection', 'detenu', 'service', 'medecin1', 'medecin2', 'medecin1Id', 'medecin2Id', 'referents', 'psychologue', 'psychologueId', 'suiviAS', 'prenomUtilise', 'lieuNaissance', 'statutIdentite', 'identiteDouteuse', 'identiteFictive', 'complements', 'sejours', 'modes', 'priseEnCharge', 'fusionnes', 'historique'] }
     ],
     besoins: []

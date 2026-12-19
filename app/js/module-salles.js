@@ -378,8 +378,8 @@
     migrations: [],
     fournitures: [
       // Lue par l'Agenda, le Suivi médical et la Vue d'ensemble : salles d'un service, disponibilité, salle effective après arbitrage
-      { nom: 'salles.salles', version: 1, acces: 'lecture', champs: ['id', 'nom', 'type', 'capacite', 'service', 'validation'], lire: function (st, o) { return sallesDuService(st, o.service); } },
-      { nom: 'salles.attribution', version: 1, acces: 'lecture', champs: ['salle'], lire: function (st, o) { return salleDe(st, o.ref); } }
+      { nom: 'salles.salles', version: 1, libelle: 'la liste des salles et bureaux', niveau: 'ordinaire', acces: 'lecture', champs: ['id', 'nom', 'type', 'capacite', 'service', 'validation'], lire: function (st, o) { return sallesDuService(st, o.service); } },
+      { nom: 'salles.attribution', version: 1, libelle: 'la salle attribuée à un rendez-vous', niveau: 'ordinaire', acces: 'lecture', champs: ['salle'], lire: function (st, o) { return salleDe(st, o.ref); } }
     ],
     besoins: []
   };

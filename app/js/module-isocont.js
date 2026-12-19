@@ -118,10 +118,10 @@
 
     // Fournitures : lues à la volée par d'autres modules (calcul à brancher avec l'Agenda, étape 6)
     fournitures: [
-      { nom: 'isocont.echeancesJLD', version: 1, acces: 'jld', lire: echeancesJLD,
+      { nom: 'isocont.echeancesJLD', version: 1, libelle: 'les échéances des mesures d’isolement et de contention', niveau: 'clinique', acces: 'jld', lire: echeancesJLD,
         champs: ['date', 'nature', 'typeMesure', 'service', 'mesure', 'patientId', 'statut'] },
-      { nom: 'isocont.enCours', version: 1, acces: 'lecture', lire: enCours, champs: ['patientId', 'service', 'lieu', 'csi', 'type', 'debut'] },
-      { nom: 'isocont.occupationsCSI', version: 1, acces: 'lecture', lire: occupationsCSI, champs: ['service', 'lieu', 'debut', 'fin'] }
+      { nom: 'isocont.enCours', version: 1, libelle: 'les mesures d’isolement et de contention en cours', niveau: 'clinique', acces: 'lecture', lire: enCours, champs: ['patientId', 'service', 'lieu', 'csi', 'type', 'debut'] },
+      { nom: 'isocont.occupationsCSI', version: 1, libelle: 'l’occupation des chambres d’isolement', niveau: 'ordinaire', acces: 'lecture', lire: occupationsCSI, champs: ['service', 'lieu', 'debut', 'fin'] }
     ],
 
     // Besoins : la fiche commune du module Patients (étape 5), indispensable

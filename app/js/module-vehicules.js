@@ -277,7 +277,7 @@
     migrations: [],
     fournitures: [
       // Lue par l'Agenda : véhicules réservables par un service sur une période, avec leur disponibilité
-      { nom: 'vehicules.disponibles', version: 1, acces: 'lecture', champs: ['id', 'libelle', 'places', 'service', 'ok', 'raison', 'signalements', 'avertissement', 'pre'],
+      { nom: 'vehicules.disponibles', version: 1, libelle: 'les véhicules disponibles', niveau: 'ordinaire', acces: 'lecture', champs: ['id', 'libelle', 'places', 'service', 'ok', 'raison', 'signalements', 'avertissement', 'pre'],
         lire: function (st, o) {
           var debut = o.debut, fin = o.fin;
           return vehiculesPour(st, [o.service], debut, fin).filter(function (v) { return v.actif !== false; }).map(function (v) {
@@ -286,7 +286,7 @@
               avertissement: p.avertissement || '', pre: (p.pre || []).map(function (x) { return x.id; }) };
           });
         } },
-      { nom: 'vehicules.liees', version: 1, acces: 'lecture', champs: ['id', 'vehicule', 'debut', 'fin', 'lien'],
+      { nom: 'vehicules.liees', version: 1, libelle: 'les réservations de véhicules liées', niveau: 'ordinaire', acces: 'lecture', champs: ['id', 'vehicule', 'debut', 'fin', 'lien'],
         lire: function (st, o) { return reservationsLiees(st, o.rdv, o.occurrence).map(function (r) { return Object.assign({ libelle: libelleVehicule(st.vehicules[r.vehicule]) }, r); }); } }
     ],
     besoins: []

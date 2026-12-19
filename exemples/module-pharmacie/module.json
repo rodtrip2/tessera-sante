@@ -1,0 +1,22 @@
+{
+  "fiche": 1,
+  "identifiant": "tessera-sante.exemples/pharmacie",
+  "id": "pharmacie",
+  "libelle": "Commandes de pharmacie (exemple)",
+  "version": "1.1.0",
+  "auteur": "Projet Tessera Santé (exemple fictif)",
+  "licence": "EUPL-1.2",
+  "depot": "https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie",
+  "permissions": [
+    { "id": "notifier", "raison": "Signaler sur l’icône les commandes en retard de livraison.", "obligatoire": false }
+  ],
+  "dependances": {
+    "socle": "0.120.0",
+    "modules": [],
+    "donnees": [
+      { "fourniture": "equipe.referents", "version": 1, "obligatoire": false, "raison": "Afficher le référent pharmacie du service à côté des commandes." }
+    ]
+  },
+  "fournit": [{ "nom": "pharmacie.enAttente", "version": 1 }],
+  "signature": null
+}

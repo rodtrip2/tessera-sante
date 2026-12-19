@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Contrôle d'un module d'un autre développeur (0.114.0, docs/modules.md) : règles de la charte vérifiables sans relecture.
-// Usage : node scripts/verifier-module.mjs <logique.js> [interface.js…]
+// Usage : node scripts/verifier-module.mjs <logique.js> [interface.js…] [module.json]
 // Le premier fichier déclare le contrat (registre.declarer) ; les suivants sont contrôlés sans être exécutés.
+// 0.120.0 : fiche de déclaration (module.json : identifiant unique, permissions, dépendances) obligatoire, cherchée à
+// côté du fichier de logique si elle n'est pas donnée ; le contrat (format 3) doit annoncer la même chose qu'elle.
 // Sortie : liste des erreurs (code 1) ou « Module conforme » (code 0). Un module conforme reste à relire.
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 const racine = new URL('..', import.meta.url).pathname;
@@ -25,6 +27,7 @@ function preparerSocle() {
   SIC.model = require('../app/js/model.js');
   SIC.noyauJournal = require('../app/js/noyau-journal.js');
   SIC.droits = require('../app/js/droits.js');
+  SIC.permissions = require('../app/js/permissions.js');
   SIC.modules = require('../app/js/modules.js');
   SIC.validations = require('../app/js/validations.js');
   SIC.conservation = require('../app/js/conservation.js');
@@ -35,8 +38,11 @@ function preparerSocle() {
 }
 
 /** Contrôle complet : forme des fichiers, puis déclaration du contrat et jeu de démonstration. */
-export function verifierModule(fichiers) {
+export function verifierModule(fichiersDonnes) {
   const err = [];
+  let json = fichiersDonnes.filter((f) => basename(f) === 'module.json')[0];
+  const fichiers = fichiersDonnes.filter((f) => basename(f) !== 'module.json');
+  if (!json && fichiers.length && existsSync(join(dirname(fichiers[0]), 'module.json'))) json = join(dirname(fichiers[0]), 'module.json');
   const textes = fichiers.map((f) => ({ f, t: readFileSync(f, 'utf8') }));
   textes.forEach(({ f, t }) => err.push(...verifierSource(t, basename(f))));
   if (!textes.length) return { erreurs: [{ fichier: '', ligne: 0, texte: 'aucun fichier' }], contrat: null };
@@ -48,8 +54,20 @@ export function verifierModule(fichiers) {
     if (nouveaux.length !== 1) throw new Error(nouveaux.length ? 'un fichier déclare un seul module' : 'aucun module déclaré (registre.declarer)');
     contrat = nouveaux[0];
   } catch (e) { err.push({ fichier: basename(textes[0].f), ligne: 0, texte: 'déclaration refusée : ' + e.message }); }
+  let fiche = null;
+  if (!json) err.push({ fichier: 'module.json', ligne: 0, texte: 'fiche de déclaration absente (identifiant unique, permissions, dépendances)' });
+  else {
+    try { fiche = JSON.parse(readFileSync(json, 'utf8')); } catch (e) { err.push({ fichier: 'module.json', ligne: 0, texte: 'fiche illisible (JSON) : ' + e.message }); }
+    if (fiche) SIC.permissions.verifierFiche(fiche, contrat && contrat.id).forEach((t) => err.push({ fichier: 'module.json', ligne: 0, texte: t }));
+  }
   if (contrat) {
-    if (contrat.contrat !== 2) err.push({ fichier: basename(textes[0].f), ligne: 0, texte: 'format de contrat 2 attendu (contrat: 2)' });
+    if (contrat.contrat !== 3) err.push({ fichier: basename(textes[0].f), ligne: 0, texte: 'format de contrat 3 attendu (contrat: 3)' });
+    if (fiche && contrat.contrat === 3) {
+      const ecarts = SIC.permissions.comparer(fiche, contrat);
+      if (ecarts.length) err.push({ fichier: 'module.json', ligne: 0, texte: 'la fiche et le contrat n’annoncent pas la même chose : ' + ecarts.join(', ') });
+      ['libelle', 'auteur', 'licence'].forEach((k) => { if (fiche[k] !== contrat[k]) err.push({ fichier: 'module.json', ligne: 0, texte: k + ' différent du contrat' }); });
+    }
+    if (SIC.modules.modulesManquants().some((b) => b.module === contrat.id && b.obligatoire)) err.push({ fichier: basename(textes[0].f), ligne: 0, texte: 'module requis absent des modules livrés' });
     if (SIC.modules.besoinsManquants().some((b) => b.module === contrat.id && b.obligatoire)) err.push({ fichier: basename(textes[0].f), ligne: 0, texte: 'besoin obligatoire non fourni par les modules livrés' });
     try {
       const jeu = contrat.formation.generer({ services: [{ code: 'U1', libelle: 'Unité 1 (fictive)' }] });

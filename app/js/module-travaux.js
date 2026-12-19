@@ -261,12 +261,12 @@
     migrations: [],
     fournitures: [
       // Lue par la Vue d'ensemble (places disponibles) et la liste des patients par chambre
-      { nom: 'travaux.chambres', version: 1, acces: 'lecture', champs: ['service', 'chambre', 'lits', 'demande', 'type'],
+      { nom: 'travaux.chambres', version: 1, libelle: 'les chambres indisponibles pour travaux', niveau: 'ordinaire', acces: 'lecture', champs: ['service', 'chambre', 'lits', 'demande', 'type'],
         lire: function (st, o) { return chambresIndisponibles(st, o && o.services, o && o.config); } },
       // Lue par l'Agenda : interventions programmées
       // Lue par Salles et bureaux (0.25.1) : salles indisponibles pendant des travaux
-      { nom: 'travaux.salles', version: 1, acces: 'lecture', champs: ['salle', 'demande', 'type', 'service', 'depuis', 'jusquau', 'titre'], lire: function (st, o) { return sallesIndisponibles(st, o && o.config); } },
-      { nom: 'travaux.interventions', version: 1, acces: 'lecture', champs: ['demande', 'service', 'jour', 'type', 'lieu', 'chambre', 'precisionLieu'],
+      { nom: 'travaux.salles', version: 1, libelle: 'les salles indisponibles pour travaux', niveau: 'ordinaire', acces: 'lecture', champs: ['salle', 'demande', 'type', 'service', 'depuis', 'jusquau', 'titre'], lire: function (st, o) { return sallesIndisponibles(st, o && o.config); } },
+      { nom: 'travaux.interventions', version: 1, libelle: 'les interventions de travaux prévues', niveau: 'ordinaire', acces: 'lecture', champs: ['demande', 'service', 'jour', 'type', 'lieu', 'chambre', 'precisionLieu'],
         lire: function (st, o) { return interventions(st, o.services, o.debut, o.fin); } }
     ],
     besoins: []

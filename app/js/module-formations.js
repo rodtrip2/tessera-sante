@@ -231,7 +231,7 @@
     reglages: { defaut: {}, groupes: [], exclus: [] },
     vues: { onglets: [{ code: 'ouvertes', libelle: 'Formations ouvertes' }, { code: 'miennes', libelle: 'Mes inscriptions' }, { code: 'decider', libelle: 'Inscriptions à décider', droit: ['FORMATION_DECISION', 'FORMATION_ENREGISTREE'] }, { code: 'tableau', libelle: 'Tableau annuel' }] },
     migrations: [],
-    fournitures: [{ nom: 'formations.departs', version: 1, acces: 'lecture', champs: ['agent', 'nom', 'debut', 'fin', 'service'], lire: function (st, o) { return departs(st, o.debut, o.fin); } }],
+    fournitures: [{ nom: 'formations.departs', version: 1, libelle: 'les départs en formation des agents', niveau: 'sensible', acces: 'lecture', champs: ['agent', 'nom', 'debut', 'fin', 'service'], lire: function (st, o) { return departs(st, o.debut, o.fin); } }],
     besoins: []
   };
 

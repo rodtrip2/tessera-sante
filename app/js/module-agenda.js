@@ -1107,7 +1107,7 @@
     migrations: [],
     fournitures: [
       // Lue par Salles et bureaux (0.25.0) : salles occupées par les événements
-      { nom: 'agenda.occupations', version: 1, acces: 'lecture', champs: ['ref', 'salle', 'debut', 'fin', 'titre', 'genre', 'service', 'par'],
+      { nom: 'agenda.occupations', version: 1, libelle: 'les salles occupées par l’agenda', niveau: 'ordinaire', acces: 'lecture', champs: ['ref', 'salle', 'debut', 'fin', 'titre', 'genre', 'service', 'par'],
         lire: function (st, o) { return occupationsSalles(st, o.debut, o.fin); } }
     ],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }, { fourniture: 'isocont.echeancesJLD', version: 1, obligatoire: false }]

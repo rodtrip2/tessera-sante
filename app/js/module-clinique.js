@@ -167,7 +167,7 @@
     reglages: { defaut: {}, groupes: [], exclus: [] },
     vues: { onglets: [{ code: 'staff', libelle: 'Feuille de staff clinique' }] },
     migrations: [],
-    fournitures: [{ nom: 'clinique.staff', version: 1, acces: 'lecture', champs: ['cim', 'motif', 'projet', 'avq', 'score'], lire: function (st, o) { var x = sejour(st, o.patientId, o.sejour); return x.staff ? Object.assign({}, x.staff, { score: score(x.staff.avq) }) : null; } }],
+    fournitures: [{ nom: 'clinique.staff', version: 1, libelle: 'la feuille de staff d’un patient', niveau: 'clinique', acces: 'lecture', champs: ['cim', 'motif', 'projet', 'avq', 'score'], lire: function (st, o) { var x = sejour(st, o.patientId, o.sejour); return x.staff ? Object.assign({}, x.staff, { score: score(x.staff.avq) }) : null; } }],
     besoins: []
   };
   registre.declarer(contrat);
