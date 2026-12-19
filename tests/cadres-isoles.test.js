@@ -111,6 +111,30 @@ test('Réglages, données fournies et droit d’accès d’un module isolé : co
   assert.deepEqual(l, [{ libelle: 'Commande', cellules: ['1', '2', ''], entete: ['A', 'B', 'C'], motif: 'tiers' }, { libelle: 'B', cellules: [], entete: null, motif: '' }]);
 });
 
+test('Clés propres d’un module isolé : une clé par service, déclarée sans code, développée par le socle (0.123.0)', () => {
+  const ROLES = Object.keys(SIC.model.ROLES);
+  const d0 = JSON.parse(JSON.stringify(CI.descripteur(pharmacie, ROLES)));
+  const decl = Object.assign({}, d0, { cles: { par: 'service', prefixe: 'ph-' }, permissions: d0.permissions.concat([{ id: 'cles-propres', raison: 'Une clé par service.', obligatoire: true }]) });
+  assert.deepEqual(CI.verifierDescripteur(decl, null, null).filter((e) => /clé/.test(e)), []);
+  assert.match(CI.verifierDescripteur(Object.assign({}, decl, { permissions: d0.permissions }), null, null).join(), /cles-propres/);
+  assert.match(CI.verifierDescripteur(Object.assign({}, decl, { cles: true }), null, null).join(), /une clé par service/);
+  const r = SIC.modules.nouveau();
+  const c = r.declarer(CI.contratMandataire(decl, { Droits: SIC.droits, M: SIC.model }));
+  assert.deepEqual(c.cles.prefixes, ['ph-']);
+  assert.deepEqual(c.cles.declaration, { par: 'service', prefixe: 'ph-' });
+  const config = { services: [{ code: 'U1' }, { code: 'U2' }, { code: '../x' }] };
+  assert.deepEqual(c.cles.noms(config, [], true), ['ph-s.U1', 'ph-s.U2'], 'une clé par service (code sûr), même là où le module est arrêté');
+  assert.deepEqual(c.cles.noms(config, [], false), []);
+  assert.equal(c.cles.remise('ph-s.U1', { services: ['U1'] }, config, true), true);
+  assert.equal(c.cles.remise('ph-s.U1', { services: ['U2'] }, config, true), false, 'agent d’un autre service');
+  assert.equal(c.cles.remise('ph-s.U1', { services: ['U1'] }, config, false), false, 'sans droit au module');
+  assert.equal(c.cles.journal('PHARMACIE_COMMANDE', { service: 'U2' }), 'ph-s.U2');
+  assert.equal(c.cles.journal('PHARMACIE_COMMANDE', {}), null, 'sans service : journal du module');
+  // Le descripteur calculé dans le cadre renvoie la déclaration d'origine, pas les fonctions développées
+  assert.deepEqual(CI.descripteur(c, ROLES).cles, { par: 'service', prefixe: 'ph-' });
+  assert.throws(() => SIC.modules.nouveau().declarer(Object.assign({}, CI.contratMandataire(decl, { Droits: SIC.droits, M: SIC.model }), { cles: { par: 'agent', prefixe: 'ph-' } })), /par: 'service'/);
+});
+
 test('Suspension : un incident grave depuis l’approbation ou la réactivation bloque le module', () => {
   const ev = (at, grave, module) => ({ type: 'INCIDENT_MODULE', at, data: { module: module || 'pharmacie', nature: grave ? 'reseau' : 'regle', grave } });
   const evts = [ev('2026-12-19T10:00:00Z', true), ev('2026-12-19T11:00:00Z', false), ev('2026-12-19T12:00:00Z', true, 'autre')];
