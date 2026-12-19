@@ -298,9 +298,24 @@
     if (els.some(function (x) { return !x.retenu; })) lignes.push(['Certaines informations ne sont pas communiquées dans ce document (informations concernant des tiers, ou communiquées par un autre canal).']);
     return lignes;
   }
-  function exporterPatient(p) {
+  /**
+   * Modules isolés (0.122.0) : leurs lignes du droit d'accès sont demandées à leur cadre, qui ne reçoit que l'identifiant
+   * du patient ; sans réponse, la ligne « données non lues » le signale.
+   */
+  async function elementsIsoles(p, res) {
+    var isoles = SIC.modules.liste().filter(function (m) { return m.isole && m.interface && typeof m.interface.droitAccesIsole === 'function'; });
+    for (var i = 0; i < isoles.length; i++) {
+      var m = isoles[i], arrete = !!(m.droits && m.droits.arrete && m.droits.arrete(U.config())), sec = m.libelle + (arrete ? ' (module arrêté)' : '');
+      if (!U.App.session.detientCle(m.id)) { res.push({ section: m.libelle, libelle: 'Données non lues', cellules: ['Données du module non lues : clé du module non détenue par l’agent qui exporte'], motif: 'interne', retenu: false, entete: null }); continue; }
+      try {
+        (await m.interface.droitAccesIsole(p)).forEach(function (x) { res.push({ section: sec, libelle: x.libelle, cellules: x.cellules, motif: x.motif || '', retenu: !x.motif, entete: x.entete || null }); });
+      } catch (e) { res.push({ section: sec, libelle: 'Données non lues', cellules: ['Données du module isolé non lues : ' + e.message], motif: 'interne', retenu: false, entete: null }); }
+    }
+    return res;
+  }
+  async function exporterPatient(p) {
     if (U.tracerConsultation) U.tracerConsultation(p, 'export', 'Export du droit d’accès');   // ANS-3, 0.101.0
-    var els = elementsPatient(p), zone = h('div', { class: 'pile' });
+    var els = await elementsIsoles(p, elementsPatient(p)), zone = h('div', { class: 'pile' });
     function dessiner() {
       U.vider(zone);
       var sections = [];

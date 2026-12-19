@@ -180,6 +180,17 @@ with sync_playwright() as p:
     cadre.locator('dialog[open]').get_by_role('button', name='Commander').click(); time.sleep(1.5)
     verifier(cadre.locator('li', has_text='Compresses (fictif)').count() == 1, 'cadre isolé : saisie transmise au socle puis renvoyée au module')
     verifier('Incident' not in a.locator('dialog[open]').inner_text(), 'cadre isolé : aucun incident pour le module d’exemple')
+    # 0.122.0 : onglet d'administration dans le cadre, données fournies, jeu de formation, droit d'accès
+    a.locator('dialog[open]').get_by_role('button', name='Actualiser le bilan').click(); time.sleep(0.5)
+    bil = a.locator('dialog[open]').inner_text()
+    verifier('pharmacie.enAttente (1 élément(s)' in bil, 'cadre isolé : donnée fournie aux autres modules calculée dans le cadre')
+    verifier('Jeu de formation : 4 saisie(s)' in bil and 'le module fournit ses lignes' in bil, 'cadre isolé : jeu de formation et droit d’accès annoncés')
+    a.locator('dialog[open]').get_by_role('button', name='Administration : Réglages').click(); time.sleep(0.8)
+    cadre.locator('input[aria-label="Délai avant alerte, en jours"]').fill('5')
+    cadre.get_by_role('button', name='Enregistrer').click(); time.sleep(0.8)
+    verifier(cadre.locator('input[aria-label="Délai avant alerte, en jours"]').input_value() == '5' and 'Incident' not in a.locator('dialog[open]').inner_text(), 'cadre isolé : onglet d’administration affiché, réglage propre au module enregistré')
+    capture(a, 'admin-modules-cadre-admin')
+    a.locator('dialog[open]').get_by_role('button', name='Commandes', exact=True).click(); time.sleep(0.5)
     capture(a, 'admin-modules-cadre-isole')
     # La touche Échap irait au cadre (qui a le focus) : fermeture par le bouton de la fenêtre
     a.locator('dialog[open] > .tete button[aria-label="Fermer"]').click(); time.sleep(0.3)

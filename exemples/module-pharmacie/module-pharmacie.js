@@ -120,7 +120,7 @@
     id: 'pharmacie',
     libelle: 'Commandes de pharmacie (exemple)',
     identifiant: 'tessera-sante.exemples/pharmacie',
-    version: '1.1.0',
+    version: '1.2.0',
     contrat: 3,
     auteur: 'Projet Tessera Santé (exemple fictif)',
     licence: 'EUPL-1.2',

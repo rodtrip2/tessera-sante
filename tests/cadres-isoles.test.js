@@ -69,7 +69,9 @@ test('Module d’exemple réduit à des données, conforme à sa fiche, tenu par
   assert.match(CI.verifierDescripteur(Object.assign({}, d, { id: 'autre' }), fiche, SIC.permissions).join(), /identifiant/);
   // Mandataire déclaré dans un registre neuf : droits par rôle, services visés lus dans les saisies, état = saisies
   const r = SIC.modules.nouveau();
-  const c = r.declarer(CI.contratMandataire(d, { Droits: SIC.droits, M: SIC.model }));
+  const copie = { 'pharmacie.enAttente': { U1: [{ id: 'PH1', service: 'U1' }], '*': [{ id: 'PH1', service: 'U1' }, { id: 'PH2', service: 'U2' }] } };
+  const jeu = [{ at: '2026-12-01T10:00:00Z', type: 'PHARMACIE_COMMANDE', data: { id: 'F1' } }, { at: 'x', type: 'PHARMACIE_COMMANDE', data: {} }, { at: '2026-12-01T10:00:00Z', type: 'CONFIG', data: { cle: 'services' } }];
+  const c = r.declarer(CI.contratMandataire(d, { Droits: SIC.droits, M: SIC.model, fourni: (nom, o) => CI.valeurFournie(copie, nom, o), formation: () => CI.saisiesFormation(jeu, d.types) }));
   assert.equal(c.isole, true);
   assert.equal(c.droits.peut(['IDE'], 'PHARMACIE_COMMANDE', {}), true);
   assert.equal(c.droits.peut(['AS'], 'PHARMACIE_COMMANDE', {}), false);
@@ -77,12 +79,36 @@ test('Module d’exemple réduit à des données, conforme à sa fiche, tenu par
   assert.deepEqual(c.saisies.cibles({}, { type: 'PHARMACIE_COMMANDE', data: {} }), []);
   const evts = [{ id: 'a', type: 'PHARMACIE_COMMANDE', data: {} }, { id: 'b', type: 'AUTRE', data: {} }, { id: 'c', type: 'ANNULATION', data: { cible: 'a' } }];
   assert.deepEqual(c.saisies.reduire(evts).evts.map((e) => e.id), ['a', 'c']);
-  assert.deepEqual(c.fournitures, [], 'données fournies : pas encore servies par un module isolé');
+  // Données fournies (0.122.0) : copie calculée par le cadre, celle du service demandé, sinon de tous ses services
+  assert.deepEqual(c.fournitures.map((f) => [f.nom, f.version, f.niveau]), [['pharmacie.enAttente', 1, 'ordinaire']]);
+  assert.deepEqual(r.lire('pharmacie.enAttente', { evts: [] }, { service: 'U1' }).map((x) => x.id), ['PH1']);
+  assert.deepEqual(r.lire('pharmacie.enAttente', { evts: [] }, { service: '*' }).map((x) => x.id), ['PH1', 'PH2']);
+  assert.deepEqual(r.lire('pharmacie.enAttente', { evts: [] }, { service: 'U9' }).map((x) => x.id), ['PH1', 'PH2']);
+  assert.equal(CI.valeurFournie(copie, 'autre.donnee', {}), null);
+  // Jeu de formation : seulement les saisies du module, datées
+  assert.deepEqual(c.formation.generer({}).map((e) => e.data.id), ['F1']);
   assert.equal(c.conservation.duree.libelle, 'Commandes de pharmacie');
   // Aucune fonction venant du module : toutes celles du mandataire sont celles du socle
   const src = CI.contratMandataire.toString();
   assert.ok(!JSON.stringify(d).includes('function'));
   assert.ok(src.includes('dep.Droits.creer'));
+});
+
+test('Réglages, données fournies et droit d’accès d’un module isolé : contrôles du socle', () => {
+  const ctx = (admin) => ({ id: 'pharmacie', types: ['PHARMACIE_COMMANDE'], reglages: ['pharmacieDelaiJours', 'services'], admin, permis: () => true });
+  assert.deepEqual(CI.controlerAppel({ op: 'reglage', args: ['pharmacieDelaiJours', 5] }, ctx(true)).args, ['pharmacieDelaiJours', 5]);
+  assert.equal(CI.controlerAppel({ op: 'reglage', args: ['pharmacieDelaiJours', 5] }, ctx(false)).incident.nature, 'permission', 'administrateur seulement');
+  assert.equal(CI.controlerAppel({ op: 'reglage', args: ['services', []] }, ctx(true)).incident.nature, 'permission', 'réglage du socle refusé même s’il est déclaré');
+  assert.equal(CI.controlerAppel({ op: 'reglage', args: ['pharmacieAutre', 1] }, ctx(true)).incident.nature, 'permission', 'réglage non déclaré');
+  assert.equal(CI.prefixeReglages('bloc-op'), 'blocOp');
+  const d = { id: 'pharmacie', contrat: 3, types: ['PHARMACIE_X'], droitsParRole: {}, acces: [], onglets: [{ code: 'a', libelle: 'A' }], reglages: { services: [] }, fournitures: [{ nom: 'equipe.referents', version: 1 }] };
+  const err = CI.verifierDescripteur(d, null, null).join(' ; ');
+  assert.match(err, /réglage « services »/);
+  assert.match(err, /donnée fournie « equipe\.referents »/);
+  assert.deepEqual(CI.lireMessage({ type: 'resultat', n: 2, ok: true, valeur: [1] }), { type: 'resultat', n: 2, ok: true, valeur: [1], erreur: '' });
+  assert.equal(CI.lireMessage({ type: 'fournitures', valeurs: { a: 'x'.repeat(5 * CI.MAX_DONNEE) } }).type, 'incident', 'copie trop volumineuse : incident');
+  const l = CI.lignesDroitAcces([{ libelle: 'Commande', cellules: ['1', 2, null], entete: ['A', 'B', 'C'], motif: 'tiers' }, 'x', { libelle: 'B', cellules: 'non', motif: 'autre' }]);
+  assert.deepEqual(l, [{ libelle: 'Commande', cellules: ['1', '2', ''], entete: ['A', 'B', 'C'], motif: 'tiers' }, { libelle: 'B', cellules: [], entete: null, motif: '' }]);
 });
 
 test('Suspension : un incident grave depuis l’approbation ou la réactivation bloque le module', () => {
