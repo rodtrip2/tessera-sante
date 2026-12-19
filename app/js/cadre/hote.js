@@ -136,7 +136,7 @@
     var px = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, document.querySelector('dialog[open]') ? 520 : 0);
     if (px !== derniere) { derniere = px; envoyer({ type: 'hauteur', px: px }); }
   }
-  if (self.ResizeObserver) new ResizeObserver(hauteur).observe(document.body);
+
 
   // ------------------------------------------------------------ Lancement du module approuvé
   function chargerCode(texte) {
@@ -182,5 +182,10 @@
       }
     }
   });
-  envoyer({ type: 'pret' });
+  // Page prête (scripts chargés dans l'en-tête : le corps n'existe qu'ensuite)
+  function pret() {
+    if (self.ResizeObserver) new ResizeObserver(hauteur).observe(document.body);
+    envoyer({ type: 'pret' });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pret); else pret();
 })();
