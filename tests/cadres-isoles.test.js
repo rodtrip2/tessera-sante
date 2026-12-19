@@ -128,6 +128,7 @@ test('Clés propres d’un module isolé : une clé par service, déclarée sans
   assert.equal(c.cles.remise('ph-s.U1', { services: ['U1'] }, config, true), true);
   assert.equal(c.cles.remise('ph-s.U1', { services: ['U2'] }, config, true), false, 'agent d’un autre service');
   assert.equal(c.cles.remise('ph-s.U1', { services: ['U1'] }, config, false), false, 'sans droit au module');
+  assert.equal(c.cles.remise('ph-s.U1', { roles: ['DIRECTEUR_SOINS'], services: [] }, config, true), true, 'rôle qui voit tous les services (directeur des soins)');
   assert.equal(c.cles.journal('PHARMACIE_COMMANDE', { service: 'U2' }), 'ph-s.U2');
   assert.equal(c.cles.journal('PHARMACIE_COMMANDE', {}), null, 'sans service : journal du module');
   // Le descripteur calculé dans le cadre renvoie la déclaration d'origine, pas les fonctions développées

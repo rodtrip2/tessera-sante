@@ -144,4 +144,5 @@ Choix du porteur (19 décembre 2026, carte « Une clé par service, sans code »
 - **Cadre isolé** (`cadres-isoles.js`) : seule cette forme est acceptée, avec la permission `cles-propres` ; le descripteur renvoie la déclaration d'origine.
 - **Tests** : `tests/cles-service-isoles.test.js` (saisie de U1 lue par le seul agent de U1, saisie dans un autre service refusée), `tests/cadres-isoles.test.js`.
 - **Documents** : `docs/modules.md` § 3 (élément `cles`) et § 9 ; `docs/architecture.md` § 4 (clés propres) ; `docs/cryptographie.md` (inventaire des clés) ; `CHANGELOG.md`.
-- **Point à valider** (responsable de la sécurité informatique) : remise des clés par service aux agents affectés au service ; agent de plusieurs services ; rôle « tous services » non concerné (l'administrateur détient toutes les clés).
+- **Rôles qui voient tous les services** (directeur des soins, administrateur de garde, rôles réglés « tous services ») : ils reçoivent les clés de tous les services, comme la clé du module (question du porteur du 19 décembre 2026).
+- **Point à valider** (responsable de la sécurité informatique) : remise des clés par service aux agents affectés au service et aux rôles « tous services » ; agent de plusieurs services.

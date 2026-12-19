@@ -29,7 +29,8 @@
  *   cles         clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) } ; sans
  *                remise, une clé n'est remise qu'aux agents qui ont droit au module ; forme déclarée sans code (0.123.0,
  *                choix du porteur du 19 décembre 2026, seule permise à un module isolé) : { par: 'service', prefixe: 'ph-' },
- *                une clé par service (`<prefixe>s.<service>`), remise aux agents du service qui ont droit au module ;
+ *                une clé par service (`<prefixe>s.<service>`), remise aux agents du service qui ont droit au module et
+ *                aux rôles qui voient tous les services ;
  *                chaque saisie qui porte `data.service` est rangée dans le journal de la clé de ce service
  *   avis         fonctions soumises à avis : [{ code, libelle, interlocuteurs, categorie, description, ou, masquerModule }],
  *                ajoutées à l'onglet « Validations », livrées désactivées
@@ -82,7 +83,15 @@
         // Tous les services, même ceux où le module est arrêté : les données déjà saisies restent lisibles
         return ((config && config.services) || []).map(function (x) { return x && x.code; }).filter(function (sv) { return typeof sv === 'string' && /^[A-Za-z0-9 _-]{1,40}$/.test(sv); }).map(function (sv) { return sp + sv; });
       },
-      remise: function (nom, compte, config, membre) { var sv = code(nom); return !!(membre && compte && sv && (compte.services || []).indexOf(sv) >= 0); },
+      // Agents affectés au service, et rôles qui voient tous les services (directeur des soins, cadre supérieur…), comme
+      // pour la clé du module ; le service peut être arrêté pour le module : les données déjà saisies restent lisibles
+      remise: function (nom, compte, config, membre) {
+        var sv = code(nom);
+        if (!(membre && compte && sv)) return false;
+        var tous = false;
+        try { tous = !!(c.droits && typeof c.droits.voitTousServices === 'function' && c.droits.voitTousServices(compte.roles || [], config || {})); } catch (e) { tous = false; }
+        return tous || (compte.services || []).indexOf(sv) >= 0;
+      },
       journal: function (type, data) { var sv = data && data.service; return typeof sv === 'string' && sv && sv !== '*' ? sp + sv : null; }
     };
   }
