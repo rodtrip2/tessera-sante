@@ -116,3 +116,10 @@ test('Registre : format 3 déclaré, module suspendu hors service, permission v�
   assert.equal(P.niveau('lire:fournisseur.liste'), 'ordinaire');
   delete globalThis.SIC;
 });
+
+test('Avertissement à l’approbation : clés par service et fiches des patients (0.123.1)', () => {
+  const f = (perms, donnees) => ({ permissions: perms.map((id) => ({ id, raison: 'r', obligatoire: false })), dependances: { socle: '0.123.0', modules: [], donnees: donnees.map((x) => ({ fourniture: x, version: 1, obligatoire: false, raison: 'r' })) } });
+  assert.equal(P.avertissements(f(['cles-propres'], ['patients.fiches'])).length, 1);
+  assert.deepEqual(P.avertissements(f(['cles-propres'], ['equipe.referents'])), []);
+  assert.deepEqual(P.avertissements(f(['notifier'], ['patients.fiches'])), []);
+});
