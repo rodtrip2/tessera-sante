@@ -76,7 +76,8 @@
 
   // ------------------------------------------------------------ Demandes du module
   async function executer(c, appel) {
-    var ctl = CI.controlerAppel(appel, { types: c.descripteur ? c.descripteur.types : [], permis: function (p) { return c.essai ? true : SIC.modules.permis(c.id, p, cfg()); } });
+    var ctl = CI.controlerAppel(appel, { id: c.id, types: c.descripteur ? c.descripteur.types : [], reglages: Object.keys((c.descripteur && c.descripteur.reglages) || {}),
+      admin: c.essai || s().roles().indexOf('ADMIN') >= 0, permis: function (p) { return c.essai ? true : SIC.modules.permis(c.id, p, cfg()); } });
     if (ctl.incident) { noterIncident(c, ctl.incident); throw new Error('Refusé par Tessera : ' + ctl.incident.detail + '.'); }
     if (!ctl.ok) throw new Error(ctl.erreur || 'Refusé par Tessera.');
     var a = ctl.args, nom = '« ' + c.entree.libelle + ' » : ';
@@ -85,6 +86,10 @@
         if (c.essai) { var e = { id: 'essai-' + Date.now().toString(36) + '-' + (c.evts.length + 1), at: new Date().toISOString(), by: 'essai', type: a[0], data: a[1] }; c.evts.push(e); envoyerSaisies(c); return { id: e.id }; }
         var evt = await s().enregistrer(a[0], a[1]);
         return { id: evt.id };
+      case 'reglage':
+        if (c.essai) { c.reglagesEssai = c.reglagesEssai || {}; c.reglagesEssai[a[0]] = a[1]; poster(c, { type: 'contexte', contexte: contexteEssai(c), theme: theme() }); return true; }
+        await s().enregistrer('CONFIG', { cle: a[0], valeur: a[1] });
+        return true;
       case 'confirmer': return !!(await U.confirmer(nom + a[0]));
       case 'demander': return await U.demander(nom + a[0], a[1]);
       case 'alerte': U.alerte(nom + a[0]); return true;
@@ -96,6 +101,17 @@
     }
     return null;
   }
+  /** Demande adressée au cadre (droit d'accès) ; échoue si le cadre ne répond pas à temps. */
+  function demander(c, quoi, arg, delai) {
+    if (c.arrete || !c.iframe) return Promise.reject(new Error('module arrêté'));
+    c.demandes = c.demandes || {}; c.numero = (c.numero || 0) + 1;
+    var n = c.numero;
+    return new Promise(function (ok, ko) {
+      c.demandes[n] = { ok: ok, ko: ko };
+      poster(c, { type: 'demande', n: n, quoi: quoi, arg: arg });
+      setTimeout(function () { if (c.demandes[n]) { delete c.demandes[n]; ko(new Error('le module n’a pas répondu')); } }, delai || 5000);
+    });
+  }
   function poster(c, m) { if (c.iframe && c.iframe.contentWindow && !c.arrete) c.iframe.contentWindow.postMessage(m, '*'); }
   function envoyerSaisies(c) { poster(c, { type: 'saisies', evts: c.essai ? c.evts.slice() : evtsDe(c.id) }); }
 
@@ -104,7 +120,9 @@
     if (err.length) throw new Error(err.join(' ; '));
     c.descripteur = d;
     if (c.essai) return;
-    var contrat = CI.contratMandataire(d, { Droits: SIC.droits, M: SIC.model });
+    var contrat = CI.contratMandataire(d, { Droits: SIC.droits, M: SIC.model,
+      fourni: function (nom, options) { return CI.valeurFournie(c.fournitures, nom, options); },
+      formation: function () { return CI.saisiesFormation(c.formation, d.types); } });
     contrat.interface = {
       vues: {},
       journal: {
@@ -116,6 +134,10 @@
       informations: function () { return (c.informations || []).map(function (i) { return Object.assign({}, i, { ouvrir: function () { U.App.fenetre = c.id; U.App.onglet = contrat.vues.onglets[0].code; U.rendreContenu(); } }); }); }
     };
     contrat.vues.onglets.forEach(function (o) { contrat.interface.vues[o.code] = function () { return emplacement(c, o.code); }; });
+    // Onglet d'administration (0.122.0) : affiché dans le cadre ; le module n'y change que ses propres réglages
+    if ((d.admin || []).length) contrat.interface.admin = { onglets: function () { return d.admin.map(function (o) { return [o.code, o.libelle, [emplacement(c, 'admin:' + o.code)]]; }); } };
+    // Droit d'accès (0.122.0) : lignes demandées au cadre, qui ne reçoit que l'identifiant du patient
+    if (d.droitAcces) contrat.interface.droitAccesIsole = function (p) { return demander(c, 'droitAcces', { id: p && p.id }, 5000).then(CI.lignesDroitAcces); };
     SIC.modules.declarer(contrat);
   }
 
@@ -137,6 +159,15 @@
       case 'pastille': c.pastille = m.n; return;
       case 'informations': c.informations = m.liste; return;
       case 'resumes': c.resumes = m.resumes; return;
+      case 'fournitures': c.fournitures = m.valeurs; return;
+      case 'formation': c.formation = m.saisies; return;
+      case 'resultat': {
+        var dm = c.demandes && c.demandes[m.n];
+        if (!dm) return;
+        delete c.demandes[m.n];
+        if (m.ok) dm.ok(m.valeur); else dm.ko(new Error(m.erreur || 'refus du module'));
+        return;
+      }
       case 'incident': return noterIncident(c, m.incident);
       case 'appel':
         executer(c, m).then(function (v) { poster(c, { type: 'reponse', n: m.n, ok: true, valeur: v === undefined ? null : CI.donneeSure(v) }); },
@@ -231,7 +262,7 @@
   function contexteEssai(c) {
     var d = c.descripteur;
     return { service: 'ESSAI', services: [{ code: 'ESSAI', libelle: 'Service d’essai (fictif)' }], peut: d ? d.types.slice() : [], roles: ['CADRE'], compte: { id: 'essai', nom: 'Agent d’essai (fictif)' },
-      noms: { essai: 'Agent d’essai (fictif)' }, config: { services: [{ code: 'ESSAI', libelle: 'Service d’essai (fictif)' }] }, donnees: {}, permis: {}, evts: c.evts.slice() };
+      noms: { essai: 'Agent d’essai (fictif)' }, config: Object.assign({}, (d && d.reglages) || {}, c.reglagesEssai || {}, { services: [{ code: 'ESSAI', libelle: 'Service d’essai (fictif)' }] }), donnees: {}, permis: {}, evts: c.evts.slice() };
   }
   /**
    * Essai d'un module analysé (fichiers choisis par l'administrateur, pas encore approuvés) : il tourne isolé dans
@@ -243,7 +274,18 @@
     c.surHauteur = function (px) { if (c.iframe) c.iframe.style.height = Math.max(360, Math.min(px, 1200)) + 'px'; };
     essais.push(c);
     creerCadre(c, zone);
-    return new Promise(function (ok, ko) { c.accepter = ok; c.refuser = ko; setTimeout(function () { if (c.refuser) { c.refuser(new Error('le cadre ne répond pas')); c.refuser = null; } }, 20000); });
+    return new Promise(function (ok, ko) { c.accepter = ok; c.refuser = ko; setTimeout(function () { if (c.refuser) { c.refuser(new Error('le cadre ne répond pas')); c.refuser = null; } }, 20000); })
+      .then(function () {
+        var d = c.descripteur;
+        // Ce que l'administrateur peut parcourir pendant l'essai : écrans, onglets d'administration, données fournies, jeu de formation
+        return {
+          vues: d.onglets.map(function (o) { return { code: o.code, libelle: o.libelle }; }).concat((d.admin || []).map(function (o) { return { code: 'admin:' + o.code, libelle: 'Administration : ' + o.libelle }; })),
+          afficher: function (code) { c.onglet = code; poster(c, { type: 'vue', onglet: code }); },
+          fournitures: function () { return (d.fournitures || []).map(function (f) { var v = CI.valeurFournie(c.fournitures, f.nom, {}); return { nom: f.nom, libelle: f.libelle || f.nom, nombre: Array.isArray(v) ? v.length : v === null ? 0 : 1 }; }); },
+          formation: function () { return CI.saisiesFormation(c.formation, d.types).length; },
+          droitAcces: !!d.droitAcces
+        };
+      });
   }
 
   SIC.cadres = { lancer: lancer, essayer: essayer, enCours: function (id) { return !!cadres[id]; }, incidents: function (id) { return CI.incidentsDe(s() ? s().evts : [], id); } };

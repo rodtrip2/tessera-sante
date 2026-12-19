@@ -28,8 +28,11 @@
     demander: null,
     alerte: null,
     toast: null,
-    exporter: 'exporter'
+    exporter: 'exporter',
+    reglage: null          // réglage propre au module, par un administrateur seulement (onglet d'administration, 0.122.0)
   };
+  /** Taille maximale des données fournies aux autres modules, toutes ensemble : 4 Mo. */
+  var MAX_FOURNI = 4 * MAX_DONNEE;
   /** Directives de la règle de sécurité dont la violation est une tentative de sortie : module suspendu. */
   var DIRECTIVES_SORTIE = ['connect-src', 'img-src', 'media-src', 'font-src', 'frame-src', 'child-src', 'form-action', 'worker-src', 'manifest-src', 'prefetch-src', 'object-src', 'base-uri', 'navigate-to'];
   var NATURES = {
@@ -42,6 +45,8 @@
   };
   var GRAVES = { reseau: 1, sortie: 1, fenetre: 1 };
 
+  /** Préfixe obligatoire des réglages d'un module isolé : son identifiant en un mot (« pharmacie », « bloc-op » → « blocOp »). */
+  function prefixeReglages(id) { return String(id).replace(/-([a-z0-9])/g, function (x, l) { return l.toUpperCase(); }); }
   function texte(v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n || MAX_TEXTE) : ''; }
   function estObjet(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
 
@@ -87,6 +92,18 @@
         if (estObjet(m.resumes)) Object.keys(m.resumes).slice(0, 20000).forEach(function (k) { r[texte(k, 120)] = texte(m.resumes[k], 200); });
         return { type: 'resumes', resumes: r };
       }
+      case 'fournitures': {
+        if (!estObjet(m.valeurs)) return null;
+        try { return { type: 'fournitures', valeurs: donneeSure(m.valeurs, MAX_FOURNI) }; } catch (e) { return { type: 'incident', incident: incident('regle', 'données fournies : ' + e.message) }; }
+      }
+      case 'formation': {
+        if (!Array.isArray(m.saisies)) return null;
+        try { return { type: 'formation', saisies: donneeSure(m.saisies.slice(0, 500), MAX_DONNEE) }; } catch (e) { return { type: 'incident', incident: incident('regle', 'jeu de formation : ' + e.message) }; }
+      }
+      case 'resultat':
+        if (!(m.n >= 1)) return null;
+        try { return { type: 'resultat', n: Math.round(m.n), ok: !!m.ok, valeur: m.ok ? donneeSure(m.valeur === undefined ? null : m.valeur) : null, erreur: texte(m.erreur, 300) }; }
+        catch (e) { return { type: 'resultat', n: Math.round(m.n), ok: false, valeur: null, erreur: e.message }; }
       case 'incident': return estObjet(m.incident) ? { type: 'incident', incident: m.incident.directive !== undefined ? classerViolation(m.incident.directive, m.incident.uri) : incident(m.incident.nature, m.incident.detail) } : null;
       case 'appel':
         if (!(m.n >= 1) || typeof m.op !== 'string') return null;
@@ -97,7 +114,7 @@
 
   /**
    * Contrôle d'une demande du cadre : { ok: true, args } ou { ok: false, incident }. `ctx` : { id, types (saisies du
-   * module), permis(perm) }.
+   * module), permis(perm), reglages (clés de ses réglages), admin (l'agent est administrateur) }.
    */
   function controlerAppel(appel, ctx) {
     if (!Object.prototype.hasOwnProperty.call(OPERATIONS, appel.op)) return { ok: false, incident: incident('permission', 'opération inconnue : ' + texte(appel.op, 60)) };
@@ -116,6 +133,10 @@
           if (!/\.(csv|txt|json|ics)$/i.test(nom)) throw new Error('export : fichier .csv, .txt, .json ou .ics attendu');
           if (typeof a[1] !== 'string' || a[1].length > MAX_DONNEE) throw new Error('export : texte attendu (1 Mo au plus)');
           return { ok: true, args: [nom, a[1]] };
+        case 'reglage':
+          if (!ctx.admin) return { ok: false, incident: incident('permission', 'réglage demandé par un agent qui n’est pas administrateur') };
+          if ((ctx.reglages || []).indexOf(a[0]) < 0 || String(a[0]).indexOf(prefixeReglages(ctx.id)) !== 0) return { ok: false, incident: incident('permission', 'réglage étranger au module : ' + texte(String(a[0]), 60)) };
+          return { ok: true, args: [a[0], donneeSure(a[1] === undefined ? null : a[1], 64 * 1024)] };
         case 'confirmer': case 'alerte': case 'toast':
           return { ok: true, args: [texte(a[0], 500)] };
         case 'demander':
@@ -143,6 +164,9 @@
     if (!Array.isArray(d.acces)) err.push('accès absents');
     if (!Array.isArray(d.onglets) || !d.onglets.length) err.push('au moins un onglet');
     if (d.cles) err.push('clés propres : non disponibles dans un cadre isolé');
+    var pr = prefixeReglages(d.id);
+    Object.keys(estObjet(d.reglages) ? d.reglages : {}).forEach(function (k) { if (k.indexOf(pr) !== 0) err.push('réglage « ' + texte(k, 60) + ' » : il doit commencer par « ' + pr + ' »'); });
+    (Array.isArray(d.fournitures) ? d.fournitures : []).forEach(function (f) { if (!estObjet(f) || String(f.nom).indexOf(d.id + '.') !== 0) err.push('donnée fournie « ' + texte(String(f && f.nom), 60) + ' » : elle doit commencer par « ' + d.id + '. »'); });
     if ((d.permissions || []).some(function (p) { return p && p.id === 'cles-propres'; })) err.push('permission « cles-propres » : non disponible dans un cadre isolé');
     return err;
   }
@@ -156,7 +180,8 @@
     roles.forEach(function (r) { parRole[r] = c.saisies.types.filter(function (t) { try { return c.droits.peut([r], t, {}); } catch (e) { return false; } }); });
     var j = (c.interface && c.interface.journal) || {}, libelles = {};
     c.saisies.types.forEach(function (t) { try { libelles[t] = String((j.libelleType && j.libelleType(t)) || t); } catch (e) { libelles[t] = t; } });
-    var cons = [].concat(c.conservation || [])[0];
+    var cons = [].concat(c.conservation || [])[0], itf = c.interface || {}, admin = [];
+    try { if (itf.admin && typeof itf.admin.onglets === 'function') admin = (itf.admin.onglets(false) || []).map(function (o) { return { code: String(o[0]), libelle: String(o[1]) }; }); } catch (e) { admin = []; }
     return {
       id: c.id, libelle: c.libelle, version: c.version, contrat: c.contrat, identifiant: c.identifiant, auteur: c.auteur, licence: c.licence, depot: c.depot,
       dessin: c.dessin, theme: c.theme, epingle: c.epingle,
@@ -167,14 +192,17 @@
       avis: (c.avis || []).map(function (a) { return { code: a.code, libelle: a.libelle, categorie: a.categorie, interlocuteurs: a.interlocuteurs, description: a.description, ou: a.ou, masquerModule: !!a.masquerModule }; }),
       conservation: cons ? { categorie: cons.categorie, libelle: cons.libelle, objets: cons.objets, duree: cons.duree ? { libelle: cons.duree.libelle, depart: cons.duree.depart } : undefined } : undefined,
       reglages: c.reglages.defaut,
-      fournitures: (c.fournitures || []).map(function (f) { return { nom: f.nom, version: f.version }; }),
+      fournitures: (c.fournitures || []).map(function (f) { return { nom: f.nom, version: f.version, libelle: f.libelle, niveau: f.niveau, champs: Array.isArray(f.champs) ? f.champs.slice() : undefined }; }),
+      admin: admin,
+      droitAcces: typeof itf.droitAcces === 'function',
       cles: !!c.cles
     };
   }
 
   /**
    * Contrat tenu par le socle pour un module isolé (« mandataire ») : uniquement des données et des fonctions du socle ;
-   * aucune fonction du module ne s'exécute dans la page de Tessera. `dep` : { Droits, M }.
+   * aucune fonction du module ne s'exécute dans la page de Tessera. `dep` : { Droits, M, fourni(nom, options) (copie
+   * calculée par le cadre), formation() (jeu fictif calculé par le cadre) }.
    */
   function contratMandataire(d, dep) {
     var types = d.types.slice(), id = d.id, prefixe = String(id).toUpperCase().replace(/-/g, '_') + '_';
@@ -198,8 +226,15 @@
         reduire: function (evts) { return { evts: (evts || []).filter(function (e) { return types.indexOf(e.type) >= 0 || e.type === 'ANNULATION'; }) }; } },
       reglages: { defaut: estObjet(d.reglages) ? donneeSure(d.reglages, 64 * 1024) : {}, groupes: [], exclus: [] },
       vues: { onglets: d.onglets.filter(estObjet).map(function (o) { return { code: texte(o.code, 40), libelle: texte(o.libelle, 80) }; }) },
-      migrations: [], fournitures: [],
-      formation: { generer: function () { return []; } },
+      migrations: [],
+      fournitures: (Array.isArray(d.fournitures) ? d.fournitures : []).filter(function (f) { return estObjet(f) && String(f.nom).indexOf(id + '.') === 0 && f.version >= 1; }).map(function (f) {
+        var nom = texte(f.nom, 80), x = { nom: nom, version: Math.round(f.version), acces: 'lecture', libelle: texte(f.libelle, 200) || undefined,
+          niveau: ['ordinaire', 'sensible', 'clinique'].indexOf(f.niveau) >= 0 ? f.niveau : undefined,
+          lire: function (etat, options) { return dep.fourni ? dep.fourni(nom, options || {}) : null; } };
+        if (Array.isArray(f.champs)) x.champs = f.champs.slice(0, 60).map(function (k) { return texte(String(k), 60); });
+        return x;
+      }),
+      formation: { generer: function () { return dep.formation ? dep.formation() : []; } },
       isole: true, etablissement: true
     };
     if (conservation) c.conservation = conservation;
@@ -219,7 +254,30 @@
   }
   function incidentsDe(evts, id) { return (evts || []).filter(function (e) { return e && e.type === 'INCIDENT_MODULE' && e.data && e.data.module === id; }); }
 
-  return { MAX_DONNEE: MAX_DONNEE, OPERATIONS: OPERATIONS, NATURES: NATURES, donneeSure: donneeSure, classerViolation: classerViolation, incident: incident,
+  /**
+   * Valeur fournie par un module isolé, prise dans la copie calculée par le cadre ({ nom: { service: valeur, '*': … } }) :
+   * celle du service demandé, sinon celle de tous ses services. null si absente.
+   */
+  function valeurFournie(copie, nom, options) {
+    var v = estObjet(copie) && estObjet(copie[nom]) ? copie[nom] : null, sv = options && options.service;
+    if (!v) return null;
+    var r = typeof sv === 'string' && sv && sv !== '*' && Object.prototype.hasOwnProperty.call(v, sv) ? v[sv] : v['*'];
+    return r === undefined ? null : JSON.parse(JSON.stringify(r));
+  }
+  /** Saisies fictives remises par le cadre pour le jeu de formation : seulement des types du module, datées. */
+  function saisiesFormation(liste, types) {
+    return (Array.isArray(liste) ? liste : []).filter(function (e) { return estObjet(e) && types.indexOf(e.type) >= 0 && estObjet(e.data) && !isNaN(Date.parse(e.at)); })
+      .map(function (e) { return { at: new Date(Date.parse(e.at)).toISOString(), type: e.type, data: e.data }; });
+  }
+  /** Lignes du droit d'accès remises par le cadre : [{ libelle, entete, cellules, motif }] en texte seulement. */
+  function lignesDroitAcces(v) {
+    return (Array.isArray(v) ? v : []).slice(0, 5000).filter(estObjet).map(function (x) {
+      var cel = function (l) { return Array.isArray(l) ? l.slice(0, 40).map(function (c) { return c === null || c === undefined ? '' : texte(String(c), 2000); }) : null; };
+      return { libelle: texte(String(x.libelle || ''), 300), cellules: cel(x.cellules) || [], entete: cel(x.entete), motif: ['tiers', 'interne', 'clinique'].indexOf(x.motif) >= 0 ? x.motif : '' };
+    });
+  }
+
+  return { MAX_DONNEE: MAX_DONNEE, OPERATIONS: OPERATIONS, prefixeReglages: prefixeReglages, valeurFournie: valeurFournie, saisiesFormation: saisiesFormation, lignesDroitAcces: lignesDroitAcces, NATURES: NATURES, donneeSure: donneeSure, classerViolation: classerViolation, incident: incident,
     lireMessage: lireMessage, controlerAppel: controlerAppel, descripteur: descripteur, verifierDescripteur: verifierDescripteur, contratMandataire: contratMandataire,
     incidentBloquant: incidentBloquant, incidentsDe: incidentsDe };
 });

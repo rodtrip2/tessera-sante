@@ -84,6 +84,8 @@
     etatModule: function (id) { return id === moi ? etat : null; },
     peut: function (type) { return contexte.peut.indexOf(type) >= 0; },
     enregistrer: async function (type, data) {
+      // Réglage du module depuis son onglet d'administration : demandé à Tessera, qui vérifie l'agent et la clé du réglage
+      if (type === 'CONFIG') return appeler('reglage', [data && data.cle, data && data.valeur]);
       var c = contrat.saisies.controler;
       if (typeof c === 'function') c(type, data || {}, { etat: etat, config: contexte.config, peut: session.peut, compte: contexte.compte, comptes: [] });
       return appeler('enregistrer', [type, data || {}]);
@@ -116,10 +118,40 @@
     var i = contrat.interface || {}, res = {};
     try { envoyer({ type: 'pastille', n: typeof i.pastille === 'function' ? i.pastille() || 0 : 0 }); } catch (e) { /* sans pastille */ }
     try { if (typeof i.informations === 'function') envoyer({ type: 'informations', liste: (i.informations({ sansPerso: true }) || []).map(function (x) { return { id: x.id, titre: x.titre, detail: x.detail }; }) }); } catch (e) { /* sans informations */ }
+    fournitures();
     if (i.journal && typeof i.journal.resume === 'function') {
       evts.forEach(function (e) { try { res[e.id] = String(i.journal.resume(e) || ''); } catch (x) { /* résumé absent */ } });
       envoyer({ type: 'resumes', resumes: res });
     }
+  }
+  /**
+   * Données fournies aux autres modules (0.122.0) : calculées ici à chaque changement, pour chaque service de l'agent et
+   * pour tous ensemble (« * ») ; Tessera sert cette copie aux modules qui ont la permission de la lire.
+   */
+  function fournitures() {
+    var l = contrat.fournitures || [], res = {}, codes = contexte.services.map(function (x) { return x.code; });
+    if (!l.length) return;
+    l.forEach(function (f) {
+      if (typeof f.lire !== 'function') return;
+      var v = {};
+      try {
+        codes.forEach(function (sv) { v[sv] = f.lire(etat, { service: sv, services: [sv], config: contexte.config }); });
+        v['*'] = f.lire(etat, { service: '*', services: codes, config: contexte.config });
+        res[f.nom] = v;
+      } catch (e) { /* donnée non calculée : absente pour les autres modules */ }
+    });
+    try { envoyer({ type: 'fournitures', valeurs: JSON.parse(JSON.stringify(res)) }); } catch (e) { /* non transmissible */ }
+  }
+  /** Jeu de formation du module (0.122.0), calculé une fois avec les services de l'établissement. */
+  function formation() {
+    if (!contrat.formation || typeof contrat.formation.generer !== 'function') return;
+    try { envoyer({ type: 'formation', saisies: JSON.parse(JSON.stringify(contrat.formation.generer(contexte.config) || [])) }); } catch (e) { /* sans jeu de formation */ }
+  }
+  /** Onglet d'administration du module (« admin:<code> ») : ses panneaux, affichés dans le cadre. */
+  function panneauxAdmin(code) {
+    var a = contrat.interface && contrat.interface.admin, l = a && typeof a.onglets === 'function' ? a.onglets(false) || [] : [];
+    var o = l.filter(function (x) { return 'admin:' + x[0] === code; })[0];
+    return o ? h('div', { class: 'pile' }, o[2]) : null;
   }
   function rendre() {
     var zone = document.getElementById('contenu');
@@ -127,7 +159,7 @@
     if (document.querySelector('dialog[open]')) return;   // ne pas reconstruire derrière une fenêtre ouverte
     var vues = (contrat.interface && contrat.interface.vues) || {}, f = vues[onglet] || vues[contrat.vues.onglets[0].code];
     vider(zone);
-    try { ajouter(zone, f ? f() : h('p', { class: 'muted', text: 'Écran absent.' })); }
+    try { ajouter(zone, /^admin:/.test(onglet || '') ? panneauxAdmin(onglet) || h('p', { class: 'muted', text: 'Onglet absent.' }) : f ? f() : h('p', { class: 'muted', text: 'Écran absent.' })); }
     catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Affichage impossible : ' + e.message })); }
     hauteur();
   }
@@ -164,6 +196,7 @@
       contrat = nouveaux[0];
       envoyer({ type: 'declare', descripteur: JSON.parse(JSON.stringify(SIC.cadresIsoles.descripteur(contrat, Object.keys(SIC.model.ROLES)))) });
       recalculer();
+      formation();
       rendre();
     } catch (e) { envoyer({ type: 'refus', texte: e.message }); }
   }
@@ -176,6 +209,16 @@
       case 'contexte': contexte = m.contexte; if (m.theme) document.documentElement.setAttribute('data-theme', m.theme); if (contrat) { recalculer(); rendre(); } break;
       case 'saisies': evts = m.evts || []; if (contrat) { recalculer(); rendre(); } break;
       case 'vue': onglet = m.onglet; rendre(); break;
+      case 'demande': {
+        // Droit d'accès : lignes du patient (seul son identifiant est transmis)
+        var r = { type: 'resultat', n: m.n, ok: false, erreur: 'demande inconnue' };
+        if (m.quoi === 'droitAcces' && contrat) {
+          try { r = { type: 'resultat', n: m.n, ok: true, valeur: JSON.parse(JSON.stringify(contrat.interface && typeof contrat.interface.droitAcces === 'function' ? contrat.interface.droitAcces(etat, { id: m.arg && m.arg.id }) || [] : [])) }; }
+          catch (e) { r = { type: 'resultat', n: m.n, ok: false, erreur: e.message }; }
+        }
+        envoyer(r);
+        break;
+      }
       case 'reponse': {
         var a = attentes[m.n]; delete attentes[m.n];
         if (a) { if (m.ok) a.ok(m.valeur); else a.ko(new Error(m.erreur || 'Refusé par Tessera.')); }

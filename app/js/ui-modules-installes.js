@@ -200,7 +200,21 @@
             ev.currentTarget.disabled = true;
             zoneEssai.appendChild(h('p', { class: 'muted', text: 'Essai : le module tourne dans un cadre isolé, avec un service et un agent fictifs ; rien n’est enregistré.' }));
             zoneEssai.appendChild(incidents);
-            try { await SIC.cadres.essayer(zoneEssai, a, function (inc) { incidents.appendChild(h('li', { class: inc.grave ? 'alerte' : 'muted', text: 'Incident : ' + (SIC.cadresIsoles.NATURES[inc.nature] || inc.nature) + (inc.detail ? ' (' + inc.detail + ')' : '') + (inc.grave ? ' : le module serait suspendu.' : '.') })); }); }
+            var barre = h('div', { class: 'essai-vues' }), bilan = h('ul', { class: 'liste-simple' });
+            zoneEssai.appendChild(barre); zoneEssai.appendChild(bilan);
+            try {
+              var es = await SIC.cadres.essayer(zoneEssai, a, function (inc) { incidents.appendChild(h('li', { class: inc.grave ? 'alerte' : 'muted', text: 'Incident : ' + (SIC.cadresIsoles.NATURES[inc.nature] || inc.nature) + (inc.detail ? ' (' + inc.detail + ')' : '') + (inc.grave ? ' : le module serait suspendu.' : '.') })); });
+              // Parcours de l'essai (0.122.0) : chaque écran et onglet d'administration du module, puis ce qu'il fournirait au socle
+              if (es.vues.length > 1) es.vues.forEach(function (v) { barre.appendChild(h('button', { class: 'btn petit', type: 'button', onclick: function () { es.afficher(v.code); } }, v.libelle)); });
+              var bil = function () {
+                U.vider(bilan);
+                es.fournitures().forEach(function (f) { bilan.appendChild(h('li', { text: 'Donnée fournie aux autres modules : ' + f.libelle + ' (' + f.nombre + ' élément(s) pour le service d’essai).' })); });
+                bilan.appendChild(h('li', { text: 'Jeu de formation : ' + es.formation() + ' saisie(s) fictive(s).' }));
+                bilan.appendChild(h('li', { text: es.droitAcces ? 'Droit d’accès : le module fournit ses lignes à l’export des données d’un patient.' : 'Droit d’accès : le module ne déclare aucune donnée concernant un patient.' }));
+              };
+              bil();
+              barre.appendChild(h('button', { class: 'btn petit', type: 'button', onclick: bil }, 'Actualiser le bilan'));
+            }
             catch (e) { zoneEssai.appendChild(h('p', { class: 'alerte', text: 'Essai impossible : ' + e.message })); }
           } }, 'Essayer dans un cadre isolé')));
           zone.appendChild(zoneEssai);
@@ -246,7 +260,7 @@
   /** Après la connexion : charge les modules approuvés, puis relit les journaux s'il en est arrivé de nouveaux. */
   async function chargerApresConnexion() {
     var ss = s();
-    if (!ss || ss.formation || !ss.etat) return;
+    if (!ss || !ss.etat) return;   // mode formation compris (0.122.0) : approbations reprises dans le jeu de formation
     try { if (await ME.charger(cfg())) await ss.modulesAjoutes(); } catch (e) { /* refus gardés dans l'écran « Modules installés » */ }
   }
 

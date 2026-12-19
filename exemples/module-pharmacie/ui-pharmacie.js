@@ -42,10 +42,32 @@
       ls.length ? h('ul', { class: 'liste-simple' }, ls.map(ligne)) : h('p', { class: 'muted', text: 'Aucune commande.' }));
   }
 
+  // Onglet d'administration : délai d'alerte des commandes non livrées (réglage propre au module, administrateur seulement)
+  function panneauReglages() {
+    var cf = (s().etat && s().etat.config) || {}, delai = h('input', { type: 'number', min: 1, max: 30, value: P.options(cf).delaiJours, 'aria-label': 'Délai avant alerte, en jours' });
+    return h('section', { class: 'panneau' }, h('h2', { text: 'Délai avant alerte' }),
+      h('p', { class: 'muted', text: 'Une commande en attente depuis plus de ce délai est signalée sur l’icône du module.' }),
+      h('label', {}, 'Délai (jours)', delai),
+      h('button', { class: 'btn primaire', type: 'button', onclick: async function () {
+        var n = Math.round(+delai.value);
+        if (!(n >= 1 && n <= 30)) { U.toast('Délai de 1 à 30 jours.'); return; }
+        await s().enregistrer('CONFIG', { cle: 'pharmacieDelaiJours', valeur: n });
+        U.toast('Délai enregistré : ' + n + ' jour(s).');
+      } }, 'Enregistrer'));
+  }
+
+  // Droit d'accès : commandes faites au nom du patient (fonction soumise à avis)
+  function droitAcces(etat, p) {
+    return Object.keys((etat && etat.commandes) || {}).map(function (k) { return etat.commandes[k]; }).filter(function (c) { return p && c.patient && c.patient === p.id; })
+      .map(function (c) { return { libelle: 'Commande du ' + dateFr(c.le), entete: ['Date', 'Produit', 'Quantité', 'État'], cellules: [dateFr(c.le), c.produit, String(c.quantite), c.etat] }; });
+  }
+
   var LIB = { PHARMACIE_COMMANDE: 'Commande de pharmacie', PHARMACIE_LIVRAISON: 'Livraison de pharmacie', PHARMACIE_ANNULATION: 'Annulation de commande' };
   SIC.modules.completerInterface('pharmacie', {
     vues: { commandes: vueCommandes },
     journal: { resume: function (e) { return (e.data && e.data.produit) || ''; }, action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; } },
+    admin: { onglets: function () { return [['reglages', 'Réglages', [panneauReglages()]]]; } },
+    droitAcces: droitAcces,
     pastille: function () { try { return P.enRetard(st(), services(), s().etat && s().etat.config).length; } catch (e) { return 0; } }
   });
 })();
