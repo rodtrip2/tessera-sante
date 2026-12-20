@@ -129,7 +129,11 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 
 - **Lire** chez un autre module : déclarer le besoin (`besoins`), puis `SIC.modules.lire('equipe.referents', etatDuFournisseur, options)`. Besoin obligatoire absent : le module ne peut pas fonctionner ; besoin facultatif absent : la fonction qui en dépend est masquée.
 - **Fournir** : déclarer la fourniture avec sa version et ses champs ; ne jamais changer le sens d'une version publiée.
-- **Agir** chez un autre module : jamais directement (un module n'écrit jamais dans le journal d'un autre). L'ouverture d'un formulaire d'un autre module, prérempli et validé par l'agent, est prévue dans une étape suivante.
+- **Agir** chez un autre module (0.124.0) : jamais directement (un module n'écrit jamais dans le journal d'un autre), mais en lui **proposant un formulaire prérempli**, que l'agent voit, complète et valide lui-même :
+  - le module visé déclare le formulaire dans son contrat : `formulaires: [{ nom: 'travaux.demande', version: 1, libelle, niveau, champs: [{ cle, libelle }] }]` (et `"formulaires": [{ "nom", "version" }]` dans sa fiche), et l'ouvre par son interface : `interface.formulaires['travaux.demande'] = function (valeurs, ctx) { … }` ;
+  - le module qui propose le déclare dans ses dépendances : `actions: [{ formulaire: 'travaux.demande', version: 1, obligatoire: false, raison }]`, ce qui demande la permission « proposer:travaux.demande » (niveau du formulaire, ordinaire par défaut) ;
+  - il vérifie `SIC.modules.peutProposer(id, nom, config, ouvert)` pour afficher son bouton, puis appelle `SIC.modules.proposer(id, nom, valeurs, config, ouvert)` : seuls les champs déclarés passent (textes de 2 000 caractères au plus, nombres, oui/non) ;
+  - un module isolé peut proposer (le formulaire s'ouvre dans la page) ; il ne peut pas encore en accepter. Premier cas : Contrôles et le module d'exemple proposent une « Demande de travaux ».
 - Pas de dépendance circulaire : le registre la refuse.
 
 ## 6. Démarche

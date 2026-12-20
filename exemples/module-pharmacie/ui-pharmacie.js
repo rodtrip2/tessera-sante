@@ -38,7 +38,12 @@
     var ls = P.commandes(st(), services());
     return h('div', {},
       h('div', { class: 'barre' }, h('h1', { text: 'Commandes de pharmacie' }), h('div', { class: 'espace' }),
-        peut('PHARMACIE_COMMANDE') ? h('button', { class: 'btn primaire', type: 'button', onclick: modaleCommande }, '+ Commander') : null),
+        peut('PHARMACIE_COMMANDE') ? h('button', { class: 'btn primaire', type: 'button', onclick: modaleCommande }, '+ Commander') : null,
+        // Action croisée : demande de travaux préremplie, ouverte par Tessera dans le module Demandes de travaux
+        SIC.modules.peutProposer('pharmacie', 'travaux.demande', s().etat && s().etat.config, function (id) { return s().ouvert(id); }) ? h('button', { class: 'btn', type: 'button', onclick: async function () {
+          try { await SIC.modules.proposer('pharmacie', 'travaux.demande', { service: U.App.service || services()[0], lieu: 'autre', precisionLieu: 'Pharmacie du service', description: 'Réfrigérateur de la pharmacie en panne (température trop haute).' }, s().etat && s().etat.config, function (id) { return s().ouvert(id); }); }
+          catch (e) { U.toast(e.message); }
+        } }, 'Signaler une panne du réfrigérateur') : null),
       ls.length ? h('ul', { class: 'liste-simple' }, ls.map(ligne)) : h('p', { class: 'muted', text: 'Aucune commande.' }));
   }
 

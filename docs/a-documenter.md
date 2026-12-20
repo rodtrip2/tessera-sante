@@ -153,3 +153,17 @@ Choix du porteur (19 décembre 2026, carte « Une clé par service, sans code »
 - **Règle** (`docs/modules.md` § 3, élément `cles`) : clés par service réservées aux données du service ; les données qui doivent suivre le patient restent sous la clé du module, cloisonnées par l'écran.
 - **Avertissement à l'approbation** (`permissions.avertissements`, écran « Modules installés ») : module qui demande `cles-propres` et lit une donnée `patients.…`.
 - Tests : `tests/permissions.test.js`.
+
+## 0.124.0 — Actions croisées : formulaire prérempli proposé à un autre module (20 décembre 2026, point 4 du porteur)
+
+Choix du porteur (20 décembre 2026) : point 2 (isoler les modules officiels) reporté, point 4 lancé.
+
+- **Contrat** (`modules.js`) : `formulaires` (formulaires qu'un module accepte qu'on lui propose : nom préfixé par l'identifiant, version, libellé, niveau, champs), `dependances.actions` (formulaires proposés, format 3) ; registre : `formulaire(nom)`, `peutProposer(source, nom, config, ouvert)`, `proposer(source, nom, valeurs, config, ouvert)` (champs déclarés seulement, valeurs bornées ; module visé non suspendu, ouvert à l'agent, formulaire présent dans son interface).
+- **Permissions** (`permissions.js`) : « proposer:<formulaire> », niveau du formulaire (ordinaire par défaut), libellé « Proposer un formulaire prérempli … validé par l'agent » ; rubrique `actions` des dépendances vérifiée ; fiche : `formulaires` ; comparaison fiche / contrat étendue.
+- **Premier formulaire** : « Demande de travaux » (`travaux.demande` : service, lieu, chambre, précision du lieu, description) ; Contrôles passe par lui pour l'écart constaté (au lieu d'appeler l'écran des Travaux directement).
+- **Modules isolés** : opération `proposer` (le formulaire s'ouvre dans la page, rien n'est ouvert pendant l'essai) ; un module isolé ne peut pas encore accepter de formulaire (refusé au chargement).
+- **Module d'exemple** 1.3.0 : bouton « Signaler une panne du réfrigérateur » (demande de travaux préremplie).
+- **Écran Modules installés** : ligne des formulaires proposés dans les dépendances.
+- **Tests** : `tests/actions-croisees.test.js`, `tests/permissions.test.js`, parcours des écrans (essai du module d'exemple).
+- **Documents** : `docs/modules.md` § 3 (éléments `formulaires`, `dependances.actions`) et § 5 ; `docs/architecture.md` § 6 (échanges entre modules : la proposition de formulaire s'ajoute à la lecture à la volée) ; `CHANGELOG.md`.
+- **Suite possible** : convertir les autres appels directs entre modules officiels (Travaux → Mes tâches et Messagerie, Salles → Agenda et Documents, Véhicules, Audits…) en formulaires proposés ; formulaires acceptés par un module isolé.

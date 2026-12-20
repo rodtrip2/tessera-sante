@@ -123,6 +123,17 @@
       if (onglets[o.code] || o.code === 'journal' || o.code === 'admin') throw erreur(id, 'onglet en double ou réservé au socle : ' + o.code + '.');
       onglets[o.code] = 1;
     });
+    // Formulaires que d'autres modules peuvent proposer prérempli (actions croisées, 0.124.0) : données seulement ; le
+    // formulaire lui-même est une fonction de l'interface (`interface.formulaires[nom](valeurs)`)
+    if (c.formulaires !== undefined) {
+      if (!Array.isArray(c.formulaires)) throw erreur(id, 'formulaires : liste attendue.');
+      c.formulaires.forEach(function (f) {
+        if (!f || !MOTIF_FOURNITURE.test(String(f.nom || '')) || f.nom.split('.')[0] !== id || !(f.version >= 1)) throw erreur(id, 'formulaire : { nom: « ' + id + '.nom », version, libelle, champs }.');
+        if (!String(f.libelle || '').trim()) throw erreur(id, 'formulaire ' + f.nom + ' : libellé obligatoire.');
+        if (f.niveau !== undefined && ['ordinaire', 'sensible', 'clinique'].indexOf(f.niveau) < 0) throw erreur(id, 'formulaire ' + f.nom + ' : niveau ordinaire, sensible ou clinique.');
+        if (!Array.isArray(f.champs) || !f.champs.length || f.champs.some(function (x) { return !x || !/^[a-z][a-zA-Z0-9]{0,40}$/.test(String(x.cle || '')) || !String(x.libelle || '').trim(); })) throw erreur(id, 'formulaire ' + f.nom + ' : champs [{ cle, libelle }] attendus.');
+      });
+    }
     var numeros = {};
     (c.migrations || []).forEach(function (m, i) {
       if (!m || m.numero !== i + 1 || typeof m.appliquer !== 'function') throw erreur(id, 'migrations numérotées 1, 2, 3… avec une fonction appliquer.');
@@ -159,6 +170,7 @@
       if (c.cles && !c.permissions.some(function (p) { return p.id === 'cles-propres' && p.obligatoire; })) throw erreur(id, 'clés propres : permission « cles-propres » obligatoire à déclarer.');
       c.socle = c.dependances.socle;
       c.besoins = c.dependances.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire }; });
+      c.actions = (c.dependances.actions || []).map(function (a) { return { formulaire: a.formulaire, version: a.version, obligatoire: a.obligatoire }; });
       var vs3 = versionSocle();
       if (vs3 && comparer(c.socle, vs3) > 0) throw erreur(id, 'demande le socle ' + c.socle + ' ou plus récent (version installée : ' + vs3 + ').');
     } else if (c.identifiant !== undefined || c.permissions !== undefined || c.dependances !== undefined) throw erreur(id, 'identifiant, permissions et dépendances : format de contrat 3 attendu.');
@@ -207,7 +219,7 @@
           (m.cles ? m.cles.prefixes : []).forEach(function (p) { prefixes.forEach(function (q) { if (p.indexOf(q) === 0 || q.indexOf(p) === 0) throw erreur(c.id, 'préfixe de clé « ' + q + ' » en conflit avec « ' + m.id + ' ».'); }); });
           (m.avis || []).forEach(function (a) { if (avis.indexOf(a.code) >= 0) throw erreur(c.id, 'fonction soumise à avis « ' + a.code + ' » déjà déclarée par « ' + m.id + ' ».'); });
         });
-        c.migrations = c.migrations || []; c.fournitures = c.fournitures || []; c.besoins = c.besoins || [];
+        c.migrations = c.migrations || []; c.fournitures = c.fournitures || []; c.besoins = c.besoins || []; c.formulaires = c.formulaires || []; c.actions = c.actions || [];
         liste.push(c);
         return c;
       },
@@ -278,6 +290,43 @@
         if (!m || !m.besoins.some(function (b) { return b.fourniture === nom; })) return null;
         if (!reg.permis(idModule, 'lire:' + nom, config)) return null;
         return reg.lire(nom, etat, options);
+      },
+      /**
+       * Actions croisées (0.124.0, point 4 du porteur, 19-20 décembre 2026) : un module propose à un autre un formulaire
+       * prérempli ; l'agent le voit, le modifie s'il le veut et le valide lui-même : rien n'est enregistré sans lui.
+       * Formulaire accepté : { module, def } ou null.
+       */
+      formulaire: function (nom) {
+        for (var i = 0; i < liste.length; i++) { var f = (liste[i].formulaires || []).filter(function (x) { return x.nom === nom; })[0]; if (f) return { module: liste[i], def: f }; }
+        return null;
+      },
+      /**
+       * Le module `idSource` peut-il proposer le formulaire `nom` ? Déclaré dans ses dépendances (`actions`, format 3 ;
+       * les modules livrés n'ont pas à le déclarer), permission « proposer:<nom> » accordée, module visé présent avec
+       * son formulaire, et ouvert à l'agent (`ouvert(id)`, facultatif).
+       */
+      peutProposer: function (idSource, nom, config, ouvert) {
+        var m = reg.obtenir(idSource), f = reg.formulaire(nom);
+        if (!m || !f || f.module.id === idSource) return false;
+        if (m.contrat === 3 && !(m.actions || []).some(function (a) { return a.formulaire === nom && f.def.version >= a.version; })) return false;
+        if (!reg.permis(idSource, 'proposer:' + nom, config)) return false;
+        if (reg.suspendu(f.module.id, config)) return false;
+        if (!(f.module.interface && f.module.interface.formulaires && typeof f.module.interface.formulaires[nom] === 'function')) return false;
+        return typeof ouvert !== 'function' || !!ouvert(f.module.id);
+      },
+      /**
+       * Ouvre le formulaire `nom` du module visé, prérempli avec les seuls champs qu'il déclare (textes, nombres, oui/non,
+       * bornés). Lève une erreur si la proposition n'est pas permise. Renvoie ce que rend le formulaire.
+       */
+      proposer: function (idSource, nom, valeurs, config, ouvert) {
+        if (!reg.peutProposer(idSource, nom, config, ouvert)) throw new Error('Proposition « ' + nom + ' » non permise au module « ' + idSource + ' ».');
+        var f = reg.formulaire(nom), v = {};
+        f.def.champs.forEach(function (ch) {
+          var x = valeurs && valeurs[ch.cle];
+          if (typeof x === 'string') v[ch.cle] = x.slice(0, 2000);
+          else if ((typeof x === 'number' && isFinite(x)) || typeof x === 'boolean') v[ch.cle] = x;
+        });
+        return f.module.interface.formulaires[nom](v, { source: idSource, libelleSource: (reg.obtenir(idSource) || {}).libelle || idSource });
       },
       /** Modules requis absents ou trop anciens (format 3) : [{ module, requis, version, obligatoire }]. */
       modulesManquants: function () {

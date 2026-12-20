@@ -60,6 +60,11 @@
     if (CATALOGUE[id]) return CATALOGUE[id].niveau;
     var nom = String(id).slice(5), reg = registre(), n = 'sensible';
     if (reg && String(id).indexOf('lire:') === 0) reg.liste().forEach(function (m) { (m.fournitures || []).forEach(function (f) { if (f.nom === nom && NIVEAUX[f.niveau]) n = f.niveau; }); });
+    // Proposer un formulaire prérempli (0.124.0) : niveau déclaré par le formulaire, ordinaire par défaut (l'agent valide)
+    if (String(id).indexOf('proposer:') === 0) {
+      var nf = String(id).slice(9), fo = reg && reg.formulaire ? reg.formulaire(nf) : null;
+      n = fo && NIVEAUX[fo.def.niveau] ? fo.def.niveau : 'ordinaire';
+    }
     return n;
   }
   function libelle(id) {
@@ -68,6 +73,10 @@
       var nom = String(id).slice(5), reg = registre(), m = reg && reg.obtenir(nom.split('.')[0]);
       var f = m && (m.fournitures || []).filter(function (x) { return x.nom === nom; })[0];
       return 'Lire ' + (f && f.libelle ? f.libelle : '« ' + nom.split('.')[1] + ' »') + ' (module ' + (m ? m.libelle : nom.split('.')[0]) + ')';
+    }
+    if (String(id).indexOf('proposer:') === 0) {
+      var nf = String(id).slice(9), rg = registre(), fo = rg && rg.formulaire ? rg.formulaire(nf) : null;
+      return 'Proposer un formulaire prérempli : ' + (fo ? fo.def.libelle : '« ' + nf.split('.')[1] + ' »') + ' (module ' + (fo ? fo.module.libelle : nf.split('.')[0]) + '), validé par l’agent';
     }
     return id;
   }
@@ -104,7 +113,18 @@
       if (typeof b.obligatoire !== 'boolean') err.push('donnée ' + b.fourniture + ' : préciser obligatoire (true ou false)');
       if (!texte(b.raison, MAX_RAISON)) err.push('donnée ' + b.fourniture + ' : raison obligatoire');
     });
-    Object.keys(d).forEach(function (k) { if (['socle', 'modules', 'donnees'].indexOf(k) < 0) err.push('dépendances : rubrique inconnue « ' + k + ' »'); });
+    // Actions croisées (0.124.0) : formulaires d'autres modules que ce module propose préremplis
+    var av = {};
+    if (d.actions !== undefined && !Array.isArray(d.actions)) err.push('dépendances : actions, liste attendue');
+    (Array.isArray(d.actions) ? d.actions : []).forEach(function (a) {
+      if (!a || !MOTIF_FOURNITURE.test(String(a.formulaire || '')) || !(a.version >= 1)) { err.push('action mal décrite (formulaire, version)'); return; }
+      if (a.formulaire.split('.')[0] === id) err.push('un module ne se propose pas un formulaire à lui-même');
+      if (av[a.formulaire]) err.push('action en double : ' + a.formulaire);
+      av[a.formulaire] = 1;
+      if (typeof a.obligatoire !== 'boolean') err.push('action ' + a.formulaire + ' : préciser obligatoire (true ou false)');
+      if (!texte(a.raison, MAX_RAISON)) err.push('action ' + a.formulaire + ' : raison obligatoire');
+    });
+    Object.keys(d).forEach(function (k) { if (['socle', 'modules', 'donnees', 'actions'].indexOf(k) < 0) err.push('dépendances : rubrique inconnue « ' + k + ' »'); });
     return err;
   }
 
@@ -114,6 +134,9 @@
       .map(function (p) { return { id: p.id, raison: texte(p.raison, MAX_RAISON), obligatoire: !!p.obligatoire }; });
     ((decl && decl.dependances && decl.dependances.donnees) || []).forEach(function (b) {
       if (b && MOTIF_FOURNITURE.test(String(b.fourniture || ''))) res.push({ id: 'lire:' + b.fourniture, raison: texte(b.raison, MAX_RAISON), obligatoire: !!b.obligatoire });
+    });
+    ((decl && decl.dependances && decl.dependances.actions) || []).forEach(function (a) {
+      if (a && MOTIF_FOURNITURE.test(String(a.formulaire || ''))) res.push({ id: 'proposer:' + a.formulaire, raison: texte(a.raison, MAX_RAISON), obligatoire: !!a.obligatoire });
     });
     return res.map(function (p) { return Object.assign(p, { libelle: libelle(p.id), niveau: niveau(p.id) }); });
   }
@@ -129,6 +152,7 @@
     ['libelle', 'auteur', 'licence'].forEach(function (k) { if (!texte(f[k])) err.push(k + ' obligatoire'); });
     if (!MOTIF_VERSION.test(String(f.version || ''))) err.push('version attendue au format 1.2.3');
     if (f.fournit !== undefined && (!Array.isArray(f.fournit) || f.fournit.some(function (x) { return !x || !MOTIF_FOURNITURE.test(String(x.nom || '')) || x.nom.split('.')[0] !== f.id || !(x.version >= 1); }))) err.push('fournit : [{ nom: « ' + f.id + '.nom », version }]');
+    if (f.formulaires !== undefined && (!Array.isArray(f.formulaires) || f.formulaires.some(function (x) { return !x || !MOTIF_FOURNITURE.test(String(x.nom || '')) || x.nom.split('.')[0] !== f.id || !(x.version >= 1); }))) err.push('formulaires : [{ nom: « ' + f.id + '.nom », version }]');
     if (f.signature !== undefined && f.signature !== null && typeof f.signature !== 'string') err.push('signature : texte ou null (prévue pour une place de marché, pas encore vérifiée)');
     return err.concat(verifier(f, f.id));
   }
@@ -141,7 +165,8 @@
       permissions: declarees(decl).map(function (p) { return { id: p.id, obligatoire: p.obligatoire }; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; }),
       socle: d.socle || '',
       modules: (d.modules || []).map(function (m) { return { id: m.id, version: m.version, obligatoire: !!m.obligatoire }; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; }),
-      fournit: (decl.fournit || decl.fournitures || []).map(function (x) { return { nom: x.nom, version: x.version }; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; })
+      fournit: (decl.fournit || decl.fournitures || []).map(function (x) { return { nom: x.nom, version: x.version }; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; }),
+      formulaires: (decl.formulaires || []).map(function (x) { return { nom: x.nom, version: x.version }; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; })
     };
   }
   /**
@@ -164,7 +189,7 @@
   }
 
   // ------------------------------------------------------------ Accords de l'administrateur
-  function liste(v) { return Array.isArray(v) ? v.filter(function (x, i) { return typeof x === 'string' && /^(lire:)?[a-z][a-zA-Z0-9.-]{1,80}$/.test(x) && v.indexOf(x) === i; }) : []; }
+  function liste(v) { return Array.isArray(v) ? v.filter(function (x, i) { return typeof x === 'string' && /^(lire:|proposer:)?[a-z][a-zA-Z0-9.-]{1,80}$/.test(x) && v.indexOf(x) === i; }) : []; }
   /** Réglage validé (`config.permissionsModules`) : { id: { accordees, refusees, le, par } }. */
   function normaliser(v) {
     var res = {};

@@ -259,6 +259,10 @@
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { travaux: controlerCadre } },
     vues: { onglets: [{ code: 'demandes', libelle: 'Demandes' }, { code: 'historique', libelle: 'Historique' }] },
     migrations: [],
+    // Formulaire que d'autres modules peuvent proposer prérempli (actions croisées, 0.124.0) : l'agent le complète et le valide
+    formulaires: [{ nom: 'travaux.demande', version: 1, libelle: 'Demande de travaux', niveau: 'ordinaire',
+      champs: [{ cle: 'service', libelle: 'Service' }, { cle: 'lieu', libelle: 'Lieu (chambre, salle, autre)' }, { cle: 'chambre', libelle: 'Chambre' },
+        { cle: 'precisionLieu', libelle: 'Précision sur le lieu' }, { cle: 'description', libelle: 'Description' }] }],
     fournitures: [
       // Lue par la Vue d'ensemble (places disponibles) et la liste des patients par chambre
       { nom: 'travaux.chambres', version: 1, libelle: 'les chambres indisponibles pour travaux', niveau: 'ordinaire', acces: 'lecture', champs: ['service', 'chambre', 'lits', 'demande', 'type'],

@@ -120,7 +120,7 @@
     id: 'pharmacie',
     libelle: 'Commandes de pharmacie (exemple)',
     identifiant: 'tessera-sante.exemples/pharmacie',
-    version: '1.2.0',
+    version: '1.3.0',
     contrat: 3,
     auteur: 'Projet Tessera Santé (exemple fictif)',
     licence: 'EUPL-1.2',
@@ -147,7 +147,9 @@
     dependances: {
       socle: '0.120.0',
       modules: [],
-      donnees: [{ fourniture: 'equipe.referents', version: 1, obligatoire: false, raison: 'Afficher le référent pharmacie du service à côté des commandes.' }]
+      donnees: [{ fourniture: 'equipe.referents', version: 1, obligatoire: false, raison: 'Afficher le référent pharmacie du service à côté des commandes.' }],
+      // Action croisée : proposer une demande de travaux préremplie (panne du réfrigérateur), complétée et validée par l'agent
+      actions: [{ formulaire: 'travaux.demande', version: 1, obligatoire: false, raison: 'Signaler aux services techniques une panne du réfrigérateur de la pharmacie du service.' }]
     },
     // Fonction soumise à avis : livrée désactivée, rangée dans l'onglet Validations sous ses interlocuteurs
     avis: [{ code: NOMINATIVE, libelle: 'Commandes de pharmacie au nom d’un patient', categorie: 'clinique', interlocuteurs: ['dpo', 'soins'],

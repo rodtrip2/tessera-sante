@@ -139,10 +139,11 @@
     } }], { large: avecListe });
   }
   /** Écart constaté : demande de travaux préremplie (chambre, points non conformes, commentaire), si le module est ouvert. */
-  function peutTravaux() { try { return !!(U.travaux && s().ouvert('travaux') && s().peut('TRAVAUX') && !s().apercu); } catch (e) { return false; } }
+  // Action croisée (0.124.0) : formulaire « Demande de travaux » proposé prérempli par le socle, validé par l'agent
+  function peutTravaux() { try { return SIC.modules.peutProposer('controles', 'travaux.demande', U.config(), function (id) { return s().ouvert(id); }) && s().peut('TRAVAUX') && !s().apercu; } catch (e) { return false; } }
   function demandeTravaux(c) {
-    U.travaux.modaleDemande(null, { service: c.service, lieu: 'chambre', chambre: String(c.lieu).slice(0, 20),
-      description: 'Écart au contrôle ' + (c.modele === 'periodique' ? '« ' + c.lieu + ' »' : 'de la ' + c.lieu) + ' (' + (c.modele === 'periodique' && c.utilisation ? 'après utilisation' : (c.libellePoste || c.poste)) + ' du ' + dateFr(c.date) + ') : ' + c.items.filter(function (i) { return !i.ok; }).map(function (i) { return i.libelle; }).join(', ') + (c.ecart ? '. ' + c.ecart : '') });
+    SIC.modules.proposer('controles', 'travaux.demande', { service: c.service, lieu: 'chambre', chambre: String(c.lieu).slice(0, 20),
+      description: 'Écart au contrôle ' + (c.modele === 'periodique' ? '« ' + c.lieu + ' »' : 'de la ' + c.lieu) + ' (' + (c.modele === 'periodique' && c.utilisation ? 'après utilisation' : (c.libellePoste || c.poste)) + ' du ' + dateFr(c.date) + ') : ' + c.items.filter(function (i) { return !i.ok; }).map(function (i) { return i.libelle; }).join(', ') + (c.ecart ? '. ' + c.ecart : '') }, U.config(), function (id) { return s().ouvert(id); });
   }
   function proposerTravaux(c) {
     if (!peutTravaux()) return;
