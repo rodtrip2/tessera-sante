@@ -195,3 +195,11 @@ Demande du porteur (20 décembre 2026) : « La place des encarts doit pouvoir ê
 - `app/js/demo.js` (175 Ko) n'est plus chargé à chaque ouverture (liste `SUITE` de `chargement.js`) mais seulement quand il sert : création d'un dossier de démonstration (`ui.js`) et création du jeu de formation (`ui-formation.js`, générateur devenu asynchrone, attendu par `Session.ouvrirFormation`). `SIC.chargement.demo()` (après le reste de l'outil, une seule fois), liste `A_LA_DEMANDE` acceptée par la règle Trusted Types (`confiance.js`).
 - Tests : `tests/ouverture-rapide.test.js`.
 - Documents : `docs/architecture.md` (chargement en deux temps : troisième temps à la demande), `docs/fiche-technique.md` (vitesse d'ouverture), `CHANGELOG.md`.
+
+## 0.128.0 — Ménage interne, étape 2 : un fichier de démonstration par module (20 décembre 2026, point 5 du porteur)
+
+- `app/js/demo.js` ne garde que la base commune (réglages, services, patients et séjours, chambres, médecins et psychologues, champs ajoutés, intervenants, formalités, données cliniques du séjour, aides de dates, `ajouter`, `cfg`), le rôle « Psychologue », les données sous clé propre et le classement personnel ; les données de chaque module sont dans `app/js/demo-<module>.js` : isocont, agenda (dont tâches et rendez-vous personnels), travaux, vehicules, suivi, salles, infos, equipe (référents, coordonnées), messagerie (dont pièces jointes et message chiffré), controles, audits, conges, clinique (liste fictive des codes CIM), documents.
+- Mécanisme : `SIC.demoParties` (`{ id, module, rang, generer(c) }`, rang ≥ 1000 après le tri chronologique) et `SIC.demoSession` (`{ id, module, rang, moment: 'pieces' | 'cles', generer(session, c) }`, après la création du dossier) ; `SIC.demo.FICHIERS` (même liste que `A_LA_DEMANDE` de `chargement.js`, vérifiée par un test) ; sous Node, `demo.js` charge lui-même les parties.
+- Résultat de `SIC.donneesFictives` identique, saisie par saisie, à celui de la version précédente (contrôlé avec une horloge fixe, avec et sans agent, jeu de formation).
+- Tests : `tests/ouverture-rapide.test.js`.
+- Documents : `docs/modules.md` § 6 (fait) ; `CLAUDE.md` § 3 (jeu de démonstration : `demo-<module>.js` au lieu de `app/js/demo.js`) ; `docs/architecture.md` ; `CHANGELOG.md`.

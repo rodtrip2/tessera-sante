@@ -144,6 +144,8 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 3. Écrire la fiche `module.json` (§ 3 bis), puis lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme » (la fiche est cherchée à côté du fichier de logique).
 4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
 
+- **Module livré avec Tessera** (0.128.0) : ses données fictives de démonstration vont dans `app/js/demo-<identifiant>.js` (une ou plusieurs parties `SIC.demoParties` / `SIC.demoSession`, avec un rang qui fixe l'ordre), ajouté aux deux listes `SIC.demo.FICHIERS` (`demo.js`) et `A_LA_DEMANDE` (`chargement.js`) ; la base commune (services, patients, chambres, médecins, dates, `ajouter`, `cfg`) est fournie par `demo.js`. Chargé seulement à la création d'une démonstration ou du jeu de formation. Un module d'un autre développeur garde son `formation.generer`.
+
 ## 7. Relecture
 
 Le porteur du projet (ou, pour un module ajouté par l'établissement, son responsable de la sécurité informatique) vérifie au minimum :

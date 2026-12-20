@@ -146,6 +146,11 @@ test('Chargement en deux temps (0.117.0) : chaque fichier chargé une fois, écr
   assert.ok(page.indexOf('js/chargement.js') < page.indexOf('js/ui.js') && page[page.length - 1] === 'js/main.js');
   assert.ok(!L.SUITE.includes('js/demo.js') && L.A_LA_DEMANDE.includes('js/demo.js') && L.SUITE.length > 60, 'jeu de démonstration chargé à la demande (0.127.0)');
   assert.equal(String(T.script('js/demo.js')), 'js/demo.js');
+  // 0.128.0 : jeu de démonstration découpé par module, même liste dans demo.js et chargement.js
+  globalThis.self = globalThis.self || globalThis;
+  const SD = require('../app/js/demo.js') && globalThis.SIC.demo;
+  assert.deepEqual(L.A_LA_DEMANDE, ['js/demo.js'].concat(SD.FICHIERS.map((f) => 'js/' + f + '.js')));
+  assert.ok(SD.parties().length >= 13 && SD.parties().every((p, i, l) => !i || l[i - 1].rang <= p.rang), 'parties rangées par rang');
   // Trusted Types : les fichiers de la liste sont acceptés, aucun autre
   assert.equal(String(T.script('js/ui-agenda.js')), 'js/ui-agenda.js');
   for (const u of ['js/session.js', 'js/ui-agenda.js?x', '../js/ui-agenda.js', 'js/inconnu.js']) assert.throws(() => T.script(u), /refusée/, u);
