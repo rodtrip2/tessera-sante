@@ -146,3 +146,10 @@ Choix du porteur (19 décembre 2026, carte « Une clé par service, sans code »
 - **Documents** : `docs/modules.md` § 3 (élément `cles`) et § 9 ; `docs/architecture.md` § 4 (clés propres) ; `docs/cryptographie.md` (inventaire des clés) ; `CHANGELOG.md`.
 - **Rôles qui voient tous les services** (directeur des soins, administrateur de garde, rôles réglés « tous services ») : ils reçoivent les clés de tous les services, comme la clé du module (question du porteur du 19 décembre 2026).
 - **Point à valider** (responsable de la sécurité informatique) : remise des clés par service aux agents affectés au service et aux rôles « tous services » ; agent de plusieurs services.
+
+## 0.123.1 — Clés par service et données des patients (19 décembre 2026, question du porteur)
+
+- **Constat** : avec « une clé par service », une donnée saisie pour un patient reste sous la clé du service où elle a été saisie ; après un changement de service, les agents du nouveau service ne la lisent pas (le directeur des soins, l'administrateur et les rôles « tous services » la lisent toujours).
+- **Règle** (`docs/modules.md` § 3, élément `cles`) : clés par service réservées aux données du service ; les données qui doivent suivre le patient restent sous la clé du module, cloisonnées par l'écran.
+- **Avertissement à l'approbation** (`permissions.avertissements`, écran « Modules installés ») : module qui demande `cles-propres` et lit une donnée `patients.…`.
+- Tests : `tests/permissions.test.js`.

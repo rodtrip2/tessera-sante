@@ -144,6 +144,18 @@
       fournit: (decl.fournit || decl.fournitures || []).map(function (x) { return { nom: x.nom, version: x.version }; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; })
     };
   }
+  /**
+   * Avertissements montrés à l'approbation (0.123.1, question du porteur du 19 décembre 2026) : un module qui chiffre
+   * par des clés propres (une clé par service, seule forme d'un module isolé) et lit les fiches des patients garde
+   * l'historique d'un patient sous la clé du service où il a été saisi : après un changement de service, les agents du
+   * nouveau service ne le lisent pas. Liste de textes (vide : rien à signaler).
+   */
+  function avertissements(fiche) {
+    var res = [], perms = declarees(fiche || {}).map(function (p) { return p.id; });
+    var lit = ((fiche && fiche.dependances && fiche.dependances.donnees) || []).some(function (b) { return /^patients\./.test(String(b.fourniture)); });
+    if (perms.indexOf('cles-propres') >= 0 && lit) res.push('Ce module chiffre ses données par des clés propres (une clé par service) et lit les fiches des patients : si un patient change de service, les agents du nouveau service ne liront pas ce qui a été saisi avant son arrivée. Les clés par service conviennent aux données du service (commandes, organisation) ; des données qui doivent suivre le patient restent sous la clé du module (guide des développeurs, § 3).');
+    return res;
+  }
   /** Différences entre la fiche approuvée et le contrat chargé : liste de textes (vide : identiques). */
   function comparer(fiche, contrat) {
     var a = resume(fiche), b = resume(contrat), err = [];
@@ -197,6 +209,6 @@
   }
 
   return { NIVEAUX: NIVEAUX, CATALOGUE: CATALOGUE, IMPOSSIBLES: IMPOSSIBLES, MOTIF_IDENTIFIANT: MOTIF_IDENTIFIANT, niveau: niveau, libelle: libelle,
-    verifier: verifier, declarees: declarees, verifierFiche: verifierFiche, resume: resume, comparer: comparer,
+    avertissements: avertissements, verifier: verifier, declarees: declarees, verifierFiche: verifierFiche, resume: resume, comparer: comparer,
     normaliser: normaliser, accords: accords, ecrire: ecrire, oublier: oublier, situation: situation, accordee: accordee };
 });
