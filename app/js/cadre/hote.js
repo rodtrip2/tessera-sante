@@ -111,6 +111,9 @@
   // Lecture des données d'un autre module : celles que Tessera a remises, si la permission est accordée
   SIC.modules.lirePour = function (id, nom) { return id === moi && Object.prototype.hasOwnProperty.call(contexte.donnees, nom) ? contexte.donnees[nom] : null; };
   SIC.modules.permis = function (id, perm) { return id === moi && !!contexte.permis[perm]; };
+  // Actions croisées (0.124.0) : formulaires d'autres modules que Tessera ouvre préremplis, dans la page, validés par l'agent
+  SIC.modules.peutProposer = function (id, nom) { return id === moi && (contexte.proposables || []).indexOf(nom) >= 0; };
+  SIC.modules.proposer = function (id, nom, valeurs) { return id === moi ? appeler('proposer', [nom, valeurs || {}]) : Promise.reject(new Error('module inconnu')); };
 
   // ------------------------------------------------------------ Affichage et nouvelles de l'état
   function recalculer() {

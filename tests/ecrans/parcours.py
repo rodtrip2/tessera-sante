@@ -191,6 +191,9 @@ with sync_playwright() as p:
     verifier(cadre.locator('input[aria-label="Délai avant alerte, en jours"]').input_value() == '5' and 'Incident' not in a.locator('dialog[open]').inner_text(), 'cadre isolé : onglet d’administration affiché, réglage propre au module enregistré')
     capture(a, 'admin-modules-cadre-admin')
     a.locator('dialog[open]').get_by_role('button', name='Commandes', exact=True).click(); time.sleep(0.5)
+    # 0.124.0 : action croisée proposée depuis le cadre (essai : rien n'est ouvert, l'administrateur en est averti)
+    cadre.get_by_role('button', name='Signaler une panne du réfrigérateur').click(); time.sleep(0.8)
+    verifier(a.locator('.toast', has_text='proposerait le formulaire « travaux.demande »').count() >= 1, 'cadre isolé : formulaire prérempli d’un autre module proposé (action croisée)')
     capture(a, 'admin-modules-cadre-isole')
     # La touche Échap irait au cadre (qui a le focus) : fermeture par le bouton de la fenêtre
     a.locator('dialog[open] > .tete button[aria-label="Fermer"]').click(); time.sleep(0.3)

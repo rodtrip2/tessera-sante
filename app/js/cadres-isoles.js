@@ -29,6 +29,7 @@
     alerte: null,
     toast: null,
     exporter: 'exporter',
+    proposer: null,        // formulaire prérempli d'un autre module (0.124.0) : contrôlé par SIC.modules.peutProposer
     reglage: null          // réglage propre au module, par un administrateur seulement (onglet d'administration, 0.122.0)
   };
   /** Taille maximale des données fournies aux autres modules, toutes ensemble : 4 Mo. */
@@ -137,6 +138,11 @@
           if (!ctx.admin) return { ok: false, incident: incident('permission', 'réglage demandé par un agent qui n’est pas administrateur') };
           if ((ctx.reglages || []).indexOf(a[0]) < 0 || String(a[0]).indexOf(prefixeReglages(ctx.id)) !== 0) return { ok: false, incident: incident('permission', 'réglage étranger au module : ' + texte(String(a[0]), 60)) };
           return { ok: true, args: [a[0], donneeSure(a[1] === undefined ? null : a[1], 64 * 1024)] };
+        case 'proposer':
+          if (!/^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9]{1,40}$/.test(String(a[0] || ''))) throw new Error('formulaire : nom attendu');
+          var v = donneeSure(a[1] === undefined ? {} : a[1], 64 * 1024);
+          if (!estObjet(v)) throw new Error('formulaire : valeurs attendues');
+          return { ok: true, args: [a[0], v] };
         case 'confirmer': case 'alerte': case 'toast':
           return { ok: true, args: [texte(a[0], 500)] };
         case 'demander':
@@ -166,6 +172,7 @@
     // Clés propres (0.123.0, choix du porteur du 19 décembre 2026) : seulement déclarées sans code, une par service
     var dc = d.cles;
     if (dc && !(estObjet(dc) && dc.par === 'service' && typeof dc.prefixe === 'string')) err.push('clés propres : dans un cadre isolé, seulement « une clé par service » déclarée sans code ({ par: \'service\', prefixe })');
+    if (Array.isArray(d.formulaires) && d.formulaires.length) err.push('formulaires proposés par d’autres modules : un module isolé ne peut pas encore en accepter');
     var pr = prefixeReglages(d.id);
     Object.keys(estObjet(d.reglages) ? d.reglages : {}).forEach(function (k) { if (k.indexOf(pr) !== 0) err.push('réglage « ' + texte(k, 60) + ' » : il doit commencer par « ' + pr + ' »'); });
     (Array.isArray(d.fournitures) ? d.fournitures : []).forEach(function (f) { if (!estObjet(f) || String(f.nom).indexOf(d.id + '.') !== 0) err.push('donnée fournie « ' + texte(String(f && f.nom), 60) + ' » : elle doit commencer par « ' + d.id + '. »'); });
@@ -196,6 +203,7 @@
       reglages: c.reglages.defaut,
       fournitures: (c.fournitures || []).map(function (f) { return { nom: f.nom, version: f.version, libelle: f.libelle, niveau: f.niveau, champs: Array.isArray(f.champs) ? f.champs.slice() : undefined }; }),
       admin: admin,
+      formulaires: (c.formulaires || []).map(function (f) { return { nom: f.nom, version: f.version }; }),
       droitAcces: typeof itf.droitAcces === 'function',
       cles: c.cles ? (c.cles.declaration ? { par: c.cles.declaration.par, prefixe: c.cles.declaration.prefixe } : true) : null
     };

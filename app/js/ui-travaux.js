@@ -351,6 +351,18 @@
 
   SIC.modules.completerInterface('travaux', {
     vues: { demandes: vueDemandes, historique: vueHistorique },
+    // Actions croisées (0.124.0) : demande préremplie proposée par un autre module, complétée et validée par l'agent
+    formulaires: {
+      'travaux.demande': function (v) {
+        if (!peut('TRAVAUX') || U.App.session.apercu) throw new Error('Vous ne pouvez pas faire de demande de travaux.');
+        var init = {};
+        ['lieu', 'chambre', 'precisionLieu', 'description'].forEach(function (k) { if (typeof v[k] === 'string' && v[k]) init[k] = v[k]; });
+        if (typeof v.service === 'string' && U.services().some(function (x) { return x.code === v.service; })) init.service = v.service;
+        if (init.chambre) init.chambre = init.chambre.slice(0, 20);
+        modaleDemande(null, init);
+        return true;
+      }
+    },
     journal: { resume: resume, action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }, effetAnnulation: function () { return 'La demande revient à son état précédent.'; } },
     admin: { onglets: function () { return [['travaux', 'Demandes de travaux', [panneauReglages()]]]; }, cadre: function () { return [panneauReglages()]; } },
     // Pastille : demandes urgentes en cours et informations non vues

@@ -46,8 +46,9 @@
         if (v !== null && v !== undefined) donnees[b.fourniture] = CI.donneeSure(v);
       } catch (e) { /* donnée indisponible : la fonction qui en dépend reste masquée */ }
     });
-    var moi = ss.compteEffectif() || {};
-    return { service: U.App.service, services: services, peut: d ? d.types.filter(function (t) { try { return ss.peut(t); } catch (e) { return false; } }) : [],
+    var moi = ss.compteEffectif() || {}, proposables = [];
+    (((c.entree.fiche.dependances || {}).actions) || []).forEach(function (x) { try { if (SIC.modules.peutProposer(id, x.formulaire, config, function (m) { return ss.ouvert(m); })) proposables.push(x.formulaire); } catch (e) { /* non proposable */ } });
+    return { proposables: proposables, service: U.App.service, services: services, peut: d ? d.types.filter(function (t) { try { return ss.peut(t); } catch (e) { return false; } }) : [],
       roles: ss.roles(), compte: { id: moi.id, nom: moi.nom }, noms: noms, config: configDe(c, d), donnees: donnees, permis: permis, evts: evts };
   }
 
@@ -90,6 +91,12 @@
         if (c.essai) { c.reglagesEssai = c.reglagesEssai || {}; c.reglagesEssai[a[0]] = a[1]; poster(c, { type: 'contexte', contexte: contexteEssai(c), theme: theme() }); return true; }
         await s().enregistrer('CONFIG', { cle: a[0], valeur: a[1] });
         return true;
+      case 'proposer': {
+        // Action croisée (0.124.0) : le formulaire du module visé s'ouvre dans la page, prérempli ; l'agent valide
+        if (c.essai) { U.toast(nom + 'proposerait le formulaire « ' + a[0] + ' » prérempli (essai : rien n’est ouvert).'); return true; }
+        var r = SIC.modules.proposer(c.id, a[0], a[1], cfg(), function (id) { return s().ouvert(id); });
+        return r && typeof r.then === 'function' ? !!(await r) : !!r;
+      }
       case 'confirmer': return !!(await U.confirmer(nom + a[0]));
       case 'demander': return await U.demander(nom + a[0], a[1]);
       case 'alerte': U.alerte(nom + a[0]); return true;
@@ -262,6 +269,7 @@
   function contexteEssai(c) {
     var d = c.descripteur;
     return { service: 'ESSAI', services: [{ code: 'ESSAI', libelle: 'Service d’essai (fictif)' }], peut: d ? d.types.slice() : [], roles: ['CADRE'], compte: { id: 'essai', nom: 'Agent d’essai (fictif)' },
+      proposables: (((c.entree.fiche && c.entree.fiche.dependances) || {}).actions || []).map(function (x) { return x.formulaire; }),
       noms: { essai: 'Agent d’essai (fictif)' }, config: Object.assign({}, (d && d.reglages) || {}, c.reglagesEssai || {}, { services: [{ code: 'ESSAI', libelle: 'Service d’essai (fictif)' }] }), donnees: {}, permis: {}, evts: c.evts.slice() };
   }
   /**
