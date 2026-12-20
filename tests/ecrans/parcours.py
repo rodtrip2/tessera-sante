@@ -1106,7 +1106,10 @@ with sync_playwright() as p:
     if a.get_by_role('tab', name='Comptes').count(): a.get_by_role('tab', name='Comptes').first.click(); time.sleep(0.8)
     pp = a.locator('section.panneau', has=a.locator('h2', has_text='Comptes à mettre à jour selon leur pôle'))
     verifier(pp.count() >= 1 and 'Cadre supérieur (fictif)' in pp.last.inner_text() and 'Unité 2' in pp.last.inner_text(), 'pôle suivi : compte du cadre supérieur à mettre à jour (service du pôle à ajouter)')
-    pp.last.get_by_role('button', name='Mettre à jour', exact=True).click(); time.sleep(3)
+    pp.last.get_by_role('button', name='Mettre à jour', exact=True).click(); time.sleep(1)
+    # Remise des clés aux services ajoutés : durée variable selon la machine, attente du résultat (15 s au plus)
+    try: a.wait_for_function("SIC.ui.App.session.comptes.find(x => x.login === 'csup').services.length === 2", timeout=15000)
+    except Exception: pass
     verifier(a.evaluate("SIC.ui.App.session.comptes.find(x => x.login === 'csup').services.slice().sort().join(',')") == 'U1,U2', 'pôle suivi : services du compte remis à ceux du pôle (clés remises par la voie habituelle)')
     fenetre(a, 'Suivi médical', False); a.locator('nav.onglets button', has_text='Entretiens').first.click(); time.sleep(1)
     a.get_by_role('button', name='Délais du service…').click(); time.sleep(0.8)
