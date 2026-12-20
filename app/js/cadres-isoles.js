@@ -97,6 +97,9 @@
         if (!estObjet(m.valeurs)) return null;
         try { return { type: 'fournitures', valeurs: donneeSure(m.valeurs, MAX_FOURNI) }; } catch (e) { return { type: 'incident', incident: incident('regle', 'données fournies : ' + e.message) }; }
       }
+      case 'encarts': {
+        try { return { type: 'encarts', aujourdhui: m.aujourdhui === undefined || m.aujourdhui === null ? null : donneeSure(m.aujourdhui, 64 * 1024) }; } catch (e) { return { type: 'incident', incident: incident('regle', 'encart : ' + e.message) }; }
+      }
       case 'formation': {
         if (!Array.isArray(m.saisies)) return null;
         try { return { type: 'formation', saisies: donneeSure(m.saisies.slice(0, 500), MAX_DONNEE) }; } catch (e) { return { type: 'incident', incident: incident('regle', 'jeu de formation : ' + e.message) }; }
@@ -204,6 +207,7 @@
       fournitures: (c.fournitures || []).map(function (f) { return { nom: f.nom, version: f.version, libelle: f.libelle, niveau: f.niveau, champs: Array.isArray(f.champs) ? f.champs.slice() : undefined }; }),
       admin: admin,
       formulaires: (c.formulaires || []).map(function (f) { return { nom: f.nom, version: f.version }; }),
+      encarts: ['aujourdhui', 'patient'].filter(function (l) { return itf.encarts && typeof itf.encarts[l] === 'function'; }),
       droitAcces: typeof itf.droitAcces === 'function',
       cles: c.cles ? (c.cles.declaration ? { par: c.cles.declaration.par, prefixe: c.cles.declaration.prefixe } : true) : null
     };

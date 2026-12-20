@@ -120,6 +120,7 @@ Le fichier d'interface complète le contrat : `SIC.modules.completerInterface(id
 | `pastille` | `function () { return nombre }` : nombre à traiter, sur l'icône |
 | `informations` | `function () { return [{ id, titre, detail, ouvrir }] }` : informations de l'agent |
 | `droitAcces` | `function (etat, patient) { return [{ libelle, entete, cellules }] }` : export du droit d'accès |
+| `encarts` | `{ aujourdhui: function () {…}, patient: function ({ id }) {…} }` (0.125.0) : encart affiché dans « Aujourd'hui » ou dans l'onglet « Autres modules » de la fiche d'un patient ; renvoie `{ titre, lignes: [{ texte, detail, niveau }], vide }` (niveau : « alerte », « info » ou rien ; 20 lignes au plus, textes courts) ; demande la permission « encart-aujourdhui » (ordinaire) ou « encart-patient » (sensible) ; la fiche du patient ne reçoit que son identifiant, le module n'affiche que ses propres données |
 
 Ce que l'interface peut utiliser : `SIC.ui` (`h`, `modale`, `toast`, `alerte`, `confirmer`, `demander`, `services`, `rendreContenu`, `exporter`, `App.service`) et la session `SIC.ui.App.session` : `ouvert(id)`, `etatModule(id)`, `peut(type)`, `enregistrer(type, data)`, `compteEffectif()`, `roles()`, `nomAuteur(id)`. Rien d'autre.
 

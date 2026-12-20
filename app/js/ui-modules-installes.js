@@ -212,6 +212,8 @@
                 U.vider(bilan);
                 es.fournitures().forEach(function (f) { bilan.appendChild(h('li', { text: 'Donnée fournie aux autres modules : ' + f.libelle + ' (' + f.nombre + ' élément(s) pour le service d’essai).' })); });
                 bilan.appendChild(h('li', { text: 'Jeu de formation : ' + es.formation() + ' saisie(s) fictive(s).' }));
+                var en = es.encarts();
+                bilan.appendChild(h('li', { text: en.lieux.length ? 'Encarts : ' + en.lieux.map(function (l) { return l === 'aujourdhui' ? '« Aujourd’hui »' : 'fiche du patient'; }).join(', ') + (en.aujourdhui ? ' ; « Aujourd’hui » : ' + (en.aujourdhui.titre || '') + ' (' + en.aujourdhui.lignes.length + ' ligne(s))' : '') + '.' : 'Encarts : aucun.' }));
                 bilan.appendChild(h('li', { text: es.droitAcces ? 'Droit d’accès : le module fournit ses lignes à l’export des données d’un patient.' : 'Droit d’accès : le module ne déclare aucune donnée concernant un patient.' }));
               };
               bil();

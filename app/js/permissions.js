@@ -37,7 +37,10 @@
     notifier: { libelle: 'Afficher un nombre à traiter sur son icône et des informations dans « Aujourd’hui »', niveau: 'ordinaire' },
     agents: { libelle: 'Lire la liste des agents des services (noms et rôles)', niveau: 'sensible' },
     'cles-propres': { libelle: 'Chiffrer une partie de ses données avec des clés propres, remises à certains agents seulement', niveau: 'sensible' },
-    'donnees-cliniques': { libelle: 'Enregistrer des données cliniques concernant des patients', niveau: 'clinique' }
+    'donnees-cliniques': { libelle: 'Enregistrer des données cliniques concernant des patients', niveau: 'clinique' },
+    // Emplacements (0.125.0, point 3 du porteur, 20 décembre 2026) : encart du module ailleurs que dans sa fenêtre
+    'encart-aujourdhui': { libelle: 'Afficher un encart dans « Aujourd’hui » (ses propres données, pour l’agent connecté)', niveau: 'ordinaire' },
+    'encart-patient': { libelle: 'Afficher un encart dans la fiche d’un patient (ses propres données sur ce patient)', niveau: 'sensible' }
   };
   /** Ce qu'aucune permission ne permet (montré à l'administrateur avec chaque module). */
   var IMPOSSIBLES = [

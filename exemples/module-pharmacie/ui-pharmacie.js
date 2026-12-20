@@ -71,6 +71,19 @@
   SIC.modules.completerInterface('pharmacie', {
     vues: { commandes: vueCommandes },
     journal: { resume: function (e) { return (e.data && e.data.produit) || ''; }, action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; } },
+    // Emplacements : encart dans « Aujourd'hui » et dans la fiche d'un patient (données du module seulement ; le patient n'est
+    // connu que par son identifiant)
+    encarts: {
+      aujourdhui: function () {
+        var l = P.commandes(st(), services(), 'attente');
+        return { titre: 'Commandes de pharmacie en attente', vide: 'Aucune commande en attente.',
+          lignes: l.slice(0, 5).map(function (c) { return { texte: c.produit + ' × ' + c.quantite, detail: P.URGENCES[c.urgence] + ' — ' + dateFr(c.le), niveau: c.urgence === 'urgente' ? 'alerte' : '' }; }) };
+      },
+      patient: function (p) {
+        var l = Object.keys(st().commandes || {}).map(function (k) { return st().commandes[k]; }).filter(function (c) { return p && c.patient === p.id; });
+        return { vide: 'Aucune commande au nom de ce patient.', lignes: l.map(function (c) { return { texte: c.produit + ' × ' + c.quantite, detail: dateFr(c.le) }; }) };
+      }
+    },
     admin: { onglets: function () { return [['reglages', 'Réglages', [panneauReglages()]]]; } },
     droitAcces: droitAcces,
     pastille: function () { try { return P.enRetard(st(), services(), s().etat && s().etat.config).length; } catch (e) { return 0; } }

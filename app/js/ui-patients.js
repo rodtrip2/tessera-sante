@@ -369,6 +369,13 @@
     // Fiche en onglets (0.43.0, demande du porteur du 12 novembre 2026 : fiches trop longues) ; les champs restent dans la
     // page (enregistrés ensemble), seul l'onglet choisi est affiché
     var rouvrir = function () { modaleFiche(((U.st() && U.st().patients) || {})[f.id] || f); };
+    var encartsP = [];
+    try {
+      if (!nouveau && U.encart) encartsP = SIC.modules.encartsPour('patient', U.config(), function (id) { return U.App.session.ouvert(id); }).map(function (m) {
+        var v; try { v = m.interface.encarts.patient({ id: f.id }); } catch (e) { v = Promise.reject(e); }
+        return U.encart(m, v);
+      });
+    } catch (e) { encartsP = []; }
     var agendaP = !nouveau && U.agenda && U.agenda.sectionPatient ? U.agenda.sectionPatient(f, fermerPuis) : null, docsP = !nouveau && U.documents ? U.documents.section('patients', 'fiche', f.id, 'Patient : ' + ((f.nom || '') + ' ' + (f.prenom || '')).trim(), f.service) : null;
     var ongletsFiche = U.ongletsLocaux([
       ['identite', 'Identité', h('div', { class: 'pile' },
@@ -390,7 +397,9 @@
       nouveau ? null : ['sejours', 'Séjours et sorties', h('div', { class: 'pile' }, sejours, U.sorties ? U.sorties.ligneFiche(f, rouvrir) : null)],
       // Formalités d'admission et de sortie (lot P, 14 novembre 2026) : option désactivée par défaut
       !nouveau && U.formalites && U.formalites.active(f) ? ['formalites', 'Formalités', U.formalites.section(f)] : null,
-      agendaP || docsP ? ['liens', [agendaP ? 'Agenda' : null, docsP ? 'Documents' : null].filter(Boolean).join(' et '), h('div', { class: 'pile' }, agendaP, docsP)] : null
+      agendaP || docsP ? ['liens', [agendaP ? 'Agenda' : null, docsP ? 'Documents' : null].filter(Boolean).join(' et '), h('div', { class: 'pile' }, agendaP, docsP)] : null,
+      // Emplacements (0.125.0) : encarts des autres modules sur ce patient (leurs propres données ; module isolé : identifiant seul transmis)
+      !nouveau && encartsP.length ? ['modules', 'Autres modules', h('div', { class: 'pile' }, encartsP)] : null
     ], { cle: 'fiche-patient', libelle: 'Rubriques de la fiche' });
     ongletsFiche.classList.add('fiche-onglets');
     U.modale(nouveau ? 'Nouvelle fiche patient' : 'Fiche patient — ' + U.libPatient(f), h('div', { class: 'pile' },

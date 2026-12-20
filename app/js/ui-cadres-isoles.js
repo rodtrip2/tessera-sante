@@ -144,6 +144,14 @@
     // Onglet d'administration (0.122.0) : affiché dans le cadre ; le module n'y change que ses propres réglages
     if ((d.admin || []).length) contrat.interface.admin = { onglets: function () { return d.admin.map(function (o) { return [o.code, o.libelle, [emplacement(c, 'admin:' + o.code)]]; }); } };
     // Droit d'accès (0.122.0) : lignes demandées au cadre, qui ne reçoit que l'identifiant du patient
+    // Emplacements (0.125.0) : encart d'« Aujourd'hui » calculé par le cadre à chaque changement ; encart de la fiche d'un
+    // patient demandé au cadre avec le seul identifiant du patient
+    var enc = Array.isArray(d.encarts) ? d.encarts : [];
+    if (enc.length) {
+      contrat.interface.encarts = {};
+      if (enc.indexOf('aujourdhui') >= 0) contrat.interface.encarts.aujourdhui = function () { return c.encartAujourdhui || null; };
+      if (enc.indexOf('patient') >= 0) contrat.interface.encarts.patient = function (p) { return demander(c, 'encartPatient', { id: p && p.id }, 5000); };
+    }
     if (d.droitAcces) contrat.interface.droitAccesIsole = function (p) { return demander(c, 'droitAcces', { id: p && p.id }, 5000).then(CI.lignesDroitAcces); };
     SIC.modules.declarer(contrat);
   }
@@ -168,6 +176,7 @@
       case 'resumes': c.resumes = m.resumes; return;
       case 'fournitures': c.fournitures = m.valeurs; return;
       case 'formation': c.formation = m.saisies; return;
+      case 'encarts': c.encartAujourdhui = m.aujourdhui; return;
       case 'resultat': {
         var dm = c.demandes && c.demandes[m.n];
         if (!dm) return;
@@ -291,7 +300,9 @@
           afficher: function (code) { c.onglet = code; poster(c, { type: 'vue', onglet: code }); },
           fournitures: function () { return (d.fournitures || []).map(function (f) { var v = CI.valeurFournie(c.fournitures, f.nom, {}); return { nom: f.nom, libelle: f.libelle || f.nom, nombre: Array.isArray(v) ? v.length : v === null ? 0 : 1 }; }); },
           formation: function () { return CI.saisiesFormation(c.formation, d.types).length; },
-          droitAcces: !!d.droitAcces
+          droitAcces: !!d.droitAcces,
+          // Emplacements (0.125.0) : encart d'« Aujourd'hui » calculé dans le cadre, lieux déclarés
+          encarts: function () { return { lieux: (d.encarts || []).slice(), aujourdhui: SIC.modules.normaliserEncart(c.encartAujourdhui) }; }
         };
       });
   }
