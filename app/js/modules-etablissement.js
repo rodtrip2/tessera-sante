@@ -50,8 +50,11 @@
     return { fiche: 1, identifiant: f.identifiant, id: f.id, libelle: texte(f.libelle, 80), version: f.version, auteur: texte(f.auteur, 120), licence: texte(f.licence, 40), depot: texte(f.depot, 300),
       permissions: f.permissions.map(function (p) { return { id: p.id, raison: texte(p.raison, 200), obligatoire: p.obligatoire }; }),
       dependances: { socle: d.socle, modules: d.modules.map(function (m) { return { id: m.id, version: m.version, obligatoire: m.obligatoire, raison: texte(m.raison, 200) }; }),
-        donnees: d.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire, raison: texte(b.raison, 200) }; }) },
-      fournit: (f.fournit || []).map(function (x) { return { nom: x.nom, version: x.version }; }), signature: typeof f.signature === 'string' ? f.signature.slice(0, 2000) : null };
+        donnees: d.donnees.map(function (b) { return { fourniture: b.fourniture, version: b.version, obligatoire: b.obligatoire, raison: texte(b.raison, 200) }; }),
+        // Actions croisées (0.124.0) : formulaires d'autres modules proposés préremplis
+        actions: (d.actions || []).map(function (a) { return { formulaire: a.formulaire, version: a.version, obligatoire: a.obligatoire, raison: texte(a.raison, 200) }; }) },
+      fournit: (f.fournit || []).map(function (x) { return { nom: x.nom, version: x.version }; }),
+      formulaires: (f.formulaires || []).map(function (x) { return { nom: x.nom, version: x.version }; }), signature: typeof f.signature === 'string' ? f.signature.slice(0, 2000) : null };
   }
   function texte(v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n || 120) : ''; }
 

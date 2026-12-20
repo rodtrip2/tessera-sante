@@ -56,3 +56,10 @@ test('Permission « proposer: » : niveau du formulaire (ordinaire), libellé, d
   assert.match(err, /obligatoire/);
   assert.match(err, /raison obligatoire/);
 });
+
+test('Fiche approuvée : les actions et les formulaires déclarés sont gardés (comparaison avec le module chargé)', () => {
+  const ME = require('../app/js/modules-etablissement.js');
+  const nette = ME.ficheNette(fiche, 'pharmacie');
+  assert.deepEqual(nette.dependances.actions.map((a) => a.formulaire), ['travaux.demande']);
+  assert.deepEqual(SIC.permissions.comparer(nette, pharmacie), []);
+});
