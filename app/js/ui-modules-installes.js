@@ -8,10 +8,13 @@
  * n'est pas accordée.
  * 0.121.0 : cadre isolé par défaut pour les modules de l'établissement (code gardé avec l'approbation), essai isolé
  * avant l'approbation, incidents et réactivation (ui-cadres-isoles.js).
+ * 0.129.0 : comparaison au catalogue des modules (catalogue.js) : la liste « catalogue.json », téléchargée avec les
+ * fichiers, dit si le module est référencé (relu par le projet), modifié, retiré ou absent du catalogue.
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, ME = SIC.modulesEtablissement, V = SIC.validations, PM = SIC.permissions;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, ME = SIC.modulesEtablissement, V = SIC.validations, PM = SIC.permissions, CT = SIC.catalogue;
+  var catalogueLu = null; // liste du catalogue choisie pendant la session (jamais enregistrée)
 
   function s() { return U.App.session; }
   function admin() { return !!s() && s().roles().indexOf('ADMIN') >= 0; }
@@ -134,7 +137,7 @@
     return h('section', { class: 'panneau' },
       h('div', { class: 'barre' }, h('h3', { text: m.libelle + (m.version ? ' ' + m.version : '') + ' (' + id + ')' }), h('div', { class: 'espace' }), h('span', { class: 'badge ' + e.classe, text: e.texte })),
       h('p', { text: 'Auteur : ' + (m.auteur || 'non indiqué') + ' ; licence : ' + (m.licence || 'non indiquée') + '. Approuvé le ' + jour(m.le) + ' par ' + (m.par || '?') + (m.reference ? ' (référence : ' + m.reference + ')' : '') + '.' }),
-      h('p', { class: 'muted', text: 'Module non relu par le projet Tessera Santé : sa relecture relève de l’établissement.' }),
+      ligneCatalogue(catalogueLu ? CT.situation(catalogueLu, m.fiche.identifiant, m.fichiers) : null),
       h('p', {}, h('span', { class: 'badge ' + (m.isole ? 'ok' : 'warn'), text: m.isole ? 'Cadre isolé' : 'Dans la page (sans isolement)' }), ' ', m.isole
         ? 'Permissions imposées par le navigateur ; code gardé avec l’approbation.'
         : 'Chargé depuis le dossier de sa version ; permissions vérifiées par le socle et à la relecture.'),
@@ -149,6 +152,39 @@
         await s().enregistrer('CONFIG', { cle: 'modulesEtablissement', valeur: ME.retirer(cfg(), id) });
         U.toast('Approbation retirée.'); U.rendreContenu();
       } }, 'Retirer l’approbation')) : null);
+  }
+
+  var CLASSES_CATALOGUE = { reference: 'info', retire: 'alerte', differente: 'alerte', absent: 'muted' };
+  function ligneCatalogue(sit) {
+    if (!sit) return h('p', { class: 'muted', text: 'Non comparé au catalogue des modules : sans comparaison, sa relecture relève de l’établissement.' });
+    return h('p', { class: CLASSES_CATALOGUE[sit.etat], role: sit.etat === 'reference' || sit.etat === 'absent' ? null : 'note', text: sit.texte });
+  }
+
+  /** Sépare la liste du catalogue (« catalogue.json ») des fichiers du module. */
+  function separerCatalogue(lus) {
+    var cat = null, autres = [];
+    lus.forEach(function (f) { if (f.nom === 'catalogue.json') cat = CT.lire(f.texte); else autres.push(f); });
+    return { catalogue: cat, fichiers: autres };
+  }
+
+  function modaleCatalogue() {
+    var choix = h('input', { type: 'file', accept: '.json', 'aria-label': 'Liste du catalogue' });
+    var zone = h('div', { class: 'pile' });
+    choix.onchange = async function () {
+      U.vider(zone);
+      try {
+        var f = (choix.files || [])[0]; if (!f) return;
+        var cat = CT.lire(await f.text());
+        catalogueLu = cat;
+        zone.appendChild(h('p', { class: 'info', text: cat.nom + (cat.misAJour ? ', mis à jour le ' + jour(cat.misAJour) : '') + ' : ' + cat.modules.length + ' module(s).' + (cat.ecartees ? ' ' + cat.ecartees + ' entrée(s) mal formée(s) ou non gratuite(s) écartée(s).' : '') }));
+      } catch (e) { catalogueLu = null; zone.appendChild(h('p', { class: 'alerte', text: e.message })); }
+    };
+    return U.modale('Comparer au catalogue des modules', h('div', { class: 'pile' },
+      h('p', { text: 'Choisissez la liste « catalogue.json » téléchargée depuis la page du catalogue des modules de Tessera Santé. Elle est lue sur ce poste, gardée le temps de la session et jamais enregistrée : Tessera ne se connecte pas au catalogue.' }),
+      h('p', { class: 'muted', text: 'Le catalogue ne référence que des modules gratuits, sous licence libre, relus par le projet. Chaque module approuvé indique ensuite s’il est référencé, modifié, retiré ou absent du catalogue.' }),
+      h('label', {}, 'Liste du catalogue', choix), zone), [
+      { texte: 'Fermer', classe: 'primaire', action: function () { U.rendreContenu(); } }
+    ], { focus: choix });
   }
 
   async function lireFichiers(liste) {
@@ -178,8 +214,9 @@
     choix.onchange = async function () {
       zone.textContent = ''; analyse = null; perms = []; cases = {};
       try {
-        var lus = await lireFichiers(Array.prototype.slice.call(choix.files || []));
-        var a = ME.analyser(lus, SIC.charteModules);
+        var sep = separerCatalogue(await lireFichiers(Array.prototype.slice.call(choix.files || [])));
+        if (sep.catalogue) catalogueLu = sep.catalogue;
+        var a = ME.analyser(sep.fichiers, SIC.charteModules);
         if (a.id && SIC.modules.obtenir(a.id) && !SIC.modules.obtenir(a.id).etablissement) a.erreurs.push({ fichier: '', ligne: 0, texte: 'identifiant déjà pris par un module livré : ' + a.id });
         analyse = a;
         var avant = a.id && ME.approuves(cfg())[a.id];
@@ -196,6 +233,7 @@
           zone.appendChild(blocDependances(a.fiche));
         }
         zone.appendChild(h('ul', { class: 'liste-simple' }, a.fichiers.map(function (f) { return h('li', {}, h('code', { text: f.nom }), ' — ', h('code', { text: f.integrite })); })));
+        if (a.fiche) zone.appendChild(ligneCatalogue(catalogueLu ? CT.situation(catalogueLu, a.fiche.identifiant, a.fichiers) : null));
         if (a.fiche && SIC.cadres) {
           var zoneEssai = h('div', { class: 'pile' }), incidents = h('ul', { class: 'liste-simple' });
           zone.appendChild(h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: async function (ev) {
@@ -226,7 +264,7 @@
       } catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Lecture impossible : ' + e.message })); }
     };
     var contenu = h('div', { class: 'pile' },
-      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels que l’éditeur du module les a fournis. Ils sont lus sur ce poste, sans être exécutés.' }),
+      h('p', { text: 'Choisissez les fichiers du module (« module.json », sa fiche de déclaration, « module-<identifiant>.js » et, s’il y en a une, « ui-<identifiant>.js »), tels que l’éditeur du module les a fournis. Ils sont lus sur ce poste, sans être exécutés. Pour un module du catalogue, ajoutez la liste « catalogue.json » : Tessera compare les empreintes.' }),
       h('label', {}, 'Fichiers', choix), zone,
       h('label', { class: 'case' }, isole, h('span', { text: 'Exécuter dans un cadre isolé (recommandé)' })), avisIsole,
       h('label', {}, 'Référence de la relecture (facultative)', reference));
@@ -253,6 +291,7 @@
         h('p', { class: 'muted', text: 'Relus et publiés par le projet Tessera Santé ; activés service par service dans les réglages généraux.' }), tableauLivres()),
       h('section', { class: 'panneau' },
         h('div', { class: 'barre' }, h('h2', { text: 'Modules ajoutés par l’établissement' }), h('div', { class: 'espace' }),
+          h('button', { class: 'btn', type: 'button', onclick: modaleCatalogue }, 'Comparer au catalogue…'),
           admin() ? h('button', { class: 'btn primaire', type: 'button', onclick: modaleApprouver }, '+ Approuver un module') : null),
         h('p', { class: actif ? 'muted' : 'alerte', text: actif
           ? 'Fonction activée : les modules approuvés sont lancés après la connexion, chacun dans un cadre isolé sauf choix contraire de l’administrateur, seulement avec le code approuvé.'

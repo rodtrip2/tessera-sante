@@ -174,8 +174,11 @@ with sync_playwright() as p:
     verifier(a.locator('dialog[open]', has_text='Approuver un module de l’établissement').count() == 1, 'modules installés : choix des fichiers à approuver')
     # 0.120.0 : fiche de déclaration lue, permissions à accorder une à une, dépendances en clair (module d'exemple)
     ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'exemples', 'module-pharmacie')
-    a.locator('dialog[open] input[type=file]').set_input_files([os.path.join(ex, f) for f in ('module.json', 'module-pharmacie.js', 'ui-pharmacie.js')]); time.sleep(1)
+    # 0.129.0 : liste du catalogue choisie avec les fichiers du module : empreintes comparées
+    cat = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'catalogue', 'catalogue.json')
+    a.locator('dialog[open] input[type=file]').set_input_files([os.path.join(ex, f) for f in ('module.json', 'module-pharmacie.js', 'ui-pharmacie.js')] + [cat]); time.sleep(1)
     dlg = a.locator('dialog[open]').inner_text()
+    verifier('Référencé au catalogue : version 1.5.0' in dlg, 'modules installés : module d’exemple référencé au catalogue des modules (empreintes identiques)')
     verifier('Permissions demandées' in dlg and 'Raison donnée' in dlg and 'Aucune permission ne permet' in dlg and 'Dépendances' in dlg, 'modules installés : permissions demandées avec leur raison, dépendances')
     verifier('tessera-sante.exemples/pharmacie' in dlg and 'Règles de forme respectées' in dlg, 'modules installés : identifiant unique, module d’exemple conforme')
     capture(a, 'admin-modules-installes')
