@@ -10,7 +10,8 @@
   var SIC = self.SIC, U = SIC.ui, h = U.h;
 
   // Saisies fictives du jeu de formation : fournies par le module (contrat, élément « formation »)
-  function generer(config) { return SIC.modules.actif().formation.generer(config); }
+  // Jeu de démonstration chargé à la demande (0.127.0) : seulement à la création du jeu de formation
+  async function generer(config) { if (SIC.chargement && SIC.chargement.demo) await SIC.chargement.demo(); return SIC.modules.actif().formation.generer(config); }
 
   U.formation = {
     /** Champ de choix affiché sur l'écran de connexion. */

@@ -3706,7 +3706,7 @@
     if (!this.jeuFormation()) this.coffre = await this.dossier.lireCoffre();
     if (!this.jeuFormation()) {
       if (!generer) throw new Error('Le jeu de formation n’existe pas encore.');
-      await this.creerFormation(generer(this.etat.config), 'Jeu de formation (données fictives)');
+      await this.creerFormation(await generer(this.etat.config), 'Jeu de formation (données fictives)');
     }
     var jeu = this.jeuFormation();
     var o = await C.dechiffrerJSON(jeuModule(this), C.deb64(jeu.cle), 'formation');

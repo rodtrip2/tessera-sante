@@ -446,10 +446,10 @@
         SIC.motsDePasse.verifier(mdp.value, { login: login.value, nom: nom.value });
         if (mdp.value !== mdp2.value) throw new Error('Les deux mots de passe ne correspondent pas.');
         bouton.disabled = true;
-        await outilCharge(bouton);   // jeu de démonstration et écrans des modules (0.117.0)
+        await outilCharge(bouton);   // écrans des modules (0.117.0 ; jeu de démonstration chargé à la demande, 0.127.0)
         bouton.textContent = 'Chiffrement en cours…';
         var code = await App.session.initialiser({ nom: nom.value, login: login.value, motDePasse: mdp.value });
-        if (demo.checked) { bouton.textContent = 'Chargement des données fictives…'; await SIC.chargerDemo(App.session); }
+        if (demo.checked) { bouton.textContent = 'Chargement des données fictives…'; await SIC.chargement.demo(); await SIC.chargerDemo(App.session); }
         afficherCodeSecours(code, true);
       } catch (e) { bouton.disabled = false; bouton.textContent = 'Initialiser le dossier'; erreurDans(zoneErr, e); }
     } },
