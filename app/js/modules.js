@@ -97,6 +97,19 @@
   }
   var MOTIF_FOURNITURE = /^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9]{1,40}$/;
 
+  /**
+   * Encart d'un module (0.125.0) réduit à ce que le socle affiche : { titre, lignes: [{ texte, detail, niveau }], vide }.
+   * Textes bornés, 20 lignes au plus ; null si rien à afficher.
+   */
+  function normaliserEncart(x) {
+    if (!x || typeof x !== 'object') return null;
+    function t(v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : typeof v === 'number' && isFinite(v) ? String(v) : ''; }
+    var lignes = (Array.isArray(x.lignes) ? x.lignes : []).slice(0, 20).filter(function (l) { return l && typeof l === 'object'; })
+      .map(function (l) { return { texte: t(l.texte, 300), detail: t(l.detail, 300), niveau: ['alerte', 'info'].indexOf(l.niveau) >= 0 ? l.niveau : '' }; })
+      .filter(function (l) { return l.texte; });
+    var r = { titre: t(x.titre, 80), lignes: lignes, vide: t(x.vide, 200) };
+    return r.titre || r.lignes.length || r.vide ? r : null;
+  }
   function erreur(id, texte) { return new Error('Module « ' + (id || '?') + ' » : ' + texte); }
 
   /** Contrôle d'un contrat ; renvoie une copie figée de ses éléments obligatoires, complétée des valeurs par défaut. */
@@ -328,6 +341,19 @@
         });
         return f.module.interface.formulaires[nom](v, { source: idSource, libelleSource: (reg.obtenir(idSource) || {}).libelle || idSource });
       },
+      /**
+       * Emplacements (0.125.0, point 3 du porteur) : modules qui affichent un encart à `lieu` (« aujourdhui » ou
+       * « patient ») : fonction `interface.encarts[lieu]` (ou `encartsIsoles` pour un module isolé), permission
+       * « encart-<lieu> » accordée (d'office pour un module livré), module non suspendu et ouvert à l'agent.
+       */
+      encartsPour: function (lieu, config, ouvert) {
+        return liste.filter(function (m) {
+          var e = m.interface && m.interface.encarts;
+          if (!e || typeof e[lieu] !== 'function') return false;
+          if (!reg.permis(m.id, 'encart-' + lieu, config) || reg.suspendu(m.id, config)) return false;
+          return typeof ouvert !== 'function' || !!ouvert(m.id);
+        });
+      },
       /** Modules requis absents ou trop anciens (format 3) : [{ module, requis, version, obligatoire }]. */
       modulesManquants: function () {
         var res = [];
@@ -421,6 +447,7 @@
   registre.nouveau = nouveau;
   registre.valider = valider;
   registre.prefixeTypes = prefixeTypes;
+  registre.normaliserEncart = normaliserEncart;
   registre.LICENCES = LICENCES;
   registre.comparerVersions = comparer;
   return registre;

@@ -167,3 +167,14 @@ Choix du porteur (20 décembre 2026) : point 2 (isoler les modules officiels) re
 - **Tests** : `tests/actions-croisees.test.js`, `tests/permissions.test.js`, parcours des écrans (essai du module d'exemple).
 - **Documents** : `docs/modules.md` § 3 (éléments `formulaires`, `dependances.actions`) et § 5 ; `docs/architecture.md` § 6 (échanges entre modules : la proposition de formulaire s'ajoute à la lecture à la volée) ; `CHANGELOG.md`.
 - **Suite possible** : convertir les autres appels directs entre modules officiels (Travaux → Mes tâches et Messagerie, Salles → Agenda et Documents, Véhicules, Audits…) en formulaires proposés ; formulaires acceptés par un module isolé.
+
+## 0.125.0 — Emplacements : encarts des modules dans « Aujourd'hui » et la fiche patient (20 décembre 2026, point 3 du porteur)
+
+- **Interface d'un module** : `interface.encarts = { aujourdhui(), patient({ id }) }`, chaque fonction renvoie `{ titre, lignes: [{ texte, detail, niveau }], vide }` (ou une promesse) ; contenu réduit par le socle (`SIC.modules.normaliserEncart` : titre 80 caractères, 20 lignes de 300 caractères, niveaux « alerte » et « info ») ; affiché sans HTML. Registre : `encartsPour(lieu, config, ouvert)` (fonction présente, permission accordée, module non suspendu, ouvert à l'agent).
+- **Permissions** (`permissions.js`) : « encart-aujourdhui » (ordinaire) et « encart-patient » (sensible) ; accordées d'office aux modules livrés.
+- **Écrans** : bloc par module dans « Aujourd'hui » (avant les salles réservées) ; onglet « Autres modules » dans la fiche d'un patient (le module ne reçoit que l'identifiant du patient) ; « Lecture… » puis « Encart non lu : … » en cas d'erreur.
+- **Modules isolés** : l'encart d'« Aujourd'hui » est calculé dans le cadre à chaque mise à jour (message `encarts`, 64 Ko au plus) ; celui du patient est demandé au cadre avec l'identifiant seul (5 s au plus) ; essai : ligne « Encarts » dans le bilan.
+- **Module d'exemple** 1.4.0 : commandes en attente (Aujourd'hui) et commandes au nom du patient (fiche), permissions facultatives.
+- **Tests** : `tests/emplacements.test.js`, `tests/permissions.test.js`, `tests/modules-etablissement.test.js`, parcours des écrans (bilan de l'essai).
+- **Documents** : `docs/modules.md` § 4 (fait) ; `docs/architecture.md` § 6 (emplacements) ; guide des agents (onglet « Autres modules » de la fiche patient) ; `CHANGELOG.md`.
+- **Suite possible** : encarts des modules livrés (Travaux, Contrôles…) au lieu de leurs blocs codés dans « Aujourd'hui ».

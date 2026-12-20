@@ -122,6 +122,8 @@
     try { envoyer({ type: 'pastille', n: typeof i.pastille === 'function' ? i.pastille() || 0 : 0 }); } catch (e) { /* sans pastille */ }
     try { if (typeof i.informations === 'function') envoyer({ type: 'informations', liste: (i.informations({ sansPerso: true }) || []).map(function (x) { return { id: x.id, titre: x.titre, detail: x.detail }; }) }); } catch (e) { /* sans informations */ }
     fournitures();
+    // Encart d'« Aujourd'hui » (0.125.0) : calculé ici, affiché par Tessera
+    try { if (i.encarts && typeof i.encarts.aujourdhui === 'function') envoyer({ type: 'encarts', aujourdhui: JSON.parse(JSON.stringify(i.encarts.aujourdhui() || null)) }); } catch (e) { /* sans encart */ }
     if (i.journal && typeof i.journal.resume === 'function') {
       evts.forEach(function (e) { try { res[e.id] = String(i.journal.resume(e) || ''); } catch (x) { /* résumé absent */ } });
       envoyer({ type: 'resumes', resumes: res });
@@ -215,6 +217,10 @@
       case 'demande': {
         // Droit d'accès : lignes du patient (seul son identifiant est transmis)
         var r = { type: 'resultat', n: m.n, ok: false, erreur: 'demande inconnue' };
+        if (m.quoi === 'encartPatient' && contrat) {
+          try { r = { type: 'resultat', n: m.n, ok: true, valeur: JSON.parse(JSON.stringify(contrat.interface && contrat.interface.encarts && typeof contrat.interface.encarts.patient === 'function' ? contrat.interface.encarts.patient({ id: m.arg && m.arg.id }) || null : null)) }; }
+          catch (e) { r = { type: 'resultat', n: m.n, ok: false, erreur: e.message }; }
+        }
         if (m.quoi === 'droitAcces' && contrat) {
           try { r = { type: 'resultat', n: m.n, ok: true, valeur: JSON.parse(JSON.stringify(contrat.interface && typeof contrat.interface.droitAcces === 'function' ? contrat.interface.droitAcces(etat, { id: m.arg && m.arg.id }) || [] : [])) }; }
           catch (e) { r = { type: 'resultat', n: m.n, ok: false, erreur: e.message }; }

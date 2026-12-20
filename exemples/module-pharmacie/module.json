@@ -3,12 +3,14 @@
   "identifiant": "tessera-sante.exemples/pharmacie",
   "id": "pharmacie",
   "libelle": "Commandes de pharmacie (exemple)",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "auteur": "Projet Tessera Santé (exemple fictif)",
   "licence": "EUPL-1.2",
   "depot": "https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie",
   "permissions": [
-    { "id": "notifier", "raison": "Signaler sur l’icône les commandes en retard de livraison.", "obligatoire": false }
+    { "id": "notifier", "raison": "Signaler sur l’icône les commandes en retard de livraison.", "obligatoire": false },
+    { "id": "encart-aujourdhui", "raison": "Rappeler dans « Aujourd’hui » les commandes en attente du service.", "obligatoire": false },
+    { "id": "encart-patient", "raison": "Montrer dans la fiche d’un patient les commandes faites à son nom (fonction soumise à avis).", "obligatoire": false }
   ],
   "dependances": {
     "socle": "0.120.0",

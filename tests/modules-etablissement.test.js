@@ -24,9 +24,9 @@ test('Analyse des fichiers choisis par l’administrateur : module d’exemple c
   assert.equal(a.id, 'pharmacie');
   assert.deepEqual(a.erreurs, []);
   assert.deepEqual(a.fichiers.map((f) => f.nom), ['module-pharmacie.js', 'ui-pharmacie.js']);
-  assert.deepEqual(a.declaration, { libelle: 'Commandes de pharmacie (exemple)', version: '1.3.0', auteur: 'Projet Tessera Santé (exemple fictif)', licence: 'EUPL-1.2' });
+  assert.deepEqual(a.declaration, { libelle: 'Commandes de pharmacie (exemple)', version: '1.4.0', auteur: 'Projet Tessera Santé (exemple fictif)', licence: 'EUPL-1.2' });
   assert.equal(a.fiche.identifiant, 'tessera-sante.exemples/pharmacie');
-  assert.deepEqual(a.fiche.permissions.map((p) => p.id), ['notifier']);
+  assert.deepEqual(a.fiche.permissions.map((p) => p.id), ['notifier', 'encart-aujourdhui', 'encart-patient']);
 });
 
 test('Analyse : fichier de logique absent, nom inattendu, règle de forme, contrat 1, identifiant réservé', () => {
@@ -68,7 +68,7 @@ test('Approbation : réglage validé, refus d’une approbation incomplète, ret
   assert.equal(v.modules.pharmacie.isole, false);
   assert.equal(v.modules.pharmacie.code, null);
   assert.equal(ME.fiche({ modulesEtablissement: v }, 'pharmacie').identifiant, 'tessera-sante.exemples/pharmacie');
-  assert.equal(ME.approuves({ modulesEtablissement: v }).pharmacie.version, '1.3.0', 'version (dossier chargé) tirée de la fiche approuvée');
+  assert.equal(ME.approuves({ modulesEtablissement: v }).pharmacie.version, '1.4.0', 'version (dossier chargé) tirée de la fiche approuvée');
   assert.deepEqual(Object.keys(v.modules), ['pharmacie']);
   assert.deepEqual(ME.approuves({ modulesEtablissement: v }).pharmacie.fichiers, f);
   assert.throws(() => ME.approuver({}, 'pharmacie', { isole: false, fiche: fiche, fichiers: [{ nom: 'module-pharmacie.js', integrite: 'sha256-court' }] }), /incomplète/);

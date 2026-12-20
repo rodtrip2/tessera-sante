@@ -185,6 +185,7 @@ with sync_playwright() as p:
     bil = a.locator('dialog[open]').inner_text()
     verifier('pharmacie.enAttente (1 élément(s)' in bil, 'cadre isolé : donnée fournie aux autres modules calculée dans le cadre')
     verifier('Jeu de formation : 4 saisie(s)' in bil and 'le module fournit ses lignes' in bil, 'cadre isolé : jeu de formation et droit d’accès annoncés')
+    verifier('Encarts : « Aujourd’hui », fiche du patient ; « Aujourd’hui » : Commandes de pharmacie en attente (1 ligne(s))' in bil, 'cadre isolé : encarts déclarés, encart d’« Aujourd’hui » calculé dans le cadre (0.125.0)')
     a.locator('dialog[open]').get_by_role('button', name='Administration : Réglages').click(); time.sleep(0.8)
     cadre.locator('input[aria-label="Délai avant alerte, en jours"]').fill('5')
     cadre.get_by_role('button', name='Enregistrer').click(); time.sleep(0.8)

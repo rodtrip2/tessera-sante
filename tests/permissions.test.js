@@ -45,9 +45,9 @@ test('Fiche de déclaration du module d’exemple conforme ; erreurs signalées'
 
 test('Permissions demandées : déclarées, puis lecture des données d’un autre module ; comparaison fiche / contrat', () => {
   const d = P.declarees(fiche);
-  assert.deepEqual(d.map((p) => [p.id, p.obligatoire]), [['notifier', false], ['lire:equipe.referents', false], ['proposer:travaux.demande', false]]);
-  assert.equal(d[2].niveau, 'ordinaire', 'proposer un formulaire : ordinaire par défaut (l’agent valide)');
-  assert.match(d[2].libelle, /formulaire prérempli/);
+  assert.deepEqual(d.map((p) => [p.id, p.obligatoire]), [['notifier', false], ['encart-aujourdhui', false], ['encart-patient', false], ['lire:equipe.referents', false], ['proposer:travaux.demande', false]]);
+  assert.equal(d[4].niveau, 'ordinaire', 'proposer un formulaire : ordinaire par défaut (l’agent valide)');
+  assert.match(d[4].libelle, /formulaire prérempli/);
   assert.ok(d.every((p) => p.raison && p.libelle && p.niveau));
   assert.deepEqual(P.comparer(fiche, fiche), []);
   assert.deepEqual(P.comparer(fiche, Object.assign({}, fiche, { version: '9.9.9' })), ['version']);

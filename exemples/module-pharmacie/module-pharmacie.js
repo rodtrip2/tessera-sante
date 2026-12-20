@@ -120,7 +120,7 @@
     id: 'pharmacie',
     libelle: 'Commandes de pharmacie (exemple)',
     identifiant: 'tessera-sante.exemples/pharmacie',
-    version: '1.3.0',
+    version: '1.4.0',
     contrat: 3,
     auteur: 'Projet Tessera Santé (exemple fictif)',
     licence: 'EUPL-1.2',
@@ -140,7 +140,9 @@
       lire: function (st, o) { return commandes(st, (o && o.services) || [], 'attente').map(function (c) { return { id: c.id, service: c.service, produit: c.produit, quantite: c.quantite, urgence: c.urgence, le: c.le }; }); } }],
     // Permissions demandées (catalogue du socle), chacune avec sa raison, montrée à l'administrateur qui l'accorde ou non
     permissions: [
-      { id: 'notifier', raison: 'Signaler sur l’icône les commandes en retard de livraison.', obligatoire: false }
+      { id: 'notifier', raison: 'Signaler sur l’icône les commandes en retard de livraison.', obligatoire: false },
+      { id: 'encart-aujourdhui', raison: 'Rappeler dans « Aujourd’hui » les commandes en attente du service.', obligatoire: false },
+      { id: 'encart-patient', raison: 'Montrer dans la fiche d’un patient les commandes faites à son nom (fonction soumise à avis).', obligatoire: false }
     ],
     // Dépendances : version du socle, modules requis, données lues chez d'autres modules (lecture = permission « lire: »).
     // Donnée facultative : sans le module Équipe ou sans la permission, le référent pharmacie n'est pas affiché

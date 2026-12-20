@@ -22,6 +22,24 @@
       lien ? h('button', { class: 'btn petit', type: 'button', onclick: lien }, libLien || 'Ouvrir') : null), contenu);
   }
 
+  /** Contenu d'un encart de module (0.125.0), déjà réduit par le socle (`SIC.modules.normaliserEncart`). */
+  function contenuEncart(x) {
+    return x.lignes.length ? h('ul', { class: 'liste-simple' }, x.lignes.map(function (l) {
+      return h('li', { class: l.niveau === 'alerte' ? 'texte-bad' : '' }, h('b', { text: l.texte }), l.detail ? ' — ' + l.detail : '');
+    })) : h('p', { class: 'muted', text: x.vide || 'Rien à signaler.' });
+  }
+  /** Encart d'un module dans un autre écran (fiche patient) : titre, contenu ; `valeur` peut être une promesse (module isolé). */
+  function encart(m, valeur) {
+    var zone = h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Lecture…' }));
+    Promise.resolve(valeur).then(function (v) {
+      var x = SIC.modules.normaliserEncart(v);
+      U.vider(zone);
+      zone.appendChild(x ? contenuEncart(x) : h('p', { class: 'muted', text: 'Rien à signaler.' }));
+      if (x && x.titre) zone.insertBefore(h('p', {}, h('small', { class: 'muted', text: x.titre })), zone.firstChild);
+    }, function (e) { U.vider(zone); zone.appendChild(h('p', { class: 'muted', text: 'Encart non lu : ' + e.message })); });
+    return h('section', { class: 'pile encart-module' }, h('h3', { text: m.libelle }), zone);
+  }
+
   function vueAujourdhui() {
     var maintenant = Date.now(), auj = jourISO(maintenant), blocs = [];
     var d = new Date(maintenant);
@@ -54,6 +72,15 @@
           i.ouvrir ? h('button', { class: 'btn petit', type: 'button', onclick: function () { i.ouvrir(); } }, 'Ouvrir') : null);
       }).concat(dm.length > 8 ? [h('li', { class: 'muted', text: '… et ' + (dm.length - 8) + ' autre(s) : voir Mes tâches.' })] : [])) : h('p', { class: 'muted', text: 'Rien ne vous attend dans les modules.' }))));
     } catch (e) { /* sans informations */ }
+    // Encarts des modules (emplacements, 0.125.0) : chacun avec ses propres données, ouvert à l'agent, permission accordée
+    try {
+      SIC.modules.encartsPour('aujourdhui', U.config(), function (id) { return s().ouvert(id); }).forEach(function (m) {
+        try {
+          var x = SIC.modules.normaliserEncart(m.interface.encarts.aujourdhui());
+          if (x) blocs.push(bloc(x.titre || m.libelle, contenuEncart(x), aller(m.id), m.libelle));
+        } catch (e) { /* encart illisible : ignoré */ }
+      });
+    } catch (e) { /* sans encarts */ }
     // Salles réservées ce jour
     try {
       if (U.salles && s().ouvert('salles')) {
@@ -136,6 +163,7 @@
   }
 
   U.vueAujourdhui = vueAujourdhui;
+  U.encart = encart;
   U.modaleRecherche = modaleRecherche;
   U.recherche = { sources: sources };
 })();
