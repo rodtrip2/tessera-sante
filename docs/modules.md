@@ -145,6 +145,7 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
 
 - **Module livré avec Tessera** (0.128.0) : ses données fictives de démonstration vont dans `app/js/demo-<identifiant>.js` (une ou plusieurs parties `SIC.demoParties` / `SIC.demoSession`, avec un rang qui fixe l'ordre), ajouté aux deux listes `SIC.demo.FICHIERS` (`demo.js`) et `A_LA_DEMANDE` (`chargement.js`) ; la base commune (services, patients, chambres, médecins, dates, `ajouter`, `cfg`) est fournie par `demo.js`. Chargé seulement à la création d'une démonstration ou du jeu de formation. Un module d'un autre développeur garde son `formation.generer`.
+- **Module d'un autre développeur** : peut être proposé au catalogue des modules (§ 9 bis), s'il est gratuit.
 
 ## 7. Relecture
 
@@ -187,3 +188,18 @@ Un module ajouté par l'établissement s'exécute par défaut dans un **cadre is
 **Sans isolement** (case décochée à l'approbation, à réserver à un module relu ligne à ligne) : le module est chargé dans la page depuis le dossier de sa version (§ 8).
 
 **Mémoire et vitesse** : chaque module isolé lancé occupe sa propre page (quelques mégaoctets) ; il est lancé après la connexion, sans retarder l'ouverture de Tessera.
+
+## 9 bis. Catalogue des modules (0.129.0)
+
+Le projet publie un **catalogue des modules d'autres développeurs** : une page du site du projet (`…/catalogue/`), sa liste `catalogue/catalogue.json` et les fichiers de chaque version, avec leur empreinte. **Seuls des modules gratuits y figurent** (décision du porteur du 20 décembre 2026).
+
+**Règles pour figurer au catalogue** :
+
+- module **gratuit, sans contrepartie** : ni version payante, ni abonnement, ni fonction réservée contre paiement, ni publicité (`"gratuit": true` exigé, une entrée sans lui est écartée par Tessera) ;
+- licence libre de la liste du § 2 (EUPL-1.2 ou licence compatible), code public ;
+- module conforme au contrôle automatique (`scripts/verifier-module.mjs`) et à la charte, fiche `module.json` cohérente avec l'entrée du catalogue (identifiant unique, version, licence, version de Tessera exigée) ;
+- relu par le projet (§ 7) ; aucune donnée réelle.
+
+**Proposer un module** : demande de fusion au dépôt qui ajoute les fichiers sous `catalogue/modules/<identifiant>/<version>/` et une entrée dans `catalogue/catalogue.json` (identifiant, libellé, description, auteur, licence, dépôt, puis pour chaque version : `version`, `socle`, `ajouteLe`, fichiers avec leur `chemin`), puis lancer `node scripts/catalogue.mjs --ecrire` (empreintes et page recalculées) et `node scripts/catalogue.mjs` (« Catalogue conforme. », vérifié aussi par les tests). Une version qui pose problème n'est jamais effacée : elle passe à `"etat": "retire"` avec un `motif`. Le module d'exemple (`exemples/module-pharmacie/`) y figure ; toute modification de ses fichiers demande `node scripts/catalogue.mjs --ecrire`.
+
+**Côté établissement** : Tessera ne se connecte jamais au catalogue. L'administrateur télécharge les fichiers du module et la liste `catalogue.json`, puis, dans Administration → Modules installés, les choisit ensemble dans « Approuver un module » (ou choisit la liste seule par « Comparer au catalogue… »). Tessera compare les empreintes et indique : **référencé** (fichiers identiques à ceux relus par le projet), **version retirée** (avec son motif), **fichiers différents** (module modifié ou version non publiée) ou **absent du catalogue** (relecture par l'établissement). La liste est gardée le temps de la session, jamais enregistrée. Un module référencé reste à approuver par l'établissement (§ 8), qui garde la décision ; la signature des éditeurs (champ `signature` de la fiche) n'est pas encore vérifiée.

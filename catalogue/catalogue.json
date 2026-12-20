@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "nom": "Catalogue des modules de Tessera Santé",
+  "misAJour": "2026-12-20",
+  "regles": "https://github.com/rodtrip2/tessera-sante/blob/main/docs/modules.md#9-bis-catalogue-des-modules",
+  "modules": [
+    {
+      "id": "pharmacie",
+      "identifiant": "tessera-sante.exemples/pharmacie",
+      "libelle": "Commandes de pharmacie (exemple)",
+      "description": "Module d’exemple fictif : commandes de produits par service, encarts, formulaire proposé aux Demandes de travaux. Sert de modèle aux développeurs ; ne pas l’installer pour un usage réel.",
+      "auteur": "Projet Tessera Santé (exemple fictif)",
+      "licence": "EUPL-1.2",
+      "depot": "https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie",
+      "gratuit": true,
+      "exemple": true,
+      "versions": [
+        {
+          "version": "1.5.0",
+          "socle": "0.120.0",
+          "ajouteLe": "2026-12-20",
+          "etat": "publie",
+          "fichiers": [
+            {
+              "nom": "module.json",
+              "chemin": "exemples/module-pharmacie/module.json",
+              "integrite": "sha256-pv6mWAMu2OpOJ1VHo0pk+2/+JLyLxYNfc6+LVmSCUOY="
+            },
+            {
+              "nom": "module-pharmacie.js",
+              "chemin": "exemples/module-pharmacie/module-pharmacie.js",
+              "integrite": "sha256-VWwfFt4Lb13szZszFD7LlHyFE10NLvRI1yTPoxoAwL4="
+            },
+            {
+              "nom": "ui-pharmacie.js",
+              "chemin": "exemples/module-pharmacie/ui-pharmacie.js",
+              "integrite": "sha256-m4wcVZEAIsI/PDftXxL5Nlkvhr5AWoUsXn62mOHcASk="
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

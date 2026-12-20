@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Catalogue des modules de Tessera Santé</title>
+  <link rel="stylesheet" href="catalogue.css">
+</head>
+<body>
+  <main>
+    <h1>Catalogue des modules de Tessera Santé</h1>
+    <p>Modules d’autres développeurs, <b>gratuits</b> et sous <b>licence libre</b>, relus par le projet Tessera Santé avant leur ajout. Tessera ne se connecte jamais à ce catalogue : l’administrateur télécharge les fichiers d’un module et la <a href="catalogue.json" download>liste du catalogue</a>, puis les choisit dans Administration → Modules installés. Tessera vérifie que les fichiers sont bien ceux relus ici (empreintes SHA-256) et signale une version retirée.</p>
+    <p class="muted">Mise à jour : 20/12/2026. Règles d’entrée : <a href="../docs/modules.md">guide des modules</a>, § 9 bis. Un module reste à relire et à approuver par l’établissement, qui décide de ses permissions.</p>
+    <section class="module">
+      <h2>Commandes de pharmacie (exemple) <span class="exemple">exemple fictif</span></h2>
+      <p>Module d’exemple fictif : commandes de produits par service, encarts, formulaire proposé aux Demandes de travaux. Sert de modèle aux développeurs ; ne pas l’installer pour un usage réel.</p>
+      <p class="muted">Identifiant : <code>tessera-sante.exemples/pharmacie</code> — auteur : Projet Tessera Santé (exemple fictif) — licence : EUPL-1.2 — gratuit — <a href="https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie">code source</a></p>
+      <ul class="versions">
+        <li><b>Version 1.5.0</b> — Tessera 0.120.0 ou plus récent — ajoutée le 20/12/2026
+          <ul>
+            <li><a href="../exemples/module-pharmacie/module.json" download>module.json</a> <code class="empreinte">sha256-pv6mWAMu2OpOJ1VHo0pk+2/+JLyLxYNfc6+LVmSCUOY=</code></li>
+            <li><a href="../exemples/module-pharmacie/module-pharmacie.js" download>module-pharmacie.js</a> <code class="empreinte">sha256-VWwfFt4Lb13szZszFD7LlHyFE10NLvRI1yTPoxoAwL4=</code></li>
+            <li><a href="../exemples/module-pharmacie/ui-pharmacie.js" download>ui-pharmacie.js</a> <code class="empreinte">sha256-m4wcVZEAIsI/PDftXxL5Nlkvhr5AWoUsXn62mOHcASk=</code></li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
