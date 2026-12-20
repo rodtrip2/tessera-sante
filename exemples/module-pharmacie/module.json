@@ -3,7 +3,7 @@
   "identifiant": "tessera-sante.exemples/pharmacie",
   "id": "pharmacie",
   "libelle": "Commandes de pharmacie (exemple)",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "auteur": "Projet Tessera Santé (exemple fictif)",
   "licence": "EUPL-1.2",
   "depot": "https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie",

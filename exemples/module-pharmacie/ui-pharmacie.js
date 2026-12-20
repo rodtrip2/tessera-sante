@@ -79,9 +79,13 @@
         return { titre: 'Commandes de pharmacie en attente', vide: 'Aucune commande en attente.',
           lignes: l.slice(0, 5).map(function (c) { return { texte: c.produit + ' × ' + c.quantite, detail: P.URGENCES[c.urgence] + ' — ' + dateFr(c.le), niveau: c.urgence === 'urgente' ? 'alerte' : '' }; }) };
       },
+      // Onglet du module dans la fiche du patient : mise en page libre (élément construit par le module)
       patient: function (p) {
         var l = Object.keys(st().commandes || {}).map(function (k) { return st().commandes[k]; }).filter(function (c) { return p && c.patient === p.id; });
-        return { vide: 'Aucune commande au nom de ce patient.', lignes: l.map(function (c) { return { texte: c.produit + ' × ' + c.quantite, detail: dateFr(c.le) }; }) };
+        return h('div', { class: 'pile' }, h('h2', { text: 'Commandes de pharmacie au nom du patient' }),
+          l.length ? h('table', { class: 'tableau' }, h('thead', {}, h('tr', {}, h('th', { text: 'Produit' }), h('th', { text: 'Quantité' }), h('th', { text: 'Urgence' }), h('th', { text: 'Commandé le' }))),
+            h('tbody', {}, l.map(function (c) { return h('tr', {}, h('td', { text: c.produit }), h('td', { text: String(c.quantite) }), h('td', { text: P.URGENCES[c.urgence] || '' }), h('td', { text: dateFr(c.le) })); })))
+            : h('p', { class: 'muted', text: 'Aucune commande au nom de ce patient.' }));
       }
     },
     admin: { onglets: function () { return [['reglages', 'Réglages', [panneauReglages()]]]; } },

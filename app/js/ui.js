@@ -939,7 +939,7 @@
     if (App.fenetre === 'aujourdhui') return [['aujourdhui', 'Aujourd’hui']];
     if (App.fenetre === 'admin') {
       // Validations (13 novembre 2026) : fonctions soumises à avis, consultées par le cadre, modifiées par l'administrateur
-      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
+      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(App.session.roles().indexOf('CADRE') >= 0 ? [['cadre-aujourdhui', 'Page « Aujourd’hui »']] : [], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
       return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['admin-installes', 'Modules installés'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
     }
     var id = App.fenetre === 'patients' ? 'patients' : (App.session ? App.session.moduleAffiche() : null);
@@ -958,7 +958,7 @@
   function groupesAdmin(liste) {
     var ordre = ['Général', 'Patients et soins', 'Organisation', 'Équipe'], g = {};
     liste.forEach(function (o) {
-      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && ['accueil', 'installes'].indexOf(m[2]) < 0 ? themeAdmin(m[2]) : 'Général';
+      var m = /^(admin|cadre)-(.+)$/.exec(o[0]), t = m && ['accueil', 'installes', 'aujourdhui'].indexOf(m[2]) < 0 ? themeAdmin(m[2]) : 'Général';
       (g[t] = g[t] || []).push(o);
     });
     return ordre.filter(function (t) { return g[t]; }).map(function (t) { return { titre: t, onglets: g[t] }; });
@@ -1315,6 +1315,8 @@
     vues.validations = function () { return SIC.ui.validations ? SIC.ui.validations.vue() : h('p', { class: 'muted', text: 'Validations indisponibles.' }); };
     vues['admin-installes'] = function () { return SIC.ui.modulesInstalles ? SIC.ui.modulesInstalles.vue() : h('p', { class: 'muted', text: 'Écran indisponible.' }); };
     vues['admin-accueil'] = function () { return SIC.ui.vueAccueilAdmin ? SIC.ui.vueAccueilAdmin() : vueAdmin('general'); };
+    // Disposition de « Aujourd'hui » réglée par le cadre pour ses services (0.126.0)
+    vues['cadre-aujourdhui'] = function () { return h('div', { class: 'pile' }, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null); };
     modulesCadre().forEach(function (m) { vues['cadre-' + m.id] = function () { return h('div', { class: 'pile' }, m.interface.admin.cadre()); }; });
     var mAff = moduleAffiche(), vuesAff = (mAff.interface && mAff.interface.vues) || {}, vuesModule = interfaceModule().vues || {};
     var mPat = SIC.modules.obtenir('patients'), vuesPat = (mPat && mPat.interface && mPat.interface.vues) || {};
@@ -1946,7 +1948,7 @@
         : [['comptes', 'Comptes', [pIncomplets, pPoles, comptes].filter(Boolean)],
           ['roles', 'Rôles et accès', [SIC.ui.roles.panneau()]],
           ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pCourbe, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
-          ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre()].concat(pModule.services)],
+          ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].concat(pModule.services)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), pExports].concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), demo]]],
       isocont: pModule.onglets,

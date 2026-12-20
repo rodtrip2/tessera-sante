@@ -37,11 +37,14 @@
       zone.appendChild(x ? contenuEncart(x) : h('p', { class: 'muted', text: 'Rien à signaler.' }));
       if (x && x.titre) zone.insertBefore(h('p', {}, h('small', { class: 'muted', text: x.titre })), zone.firstChild);
     }, function (e) { U.vider(zone); zone.appendChild(h('p', { class: 'muted', text: 'Encart non lu : ' + e.message })); });
-    return h('section', { class: 'pile encart-module' }, h('h3', { text: m.libelle }), zone);
+    return h('section', { class: 'pile encart-module' }, zone);
   }
 
   function vueAujourdhui() {
-    var maintenant = Date.now(), auj = jourISO(maintenant), blocs = [];
+    // Disposition (0.126.0) : chaque bloc a un code ; le rappel des fonctions sans avis reste en tête, hors disposition
+    var maintenant = Date.now(), auj = jourISO(maintenant), tete = [], cands = [];
+    var blocs = { push: function (b) { tete.push(b); } };
+    function ajout(code) { return { push: function (b) { cands.push({ code: code, el: b }); } }; }
     var d = new Date(maintenant);
     var titre = 'Aujourd’hui, ' + d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     // Fonctions activées sans avis (13 novembre 2026) : rappel au cadre et à la direction seulement
@@ -49,7 +52,7 @@
     // Mon agenda du jour
     try {
       var j = U.monJour ? U.monJour(maintenant) : null;
-      if (j) blocs.push(bloc('Mon agenda', h('div', { class: 'pile' }, j.absent ? h('p', { class: 'info', text: 'Vous êtes noté(e) absent(e) aujourd’hui.' }) : null,
+      if (j) ajout('agenda').push(bloc('Mon agenda', h('div', { class: 'pile' }, j.absent ? h('p', { class: 'info', text: 'Vous êtes noté(e) absent(e) aujourd’hui.' }) : null,
         j.taches.length ? h('div', { class: 'agenda-taches' }, j.taches) : null, j.elements.length ? j.elements : null,
         !j.taches.length && !j.elements.length ? h('p', { class: 'muted', text: 'Rien de prévu pour vous aujourd’hui dans l’agenda.' }) : null,
         j.alertes ? h('p', { class: 'muted', text: j.alertes + ' alerte' + (j.alertes > 1 ? 's' : '') + ' vous ' + (j.alertes > 1 ? 'sont adressées' : 'est adressée') + ' : voir Mon agenda.' }) : null), aller('agenda', 'mon-agenda'), 'Mon agenda'));
@@ -58,7 +61,7 @@
     try {
       if (U.mesTaches) {
         var ts = U.mesTaches.taches().filter(function (t) { return !t.fait; }), dues = ts.filter(function (t) { return t.echeance && t.echeance <= auj; });
-        blocs.push(bloc('Mes tâches', dues.length ? h('ul', { class: 'liste-simple' }, dues.map(function (t) {
+        ajout('taches').push(bloc('Mes tâches', dues.length ? h('ul', { class: 'liste-simple' }, dues.map(function (t) {
           return h('li', { class: t.echeance < auj ? 'texte-bad' : '' }, h('b', { text: t.titre }), ' — ' + (t.echeance < auj ? 'en retard (' + t.echeance.split('-').reverse().join('/') + ')' : 'aujourd’hui' + (t.heure ? ' à ' + t.heure : '')));
         })) : h('p', { class: 'muted', text: ts.length ? 'Rien pour aujourd’hui ; ' + ts.length + ' tâche' + (ts.length > 1 ? 's' : '') + ' à faire plus tard ou sans date.' : 'Votre liste est vide.' }), aller('agenda', 'mes-taches'), 'Mes tâches'));
       }
@@ -66,7 +69,7 @@
     // Ce que les modules demandent (informations non traitées)
     try {
       var dm = U.mesTaches && U.mesTaches.demandes ? U.mesTaches.demandes() : [];
-      blocs.push((function (b) { b.classList.add('aj-large'); return b; })(bloc('Ce qui vous attend', dm.length ? h('ul', { class: 'mt-liste' }, dm.slice(0, 8).map(function (i) {
+      ajout('attente').push((function (b) { b.classList.add('aj-large'); return b; })(bloc('Ce qui vous attend', dm.length ? h('ul', { class: 'mt-liste' }, dm.slice(0, 8).map(function (i) {
         return h('li', { class: 'mt-demande ' + (i.niveau || '') }, h('span', { class: 'ms-module ms-module-' + i.module, text: i.libModule }),
           h('div', { class: 'mt-corps' }, h('b', { text: i.titre }), i.detail ? h('small', { class: 'muted', text: i.detail }) : null),
           i.ouvrir ? h('button', { class: 'btn petit', type: 'button', onclick: function () { i.ouvrir(); } }, 'Ouvrir') : null);
@@ -77,7 +80,7 @@
       SIC.modules.encartsPour('aujourdhui', U.config(), function (id) { return s().ouvert(id); }).forEach(function (m) {
         try {
           var x = SIC.modules.normaliserEncart(m.interface.encarts.aujourdhui());
-          if (x) blocs.push(bloc(x.titre || m.libelle, contenuEncart(x), aller(m.id), m.libelle));
+          if (x) ajout('module:' + m.id).push(bloc(x.titre || m.libelle, contenuEncart(x), aller(m.id), m.libelle));
         } catch (e) { /* encart illisible : ignoré */ }
       });
     } catch (e) { /* sans encarts */ }
@@ -85,11 +88,84 @@
     try {
       if (U.salles && s().ouvert('salles')) {
         var l = U.salles.miennes(minuit(maintenant), minuit(maintenant) + 864e5);
-        if (l.length) blocs.push(bloc('Mes salles aujourd’hui', h('ul', { class: 'liste-simple' }, l.map(function (o) { return h('li', {}, h('b', { text: hm(o.debut) + '–' + hm(o.fin) }), ' ' + U.salles.nomSalle(o.salle) + ' — ' + o.titre + (o.etat ? ' (' + o.etat + ')' : '')); })), aller('salles', 'mes'), 'Salles'));
+        if (l.length) ajout('salles').push(bloc('Mes salles aujourd’hui', h('ul', { class: 'liste-simple' }, l.map(function (o) { return h('li', {}, h('b', { text: hm(o.debut) + '–' + hm(o.fin) }), ' ' + U.salles.nomSalle(o.salle) + ' — ' + o.titre + (o.etat ? ' (' + o.etat + ')' : '')); })), aller('salles', 'mes'), 'Salles'));
       }
     } catch (e) { /* sans salles */ }
+    var D = SIC.disposition, r = D ? D.retenue(U.config(), U.App.service, (s().preferences || {}).aujourdhui) : null;
+    var o = D ? D.ordonner(cands.map(function (x) { return x.code; }), r.disposition) : { visibles: cands.map(function (x) { return x.code; }), masques: [] };
+    var parCode = {}; cands.forEach(function (x) { parCode[x.code] = x.el; });
+    var blocsAffiches = tete.concat(o.visibles.map(function (c) { return parCode[c]; }));
     return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: titre }), h('div', { class: 'espace' }),
-      h('button', { class: 'btn', type: 'button', onclick: function () { modaleRecherche(); } }, 'Rechercher… (Ctrl + K)')), h('div', { class: 'aj-grille' }, blocs));
+      D && !s().apercu ? h('button', { class: 'btn', type: 'button', onclick: function () { modaleDisposition(); } }, 'Disposer la page…') : null,
+      h('button', { class: 'btn', type: 'button', onclick: function () { modaleRecherche(); } }, 'Rechercher… (Ctrl + K)')), h('div', { class: 'aj-grille' }, blocsAffiches),
+      o.masques.length ? h('p', { class: 'muted', text: o.masques.length + ' bloc' + (o.masques.length > 1 ? 's masqués' : ' masqué') + ' : « Disposer la page… » pour l' + (o.masques.length > 1 ? 'es' : 'e') + ' réafficher.' }) : null);
+  }
+
+  // ------------------------------------------------------------ Disposition de la page (0.126.0)
+  function nomModule(id) { var m = SIC.modules.obtenir(id); return m ? m.libelle : id; }
+  /** Blocs que l'on peut disposer : ceux du socle, puis les encarts des modules ouverts (`ouvert`, permission accordée). */
+  function blocsPossibles(ouvert) {
+    var l = SIC.disposition.BLOCS.map(function (b) { return b.code; });
+    try { SIC.modules.encartsPour('aujourdhui', U.config(), ouvert).forEach(function (m) { l.splice(l.indexOf('salles'), 0, 'module:' + m.id); }); } catch (e) { /* sans encarts */ }
+    return l;
+  }
+  /**
+   * Éditeur d'une disposition : liste des blocs, monter, descendre, afficher ou masquer. `depart` : disposition de départ ;
+   * renvoie { el, valeur() }.
+   */
+  function editeurDisposition(possibles, depart) {
+    var D = SIC.disposition, o = D.ordonner(possibles, depart), ordre = o.visibles.concat(o.masques), masques = o.masques.slice();
+    var liste = h('ol', { class: 'liste-disposition' });
+    function dessiner() {
+      U.vider(liste);
+      ordre.forEach(function (c, k) {
+        var lib = D.libelle(c, nomModule), cb = h('input', { type: 'checkbox', checked: masques.indexOf(c) < 0, 'aria-label': 'Afficher « ' + lib + ' »', onchange: function () { masques = cb.checked ? masques.filter(function (x) { return x !== c; }) : masques.concat([c]); dessiner(); } });
+        liste.appendChild(h('li', { class: masques.indexOf(c) >= 0 ? 'muted' : '' }, h('label', { class: 'case' }, cb, ' ' + lib), h('span', { class: 'espace' }),
+          h('button', { class: 'btn petit icone-seule', type: 'button', title: 'Monter', 'aria-label': 'Monter « ' + lib + ' »', disabled: k === 0, onclick: function () { ordre = D.deplacer(ordre, c, -1); dessiner(); } }, '▲'),
+          h('button', { class: 'btn petit icone-seule', type: 'button', title: 'Descendre', 'aria-label': 'Descendre « ' + lib + ' »', disabled: k === ordre.length - 1, onclick: function () { ordre = D.deplacer(ordre, c, 1); dessiner(); } }, '▼')));
+      });
+    }
+    dessiner();
+    return { el: liste, valeur: function () { return { ordre: ordre.slice(), masques: masques.slice() }; } };
+  }
+  /** Disposition propre à l'agent (préférence), à partir de celle qui s'applique. */
+  function modaleDisposition() {
+    var D = SIC.disposition, r = D.retenue(U.config(), U.App.service, (s().preferences || {}).aujourdhui);
+    var ed = editeurDisposition(blocsPossibles(function (id) { return s().ouvert(id); }), r.disposition);
+    var origine = { agent: 'votre propre disposition', service: 'la disposition du service, réglée par le cadre', etablissement: 'la disposition de l’établissement', tessera: 'l’ordre de Tessera' }[r.source];
+    U.modale('Disposer la page « Aujourd’hui »', h('div', { class: 'pile' },
+      h('p', { class: 'muted', text: 'Pour vous seul. En ce moment : ' + origine + '. Le rappel des fonctions activées sans avis reste en tête.' }), ed.el), [
+      { texte: 'Annuler' },
+      r.source === 'agent' ? { texte: 'Revenir à la disposition du service', action: async function () { await s().enregistrerPreference('aujourdhui', null); U.rendreContenu(); } } : null,
+      { texte: 'Enregistrer', classe: 'primaire', action: async function () { await s().enregistrerPreference('aujourdhui', ed.valeur()); U.rendreContenu(); } }
+    ].filter(Boolean));
+  }
+  /**
+   * Réglage de la disposition par service (administration) : l'administrateur règle l'établissement (« * ») et chaque
+   * service, le cadre ses services ; chaque agent peut ensuite la changer pour lui.
+   */
+  function panneauDisposition() {
+    var D = SIC.disposition, admin = s().roles().indexOf('ADMIN') >= 0;
+    var svs = (admin ? [{ code: '*', libelle: 'Tout l’établissement (par défaut)' }] : []).concat((admin ? U.tousServices() : U.services()).filter(function (x) { return x.code !== '*' && (admin || (s().compteEffectif().services || []).indexOf(x.code) >= 0); }));
+    if (!svs.length) return null;
+    var choix = h('select', { 'aria-label': 'Service' }, svs.map(function (x) { return h('option', { value: x.code, text: x.libelle }); }));
+    var zone = h('div', {}), ed = null;
+    function dessiner() {
+      U.vider(zone);
+      var l = D.lire(U.config()), dep = l[choix.value] || (choix.value !== '*' ? l['*'] : null);
+      ed = editeurDisposition(blocsPossibles(null), dep);
+      zone.appendChild(ed.el);
+    }
+    choix.addEventListener('change', dessiner);
+    dessiner();
+    return h('section', { class: 'panneau' }, h('h2', { text: 'Page « Aujourd’hui »' }),
+      h('p', { class: 'muted', text: 'Ordre des blocs et blocs affichés par défaut' + (admin ? ', pour l’établissement puis service par service' : ' dans vos services') + '. Chaque agent peut ensuite disposer la page pour lui seul (bouton « Disposer la page… »). Un bloc vide ou sans objet pour l’agent n’est pas affiché.' }),
+      h('label', {}, 'Service', choix), zone,
+      U.boutonEnregistrer(async function () {
+        var v = Object.assign({}, (U.config() || {}).aujourdhui || {});
+        v[choix.value] = ed.valeur();
+        await U.enregistrerConfig([['aujourdhui', v]]);
+      }));
   }
 
   // ------------------------------------------------------------ Recherche générale
@@ -164,6 +240,7 @@
 
   U.vueAujourdhui = vueAujourdhui;
   U.encart = encart;
+  U.dispositionAujourdhui = { panneau: panneauDisposition, modale: modaleDisposition };
   U.modaleRecherche = modaleRecherche;
   U.recherche = { sources: sources };
 })();

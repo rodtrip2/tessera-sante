@@ -1788,6 +1788,11 @@ table.tableau-chrono td:nth-child(2) { text-align: right; font-variant-numeric: 
 .cadre-isole { position: absolute; border: 0; z-index: 5; background: var(--bg); }
 .cadre-isole.cache { display: none; }
 .cadre-isole.essai { position: static; display: block; width: 100%; height: 360px; border: 1px dashed var(--line); border-radius: 6px; }
+.cadre-patient .cadre-isole.essai { border: 0; height: 160px; }
 .essai-vues { display: flex; flex-wrap: wrap; gap: 6px; }
 .cadre-place { width: 100%; }
 body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
+/* Disposition de la page « Aujourd'hui » (0.126.0) */
+.liste-disposition { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.liste-disposition li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.liste-disposition li .espace { flex: 1; }

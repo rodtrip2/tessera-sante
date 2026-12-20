@@ -158,13 +158,25 @@
     var o = l.filter(function (x) { return 'admin:' + x[0] === code; })[0];
     return o ? h('div', { class: 'pile' }, o[2]) : null;
   }
+  /** Onglet du module dans la fiche d'un patient (« patient:<identifiant> », 0.126.0) : élément du module ou encart en données. */
+  function ongletPatient(code) {
+    var e = contrat.interface && contrat.interface.encarts, f = e && typeof e.patient === 'function' ? e.patient : null;
+    if (!f) return h('p', { class: 'muted', text: 'Rien à afficher pour ce patient.' });
+    var v = f({ id: code.slice(8) });
+    if (v && v.nodeType === 1) return v;
+    var x = SIC.modules.normaliserEncart(v);
+    if (!x) return h('p', { class: 'muted', text: 'Rien à signaler.' });
+    return h('div', { class: 'pile' }, x.titre ? h('h2', { text: x.titre }) : null, x.lignes.length ? h('ul', { class: 'liste-simple' }, x.lignes.map(function (l) {
+      return h('li', { class: l.niveau === 'alerte' ? 'texte-bad' : '' }, h('b', { text: l.texte }), l.detail ? ' — ' + l.detail : '');
+    })) : h('p', { class: 'muted', text: x.vide || 'Rien à signaler.' }));
+  }
   function rendre() {
     var zone = document.getElementById('contenu');
     if (!contrat || !zone) return;
     if (document.querySelector('dialog[open]')) return;   // ne pas reconstruire derrière une fenêtre ouverte
     var vues = (contrat.interface && contrat.interface.vues) || {}, f = vues[onglet] || vues[contrat.vues.onglets[0].code];
     vider(zone);
-    try { ajouter(zone, /^admin:/.test(onglet || '') ? panneauxAdmin(onglet) || h('p', { class: 'muted', text: 'Onglet absent.' }) : f ? f() : h('p', { class: 'muted', text: 'Écran absent.' })); }
+    try { ajouter(zone, /^admin:/.test(onglet || '') ? panneauxAdmin(onglet) || h('p', { class: 'muted', text: 'Onglet absent.' }) : /^patient:/.test(onglet || '') ? ongletPatient(onglet) : f ? f() : h('p', { class: 'muted', text: 'Écran absent.' })); }
     catch (e) { zone.appendChild(h('p', { class: 'alerte', text: 'Affichage impossible : ' + e.message })); }
     hauteur();
   }
