@@ -87,7 +87,9 @@
   ].map(function (n) { return 'js/' + n + '.js'; });
   // Jeu de démonstration (0.127.0, ménage interne, point 5 du porteur) : chargé seulement quand il sert (création d'une
   // démonstration, premier passage en mode formation), et plus à chaque ouverture (175 Ko)
-  var A_LA_DEMANDE = ['demo'].map(function (n) { return 'js/' + n + '.js'; });
+  // 0.128.0 : un fichier par module (demo-<module>.js), même liste que `SIC.demo.FICHIERS` (demo.js)
+  var A_LA_DEMANDE = ['demo', 'demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe',
+    'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-documents'].map(function (n) { return 'js/' + n + '.js'; });
   var promesseDemo = null;
   var promesse = null, etat = { debut: null, fin: null, fichiers: SUITE.length, erreur: null };
   function horloge() { return root.performance && root.performance.now ? root.performance.now() : Date.now(); }
