@@ -372,8 +372,14 @@
     var encartsP = [];
     try {
       if (!nouveau && U.encart) encartsP = SIC.modules.encartsPour('patient', U.config(), function (id) { return U.App.session.ouvert(id); }).map(function (m) {
-        var v; try { v = m.interface.encarts.patient({ id: f.id }); } catch (e) { v = Promise.reject(e); }
-        return U.encart(m, v);
+        // Un onglet par module (0.126.0, demande du porteur) : module isolé affiché dans son cadre ; module de la page :
+        // élément construit par lui (mise en page libre) ou encart en données
+        // construit à l'ouverture de l'onglet seulement
+        return [m, function () {
+          if (typeof m.interface.ongletPatient === 'function') return m.interface.ongletPatient({ id: f.id });
+          var v; try { v = m.interface.encarts.patient({ id: f.id }); } catch (e) { v = Promise.reject(e); }
+          return v && typeof v === 'object' && v.nodeType === 1 ? h('div', { class: 'pile encart-module' }, v) : U.encart(m, v);
+        }];
       });
     } catch (e) { encartsP = []; }
     var agendaP = !nouveau && U.agenda && U.agenda.sectionPatient ? U.agenda.sectionPatient(f, fermerPuis) : null, docsP = !nouveau && U.documents ? U.documents.section('patients', 'fiche', f.id, 'Patient : ' + ((f.nom || '') + ' ' + (f.prenom || '')).trim(), f.service) : null;
@@ -398,9 +404,8 @@
       // Formalités d'admission et de sortie (lot P, 14 novembre 2026) : option désactivée par défaut
       !nouveau && U.formalites && U.formalites.active(f) ? ['formalites', 'Formalités', U.formalites.section(f)] : null,
       agendaP || docsP ? ['liens', [agendaP ? 'Agenda' : null, docsP ? 'Documents' : null].filter(Boolean).join(' et '), h('div', { class: 'pile' }, agendaP, docsP)] : null,
-      // Emplacements (0.125.0) : encarts des autres modules sur ce patient (leurs propres données ; module isolé : identifiant seul transmis)
-      !nouveau && encartsP.length ? ['modules', 'Autres modules', h('div', { class: 'pile' }, encartsP)] : null
-    ], { cle: 'fiche-patient', libelle: 'Rubriques de la fiche' });
+      // Emplacements (0.125.0, un onglet par module en 0.126.0) : données propres du module sur ce patient (identifiant seul transmis)
+    ].concat(nouveau ? [] : encartsP.map(function (x) { return ['module-' + x[0].id, x[0].libelle, x[1]]; })), { cle: 'fiche-patient', libelle: 'Rubriques de la fiche' });
     ongletsFiche.classList.add('fiche-onglets');
     U.modale(nouveau ? 'Nouvelle fiche patient' : 'Fiche patient — ' + U.libPatient(f), h('div', { class: 'pile' },
       peut ? null : h('p', { class: 'muted', text: 'Lecture seule : la création et la correction des fiches sont réservées aux rôles qui en ont l’accès (IDE, secrétaire et cadre par défaut).' }),

@@ -67,6 +67,7 @@
   }
   function arreter(c) {
     c.arrete = true;
+    if (c.secondaire) { if (c.iframe) c.iframe.remove(); if (c.principal && !c.principal.arrete) arreter(c.principal); return; }
     if (c.iframe) c.iframe.remove();
     if (c.refuser) { c.refuser(new Error('module arrêté')); c.refuser = null; }
     if (!c.essai) {
@@ -126,7 +127,7 @@
     var err = CI.verifierDescripteur(d, c.entree.fiche, SIC.permissions);
     if (err.length) throw new Error(err.join(' ; '));
     c.descripteur = d;
-    if (c.essai) return;
+    if (c.essai || c.secondaire) return;
     var contrat = CI.contratMandataire(d, { Droits: SIC.droits, M: SIC.model,
       fourni: function (nom, options) { return CI.valeurFournie(c.fournitures, nom, options); },
       formation: function () { return CI.saisiesFormation(c.formation, d.types); } });
@@ -150,7 +151,11 @@
     if (enc.length) {
       contrat.interface.encarts = {};
       if (enc.indexOf('aujourdhui') >= 0) contrat.interface.encarts.aujourdhui = function () { return c.encartAujourdhui || null; };
-      if (enc.indexOf('patient') >= 0) contrat.interface.encarts.patient = function (p) { return demander(c, 'encartPatient', { id: p && p.id }, 5000); };
+      if (enc.indexOf('patient') >= 0) {
+        contrat.interface.encarts.patient = function (p) { return demander(c, 'encartPatient', { id: p && p.id }, 5000); };
+        // Onglet du module dans la fiche d'un patient (0.126.0) : le cadre lui-même, mise en page libre ; il ne reçoit que l'identifiant
+        contrat.interface.ongletPatient = function (p) { return cadreSecondaire(c.id, 'patient:' + String((p && p.id) || '').slice(0, 120)); };
+      }
     }
     if (d.droitAcces) contrat.interface.droitAccesIsole = function (p) { return demander(c, 'droitAcces', { id: p && p.id }, 5000).then(CI.lignesDroitAcces); };
     SIC.modules.declarer(contrat);
@@ -166,7 +171,7 @@
         poster(c, { type: 'demarrer', id: c.id, code: c.code, contexte: c.essai ? contexteEssai(c) : contexteDe(c.id, c), evts: c.essai ? [] : evtsDe(c.id), onglet: c.onglet, theme: theme() });
         return;
       case 'declare':
-        try { declarer(c, m.descripteur); if (c.accepter) { c.accepter(c); c.accepter = null; } if (c.essai) poster(c, { type: 'contexte', contexte: contexteEssai(c), theme: theme() }); }
+        try { declarer(c, m.descripteur); if (c.accepter) { c.accepter(c); c.accepter = null; } if (c.essai) poster(c, { type: 'contexte', contexte: contexteEssai(c), theme: theme() }); if (c.secondaire) poster(c, { type: 'contexte', contexte: contexteDe(c.id, c), theme: theme() }); }
         catch (e) { c.refus = e.message; if (c.refuser) { c.refuser(e); c.refuser = null; } arreter(c); }
         return;
       case 'refus': c.refus = m.texte; if (c.refuser) { c.refuser(new Error(m.texte)); c.refuser = null; } arreter(c); return;
@@ -193,14 +198,14 @@
   }
 
   window.addEventListener('message', function (ev) {
-    Object.keys(cadres).concat(essais.map(function (x, i) { return 'essai:' + i; })).forEach(function (k) {
-      var c = k.indexOf('essai:') === 0 ? essais[+k.slice(6)] : cadres[k];
+    Object.keys(cadres).concat(essais.map(function (x, i) { return 'essai:' + i; }), secondaires.map(function (x, i) { return 'sec:' + i; })).forEach(function (k) {
+      var c = k.indexOf('essai:') === 0 ? essais[+k.slice(6)] : k.indexOf('sec:') === 0 ? secondaires[+k.slice(4)] : cadres[k];
       if (c && c.iframe && ev.source === c.iframe.contentWindow) recevoir(c, ev.data);
     });
   });
 
   function creerCadre(c, parent) {
-    c.iframe = h('iframe', { class: 'cadre-isole' + (c.essai ? ' essai' : ' cache'), sandbox: 'allow-scripts', src: 'cadre-module.html', title: 'Module « ' + c.entree.libelle + ' » (cadre isolé)', referrerpolicy: 'no-referrer' });
+    c.iframe = h('iframe', { class: 'cadre-isole' + (c.essai || c.secondaire ? ' essai' : ' cache'), sandbox: 'allow-scripts', src: 'cadre-module.html', title: 'Module « ' + c.entree.libelle + ' » (cadre isolé)', referrerpolicy: 'no-referrer' });
     var charges = 0;
     c.iframe.addEventListener('load', function () { if (++charges > 1) noterIncident(c, CI.incident('sortie', 'le cadre a changé de page')); });
     parent.appendChild(c.iframe);
@@ -231,10 +236,30 @@
     }).then(function () { suivre(); });
   }
 
+  // ------------------------------------------------------------ Cadre secondaire (fiche d'un patient, 0.126.0)
+  /**
+   * La fiche d'un patient s'ouvre dans une fenêtre de premier plan, que le cadre principal (posé par-dessus la page) ne
+   * peut pas recouvrir : le module y tourne dans un second cadre isolé, avec le même code approuvé, les mêmes contrôles et
+   * ses seules données ; il ne s'inscrit pas une seconde fois au registre. Le cadre disparaît avec la fenêtre.
+   */
+  var secondaires = [];
+  function cadreSecondaire(id, onglet) {
+    var p = cadres[id];
+    if (!p || p.arrete) return h('p', { class: 'muted', text: 'Module arrêté.' });
+    secondaires = secondaires.filter(function (x) { return x.iframe && x.iframe.isConnected && !x.arrete; });
+    var c = { id: id, entree: p.entree, code: p.code, onglet: onglet, secondaire: true, principal: p };
+    c.surHauteur = function (px) { if (c.iframe) c.iframe.style.height = Math.max(160, Math.min(px, 1600)) + 'px'; };
+    secondaires.push(c);
+    var zone = h('div', { class: 'cadre-patient' });
+    creerCadre(c, zone);
+    return zone;
+  }
+
   // ------------------------------------------------------------ Emplacement dans la fenêtre du module
+  // Plusieurs emplacements d'un même module peuvent exister (fenêtre du module, onglet de la fiche d'un patient) : le cadre
+  // se pose sur celui qui est visible et y affiche l'écran demandé (0.126.0)
   function emplacement(c, onglet) {
-    if (c.onglet !== onglet) { c.onglet = onglet; poster(c, { type: 'vue', onglet: onglet }); }
-    var el = h('div', { class: 'cadre-place', 'data-cadre': c.id });
+    var el = h('div', { class: 'cadre-place', 'data-cadre': c.id, 'data-onglet': onglet });
     el.style.height = (c.hauteur || 400) + 'px';
     demarrerBoucle();
     return el;
@@ -242,9 +267,11 @@
   function positionner() {
     var visibles = 0;
     Object.keys(cadres).forEach(function (id) {
-      var c = cadres[id], p = document.querySelector('.cadre-place[data-cadre="' + id + '"]');
+      var c = cadres[id], p = Array.prototype.filter.call(document.querySelectorAll('.cadre-place[data-cadre="' + id + '"]'), function (x) { return x.isConnected && x.offsetParent; })[0];
       if (!c.iframe) return;
-      if (!p || !p.isConnected || !p.offsetParent) { c.iframe.classList.add('cache'); return; }
+      if (!p) { c.iframe.classList.add('cache'); return; }
+      var og = p.getAttribute('data-onglet');
+      if (og && c.onglet !== og) { c.onglet = og; poster(c, { type: 'vue', onglet: og }); }
       var r = p.getBoundingClientRect(), hpx = (c.hauteur || 400) + 'px';
       if (p.style.height !== hpx) p.style.height = hpx;
       c.iframe.style.left = (r.left + window.scrollX) + 'px';
@@ -264,9 +291,9 @@
     if (suiviPose || !s()) return;
     suiviPose = true;
     s().sur(function () {
-      Object.keys(cadres).forEach(function (id) {
-        var c = cadres[id];
-        if (!c.descripteur || c.arrete) return;
+      Object.keys(cadres).map(function (id) { return cadres[id]; }).concat(secondaires).forEach(function (c) {
+        var id = c.id;
+        if (!c.descripteur || c.arrete || (c.secondaire && !(c.iframe && c.iframe.isConnected))) return;
         poster(c, { type: 'contexte', contexte: contexteDe(id, c), theme: theme() });
         envoyerSaisies(c);
       });
@@ -296,7 +323,8 @@
         var d = c.descripteur;
         // Ce que l'administrateur peut parcourir pendant l'essai : écrans, onglets d'administration, données fournies, jeu de formation
         return {
-          vues: d.onglets.map(function (o) { return { code: o.code, libelle: o.libelle }; }).concat((d.admin || []).map(function (o) { return { code: 'admin:' + o.code, libelle: 'Administration : ' + o.libelle }; })),
+          vues: d.onglets.map(function (o) { return { code: o.code, libelle: o.libelle }; }).concat((d.admin || []).map(function (o) { return { code: 'admin:' + o.code, libelle: 'Administration : ' + o.libelle }; }),
+            (d.encarts || []).indexOf('patient') >= 0 ? [{ code: 'patient:essai', libelle: 'Fiche d’un patient (fictif)' }] : []),
           afficher: function (code) { c.onglet = code; poster(c, { type: 'vue', onglet: code }); },
           fournitures: function () { return (d.fournitures || []).map(function (f) { var v = CI.valeurFournie(c.fournitures, f.nom, {}); return { nom: f.nom, libelle: f.libelle || f.nom, nombre: Array.isArray(v) ? v.length : v === null ? 0 : 1 }; }); },
           formation: function () { return CI.saisiesFormation(c.formation, d.types).length; },
