@@ -16,7 +16,7 @@
   // 0.115.0 : fichiers des modules de l'établissement approuvés par l'administrateur (modules-etablissement.js)
   var SCRIPTS = /^(sw\.js|js\/version\.js(\?verification=\d+)?|etablissement\/[a-z][a-z0-9-]{1,30}\/\d{1,4}\.\d{1,4}\.\d{1,4}\/[a-z0-9][a-z0-9.-]{0,60}\.js)$/;
   // 0.117.0 : fichiers de l'outil chargés après le premier écran, seulement ceux de la liste de chargement.js
-  function deLaSuite(u) { var c = root.SIC && root.SIC.chargement; return !!(c && c.SUITE && c.SUITE.indexOf(String(u)) >= 0); }
+  function deLaSuite(u) { var c = root.SIC && root.SIC.chargement; return !!(c && ((c.SUITE && c.SUITE.indexOf(String(u)) >= 0) || (c.A_LA_DEMANDE && c.A_LA_DEMANDE.indexOf(String(u)) >= 0))); }
   function adresse(u) { if (!SCRIPTS.test(String(u)) && !deLaSuite(u)) throw new TypeError('Adresse de script refusée : ' + u); return String(u); }
   var regle = null;
   try {

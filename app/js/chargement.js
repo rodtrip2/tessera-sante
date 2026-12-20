@@ -13,7 +13,6 @@
   'use strict';
   var SIC = root.SIC = root.SIC || {};
   var SUITE = [
-    'demo',
     'ui-champs',
     'ui-validations',
     'ui-cadres-isoles',
@@ -86,6 +85,10 @@
     'ui-reglages',
     'outils-robocopy'
   ].map(function (n) { return 'js/' + n + '.js'; });
+  // Jeu de démonstration (0.127.0, ménage interne, point 5 du porteur) : chargé seulement quand il sert (création d'une
+  // démonstration, premier passage en mode formation), et plus à chaque ouverture (175 Ko)
+  var A_LA_DEMANDE = ['demo'].map(function (n) { return 'js/' + n + '.js'; });
+  var promesseDemo = null;
   var promesse = null, etat = { debut: null, fin: null, fichiers: SUITE.length, erreur: null };
   function horloge() { return root.performance && root.performance.now ? root.performance.now() : Date.now(); }
   function charger(src) {
@@ -100,6 +103,13 @@
   }
   SIC.chargement = {
     SUITE: SUITE,
+    A_LA_DEMANDE: A_LA_DEMANDE,
+    /** Charge le jeu de démonstration (une seule fois), après le reste de l'outil ; rend la promesse de sa fin. */
+    demo: function () {
+      if (!promesseDemo) promesseDemo = SIC.chargement.pret().then(function () { return Promise.all(A_LA_DEMANDE.map(charger)); })
+        .catch(function (e) { promesseDemo = null; throw e; });
+      return promesseDemo;
+    },
     /** Lance le chargement de la suite (une seule fois) ; rend la promesse de sa fin. */
     lancer: function () {
       if (!promesse) {

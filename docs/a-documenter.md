@@ -189,3 +189,9 @@ Demande du porteur (20 décembre 2026) : « La place des encarts doit pouvoir ê
 - **Module d'exemple** 1.5.0 : tableau des commandes au nom du patient.
 - **Tests** : `tests/disposition.test.js` (nouveau), `tests/modules-etablissement.test.js`, parcours des écrans (disposition par l'agent, onglet patient dans l'essai).
 - **Documents** : `docs/modules.md` § 4 (fait) ; guide des agents et guide du cadre (« Disposer la page… », réglage par service) ; `docs/architecture.md` (socle : disposition d'« Aujourd'hui ») ; kit (cadre) ; `CHANGELOG.md`.
+
+## 0.127.0 — Ménage interne, étape 1 : jeu de démonstration chargé à la demande (20 décembre 2026, point 5 du porteur)
+
+- `app/js/demo.js` (175 Ko) n'est plus chargé à chaque ouverture (liste `SUITE` de `chargement.js`) mais seulement quand il sert : création d'un dossier de démonstration (`ui.js`) et création du jeu de formation (`ui-formation.js`, générateur devenu asynchrone, attendu par `Session.ouvrirFormation`). `SIC.chargement.demo()` (après le reste de l'outil, une seule fois), liste `A_LA_DEMANDE` acceptée par la règle Trusted Types (`confiance.js`).
+- Tests : `tests/ouverture-rapide.test.js`.
+- Documents : `docs/architecture.md` (chargement en deux temps : troisième temps à la demande), `docs/fiche-technique.md` (vitesse d'ouverture), `CHANGELOG.md`.
