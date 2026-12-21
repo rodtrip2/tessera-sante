@@ -20,7 +20,11 @@
       function iso(n) { return SIC.model.dateLocaleISO(now + n * J); }
       function lundi(n) { var d = new Date(now + n * 7 * J); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return SIC.model.dateLocaleISO(d.getTime()); }
       function plus(isoD, k) { var d = new Date(isoD + 'T12:00:00'); d.setDate(d.getDate() + k); return SIC.model.dateLocaleISO(d.getTime()); }
-      ajouter(t(-24 * 60), 'TABLEAU_CONGES', { id: 'TC-AN', service: U1, nom: 'Année ' + Y + ' — Unité 1 (fictive)', debut: Y + '-01-01', fin: Y + '-12-31', resolution: 'deux', roles: [], visible: true, souhaits: true, totaux: true,
+      // Fin d'année (0.129.1) : les congés de démonstration tombent dans les douze semaines à venir ; en décembre, le
+      // tableau de l'année en cours est prolongé jusqu'à eux, sans quoi l'écran du jour (limité à la fin du tableau)
+      // n'en montrerait aucun
+      var finAn = iso(84) > Y + '-12-31' ? iso(84) : Y + '-12-31';
+      ajouter(t(-24 * 60), 'TABLEAU_CONGES', { id: 'TC-AN', service: U1, nom: 'Année ' + Y + (finAn > Y + '-12-31' ? ' et début ' + (Y + 1) : '') + ' — Unité 1 (fictive)', debut: Y + '-01-01', fin: finAn, resolution: 'deux', roles: [], visible: true, souhaits: true, totaux: true,
         regles: [{ pour: 'IDE', max: 2, bloquante: false }, { pour: 'AS', max: 2, bloquante: false }, { pour: '*', max: 5, bloquante: false }] }, moiC.id);
       ajouter(t(-24 * 30), 'TABLEAU_CONGES', { id: 'TC-AN2', service: U1, nom: 'Année ' + (Y + 1) + ' — Unité 1 (fictive)', debut: (Y + 1) + '-01-01', fin: (Y + 1) + '-12-31', resolution: 'deux', roles: [], visible: true, souhaits: true, totaux: true,
         regles: [{ pour: 'IDE', max: 2, bloquante: false }, { pour: '*', max: 5, bloquante: false }] }, moiC.id);
