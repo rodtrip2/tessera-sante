@@ -35,6 +35,8 @@ Pour déployer : [kit de déploiement](kit/README.md) (guide d'installation, pro
 
 Pour le développement : [architecture](docs/architecture.md) ([PDF](docs/architecture.pdf)) et consignes du projet (`CLAUDE.md`).
 
+Pour contribuer ou reprendre le projet : [guide des contributeurs](CONTRIBUTING.md). Continuité du projet et reprise des données par un établissement : [document 21 du kit](kit/21-continuite-reversibilite.md).
+
 Pistes gardées pour plus tard, hors du périmètre soumis à validation : [évolutions futures](docs/evolutions-futures.md).
 
 Le module Isocont reprend l'application [Suivi-mesures-isocont](https://github.com/rodtrip2/Suivi-mesures-isocont).
