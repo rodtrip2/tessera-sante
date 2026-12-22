@@ -227,6 +227,8 @@
   /** Réglages des données (couleurs, délais) : le cadre règle ceux de ses services, l'établissement reste à l'administrateur. */
   function cadreReglagesDonnees(ancien, nouveau, compte) { return CO().controlerCadre(ancien, nouveau, compte); }
   /** Capacité d'accueil (0.18.2) : le cadre règle celle de ses services. */
+  /** Affichages de la liste des patients (0.138.0) : le cadre règle ceux de ses services. */
+  function cadreListe(ancien, nouveau, compte) { var K = (typeof self !== 'undefined' && self.SIC && self.SIC.listePatients) || require('./liste-patients.js'); return K.controlerCadre(ancien, nouveau, compte); }
   function cadreIntervenants(ancien, nouveau, compte) { var K = (typeof self !== 'undefined' && self.SIC && self.SIC.intervenants) || require('./intervenants.js'); return K.controlerCadre(ancien, nouveau, compte); }
   function cadreLargeurs(ancien, nouveau, compte) { var K = (typeof self !== 'undefined' && self.SIC && self.SIC.largeurs) || require('./largeurs.js'); return K.controlerCadre(ancien, nouveau, compte); }
   function cadreCapacites(ancien, nouveau, compte) { var K = (typeof self !== 'undefined' && self.SIC && self.SIC.capacites) || require('./capacites.js'); return K.controlerCadre(ancien, nouveau, compte); }
@@ -298,7 +300,7 @@
       reduire: reduire
     },
     // Réglages que le cadre écrit pour ses services (contrôle appelé par la session avant l'enregistrement)
-    reglages: { defaut: {}, groupes: [], exclus: [], cadre: { chambres: cadreChambres, mouvements: MV.controlerReglage, champsAjoutes: cadreChamps, reglagesDonnees: cadreReglagesDonnees, capacites: cadreCapacites, largeursColonnes: cadreLargeurs, intervenants: cadreIntervenants, formalites: function (a, n, c) { return FO.controlerCadre(a, n, c); } } },
+    reglages: { defaut: {}, groupes: [], exclus: [], cadre: { chambres: cadreChambres, mouvements: MV.controlerReglage, patientsListe: cadreListe, champsAjoutes: cadreChamps, reglagesDonnees: cadreReglagesDonnees, capacites: cadreCapacites, largeursColonnes: cadreLargeurs, intervenants: cadreIntervenants, formalites: function (a, n, c) { return FO.controlerCadre(a, n, c); } } },
     // Fenêtre du module Patients (décision du porteur du 7 novembre 2026) : liste réglable des patients (ui-liste-patients.js)
     vues: { onglets: [{ code: 'fiches', libelle: 'Liste des patients' }, { code: 'plan', libelle: 'Chambres' }, { code: 'mouvements', libelle: 'Mouvements' }] },
     migrations: [],

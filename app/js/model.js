@@ -336,7 +336,7 @@
     agendaReglages: {},    // réglages de l'Agenda par service, ouverts au cadre (0.21.0) : { '*': {...}, <service>: {...} }
     largeursColonnes: {},  // largeur des colonnes réglée par le cadre ou l'administrateur (tableaux d'Isocont, 0.20.0)
     patientsChamps: [],    // module Patients : données complémentaires ajoutées par l'administrateur (module-patients.js, champsComplementaires)
-    patientsListe: {},     // module Patients, liste : { joursRecents, couleursModes, vues } (liste-patients.js) ; vide = réglages proposés
+    patientsListe: {},     // module Patients, liste : { joursRecents, couleursModes, vues, vuesServices } (liste-patients.js) ; vide = réglages proposés
     conservation: {},     // durées de conservation (conservation.js, ANS-5, 0.103.0) : { patientsAns, registreAns } ; vide = non fixées
     identitePatients: {}, // identité des patients (identite.js, ANS-4, 0.102.0) : { affichageRniv, creation } ; vide = affichage habituel, création libre
     fichePatient: {},      // module Patients, par service : { services: { U1: { psychiatrie, medecin1, medecin2 } } } ; vide = psychiatrie, libellés par défaut

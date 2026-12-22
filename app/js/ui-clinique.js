@@ -262,5 +262,7 @@
       action: function (e) { return { CLINIQUE_STAFF: 'Feuille de staff clinique', CLINIQUE_NOTE: 'Note clinique', CLINIQUE_NOTE_RETRAIT: 'Note clinique retirée', CLINIQUE_REFERENTIEL: 'Liste des codes CIM' }[e.type] || e.type; },
       libelleType: function (t) { return { CLINIQUE_STAFF: 'Feuille de staff clinique', CLINIQUE_NOTE: 'Note clinique', CLINIQUE_NOTE_RETRAIT: 'Note clinique retirée', CLINIQUE_REFERENTIEL: 'Liste des codes CIM' }[t] || t; }, effetAnnulation: function () { return 'La saisie est retirée.'; } }
   });
-  U.clinique = { modaleSejour: modaleSejour, blocFiche: blocFiche, acces: acces };
+  /** Motif d'hospitalisation d'un séjour (feuille de staff), pour la liste des patients : undefined si l'agent n'y a pas accès. */
+  function motif(f, sejourId) { if (!disponible() || !f || !acces(f).ok) return undefined; var x = SIC.modules.lire('clinique.staff', st(), { patientId: f.id, sejour: sejourId }); return x ? x.motif || '' : ''; }
+  U.clinique = { modaleSejour: modaleSejour, blocFiche: blocFiche, acces: acces, disponible: disponible, motif: motif };
 })();

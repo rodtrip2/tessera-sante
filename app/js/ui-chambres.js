@@ -196,6 +196,7 @@
     var barre = h('div', { class: 'barre' }, h('h1', { text: 'Chambres' + (selSv ? '' : ' — ' + U.libService(sv)) }), selSv, h('div', { class: 'espace' }),
       l && !edition ? h('label', { class: 'en-ligne ch-date' }, 'À la date du', quand) : null,
       peut && !edition && !au ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { MO.modaleAdmission(sv); } }, '+ Admission') : null,
+      !edition && U.listePatients ? h('button', { class: 'btn', type: 'button', onclick: function () { U.listePatients.sortis([sv]); } }, 'Patients sortis…') : null,
       l && regle && !edition ? h('button', { class: 'btn', type: 'button', onclick: function () { vuePlanEtat.edition = { service: sv, pieces: K.disposer(l).map(function (p) { return Object.assign({}, p); }), colonnes: l.colonnes }; U.rendreContenu(); } }, 'Modifier le plan') : null);
     if (!l) return [barre, h('section', { class: 'panneau' }, h('p', { class: 'muted', text: 'La liste des chambres de ce service n’est pas encore réglée' + (regle ? ' : Administration → Patients → Chambres et lits.' : ' (réglage du cadre).') }))].concat(MO.listesSousPlan({ sv: sv, fiches: fiches(), agir: peut, choisi: null, enMesure: {} }));
     if (edition) return [barre, editeurPlan(sv)];
