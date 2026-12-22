@@ -98,6 +98,13 @@ with sync_playwright() as p:
         a.evaluate('SIC.ui.barreParGroupes.modale()'); time.sleep(0.6)
         analyser(a, 'Disposer la barre' + t, releve)
         a.keyboard.press('Escape'); time.sleep(0.4)
+        # Plan de soins (0.133.0) : une prise, un horaire entier
+        a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
+        a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
+        a.locator('.ps-attendues button').first.click(); time.sleep(0.6); a.locator('dialog[open] input[type=checkbox]').first.uncheck()
+        analyser(a, 'Valider un horaire' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.locator('.ps-grille .ps-prise').first.click(); time.sleep(0.6)
+        analyser(a, 'Une prise' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         # Prescriptions (0.132.0) : fenêtre de prescription, un soin choisi
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'ordonnance')"); time.sleep(1)
         a.get_by_role('button', name='Nouvelle prescription').click(); time.sleep(0.6)

@@ -326,6 +326,7 @@
     masquesDocuments: {},  // documents : masques de fond de service et d'établissement (0.42.0, cadre pour ses services)
     messagerie: {},        // messagerie : onglet Informations, pièces jointes, conservation, affichage par service (0.23.0)
     prescriptions: {},     // prescriptions et surveillance : champs obligatoires (0.132.0)
+    planSoins: {},         // plan de soins : délais, motifs, lecture des changements, par service (0.133.0)
     travaux: {},           // demandes de travaux : listes, délai d'affichage, options, numéro des services techniques (0.22.0)
     intervenants: {},      // prise en charge : types de professionnels ou structures et champs ajoutés (0.21.0)
     agendaReglages: {},    // réglages de l'Agenda par service, ouverts au cadre (0.21.0) : { '*': {...}, <service>: {...} }
@@ -2258,7 +2259,7 @@
     { code: 'messagerie', libelle: 'Messagerie : onglet Informations, pièces jointes, conservation, durée d’affichage', cles: ['messagerie', 'etiquettesCommunes'] },
     { code: 'documents', libelle: 'Documents : corbeille, masques de fond', cles: ['documents', 'masquesDocuments'] },
     { code: 'conges', libelle: 'Congés : types, droits, validateurs, jours fériés, couleurs, avertissement', cles: ['conges'] },
-    { code: 'prescriptions', libelle: 'Prescriptions et surveillance : champs obligatoires', cles: ['prescriptions'] },
+    { code: 'prescriptions', libelle: 'Prescriptions et surveillance : champs obligatoires, plan de soins', cles: ['prescriptions', 'planSoins'] },
     { code: 'travaux', libelle: 'Demandes de travaux : types, lieux, gravités, urgences, délai d’affichage, numéro des services techniques', cles: ['travaux'] },
     { code: 'intervenants', libelle: 'Patients : types et champs des professionnels ou structures de la prise en charge', cles: ['intervenants'] },
     { code: 'agendaReglages', libelle: 'Agenda : réglages par service (inscriptions, permissions, sorties)', cles: ['agendaReglages'] },

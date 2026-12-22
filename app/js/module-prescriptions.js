@@ -4,8 +4,8 @@
  * maquette ; décisions du porteur des 19 au 22 décembre 2026).
  *
  * Ce lot : les listes (listes-soins.js) et l'ordonnance du patient, rattachée au séjour. Trois catégories séparées :
- * traitements (médicament ou perfusion), soins et surveillances, examens. Le plan de soins et les administrations
- * viennent ensuite.
+ * traitements (médicament ou perfusion), soins et surveillances, examens. Plan de soins, administrations et lecture des
+ * changements (0.133.0) : logique dans plan-soins.js, droits et contrat ici.
  *
  * Qui prescrit :
  *   - prescription médicale : le médecin seul, avec son compte. Un rôle fourni non médical (IDE, AS, cadre…) ne peut pas
@@ -21,15 +21,17 @@
  * (DPI) reste la référence. Limites d'accès communes : patients présents, bris de glace (acces-clinique.js).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./listes-soins.js'));
-  else (root.SIC = root.SIC || {}).prescriptions = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.listesSoins);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, L) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./listes-soins.js'), require('./plan-soins.js'));
+  else (root.SIC = root.SIC || {}).prescriptions = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.listesSoins, root.SIC.planSoins);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, L, PS) {
   'use strict';
 
   var TYPES_PATIENT = ['PRESCRIPTION', 'PRESCRIPTION_MODIFICATION', 'PRESCRIPTION_ETAT'];
-  var TYPES = TYPES_PATIENT.concat(['PRESCRIPTIONS_LISTE']);
+  // Plan de soins (0.133.0)
+  var TYPES_PLAN = ['ADMINISTRATION', 'ADMINISTRATION_CORRECTION', 'ADMINISTRATION_SIGNALEMENT', 'ADMINISTRATION_DEPLACEMENT'], TYPE_LECTURE = 'PRESCRIPTION_LECTURE';
+  var TYPES = TYPES_PATIENT.concat(TYPES_PLAN, [TYPE_LECTURE, 'PRESCRIPTIONS_LISTE']);
   // Repères de droits (jamais écrits) : accès réglés rôle par rôle
-  var LECTURE = 'PRESCRIPTIONS_LECTURE', MEDECIN = 'PRESCRIPTIONS_MEDECIN', IDE = 'PRESCRIPTIONS_IDE', AS = 'PRESCRIPTIONS_AS';
+  var LECTURE = 'PRESCRIPTIONS_LECTURE', MEDECIN = 'PRESCRIPTIONS_MEDECIN', IDE = 'PRESCRIPTIONS_IDE', AS = 'PRESCRIPTIONS_AS', ADMINISTRER = 'PRESCRIPTIONS_ADMINISTRER';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
   var FONCTION = 'prescriptions';
 
@@ -41,16 +43,14 @@
   var RYTHMES = [{ code: 'heures', libelle: 'À heures fixes, chaque jour' }, { code: 'toutes', libelle: 'Toutes les X heures' }, { code: 'jours', libelle: 'Tous les X jours' }, { code: 'une', libelle: 'Une seule fois' }, { code: 'besoin', libelle: 'Si besoin' }, { code: 'continu', libelle: 'En continu' }];
   var MOMENTS = [{ libelle: 'Matin', heure: '08:00' }, { libelle: 'Midi', heure: '12:00' }, { libelle: 'Soir', heure: '18:00' }, { libelle: 'Coucher', heure: '22:00' }];
   var MODES_DEBIT = [{ code: 'debit', libelle: 'Débit (ml/h)' }, { code: '24h', libelle: 'Volume sur 24 h (ml)' }, { code: 'duree', libelle: 'Durée d’une poche (h)' }];
-  var MOTIF_DH = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, MOTIF_H = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var MOTIF_H = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   function texte(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200); }
   function long(v, n) { return String(v == null ? '' : v).slice(0, n || 1000).trim(); }
   /** Nombre écrit à la française (« 2,5 ») ; NaN si ce n'est pas un nombre. */
   function nombre(v) { var s = String(v == null ? '' : v).trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? +s : NaN; }
   function fr(n, d) { return n.toLocaleString('fr-FR', { maximumFractionDigits: d === undefined ? 2 : d }); }
-  /** Date et heure locales, à la minute, comparables comme du texte (« 2026-12-22T19:40 »). */
-  function local(ms) { var d = new Date(ms), p = function (x) { return String(x).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
-  function dateHeure(v) { return MOTIF_DH.test(String(v || '')) && !isNaN(new Date(v).getTime()) && local(new Date(v).getTime()) === v ? v : ''; }
+  var local = PS.local, dateHeure = PS.dateHeure;
   function libDate(v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) + ' à ' + v.slice(11, 16) : ''; }
 
   // ------------------------------------------------------------ Réglages
@@ -58,7 +58,10 @@
   var CHAMPS_OBLIGATOIRES = [
     { code: 'indication', libelle: 'Indication d’un traitement « si besoin »', defaut: true },
     { code: 'protocole', libelle: 'Référence du protocole appliqué', defaut: true },
-    { code: 'motifArret', libelle: 'Motif d’une suspension ou d’un arrêt', defaut: false }
+    { code: 'motifArret', libelle: 'Motif d’une suspension ou d’un arrêt', defaut: false },
+    { code: 'motifNonAdm', libelle: 'Motif d’une non-administration', defaut: true },
+    { code: 'motifDeplacement', libelle: 'Motif du déplacement d’une prise', defaut: true },
+    { code: 'justificationDose', libelle: 'Justification d’une quantité donnée différente de la prescription', defaut: true }
   ];
   /** Réglages lus et validés (`config.prescriptions` = { obligatoires: { code: vrai ou faux } }). */
   function options(config) {
@@ -138,11 +141,12 @@
     if (p.appel) l.push('appeler le médecin si ' + p.appel);
     return l.filter(Boolean).join(' · ');
   }
-  /** Statut à un moment donné ; une prescription « une seule fois » reste en cours jusqu'à sa fin, son arrêt, ou son administration (plan de soins). */
+  /** Statut à un moment donné ; une prescription « une seule fois » reste en cours jusqu'à sa fin, son arrêt ou son administration. */
   function statut(p, ms) {
     var m = local(ms);
     if (p.arret) return 'arretee';
     if (p.fin && p.fin <= m) return 'terminee';
+    if (p.faite) return 'terminee';
     if (p.suspension) return 'suspendue';
     return p.debut > m ? 'avenir' : 'cours';
   }
@@ -150,6 +154,7 @@
   // ------------------------------------------------------------ Reconstitution de l'état
   function appliquer(st, e) {
     var d = e.data || {}, p;
+    if (TYPES_PLAN.indexOf(e.type) >= 0 || e.type === TYPE_LECTURE) { PS.appliquer(st.plan, st.prescriptions, e); return; }
     if (e.type === 'PRESCRIPTIONS_LISTE') { L.appliquer(st.listes, d, e.at, e.by); return; }
     if (e.type === 'PRESCRIPTION') {
       if (!d.id || !d.patientId || !d.sejour || st.prescriptions[d.id]) return;
@@ -161,7 +166,7 @@
     if (e.type === 'PRESCRIPTION_MODIFICATION' && !p.arret) {
       // L'élément, la catégorie et l'origine ne changent pas : un autre produit est une autre prescription
       var x = lire(Object.assign({}, d, { categorie: p.categorie, liste: p.liste, element: p.element, libelle: p.libelle, origine: p.origine, stupefiant: p.stupefiant }));
-      p.versions.push({ resume: resume(p), dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
+      p.versions.push({ resume: resume(p), rythme: p.rythme, perfusion: p.perfusion, dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
       Object.keys(x).forEach(function (k) { p[k] = x[k]; });
       if (!x.perfusion) delete p.perfusion;
       p.modifieLe = e.at; p.modifiePar = e.by; p.modifieNom = texte(d.nom, 80);
@@ -176,7 +181,7 @@
       p.etats.push(t);
     }
   }
-  function reduire(evts) { return N.reduire(evts, { cle: 'prescriptions', etat: function () { return { listes: L.etatInitial(), prescriptions: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: 'prescriptions', etat: function () { return { listes: L.etatInitial(), prescriptions: {}, plan: PS.etatInitial() }; }, appliquer: appliquer }); }
 
   /** Prescriptions d'un patient (`ids` : sa fiche et celles qui ont été fusionnées avec elle), les plus récentes d'abord. */
   function dePatient(st, ids, sejour) {
@@ -203,6 +208,10 @@
     return r;
   }
   function peutPrescrire(roles, config) { return peutMedecin(roles, config) || D.peut(roles, IDE, config) || D.peut(roles, AS, config); }
+  /** Valider une prise ou un soin : l'infirmier (accès « administrer »), l'aide-soignant pour les soins que la liste lui ouvre. */
+  function peutAdministrer(p, roles, config) { return D.peut(roles, ADMINISTRER, config) || (D.peut(roles, AS, config) && p.categorie === 'soin' && p.qui === 'as'); }
+  /** Agents à qui la lecture des changements de traitement est demandée. */
+  function doitLire(roles, config) { return D.peut(roles, ADMINISTRER, config); }
   /** Modifier, suspendre, reprendre ou arrêter : le médecin toujours ; sinon l'agent qui aurait pu la créer, jamais une prescription médicale. */
   function peutAgir(p, roles, config) {
     if (peutMedecin(roles, config)) return true;
@@ -215,6 +224,10 @@
    * par un agent qui n'en avait pas le droit ne sont pas appliqués. `trouver(id)` rend une saisie du journal.
    */
   function droitSaisie(type, d, roles, config, trouver) {
+    if (TYPES_PLAN.indexOf(type) >= 0) {
+      var l = type === 'ADMINISTRATION' ? d.prises : [d];
+      return Array.isArray(l) && l.every(function (x) { var e = x && trouver(x.saisie); return !!e && e.type === 'PRESCRIPTION' && !!e.data && e.data.id === x.rx && peutAdministrer(e.data, roles, config); });
+    }
     if (TYPES_PATIENT.indexOf(type) < 0) return true;
     var p = d;
     if (type !== 'PRESCRIPTION') { var e = trouver(d.saisie); p = e && e.type === 'PRESCRIPTION' && e.data && e.data.id === d.id ? e.data : null; }
@@ -255,6 +268,12 @@
       return;
     }
     if (!fonctionActive(cfg)) throw new Error('Prescriptions et surveillance : fonction désactivée par l’établissement (onglet « Validations »).');
+    if (TYPES_PLAN.indexOf(type) >= 0 || type === TYPE_LECTURE) {
+      if (!d.patientId) throw new Error('Patient manquant.');
+      if (type === TYPE_LECTURE && !doitLire(roles, cfg)) throw new Error('La lecture des changements est demandée aux agents qui administrent les traitements.');
+      PS.controler(type, d, { st: st.plan || PS.etatInitial(), prescriptions: st.prescriptions, agent: c && c.id, maintenant: (ctx && ctx.maintenant) || Date.now(), o: PS.options(cfg, d.service), obligatoires: o.obligatoires, peut: function (x) { return peutAdministrer(x, roles, cfg); } });
+      return;
+    }
     if (!d.patientId || !d.sejour || !d.id) throw new Error('Patient ou séjour manquant.');
     var p = st.prescriptions[d.id];
     if (type === 'PRESCRIPTION') {
@@ -304,11 +323,12 @@
     { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE] },
     { code: 'prescriptions.medecin', libelle: 'Prescrire médicalement (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, MEDECIN].concat(TYPES_PATIENT) },
     { code: 'prescriptions.ide', libelle: 'Prescrire ce qui relève du rôle propre infirmier, de la liste IDE ou d’un protocole', types: [LECTURE, IDE].concat(TYPES_PATIENT) },
-    { code: 'prescriptions.as', libelle: 'Ajouter les soins et surveillances ouverts aux aides-soignants', types: [LECTURE, AS].concat(TYPES_PATIENT) },
+    { code: 'prescriptions.as', libelle: 'Ajouter et valider les soins et surveillances ouverts aux aides-soignants', types: [LECTURE, AS].concat(TYPES_PATIENT, TYPES_PLAN) },
+    { code: 'prescriptions.administrer', libelle: 'Valider le plan de soins : administrations, soins, examens ; confirmer la lecture des changements de traitement', types: [LECTURE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PLAN) },
     { code: 'prescriptions.listes', libelle: 'Compléter les listes pour son service (traitements, dispositifs médicaux, soins, surveillances, examens, protocoles)', types: [LECTURE, 'PRESCRIPTIONS_LISTE'] }
   ];
   var MED = [LECTURE, MEDECIN].concat(TYPES_PATIENT);
-  var DROITS = { IDE: [LECTURE, IDE].concat(TYPES_PATIENT), AS: [LECTURE, AS].concat(TYPES_PATIENT), CADRE: [LECTURE, 'PRESCRIPTIONS_LISTE'], MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED };
+  var DROITS = { IDE: [LECTURE, IDE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PATIENT, TYPES_PLAN), AS: [LECTURE, AS].concat(TYPES_PATIENT, TYPES_PLAN), CADRE: [LECTURE, 'PRESCRIPTIONS_LISTE'], MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED };
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, droits: DROITS, acces: ACCES, typesAdmin: ['PRESCRIPTIONS_LISTE'], rolesFournis: M.ROLES_FOURNIS,
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: 'prescriptions', rolesEncadrement: ['CADRE'],
@@ -319,7 +339,7 @@
   var contrat = {
     id: 'prescriptions',
     libelle: 'Prescriptions et surveillance',
-    version: '0.1.0',
+    version: '0.2.0',
     dessin: ['M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7z', 'M7 10l7 7', 'M19 15v6', 'M16 18h6'], theme: 'soins',
     groupes: [{ groupe: 'patient', rang: 1 }],
     icone: 'PS',
@@ -328,18 +348,19 @@
     clesBrisDeGlace: true,   // clé remise aussi aux rôles qui peuvent recourir au bris de glace (acces-clinique.js)
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: cibles,
       // Une prescription s'arrête ou se modifie par ceux qui en ont le droit ; elle ne s'annule pas depuis le journal
-      sansAnnulation: TYPES_PATIENT, droitSaisie: droitSaisie },
-    reglages: { defaut: {}, groupes: [], exclus: [] },
-    vues: { onglets: [{ code: 'ordonnance', libelle: 'Prescriptions' }, { code: 'listes', libelle: 'Listes' }] },
-    avis: [{ code: FONCTION, libelle: 'Prescriptions et surveillance : ordonnance du patient (traitements, soins, surveillances, examens)', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
-      description: 'Données de santé rattachées au séjour : prescriptions du médecin, soins et surveillances du rôle propre, applications de protocoles. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Le dossier patient informatisé reste la référence : risque de double prescription à examiner avec la direction des soins, la commission médicale et le pharmacien avant tout usage courant. Tessera ne contrôle ni les doses ni les interactions. Désactivé : la fenêtre est masquée, les données sont conservées ; les listes peuvent être préparées dans l’administration.',
+      sansAnnulation: TYPES_PATIENT.concat(TYPES_PLAN, [TYPE_LECTURE]), droitSaisie: droitSaisie },
+    // Plan de soins : le cadre règle ses services, l'administrateur l'établissement
+    reglages: { defaut: {}, groupes: [], exclus: [], cadre: { planSoins: PS.controlerReglage } },
+    vues: { onglets: [{ code: 'plan', libelle: 'Plan de soins' }, { code: 'tour', libelle: 'Tour du service' }, { code: 'ordonnance', libelle: 'Prescriptions' }, { code: 'listes', libelle: 'Listes' }] },
+    avis: [{ code: FONCTION, libelle: 'Prescriptions et surveillance : ordonnance et plan de soins du patient (traitements, soins, surveillances, examens, administrations)', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
+      description: 'Données de santé rattachées au séjour : prescriptions du médecin, soins et surveillances du rôle propre, applications de protocoles, administrations (heure, agent, motif de non-administration) et lecture des changements de traitement par les agents. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Le dossier patient informatisé reste la référence : risque de double prescription à examiner avec la direction des soins, la commission médicale et le pharmacien avant tout usage courant. Tessera ne contrôle ni les doses ni les interactions. Désactivé : la fenêtre est masquée, les données sont conservées ; les listes peuvent être préparées dans l’administration.',
       ou: 'Administration → Prescriptions et surveillance ; Rôles et accès' }],
     migrations: [],
     fournitures: [],
     besoins: []
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, LECTURE: LECTURE, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, LECTURE: LECTURE, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
     CHAMPS_OBLIGATOIRES: CHAMPS_OBLIGATOIRES, options: options, lire: lire, nombre: nombre, local: local, libDate: libDate, debit: debit, libRythme: libRythme, resume: resume, statut: statut, reduire: reduire, dePatient: dePatient, fonctionActive: fonctionActive,
-    peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, origines: origines, droitSaisie: droitSaisie, controler: controler };
+    peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
 });

@@ -142,5 +142,5 @@ test('Lecture du journal : prescription médicale ou arrêt écrits sans en avoi
   assert.equal(d('PRESCRIPTION_ETAT', { id: 'R1', saisie: m.id, etat: 'arretee' }, 'IDE'), false);
   assert.equal(d('PRESCRIPTION_ETAT', { id: 'R1', saisie: i.id, etat: 'arretee' }, 'IDE'), false);   // vise une autre saisie
   assert.equal(d('PRESCRIPTION_ETAT', { id: 'R2', saisie: i.id, etat: 'arretee' }, 'IDE'), true);
-  assert.deepEqual(P.contrat.saisies.sansAnnulation, P.TYPES_PATIENT);
+  P.TYPES_PATIENT.concat(P.TYPES_PLAN).forEach((x) => assert.ok(P.contrat.saisies.sansAnnulation.includes(x)));
 });
