@@ -83,6 +83,12 @@ with sync_playwright() as p:
     a.wait_for_selector('.code-secours', timeout=90000)
     a.get_by_text('J’ai noté le code de secours').click(); a.get_by_role('button', name='Continuer').click(); time.sleep(4)
 
+    # Barre par groupes (0.130.0) : activée dans la démonstration ; le parcours ouvre les modules un par un, par leur propre
+    # bouton, et vérifie les groupes à part (« Barre par groupes », plus bas)
+    verifier(a.locator('.barre-groupes button').all_inner_texts()[0] == 'Aujourd’hui' and a.locator('.barre-groupes button', has_text='Logistique').count() == 1, 'démonstration : barre par groupes activée')
+    a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', Object.assign({}, SIC.ui.config().groupesBarre, { active: false })]])"); time.sleep(1.5)
+    verifier(a.locator('.barre-modules .bouton-menu-modules').count() == 1 and a.locator('.barre-groupes').count() == 0, 'barre par groupes désactivée : un bouton par module, comme avant')
+
     print('À propos : vitesse d’ouverture sur ce poste (0.116.0)')
     a.evaluate('SIC.ui.apropos.modale()'); time.sleep(0.8)   # bouton rangé dans le menu « Plus » de l’en-tête
     chrono = a.locator('dialog[open] section.panneau', has_text='Vitesse d’ouverture sur ce poste')
@@ -1781,6 +1787,38 @@ with sync_playwright() as p:
     a.keyboard.press('Escape'); time.sleep(0.8)
     bm = a.locator('.barre-modules').bounding_box()
     verifier(not a.evaluate("document.documentElement.classList.contains('barre-gauche') || document.documentElement.classList.contains('barre-retractable')") and bm['y'] > 800, 'barre des modules revenue en bas, toujours visible')
+    # Barre par groupes (0.130.0) : modules en onglets de leur groupe, messagerie en haut de l'écran, ordre propre à l'agent
+    a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', Object.assign({}, SIC.ui.config().groupesBarre, { active: true })]])"); time.sleep(1.5)
+    def groupe(nom): a.locator('.barre-groupes button', has_text=nom).first.click(); time.sleep(1)
+    def parties(): return [x.split('\n')[0].rstrip('0123456789') for x in a.locator('.onglets-groupe-barre button').all_inner_texts()]
+    groupe('Unité')
+    verifier(parties()[:2] == ['Patients', 'Chambres'] and 'Suivi médical' in parties(), 'barre par groupes : modules de l’unité en onglets (' + ', '.join(parties()) + ')')
+    capture(a, 'barre-groupes-unite')
+    a.locator('.onglets-groupe-barre button', has_text='Isolement et contention').click(); time.sleep(1)
+    verifier(a.evaluate("SIC.ui.App.fenetre + '|' + SIC.ui.App.groupe") == 'isocont|unite' and onglets(a) == ['Tableau de bord', 'Surveillance CSI'], 'barre par groupes : partie d’Isolement et contention dans l’unité (' + ', '.join(onglets(a)) + ')')
+    a.evaluate("SIC.ui.ouvrirFenetre('isocont', 'registre')"); time.sleep(1)
+    verifier(a.locator('.barre-groupes button[aria-current=page]').inner_text().startswith('Isolement'), 'barre par groupes : un lien vers le registre mène au bouton propre du module')
+    groupe('Unité')
+    verifier(a.evaluate('SIC.ui.App.fenetre') == 'isocont' and a.locator('.onglets-groupe-barre button[aria-current=page]').inner_text().startswith('Isolement'), 'barre par groupes : le groupe retrouve sa dernière partie affichée')
+    a.locator('.bouton-entete-module').click(); time.sleep(1)
+    verifier(a.evaluate('SIC.ui.App.fenetre') == 'messagerie' and a.locator('.barre-groupes [aria-current=page]').count() == 0, 'barre par groupes : messagerie par son icône en haut de l’écran')
+    a.get_by_role('button', name='Plus ▾').click(); a.get_by_role('menuitem', name='Disposer la barre…').click(); time.sleep(0.8)
+    a.locator('dialog[open]').get_by_role('button', name='Monter « Équipe »').click(); a.locator('dialog[open]').get_by_label('Afficher « Qualité »').uncheck()
+    capture(a, 'barre-groupes-disposition')
+    a.locator('dialog[open]').get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
+    bg = [x.split('\n')[0] for x in a.locator('.barre-groupes button').all_inner_texts()]
+    verifier('Qualité' not in bg and bg.index('Équipe') < bg.index('Isolement et contention') and bg[-1] == 'Administration', 'barre par groupes : ordre et groupe masqué par l’agent (' + ', '.join(bg) + ')')
+    a.evaluate("SIC.ui.ouvrirFenetre('controles')"); time.sleep(1)
+    verifier(a.locator('.barre-groupes button.temporaire', has_text='Qualité').count() == 1, 'barre par groupes : groupe masqué affiché le temps d’un lien')
+    a.evaluate("SIC.ui.ouvrirFenetre('admin'); SIC.ui.App.onglet = 'admin'; SIC.ui.App.sousOngletAdmin = 'services'; SIC.ui.rendreContenu()"); time.sleep(1.5)
+    pg = a.locator('.panneau-groupes-barre'); pg.locator('details summary').click(); time.sleep(0.4)
+    pg.get_by_label('Véhicules : Agenda', exact=True).check(); capture(a, 'barre-groupes-reglage')
+    pg.get_by_role('button', name='Enregistrer').click(); time.sleep(1.5)
+    r = a.evaluate("SIC.ui.config().groupesBarre.dispositions['*']")
+    verifier(r == {'ordre': [], 'masques': [], 'modules': {'vehicules': ['agenda', 'logistique']}}, 'barre par groupes : place d’un module réglée pour l’établissement (' + str(r) + ')')
+    groupe('Agenda')
+    verifier('Véhicules' in parties(), 'barre par groupes : module ajouté au groupe Agenda (' + ', '.join(parties()) + ')')
+    a.evaluate("(async () => { await SIC.ui.App.session.enregistrerPreference('groupesBarre', null); await SIC.ui.enregistrerConfig([['groupesBarre', { active: false }]]); SIC.ui.rendreContenu(); })()"); time.sleep(1.5)
     # Remises de clés à confirmer (0.71.0) : un prêt de droits écrit par le cadre depuis une autre session ne remet aucune
     # clé ; l'administrateur le voit (rappel, panneau « Clés à remettre ») et confirme
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)

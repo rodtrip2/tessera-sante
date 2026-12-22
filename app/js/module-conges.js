@@ -558,6 +558,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M3 5h18v16H3z', 'M3 10h18', 'M8 2v5', 'M16 2v5', 'M8 15l2.5 2.5L16 13'], theme: 'equipe',
+    groupes: [{ groupe: 'equipe', rang: 2 }],
     icone: 'CG',
     acces: ACCES,
     droits: D,

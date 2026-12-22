@@ -91,6 +91,14 @@ with sync_playwright() as p:
             try: a.evaluate("document.documentElement.dataset.theme = 'dark'")
             except Exception: pass
         analyser(a, 'Aujourd’hui' + t, releve)
+        # Barre par groupes (0.130.0) : activée dans la démonstration ; un écran par groupe, puis les modules un par un
+        for g in range(a.locator('.barre-groupes button').count()):
+            a.locator('.barre-groupes button').nth(g).click(); time.sleep(1.0)
+            analyser(a, 'Groupe ' + a.locator('.barre-groupes button').nth(g).inner_text().strip().split('\n')[0] + t, releve)
+        a.evaluate('SIC.ui.barreParGroupes.modale()'); time.sleep(0.6)
+        analyser(a, 'Disposer la barre' + t, releve)
+        a.keyboard.press('Escape'); time.sleep(0.4)
+        a.evaluate("(async () => { await SIC.ui.App.session.enregistrerPreference('groupesBarre', { mode: 'modules' }); SIC.ui.rendreContenu(); })()"); time.sleep(1)
         for nom in noms_modules(a):
             try:
                 ouvrir_module(a, nom)

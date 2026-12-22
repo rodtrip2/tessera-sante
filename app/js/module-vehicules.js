@@ -264,6 +264,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M5 17h14v-5l-2-5H7l-2 5z', 'M3 12h18', 'M7 17v2', 'M17 17v2', 'M7.5 14.5h1', 'M15.5 14.5h1'], theme: 'organisation',
+    groupes: [{ groupe: 'logistique', rang: 1 }],
     icone: 'VE',
     acces: ACCES,
     droits: D,

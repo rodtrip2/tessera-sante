@@ -488,6 +488,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13z', 'M15.5 15.5L20 20', 'M8 10.5l1.8 1.8 3.2-3.6'], theme: 'soins',
+    groupes: [{ groupe: 'qualite', rang: 2 }],
     icone: 'AU',
     acces: ACCES,
     droits: D,

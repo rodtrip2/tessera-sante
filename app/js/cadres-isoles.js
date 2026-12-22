@@ -196,7 +196,7 @@
     try { if (itf.admin && typeof itf.admin.onglets === 'function') admin = (itf.admin.onglets(false) || []).map(function (o) { return { code: String(o[0]), libelle: String(o[1]) }; }); } catch (e) { admin = []; }
     return {
       id: c.id, libelle: c.libelle, version: c.version, contrat: c.contrat, identifiant: c.identifiant, auteur: c.auteur, licence: c.licence, depot: c.depot,
-      dessin: c.dessin, theme: c.theme, epingle: c.epingle,
+      dessin: c.dessin, theme: c.theme, groupes: c.groupes, epingle: c.epingle,
       acces: (c.acces || []).map(function (a) { return { code: a.code, libelle: a.libelle, types: a.types.slice() }; }),
       droitsParRole: parRole, types: c.saisies.types.slice(), libelles: libelles,
       onglets: c.vues.onglets.map(function (o) { return { code: o.code, libelle: o.libelle }; }),
@@ -233,7 +233,7 @@
       duree: estObjet(d.conservation.duree) ? { libelle: texte(d.conservation.duree.libelle, 120), depart: texte(d.conservation.duree.depart, 120) } : undefined } : undefined;
     var c = {
       id: id, libelle: texte(d.libelle, 80), version: d.version, contrat: 3, identifiant: d.identifiant, auteur: texte(d.auteur, 120), licence: d.licence, depot: texte(d.depot, 300),
-      dessin: Array.isArray(d.dessin) ? d.dessin.slice(0, 20) : ['M4 4h16v16H4z'], theme: d.theme, epingle: d.epingle,
+      dessin: Array.isArray(d.dessin) ? d.dessin.slice(0, 20) : ['M4 4h16v16H4z'], theme: d.theme, groupes: d.groupes, epingle: d.epingle,
       permissions: d.permissions, dependances: d.dependances, avis: Array.isArray(d.avis) ? d.avis : [],
       acces: acces, droits: D,
       saisies: { types: types.filter(function (t) { return t.indexOf(prefixe) === 0; }), champ: function () { return null; }, cibles: cibles, services: cibles,
