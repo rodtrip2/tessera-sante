@@ -10,7 +10,7 @@
  *      poste arrivée après cette validation rouvre la reprise.
  *
  * Rien n'est envoyé au DPI. Ce module ne garde que le suivi (qui, quand, quels éléments) : les éléments sont lus à la
- * volée dans le module qui les a saisis (fourniture « prescriptions.aReprendre »), jamais recopiés. L'état d'un module
+ * volée dans le module qui les a saisis (fournitures « <module>.aReprendre »), jamais recopiés. L'état d'un module
  * (« toujours » ou « seulement pendant un incident ») règle l'affichage ; les droits et les clés ne changent pas.
  * Fonction « secours-dpi » de l'onglet Validations, livrée désactivée. Import de la sauvegarde du DPI, travail à
  * plusieurs postes sans réseau : lots suivants.
@@ -31,7 +31,7 @@
   var MOTIFS = ['Panne du DPI', 'Panne du réseau', 'Cyberattaque suspectée', 'Maintenance imprévue du DPI', EXERCICE];
   var MOTIFS_RIEN = ['Déjà saisi dans le DPI', 'Doublon d’une autre ligne', 'Saisie déclarée en erreur'];
   /** Modules qui peuvent n'être ouverts que pendant un incident, avec leur état par défaut (décision du 19 décembre 2026). */
-  var MODULES = [{ id: 'prescriptions', libelle: 'Prescriptions et surveillance', defaut: 'incident' }];
+  var MODULES = [{ id: 'prescriptions', libelle: 'Prescriptions et surveillance', defaut: 'incident' }, { id: 'transmissions', libelle: 'Transmissions', defaut: 'incident' }];
   var ETATS_MODULE = { toujours: 'Toujours ouvert', incident: 'Seulement pendant un incident' };
   var TEXTES = {
     pourquoi: ['Le dossier patient informatisé (DPI) est inaccessible dans le service : panne, maintenance imprévue, cyberattaque.',
@@ -236,7 +236,7 @@
       ou: 'Administration → Secours du DPI ; Rôles et accès' }],
     migrations: [],
     fournitures: [],
-    besoins: [{ fourniture: 'prescriptions.aReprendre', version: 1, obligatoire: false }]
+    besoins: [{ fourniture: 'prescriptions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'transmissions.aReprendre', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, EXERCICE: EXERCICE, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,

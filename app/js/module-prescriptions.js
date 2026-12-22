@@ -171,7 +171,7 @@
     if (e.type === 'PRESCRIPTIONS_LISTE') { L.appliquer(st.listes, d, e.at, e.by); return; }
     if (e.type === 'PRESCRIPTION') {
       if (!d.id || !d.patientId || !d.sejour || st.prescriptions[d.id]) return;
-      st.prescriptions[d.id] = Object.assign(lire(d), { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: d.service || '', qui: texte(d.qui, 10), le: e.at, par: e.by, nom: texte(d.nom, 80), versions: [], etats: [], suspension: null, arret: null });
+      st.prescriptions[d.id] = Object.assign(lire(d), { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: d.service || '', qui: texte(d.qui, 10), le: e.at, par: e.by, nom: texte(d.nom, 80), transmission: texte(d.transmission, 80), versions: [], etats: [], suspension: null, arret: null });
       return;
     }
     p = st.prescriptions[d.id];
@@ -380,6 +380,13 @@
     return r;
   }
 
+  /** Soins prescrits depuis des transmissions ciblées (`o.transmissions` : identifiants), lus par le module Transmissions (0.136.0). */
+  function deTransmission(st, o) {
+    var l = (o && o.transmissions) || [];
+    return Object.keys((st && st.prescriptions) || {}).map(function (k) { return st.prescriptions[k]; }).filter(function (p) { return p.transmission && l.indexOf(p.transmission) >= 0; })
+      .map(function (p) { return { id: p.id, transmission: p.transmission, libelle: p.libelle, resume: resume(p), statut: STATUTS[statut(p, (o && o.maintenant) || Date.now())] }; });
+  }
+
   // ------------------------------------------------------------ Contrat
   var ACCES = [
     { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE, IMPRESSION] },
@@ -402,7 +409,7 @@
   var contrat = {
     id: 'prescriptions',
     libelle: 'Prescriptions et surveillance',
-    version: '0.4.0',
+    version: '0.5.0',
     dessin: ['M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7z', 'M7 10l7 7', 'M19 15v6', 'M16 18h6'], theme: 'soins',
     groupes: [{ groupe: 'patient', rang: 1 }],
     icone: 'PS',
@@ -420,7 +427,10 @@
       ou: 'Administration → Prescriptions et surveillance ; Rôles et accès' }],
     migrations: [],
     fournitures: [{ nom: 'prescriptions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Saisies à reporter dans le DPI après un incident',
-      champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre }],
+      champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre },
+      { nom: 'prescriptions.deTransmission', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Soins prescrits depuis une transmission ciblée', champs: ['id', 'transmission', 'libelle', 'resume', 'statut'], lire: deTransmission }],
+    // Actions croisées (0.136.0) : soin du rôle propre décidé dans une transmission ; l'agent choisit, règle et signe
+    formulaires: [{ nom: 'prescriptions.soin', version: 1, libelle: 'Soin ou surveillance au plan de soins', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }] }],
     besoins: []
   };
   registre.declarer(contrat);
