@@ -16,13 +16,15 @@
   function mesures(c, retirees) { return PA.dePatient(RX.etat().mesures, RX.idsDe(c.f), c.sj.id, retirees); }
   function peut(c) { return c.ecrit && P.droits.peut(c.roles, 'MESURE', cfg()); }
   function svg(tag, attrs, texte) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (texte != null) e.textContent = texte; return e; }
-  function unite(m) { return m.unite ? ' (' + m.unite + ')' : ''; }
-  function libHors(x) { var m = PA.mesure(x.code); return m.libelle + (x.sens === 'bas' ? ' en dessous de ' : ' au-dessus de ') + PA.fr(x.seuil) + (m.unite ? ' ' + m.unite : '') + ' (' + x.libelle + ')'; }
-  function resume(m) { return PA.libValeurs(m); }
+  /** Unités affichées pour un patient ou une mesure : réglage du service. */
+  function unites(sv) { return PA.options(cfg(), sv).unites; }
+  function uniteL(code, u) { var x = PA.unite(code, u); return x && x !== '/15' ? x : ''; }
+  function libHors(x, u) { var m = PA.mesure(x.code); return m.libelle + (x.sens === 'bas' ? ' en dessous de ' : ' au-dessus de ') + PA.fr(PA.affiche(x.code, x.seuil, u)) + (m.unite ? ' ' + PA.unite(x.code, u) : '') + ' (' + x.libelle + ')'; }
+  function resume(m, u) { return PA.libValeurs(m, u); }
   /** Précisions d'une mesure ; `l` : seulement celles de cette ligne. */
   function details(m, l) {
     var pour = function (c) { return !l || l.code === c; };
-    return [m.lieux.pa && pour('pa') ? 'Pression artérielle prise : ' + m.lieux.pa.toLowerCase() : '', m.lieux.temp && pour('temp') ? 'Température prise : ' + m.lieux.temp.toLowerCase() : '', m.correction && pour('temp') ? 'Température mesurée ' + PA.fr(m.valeurs.temp) + ' °C, ' + (m.correction > 0 ? '+ ' : '− ') + PA.fr(Math.abs(m.correction)) + ' °C selon le réglage de l’établissement' : '',
+    return [m.unites && m.unites.gly && pour('gly') ? 'Glycémie saisie : ' + PA.libValeur(m, 'gly', m.unites) + ' ' + m.unites.gly : '', m.lieux.pa && pour('pa') ? 'Pression artérielle prise : ' + m.lieux.pa.toLowerCase() : '', m.lieux.temp && pour('temp') ? 'Température prise : ' + m.lieux.temp.toLowerCase() : '', m.correction && pour('temp') ? 'Température mesurée ' + PA.fr(m.valeurs.temp) + ' °C, ' + (m.correction > 0 ? '+ ' : '− ') + PA.fr(Math.abs(m.correction)) + ' °C selon le réglage de l’établissement' : '',
       m.douleur && pour('dou') ? ['Douleur :', m.douleur.localisation, m.douleur.type].filter(Boolean).join(' ').replace(/^Douleur :$/, '') : '', m.note].filter(Boolean).join(' · ');
   }
 
@@ -39,9 +41,11 @@
    * est rappelée sous chaque champ, et son lieu de prise proposé.
    */
   function champsMesures(c, codes, m, change) {
-    var o = options(c.f.service), ms = mesures(c), entrees = {}, grille = h('div', { class: 'pa-champs' }), extra = {};
+    var o = options(c.f.service), un = {}, ms = mesures(c), entrees = {}, grille = h('div', { class: 'pa-champs' }), extra = {};
     function dernierLieu(k) { var r = ''; ms.forEach(function (x) { if (x.lieux[k]) r = x.lieux[k]; }); return r; }
-    function rappel(code) { var d = PA.derniere(ms.filter(function (x) { return x !== m; }), code); return h('small', { class: 'muted', text: d ? 'dernière : ' + PA.fr(d.valeur) + ' le ' + PS.lib(d.m.heure) : 'pas encore mesuré' }); }
+    function rappel(code) { var d = PA.derniere(ms.filter(function (x) { return x !== m; }), code); return h('small', { class: 'muted', text: d ? 'dernière : ' + PA.fr(PA.affiche(code, d.valeur, un)) + ' le ' + PS.lib(d.m.heure) : 'pas encore mesuré' }); }
+    // Correction : dans l'unité de la première saisie
+    codes.forEach(function (k) { if (PA.UNITES[k]) un[k] = m && m.valeurs[k] !== undefined ? PA.unite(k, m.unites) : PA.unite(k, o.unites); });
     var corr = h('p', { class: 'info', 'aria-live': 'polite' });
     function correction() { return entrees.temp && entrees.temp.value.trim() && extra.temp ? (m && extra.temp.lire() === (m.lieux.temp || '') ? m.correction : PA.correctionDe(o, extra.temp.lire())) : 0; }
     function maj() {
@@ -51,9 +55,9 @@
       if (change) change();
     }
     codes.forEach(function (code) {
-      var x = PA.mesure(code), e = entrees[code] = h('input', { type: 'text', inputmode: 'decimal', maxlength: 6, autocomplete: 'off', 'data-mesure': code, value: m && m.valeurs[code] !== undefined ? PA.fr(m.valeurs[code]) : '' });
+      var x = PA.mesure(code), e = entrees[code] = h('input', { type: 'text', inputmode: 'decimal', maxlength: 6, autocomplete: 'off', 'data-mesure': code, value: m && m.valeurs[code] !== undefined ? PA.fr(PA.affiche(code, m.valeurs[code], un)) : '' });
       e.addEventListener('input', maj);
-      grille.appendChild(h('label', {}, x.libelle + unite(x), e, rappel(code)));
+      grille.appendChild(h('label', {}, x.libelle + (x.unite ? ' (' + PA.unite(code, un) + ')' : ''), e, rappel(code)));
       if (code === 'temp') { extra.temp = champListe('Lieu de prise de la température' + (obligatoire('lieuTemp') ? ' (obligatoire)' : ''), PA.LIEUX_TEMP, m ? m.lieux.temp || '' : dernierLieu('temp')); extra.temp.sel.addEventListener('change', maj); }
       if (code === 'pas') extra.pa = champListe('Lieu de prise de la pression artérielle' + (obligatoire('lieuPa') ? ' (obligatoire)' : ''), PA.LIEUX_PA, m ? m.lieux.pa || '' : dernierLieu('pa'));
       if (code === 'dou') {
@@ -66,6 +70,7 @@
     return { el: h('div', { class: 'pile serre' }, grille, extra.pa ? extra.pa.el : null, extra.temp ? extra.temp.el : null, corr, extra.dou ? extra.dou.zone : null), remplies: remplies,
       lire: function () {
         var r = { valeurs: {}, lieux: {} }; remplies().forEach(function (k) { r.valeurs[k] = entrees[k].value.trim(); });
+        Object.keys(un).forEach(function (k) { if (r.valeurs[k]) (r.unites = r.unites || {})[k] = un[k]; });
         if (r.valeurs.pas && extra.pa) r.lieux.pa = extra.pa.lire();
         if (r.valeurs.temp) { r.lieux.temp = extra.temp.lire(); var k = correction(); if (k) r.correction = k; }
         if (r.valeurs.dou) r.douleur = extra.dou.lire();
@@ -75,9 +80,9 @@
   function base(c) { return { patientId: c.f.id, sejour: c.sj.id, service: c.f.service, nom: RX.moi() }; }
   /** Mesures enregistrées : signale celles qui sortent des seuils écrits par le prescripteur. */
   function signalerHors(ids) {
-    var l = []; ids.forEach(function (id) { var m = RX.etat().mesures[id]; if (m) l = l.concat(m.hors); });
+    var l = []; ids.forEach(function (id) { var m = RX.etat().mesures[id]; if (m) l = l.concat(m.hors.map(function (x) { return libHors(x, unites(m.service)); })); });
     // Après la fermeture de la fenêtre de saisie : sinon le message disparaîtrait avec elle
-    if (l.length) setTimeout(function () { U.alerte('Hors des seuils prescrits : ' + l.map(libHors).join(' ; ') + '. Prévenez le médecin.'); }, 200);
+    if (l.length) setTimeout(function () { U.alerte('Hors des seuils prescrits : ' + l.join(' ; ') + '. Prévenez le médecin.'); }, 200);
   }
   function donnees(c, champs, heure, note, prises) { return Object.assign({ id: 'ME-' + C.hex(C.aleatoire(8)) }, base(c), champs.lire(), { heure: heure, note: note || '' }, prises && prises.length ? { prises: prises } : {}); }
 
@@ -99,7 +104,7 @@
     return U.modale('Mesure — ' + RX.nomP(c.f), h('div', { class: 'pile' }, quand.el, F.el, G ? h('details', { class: 'pa-autres' }, h('summary', { text: 'Autres mesures' }), G.el) : null, zone, h('label', {}, 'Note (facultative)', note)), [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
       maj();
       var d = donnees(c, F, quand.lire(), note.value, lies.filter(function (l) { return l.cb.checked; }).map(function (l) { return priseFaite(l.x, quand.lire()); })), g = G ? G.lire() : null;
-      if (g) { Object.assign(d.valeurs, g.valeurs); Object.assign(d.lieux, g.lieux); if (g.correction) d.correction = g.correction; if (g.douleur) d.douleur = g.douleur; }
+      if (g) { Object.assign(d.valeurs, g.valeurs); Object.assign(d.lieux, g.lieux); if (g.unites) d.unites = Object.assign({}, d.unites, g.unites); if (g.correction) d.correction = g.correction; if (g.douleur) d.douleur = g.douleur; }
       // Une fiche fusionnée garde ses soins sous son ancien identifiant : la mesure s'enregistre avec eux
       if (d.prises && d.prises.length) { var ids = lies.filter(function (l) { return l.cb.checked; }).map(function (l) { return l.x.p.patientId; }); if (ids.every(function (i) { return i === ids[0]; })) d.patientId = ids[0]; }
       await s().enregistrer('MESURE', d); U.toast('Mesure enregistrée.'); signalerHors([d.id]);
@@ -108,13 +113,13 @@
   function priseFaite(x, heure, o) { return Object.assign({ id: 'AD-' + C.hex(C.aleatoire(8)), rx: x.p.id, saisie: x.p.saisie, prevu: x.prevu || '', heure: heure, etat: 'fait', quantite: '' }, o); }
 
   function modaleMesures(c, l, titre, ajouter) {
-    var suite = null;
+    var suite = null, un = unites(c.f.service);
     function fermer(e, fn) { suite = fn; e.target.closest('dialog').querySelector('.tete button').click(); }
     return U.modale(titre + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, l.map(function (m) {
-      return h('div', { class: 'ps-trace' }, h('b', { text: PS.lib(m.heure) + ' : ' + resume(m) }), m.hors.length ? h('div', { class: 'rx-attention', text: 'Hors des seuils prescrits : ' + m.hors.map(libHors).join(' ; ') }) : null, details(m) ? h('div', { text: details(m) }) : null, h('small', { class: 'muted', text: 'Saisi par ' + RX.auteur(m.par, m.nom) + ', ' + RX.quand(m.le) }),
-        m.corrections.map(function (k) { return h('div', { class: 'muted', text: 'Avant la correction du ' + RX.quand(k.le) + ' (' + k.raison + ') : ' + PS.lib(k.heure) + ', ' + resume(k) }); }),
+      return h('div', { class: 'ps-trace' }, h('b', { text: PS.lib(m.heure) + ' : ' + resume(m, un) }), m.hors.length ? h('div', { class: 'rx-attention', text: 'Hors des seuils prescrits : ' + m.hors.map(function (x) { return libHors(x, un); }).join(' ; ') }) : null, details(m) ? h('div', { text: details(m) }) : null, h('small', { class: 'muted', text: 'Saisi par ' + RX.auteur(m.par, m.nom) + ', ' + RX.quand(m.le) }),
+        m.corrections.map(function (k) { return h('div', { class: 'muted', text: 'Avant la correction du ' + RX.quand(k.le) + ' (' + k.raison + ') : ' + PS.lib(k.heure) + ', ' + resume(k, un) }); }),
         peut(c) && m.par === s().utilisateur.id ? h('div', { class: 'rx-actions' }, h('button', { class: 'btn petit', type: 'button', onclick: function (e) { fermer(e, function () { modaleCorriger(c, m); }); } }, 'Corriger')) : null,
-        U.transmissionsCiblees.reperes(c.f, function (y) { return y.lien.type === 'mesure' && y.lien.id === m.id; }), c.ecrit ? U.transmissionsCiblees.boutonLien(c.f, { type: 'mesure', element: m.id, rx: '', libelle: 'Pancarte, ' + PS.lib(m.heure) + ' : ' + resume(m) }) : null);
+        U.transmissionsCiblees.reperes(c.f, function (y) { return y.lien.type === 'mesure' && y.lien.id === m.id; }), c.ecrit ? U.transmissionsCiblees.boutonLien(c.f, { type: 'mesure', element: m.id, rx: '', libelle: 'Pancarte, ' + PS.lib(m.heure) + ' : ' + resume(m, un) }) : null);
     })), [{ texte: 'Fermer' }].concat(ajouter && peut(c) ? [{ texte: 'Ajouter une mesure', classe: 'primaire', action: function () { suite = ajouter; } }] : [])).then(function () { if (suite) suite(); });
   }
   function modaleCorriger(c, m) {
@@ -151,18 +156,18 @@
   }
   /** Corps de tableau à placer en tête du plan ; `ds` : début de chaque colonne et fin de la dernière. */
   function corps(c, ps, ds, t) {
-    var ms = mesures(c), n = ds.length - 1, der = ms[ms.length - 1], lignes = vue.ouverte ? lignesAffichees(c, ps, ms) : [], g = vue.ouverte ? courbes(ms, ds) : null;
+    var un = unites(c.f.service), ms = mesures(c), n = ds.length - 1, der = ms[ms.length - 1], lignes = vue.ouverte ? lignesAffichees(c, ps, ms) : [], g = vue.ouverte ? courbes(ms, ds) : null;
     var tete = h('tr', { class: 'ps-categorie' }, h('th', { scope: 'rowgroup', colspan: n + 1 }, h('div', { class: 'pa-tete' }, h('button', { type: 'button', 'aria-expanded': vue.ouverte ? 'true' : 'false', onclick: function () { vue.ouverte = !vue.ouverte; U.rendreContenu(); } }, (vue.ouverte ? '▾ ' : '▸ ') + 'Pancarte'),
-      h('span', { class: 'pa-resume', text: der ? 'Dernière mesure ' + PS.lib(der.heure) + ' : ' + resume(der) : 'Aucune mesure pour ce séjour' }), !s().apercu ? h('button', { class: 'btn petit', type: 'button', onclick: modaleLignes.bind(null, c) }, 'Lignes affichées…') : null, peut(c) ? h('button', { class: 'btn petit primaire', type: 'button', onclick: function () { modaleMesure(c); } }, '+ Mesure') : null)));
+      h('span', { class: 'pa-resume', text: der ? 'Dernière mesure ' + PS.lib(der.heure) + ' : ' + resume(der, un) : 'Aucune mesure pour ce séjour' }), !s().apercu ? h('button', { class: 'btn petit', type: 'button', onclick: modaleLignes.bind(null, c) }, 'Lignes affichées…') : null, peut(c) ? h('button', { class: 'btn petit primaire', type: 'button', onclick: function () { modaleMesure(c); } }, '+ Mesure') : null)));
     return h('tbody', { class: 'pa-corps' }, tete,
       g ? h('tr', { class: 'pa-ligne-courbes' }, h('th', { scope: 'row' }, h('small', { class: 'pa-legende' }, h('span', { class: 'pa-l-pa', text: 'Pression artérielle, 40 à 200' }), h('span', { class: 'pa-l-fc', text: 'Pouls, 40 à 160' }), h('span', { class: 'pa-l-temp', text: 'Température, 35 à 41 °C' }))), h('td', { colspan: n }, g)) : null,
       lignes.map(function (l) {
-        return h('tr', { 'data-mesure-ligne': l.code }, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'pa-titre', title: 'Historique', 'aria-label': l.libelle + ' : historique', onclick: function () { modaleHistorique(c, l.code); } }, l.libelle), l.unite && l.unite !== '/15' ? h('small', { text: l.unite }) : null),
+        return h('tr', { 'data-mesure-ligne': l.code }, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'pa-titre', title: 'Historique', 'aria-label': l.libelle + ' : historique', onclick: function () { modaleHistorique(c, l.code); } }, l.libelle), uniteL(l.code, un) || l.unite && l.code === 'pa' ? h('small', { text: uniteL(l.code, un) || l.unite }) : null),
           ds.slice(0, n).map(function (d, i) {
             var a = PS.local(d), b = PS.local(ds[i + 1]), x = ms.filter(function (m) { return m.heure >= a && m.heure < b && PA.libValeur(m, l.code); }), ici = t >= d && t < ds[i + 1], heure = ici ? PS.local(t) : a, dm = x[x.length - 1], somme = PA.mesure(l.mesures[0]).somme;
             var hors = x.some(function (m) { return m.hors.some(function (k) { return l.mesures.indexOf(k.code) >= 0; }); }), nouvelle = function () { modaleMesure(c, { heure: heure, codes: l.mesures }); };
-            var txt = !dm ? '' : somme ? PA.fr(x.reduce(function (q, m) { return q + PA.valeur(m, l.code); }, 0)) : PA.libValeur(dm, l.code);
-            return h('td', { class: ici ? 'ps-maintenant' : null }, dm ? h('button', { type: 'button', class: 'pa-valeur' + (hors ? ' pa-hors' : ''), title: x.map(function (m) { return PS.lib(m.heure) + ' : ' + PA.libValeur(m, l.code); }).join('\n'), 'aria-label': l.libelle + ', ' + PS.lib(dm.heure) + ' : ' + txt + (x.length > 1 ? ', ' + x.length + ' mesures' : '') + (hors ? ', hors des seuils prescrits' : ''), onclick: function () { modaleMesures(c, x, l.libelle, d <= t ? nouvelle : null); } }, (hors ? '! ' : '') + txt, x.length > 1 ? h('small', { text: ' (' + x.length + ')' }) : null)
+            var txt = !dm ? '' : somme ? PA.fr(x.reduce(function (q, m) { return q + PA.valeur(m, l.code); }, 0)) : PA.libValeur(dm, l.code, un);
+            return h('td', { class: ici ? 'ps-maintenant' : null }, dm ? h('button', { type: 'button', class: 'pa-valeur' + (hors ? ' pa-hors' : ''), title: x.map(function (m) { return PS.lib(m.heure) + ' : ' + PA.libValeur(m, l.code, un); }).join('\n'), 'aria-label': l.libelle + ', ' + PS.lib(dm.heure) + ' : ' + txt + (x.length > 1 ? ', ' + x.length + ' mesures' : '') + (hors ? ', hors des seuils prescrits' : ''), onclick: function () { modaleMesures(c, x, l.libelle, d <= t ? nouvelle : null); } }, (hors ? '! ' : '') + txt, x.length > 1 ? h('small', { text: ' (' + x.length + ')' }) : null)
               // Case vide : raccourci à la souris ou au doigt ; au clavier, « + Mesure »
               : peut(c) && d <= t ? h('button', { type: 'button', class: 'pa-vide', tabindex: -1, 'aria-label': 'Saisir : ' + l.libelle + ', ' + PS.lib(heure), onclick: nouvelle }, '+') : null);
           }));
@@ -187,7 +192,7 @@
     return g;
   }
   function modaleHistorique(c, code) {
-    var l = PA.ligne(code), somme = PA.mesure(l.mesures[0]).somme, zone = h('div', { class: 'pile' }), auj = PS.local(Date.now()).slice(0, 10), du = h('input', { type: 'date', value: c.sj.entree.slice(0, 10), 'aria-label': 'Du', max: auj }), au = h('input', { type: 'date', value: auj, 'aria-label': 'Au', max: auj }), dates = h('span', { class: 'en-ligne' }, 'du', du, 'au', au);
+    var l = PA.ligne(code), un = unites(c.f.service), ul = uniteL(code, un) || (code === 'pa' ? l.unite : ''), somme = PA.mesure(l.mesures[0]).somme, zone = h('div', { class: 'pile' }), auj = PS.local(Date.now()).slice(0, 10), du = h('input', { type: 'date', value: c.sj.entree.slice(0, 10), 'aria-label': 'Du', max: auj }), au = h('input', { type: 'date', value: auj, 'aria-label': 'Au', max: auj }), dates = h('span', { class: 'en-ligne' }, 'du', du, 'au', au);
     var boutons = h('div', { class: 'segment', role: 'group', 'aria-label': 'Période' }), jour = h('input', { type: 'checkbox', checked: vue.parJour || somme, disabled: somme });
     function maj() {
       U.vider(boutons); PERIODES.forEach(function (p) { boutons.appendChild(h('button', { type: 'button', class: 'segment-choix' + (vue.periode === p[0] ? ' actif' : ''), 'aria-pressed': vue.periode === p[0] ? 'true' : 'false', onclick: function () { vue.periode = p[0]; maj(); } }, p[1])); });
@@ -198,13 +203,13 @@
       if (jour.checked) {
         var par = {}; ms.forEach(function (m) { var j = m.heure.slice(0, 10); (par[j] = par[j] || []).push(m); });
         rangs = Object.keys(par).sort().map(function (j) {
-          var v = l.mesures.map(function (k) { return par[j].map(function (m) { return PA.valeur(m, k); }).filter(function (x) { return x !== undefined; }); }), tot = somme ? PA.parJour(par[j], code)[j] : null;
+          var v = l.mesures.map(function (k) { return par[j].map(function (m) { return PA.affiche(k, PA.valeur(m, k), un); }).filter(function (x) { return x !== undefined; }); }), tot = somme ? PA.parJour(par[j], code)[j] : null;
           var bornes = function (x) { if (!x.length) return '—'; var mi = Math.min.apply(null, x), ma = Math.max.apply(null, x); return mi === ma ? PA.fr(mi) : PA.fr(mi) + ' à ' + PA.fr(ma); };
           return { t: PS.ms(j + 'T12:00'), v: somme ? [tot] : [v[0].length ? Math.max.apply(null, v[0]) : undefined, v[1] && v[1].length ? Math.min.apply(null, v[1]) : undefined].slice(0, l.mesures.length), hors: par[j].some(function (m) { return m.hors.some(function (x) { return l.mesures.indexOf(x.code) >= 0; }); }), q: j.split('-').reverse().join('/'), x: somme ? 'total ' + PA.fr(tot) + (l.unite ? ' ' + l.unite : '') : l.mesures.length > 1 ? 'systolique ' + bornes(v[0]) + ' ; diastolique ' + bornes(v[1]) : bornes(v[0]), d: par[j].length + ' mesure' + (par[j].length > 1 ? 's' : '') };
         });
-      } else rangs = ms.map(function (m) { return { t: PS.ms(m.heure), v: l.mesures.map(function (k) { return PA.valeur(m, k); }), hors: m.hors.some(function (x) { return l.mesures.indexOf(x.code) >= 0; }), q: PS.lib(m.heure), x: PA.libValeur(m, code), d: [RX.auteur(m.par, m.nom), details(m, l)].filter(Boolean).join(' · ') }; });
+      } else rangs = ms.map(function (m) { return { t: PS.ms(m.heure), v: l.mesures.map(function (k) { return PA.affiche(k, PA.valeur(m, k), un); }), hors: m.hors.some(function (x) { return l.mesures.indexOf(x.code) >= 0; }), q: PS.lib(m.heure), x: PA.libValeur(m, code, un), d: [RX.auteur(m.par, m.nom), details(m, l)].filter(Boolean).join(' · ') }; });
       pts = rangs;
-      zone.replaceChildren.apply(zone, rangs.length ? [graphique(l, pts, jour.checked ? Math.min(de, rangs[0].t) : de, a), h('table', { class: 'rx-liste' }, h('thead', {}, h('tr', {}, [jour.checked ? 'Jour' : 'Heure', l.libelle + (l.unite && l.unite !== '/15' ? ' (' + l.unite + ')' : ''), 'Détail'].map(function (x) { return h('th', { scope: 'col', text: x }); }))), h('tbody', {}, rangs.slice().reverse().slice(0, 200).map(function (r) { return h('tr', {}, h('td', { text: r.q }), h('td', { class: r.hors ? 'pa-hors-txt' : null, text: (r.hors ? '! ' : '') + r.x + (r.hors ? ' (hors des seuils prescrits)' : '') }), h('td', { text: r.d })); })))] : [h('p', { class: 'muted', text: 'Aucune mesure sur cette période.' })]);
+      zone.replaceChildren.apply(zone, rangs.length ? [graphique(l, pts, jour.checked ? Math.min(de, rangs[0].t) : de, a), h('table', { class: 'rx-liste' }, h('thead', {}, h('tr', {}, [jour.checked ? 'Jour' : 'Heure', l.libelle + (ul ? ' (' + ul + ')' : ''), 'Détail'].map(function (x) { return h('th', { scope: 'col', text: x }); }))), h('tbody', {}, rangs.slice().reverse().slice(0, 200).map(function (r) { return h('tr', {}, h('td', { text: r.q }), h('td', { class: r.hors ? 'pa-hors-txt' : null, text: (r.hors ? '! ' : '') + r.x + (r.hors ? ' (hors des seuils prescrits)' : '') }), h('td', { text: r.d })); })))] : [h('p', { class: 'muted', text: 'Aucune mesure sur cette période.' })]);
     }
     [du, au, jour].forEach(function (x) { x.addEventListener('change', function () { if (x === jour) vue.parJour = jour.checked; maj(); }); }); maj();
     return U.modale(l.libelle + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, h('div', { class: 'ps-outils' }, boutons, h('label', { class: 'case' }, jour, h('span', { text: 'Une ligne par jour' }))), dates, zone), [{ texte: 'Fermer' }], { large: true });
@@ -242,16 +247,17 @@
     var admin = (s().roles() || []).indexOf('ADMIN') >= 0, svs = (admin ? ['*'] : []).concat(s().mesServices());
     if (svs.indexOf(portee) < 0) portee = svs[0];
     if (!portee) return h('section', { class: 'panneau' }, h('h2', { text: 'Pancarte' }), h('p', { class: 'muted', text: 'Aucun service.' }));
-    var o = PA.options(cfg(), portee), brut = (cfg().pancarte || {})[portee], F = champLignes(o.lignes), lien = h('input', { type: 'number', min: 0, max: 720, value: o.lien }), act = h('input', { type: 'checkbox', checked: o.correction.active }), cor = PA.LIEUX_TEMP.map(function (k) { return { k: k, i: h('input', { type: 'number', step: 0.1, min: -2, max: 2, value: o.correction.valeurs[k] || 0 }) }; });
+    var o = PA.options(cfg(), portee), brut = (cfg().pancarte || {})[portee], F = champLignes(o.lignes), lien = h('input', { type: 'number', min: 0, max: 720, value: o.lien }), gly = h('select', {}, Object.keys(PA.UNITES.gly).map(function (x) { return h('option', { value: x, text: x, selected: x === PA.unite('gly', o.unites) }); })), act = h('input', { type: 'checkbox', checked: o.correction.active }), cor = PA.LIEUX_TEMP.map(function (k) { return { k: k, i: h('input', { type: 'number', step: 0.1, min: -2, max: 2, value: o.correction.valeurs[k] || 0 }) }; });
     async function ecrire(v) { var x = Object.assign({}, cfg().pancarte); if (v) x[portee] = v; else delete x[portee]; try { await U.enregistrerConfig([['pancarte', x]]); } catch (e) { U.alerte(e.message); } }
     return h('section', { class: 'panneau' }, h('h2', { text: 'Pancarte' }), h('label', { class: 'en-ligne' }, 'Portée', h('select', { onchange: function (e) { portee = e.target.value; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x, text: x === '*' ? 'Tout l’établissement' : U.libService(x), selected: x === portee }); }))),
       portee !== '*' ? h('p', { class: 'muted', text: brut ? 'Ce service a ses propres réglages.' : 'Ce service suit les réglages de l’établissement ; enregistrer lui en donne de propres.' }) : null,
       h('h3', { text: 'Lignes affichées, dans l’ordre' }), h('p', { class: 'muted', text: 'Chaque agent peut choisir les siennes depuis la pancarte.' }), F.el,
       h('label', {}, 'Une mesure valide le soin prévu le plus proche, à (minutes) au plus', lien),
+      h('label', {}, 'Unité de la glycémie', gly), h('p', { class: 'muted', text: 'Choisissez l’unité affichée par les lecteurs de glycémie. Les mesures et les seuils déjà saisis sont convertis à l’affichage ; l’unité de chaque saisie est gardée.' }),
       portee === '*' ? h('fieldset', {}, h('legend', { text: 'Température selon le lieu de prise' }), h('label', { class: 'case' }, act, h('span', { text: 'Ajouter une correction selon le lieu de prise' })), h('p', { class: 'muted', text: 'Désactivé par défaut. Valeurs proposées, à fixer par l’établissement ; la valeur mesurée et le lieu sont toujours gardés.' }), h('div', { class: 'pa-champs' }, cor.map(function (x) { return h('label', {}, x.k + ' (°C)', x.i); }))) : null,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
         if (!lien.checkValidity() || lien.value === '' || cor.some(function (x) { return !x.i.checkValidity(); })) { U.alerte('Délai : de 0 à 720 minutes ; corrections : de -2 à 2 °C.'); return; }
-        var v; try { v = { lignes: F.lire(), lien: +lien.value }; } catch (e) { U.alerte(e.message); return; }
+        var v; try { v = { lignes: F.lire(), lien: +lien.value, unites: { gly: gly.value } }; } catch (e) { U.alerte(e.message); return; }
         if (portee === '*') { v.correction = { active: act.checked, valeurs: {} }; cor.forEach(function (x) { if (+x.i.value) v.correction.valeurs[x.k] = +x.i.value; }); }
         ecrire(v);
       } }, 'Enregistrer'), portee !== '*' && brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, 'Revenir aux réglages de l’établissement') : null));

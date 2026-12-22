@@ -94,3 +94,19 @@ test('Listes : mesures reliées, aller-retour en tableur ; réglages agent, serv
   const st = P.reduire([mes('2026-12-21T08:00', 'ide', { poids: '80', taille: '180' }), mes('2026-12-21T09:00', 'ide', { ent: '200' }), mes('2026-12-21T19:00', 'ide', { ent: '300' })]), ms = PA.dePatient(st.mesures, 'P1');
   assert.equal(PA.imc(ms), 24.7); assert.deepEqual(PA.parJour(ms, 'ent'), { '2026-12-21': 500 });
 });
+
+test('Glycémie : unité réglable, mesures et seuils convertis à l’affichage sans être modifiés (0.137.0)', () => {
+  const c = { pancarte: { '*': { unites: { gly: 'mmol/l' } }, U1: { unites: { gly: 'mg/dl' } }, U3: { unites: { gly: 'onces' } } } }, u = s => PA.unite('gly', PA.options(c, s).unites);
+  assert.deepEqual([PA.unite('gly', PA.options({}, 'U1').unites), u('U2'), u('U1'), u('U3')], ['g/l', 'mmol/l', 'mg/dl', 'mmol/l']);
+  const st = P.reduire([surv({ mesures: ['gly'], seuils: { gly: { bas: PA.interne('gly', 4, { gly: 'mmol/l' }) } } }), mes('2026-12-21T09:00', 'ide', { gly: '0,95' }), mes('2026-12-21T10:00', 'ide', { gly: '3,9' }, { unites: { gly: 'mmol/l' } }), mes('2026-12-21T11:00', 'ide', { gly: '4' }, { unites: { gly: 'mmol/l' } }), mes('2026-12-21T12:00', 'ide', { gly: '95' }, { unites: { gly: 'mg/dl' } })]);
+  const ms = PA.dePatient(st.mesures, 'P1'), vues = x => ms.map(m => PA.libValeur(m, 'gly', { gly: x }));
+  assert.deepEqual([vues('g/l'), vues('mmol/l'), vues('mg/dl')], [['0,95', '0,7', '0,72', '0,95'], ['5,3', '3,9', '4', '5,3'], ['95', '70', '72', '95']]);
+  assert.deepEqual(ms.map(m => m.hors.length), [0, 1, 0, 0], 'seuil prescrit comparé dans la même unité');
+  assert.equal(PA.libValeurs(ms[1]), 'Glycémie capillaire 3,9 mmol/l', 'sans réglage : l’unité de la saisie');
+  assert.match(P.resume(st.prescriptions.R1, { gly: 'mmol/l' }), /glycémie capillaire moins de 4 mmol\/l/);
+  // Toute valeur saisie se relit à l'identique dans son unité
+  for (let i = 6; i <= 555; i++) assert.equal(PA.affiche('gly', PA.interne('gly', i / 10, { gly: 'mmol/l' }), { gly: 'mmol/l' }), i / 10);
+  const t = (v, x) => essai([], ['IDE'], '2026-12-22T08:15', 'MESURE', M({ gly: v }, x && { unites: { gly: x } }));
+  t('12,4', 'mmol/l'); t('110', 'mg/dl'); t('1,1');
+  assert.throws(() => t('110'), /entre 0,1 et 9,99 g\/l/); assert.throws(() => t('110', 'mmol/l'), /entre 0,6 et 55,5 mmol\/l/); assert.throws(() => t('5,25', 'mmol/l'), /1 chiffre au plus/); assert.throws(() => t('5', 'onces'), /Unité de mesure inconnue/);
+});

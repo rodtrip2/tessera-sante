@@ -9,9 +9,9 @@
  * viennent aux sous-étapes suivantes.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./modules.js'), require('./champs.js'), require('./formalites.js'));
-  else factory(root.SIC.noyauJournal, root.SIC.modules, root.SIC.champs, root.SIC.formalites);
-})(typeof self !== 'undefined' ? self : this, function (N, registre, CH, FO) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./modules.js'), require('./champs.js'), require('./formalites.js'), require('./mouvements.js'));
+  else factory(root.SIC.noyauJournal, root.SIC.modules, root.SIC.champs, root.SIC.formalites, root.SIC.mouvements);
+})(typeof self !== 'undefined' ? self : this, function (N, registre, CH, FO, MV) {
   'use strict';
 
   // Fiche commune (décision du 5 novembre 2026) : nom (nom d'usage, affiché), nom de naissance, sexe ; médecins de
@@ -102,18 +102,20 @@
         if (!ps || !d.sejourId) break;
         ps.sejours = ps.sejours || [];
         var sj = ps.sejours.filter(function (x) { return x.id === d.sejourId; })[0];
+        // Parcours du séjour (0.137.0) : chaque mouvement gardé, avec son heure (mouvements.js)
+        var photo = sj ? MV.photo(sj) : null, quand = d.mvt && MV.dateHeure(d.mvt.heure) ? MV.iso(d.mvt.heure) : e.at;
         if (!sj) { sj = { id: d.sejourId }; ps.sejours.push(sj); }
         // Historique des lits (0.29.0) : chaque changement de chambre ou de lit est gardé, daté
         var avantLit = sj.chambre === undefined && sj.lit === undefined ? null : (sj.chambre || '') + '|' + (sj.lit || '');
         ['iep', 'entree', 'sortie', 'service', 'chambre', 'lit'].forEach(function (k) { if (d[k] !== undefined) sj[k] = d[k]; });
         if ((d.chambre !== undefined || d.lit !== undefined) && (sj.chambre || '') + '|' + (sj.lit || '') !== avantLit && (sj.chambre || sj.lit))
-          (sj.mouvements = sj.mouvements || []).push({ du: e.at, chambre: sj.chambre || '', lit: sj.lit || '', par: e.by });
+          (sj.mouvements = sj.mouvements || []).push({ du: quand, chambre: sj.chambre || '', lit: sj.lit || '', par: e.by });
         // Placement temporaire, chambre gardée (0.29.1) : CSI en chambre ouverte (après une mesure…), pièce utilisée par
         // les patients ; null ou pièce vide : retour en chambre. Gardé dans l'historique des lits
         if (d.placement !== undefined) {
-          var pl = d.placement && typeof d.placement === 'object' && String(d.placement.piece || '').trim() ? { piece: String(d.placement.piece).trim().slice(0, 40), du: e.at, par: e.by } : null;
+          var pl = d.placement && typeof d.placement === 'object' && String(d.placement.piece || '').trim() ? { piece: String(d.placement.piece).trim().slice(0, 40), du: quand, par: e.by } : null;
           if (pl) sj.placement = pl; else delete sj.placement;
-          (sj.mouvements = sj.mouvements || []).push({ du: e.at, piece: pl ? pl.piece : '', retour: !pl, par: e.by });
+          (sj.mouvements = sj.mouvements || []).push({ du: quand, piece: pl ? pl.piece : '', retour: !pl, par: e.by });
         }
         // Sortie prévisionnelle (0.18.0, décision du porteur du 9 novembre 2026) : date ou période, précision courte ;
         // chaque changement est gardé, daté
@@ -121,6 +123,8 @@
           if (!egal(sj.sortiePrevue, d.sortiePrevue)) (sj.historiqueSortiePrevue = sj.historiqueSortiePrevue || []).push({ le: e.at, par: e.by, valeur: d.sortiePrevue, evt: e.id });
           if (d.sortiePrevue === null) delete sj.sortiePrevue; else sj.sortiePrevue = d.sortiePrevue;
         }
+        MV.appliquer(sj, d);
+        MV.suivre(sj, e, photo);
         sj.evts = (sj.evts || []).concat([e.id]);
         ps.sejours.sort(function (a, b) { return String(a.entree || '').localeCompare(String(b.entree || '')); });
         break;
@@ -179,6 +183,8 @@
       if (d.statutIdentite !== undefined && d.statutIdentite !== '' && !ID().statut(d.statutIdentite)) throw new Error('Statut de l’identité inconnu.');
       return;
     }
+    // Mouvement (0.137.0) : horaire, ordre, permission ; une saisie SEJOUR sans mouvement reste libre, comme avant
+    if (type === 'SEJOUR') { if (d.mvt !== undefined || d.permission !== undefined) MV.controler(d, (st.fiches || {})[(st.fusions || {})[d.patientId] || d.patientId], ctx && ctx.maintenant); return; }
     if (type === 'BRIS_GLACE') { AC().controlerBris(d, { config: cfg, compte: c ? Object.assign({}, c, { roles: rolesDans(c, cfg, d.service) }) : null }); return; }
     if (type === 'BRIS_GLACE_FIN') { var b0 = (st.bris || {})[d.bris]; if (!b0) throw new Error('Bris de glace introuvable.'); if (c && b0.agent !== c.id) throw new Error('Seul l’agent met fin à son bris de glace.'); return; }
     if (type === 'BRIS_GLACE_RELU') {
@@ -277,7 +283,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.5a4 4 0 0 1 0 7', 'M19 14.5a6 6 0 0 1 3 5.5v1'], theme: 'soins',
-    groupes: [{ groupe: 'unite', rang: 1, libelle: 'Patients', onglets: ['fiches', 'journal'] }, { groupe: 'unite', rang: 2, libelle: 'Chambres', onglets: ['plan'] }], epingle: { rang: 2, roles: ['IDE', 'AS'] }, rangAdmin: 2,
+    groupes: [{ groupe: 'unite', rang: 1, libelle: 'Patients', onglets: ['fiches', 'journal'] }, { groupe: 'unite', rang: 2, libelle: 'Chambres', onglets: ['plan', 'mouvements'] }], epingle: { rang: 2, roles: ['IDE', 'AS'] }, rangAdmin: 2,
     icone: 'PA',
     reference: true,            // module de référence : son onglet s'affiche en tête de celui du module affiché
 
@@ -292,9 +298,9 @@
       reduire: reduire
     },
     // Réglages que le cadre écrit pour ses services (contrôle appelé par la session avant l'enregistrement)
-    reglages: { defaut: {}, groupes: [], exclus: [], cadre: { chambres: cadreChambres, champsAjoutes: cadreChamps, reglagesDonnees: cadreReglagesDonnees, capacites: cadreCapacites, largeursColonnes: cadreLargeurs, intervenants: cadreIntervenants, formalites: function (a, n, c) { return FO.controlerCadre(a, n, c); } } },
+    reglages: { defaut: {}, groupes: [], exclus: [], cadre: { chambres: cadreChambres, mouvements: MV.controlerReglage, champsAjoutes: cadreChamps, reglagesDonnees: cadreReglagesDonnees, capacites: cadreCapacites, largeursColonnes: cadreLargeurs, intervenants: cadreIntervenants, formalites: function (a, n, c) { return FO.controlerCadre(a, n, c); } } },
     // Fenêtre du module Patients (décision du porteur du 7 novembre 2026) : liste réglable des patients (ui-liste-patients.js)
-    vues: { onglets: [{ code: 'fiches', libelle: 'Liste des patients' }, { code: 'plan', libelle: 'Plan du service' }] },
+    vues: { onglets: [{ code: 'fiches', libelle: 'Liste des patients' }, { code: 'plan', libelle: 'Chambres' }, { code: 'mouvements', libelle: 'Mouvements' }] },
     migrations: [],
     fournitures: [
       { nom: 'patients.fiches', version: 1, libelle: 'les fiches des patients (identité, séjour, chambre)', niveau: 'sensible', acces: 'lecture', calculer: fiches,

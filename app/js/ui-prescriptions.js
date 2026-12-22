@@ -31,6 +31,10 @@
   }
   function moi() { return ((s().compteEffectif() || {}).nom || '').slice(0, 80); }
   function idsDe(f) { return [f.id].concat(Object.keys(fiches()).filter(function (k) { return fiches()[k] && fiches()[k].fusionneDans === f.id; })); }
+  /** Prescription en une phrase, seuils dans l'unité réglée pour le service du patient ; `resumeV` : une version antérieure. */
+  function unitesDe(p) { return PA.options(cfg(), (fiches()[p.patientId] || {}).service || p.service).unites; }
+  function resume(p) { return P.resume(p, unitesDe(p)); }
+  function resumeV(v, p) { return v.brut ? P.resume(v.brut, unitesDe(p)) : v.resume; }
   function auteur(id, nom) { return nom || s().nomAuteur(id); }
   /** 'ouvert', 'lecture' (reprise dans le DPI en cours) ou 'ferme' : état du module dans ce service (module Secours, 0.135.0). */
   function ouverture(sv) { return U.secours ? U.secours.ouverture('prescriptions', sv) : 'ouvert'; }
@@ -135,12 +139,13 @@
       // Mesures reliées : celles de la prescription, sinon celles de la liste
       var codes = v.mesures && v.mesures.length ? v.mesures : el ? PA.mesuresDe({ categorie: 'soin', element: el.code, mesures: el.mesures }) : [];
       if (codes.length) {
-        var bornes = codes.map(function (k) { var y = (v.seuils || {})[k] || {}, champ = function (q, t) { return h('input', { type: 'text', inputmode: 'decimal', maxlength: 6, class: 'champ-court', 'aria-label': PA.mesure(k).libelle + ' : ' + t, value: y[q] !== undefined ? PA.fr(y[q]) : '' }); }; return { k: k, bas: champ('bas', 'appeler si moins de'), haut: champ('haut', 'appeler si plus de') }; });
-        ajouter(h('fieldset', {}, h('legend', { text: 'Appeler le médecin selon la mesure (facultatif)' }), bornes.map(function (b) { return h('div', { class: 'en-ligne pa-seuil' }, h('span', { text: PA.mesure(b.k).libelle + (PA.mesure(b.k).unite ? ' (' + PA.mesure(b.k).unite + ')' : '') + ' : moins de' }), b.bas, 'ou plus de', b.haut); }), h('small', { class: 'muted', text: 'Une mesure hors de ces seuils est signalée à la saisie et sur la pancarte. Remplit la pancarte : ' + codes.map(function (k) { return PA.mesure(k).libelle.toLowerCase(); }).join(', ') + '.' })),
+        var un = PA.options(cfg(), service).unites, bornes = codes.map(function (k) { var y = (v.seuils || {})[k] || {}, champ = function (q, t) { return h('input', { type: 'text', inputmode: 'decimal', maxlength: 6, class: 'champ-court', 'aria-label': PA.mesure(k).libelle + ' : ' + t, value: y[q] !== undefined ? PA.fr(PA.affiche(k, y[q], un)) : '' }); }; return { k: k, bas: champ('bas', 'appeler si moins de'), haut: champ('haut', 'appeler si plus de') }; });
+        ajouter(h('fieldset', {}, h('legend', { text: 'Appeler le médecin selon la mesure (facultatif)' }), bornes.map(function (b) { return h('div', { class: 'en-ligne pa-seuil' }, h('span', { text: PA.mesure(b.k).libelle + (PA.mesure(b.k).unite ? ' (' + PA.unite(b.k, un) + ')' : '') + ' : moins de' }), b.bas, 'ou plus de', b.haut); }), h('small', { class: 'muted', text: 'Une mesure hors de ces seuils est signalée à la saisie et sur la pancarte. Remplit la pancarte : ' + codes.map(function (k) { return PA.mesure(k).libelle.toLowerCase(); }).join(', ') + '.' })),
           function () { var r = {}; bornes.forEach(function (b) {
             [b.bas, b.haut].forEach(function (i) { if (i.value.trim() && isNaN(PA.nombre(i.value))) throw new Error(PA.mesure(b.k).libelle + ' : le seuil est un nombre.'); });
             if (b.bas.value.trim() && b.haut.value.trim() && PA.nombre(b.bas.value) >= PA.nombre(b.haut.value)) throw new Error(PA.mesure(b.k).libelle + ' : le seuil bas est inférieur au seuil haut.');
-            r[b.k] = { bas: b.bas.value, haut: b.haut.value };
+            var ref = function (i) { return i.value.trim() ? PA.interne(b.k, PA.nombre(i.value), un) : ''; };
+            r[b.k] = { bas: ref(b.bas), haut: ref(b.haut) };
           }); return { mesures: codes, seuils: r }; });
       }
       var appel = h('input', { type: 'text', maxlength: 300, value: v.appel || '', placeholder: 'seuil ou signe fixé par le prescripteur' });
@@ -210,7 +215,7 @@
   }
   function modaleModifier(f, p) {
     var el = p.element ? L.trouver(st().listes, p.liste, p.service, p.element) : null, F = formulaire(p.categorie, el, p, p.service), proto = p.origine === 'protocole' ? champProtocole(p.service, p.protocole) : null;
-    return U.modale('Modifier — ' + p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Prescription actuelle : ' + [p.dosage, P.resume(p)].filter(Boolean).join(' · ') + '. Elle reste dans l’historique.' }), proto ? proto.el : null, F.el), [{ texte: 'Annuler' }, { texte: 'Modifier et signer', classe: 'primaire', action: async function () {
+    return U.modale('Modifier — ' + p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Prescription actuelle : ' + [p.dosage, resume(p)].filter(Boolean).join(' · ') + '. Elle reste dans l’historique.' }), proto ? proto.el : null, F.el), [{ texte: 'Annuler' }, { texte: 'Modifier et signer', classe: 'primaire', action: async function () {
       await s().enregistrer('PRESCRIPTION_MODIFICATION', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, nom: moi(), protocole: proto ? proto.lire() : '' }, F.lire()));
       U.toast('Prescription modifiée.');
     } }], { large: true });
@@ -222,8 +227,8 @@
   }
   function modaleHistorique(p) {
     var LIB = { suspendue: 'Suspendue', reprise: 'Reprise', arretee: 'Arrêtée' };
-    var l = p.versions.map(function (v, i) { return { le: v.le, t: (i ? 'Modifiée : ' : 'Prescrite : ') + [v.dosage, v.voie && L.voie(v.voie) ? L.voie(v.voie).libelle : '', v.resume].filter(Boolean).join(' · ') + (v.consigne ? ' · consigne : ' + v.consigne : ''), par: auteur(v.par, v.nom) }; });
-    l.push({ le: p.modifieLe || p.le, t: (p.versions.length ? 'Modifiée : ' : 'Prescrite : ') + [p.dosage, p.voie && L.voie(p.voie) ? L.voie(p.voie).libelle : '', P.resume(p)].filter(Boolean).join(' · ') + (p.consigne ? ' · consigne : ' + p.consigne : ''), par: auteur(p.modifiePar || p.par, p.modifieNom || p.nom) });
+    var l = p.versions.map(function (v, i) { return { le: v.le, t: (i ? 'Modifiée : ' : 'Prescrite : ') + [v.dosage, v.voie && L.voie(v.voie) ? L.voie(v.voie).libelle : '', resumeV(v, p)].filter(Boolean).join(' · ') + (v.consigne ? ' · consigne : ' + v.consigne : ''), par: auteur(v.par, v.nom) }; });
+    l.push({ le: p.modifieLe || p.le, t: (p.versions.length ? 'Modifiée : ' : 'Prescrite : ') + [p.dosage, p.voie && L.voie(p.voie) ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') + (p.consigne ? ' · consigne : ' + p.consigne : ''), par: auteur(p.modifiePar || p.par, p.modifieNom || p.nom) });
     p.etats.forEach(function (e) { l.push({ le: e.le, t: LIB[e.etat] + (e.motif ? ' : ' + e.motif : ''), par: auteur(e.par, e.nom) }); });
     l.sort(function (a, b) { return String(b.le).localeCompare(String(a.le)); });
     return U.modale('Historique — ' + p.libelle, h('ul', { class: 'rx-historique' }, l.map(function (x) { return h('li', {}, h('b', { text: quand(x.le) }), h('span', { text: x.t }), h('small', { class: 'muted', text: x.par })); })), [{ texte: 'Fermer' }]);
@@ -236,7 +241,7 @@
     return h('li', { class: 'rx-ligne rx-' + stt, 'data-rx': p.id },
       h('div', { class: 'rx-tete' }, h('b', { class: 'rx-nom', text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null,
         h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
-      h('div', { text: P.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
+      h('div', { text: resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       p.suspension && stt === 'suspendue' ? h('div', { class: 'rx-attention', text: 'Suspendue le ' + quand(p.suspension.le) + (p.suspension.motif ? ' : ' + p.suspension.motif : '') }) : null,
       p.arret ? h('div', { text: 'Arrêtée le ' + quand(p.arret.le) + ' par ' + auteur(p.arret.par, p.arret.nom) + (p.arret.motif ? ' : ' + p.arret.motif : '') }) : null,
       h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) }),
@@ -317,7 +322,7 @@
       return P.dePatient(etat, pt.id).map(function (p) {
         var adm = U.planSoins.lignesDroitAcces(etat, p);
         return { libelle: 'Prescription du ' + fr(p.le) + ' : ' + p.libelle, entete: ['Date', 'Catégorie', 'Prescription', 'Contenu', 'Début', 'Fin', 'État', 'Modifications', 'Administrations'],
-          cellules: [fr(p.le), (P.CATEGORIES.filter(function (c) { return c.code === p.categorie; })[0] || {}).un || '', [p.libelle, p.dosage].filter(Boolean).join(' '), P.resume(p) + (p.consigne ? ' ; ' + p.consigne : ''), P.libDate(p.debut), P.libDate(p.fin), P.STATUTS[P.statut(p, Date.now())] + (p.arret && p.arret.motif ? ' : ' + p.arret.motif : ''), p.versions.map(function (v) { return fr(v.le) + ' : ' + v.resume; }).join(' | '), adm] };
+          cellules: [fr(p.le), (P.CATEGORIES.filter(function (c) { return c.code === p.categorie; })[0] || {}).un || '', [p.libelle, p.dosage].filter(Boolean).join(' '), resume(p) + (p.consigne ? ' ; ' + p.consigne : ''), P.libDate(p.debut), P.libDate(p.fin), P.STATUTS[P.statut(p, Date.now())] + (p.arret && p.arret.motif ? ' : ' + p.arret.motif : ''), p.versions.map(function (v) { return fr(v.le) + ' : ' + resumeV(v, p); }).join(' | '), adm] };
       }).concat(U.pancarte.droitAcces(etat, pt.id));
     },
     journal: {
@@ -334,5 +339,5 @@
       effetAnnulation: function (e) { return e.type === 'PRESCRIPTION' ? 'La prescription disparaît de l’ordonnance ; elle reste au journal.' : 'Le changement est annulé.'; }
     }
   });
-  U.prescriptions = { modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
+  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
 })();

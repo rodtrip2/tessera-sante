@@ -28,7 +28,7 @@
     var periodes = [['M', 7], ['AM', 14], ['N', 21]];
     if (reel) {
       // Jeu de formation : mêmes services, CSI et postes que les données réelles, contenu fictif.
-      ['services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'groupesBarre', 'prescriptions', 'planSoins', 'pancarte', 'secours', 'transmissions', 'aujourdhui', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations', 'identitePatients', 'conservation', 'modulesEtablissement', 'permissionsModules'].forEach(function (k) {
+      ['mouvements', 'services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'etiquettesCommunes', 'barreModules', 'groupesBarre', 'prescriptions', 'planSoins', 'pancarte', 'secours', 'transmissions', 'aujourdhui', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations', 'identitePatients', 'conservation', 'modulesEtablissement', 'permissionsModules'].forEach(function (k) {
         if (reel[k] !== undefined) cfg(k, reel[k]);
       });
       // Alertes : seules les mesures saisies pendant la formation les déclenchent.
@@ -334,6 +334,28 @@
     // apparaissent dans leur CSI et, estompés, dans leur chambre
     ajouter(t(-3), 'SEJOUR', { patientId: 'P06', sejourId: 'SP06', placement: { piece: 'CSI A' } });
     ajouter(t(-1), 'SEJOUR', { patientId: 'P05', sejourId: 'SP05', placement: { piece: 'Espace d’apaisement' } });
+    // Mouvements (0.137.0, fictif) : patients à installer (admis ce matin, chambre libérée hier), en permission (retour à
+    // l'heure, retour non validé), changement de service, échange de chambres, sortie avec son mode
+    if (!reel) {
+      var hL = function (x) { var d = new Date(t(x)); return SIC.model.dateLocaleISO(t(x)) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+      [['P11', '900111', 'JULIET', 'Noa', 'F', 41, U1, -3], ['P12', '900112', 'KILO', 'Andrea', 'M', 66, U1, -24 * 6], ['P13', '900113', 'LIMA', 'Morgan', 'F', 29, U1, -24 * 9], ['P14', '900114', 'MIKE', 'Sacha', 'M', 54, U2, -24 * 11], ['P15', '900115', 'NOVEMBER', 'Alix', 'F', 37, U1, -24 * 5]].forEach(function (p) {
+        ajouter(t(p[7]), 'PATIENT', { patientId: p[0], ipp: p[1], nom: p[2] + ' (fictif)', nomNaissance: p[2] + ' (fictif)', prenom: p[3], sexe: p[4], naissance: SIC.model.dateLocaleISO(now - p[5] * 365.25 * J - 80 * J), service: p[6], statutIdentite: p[0] === 'P11' ? 'provisoire' : 'validee' });
+        ajouter(t(p[7]), 'MODE_HOSPI', { patientId: p[0], mode: 'SL', date: t(p[7]) });
+      });
+      var mvs = function (id, x, d, motif) { ajouter(t(x), 'SEJOUR', Object.assign({ patientId: id, sejourId: 'S' + id, mvt: motif ? { heure: hL(x), motif: motif } : { heure: hL(x) } }, d)); };
+      mvs('P11', -3, { iep: '7900111', entree: jISO(-3), service: U1, chambre: '', lit: '' });
+      mvs('P12', -24 * 6, { iep: '7900112', entree: jISO(-24 * 6), service: U1, chambre: '16', lit: '' });
+      mvs('P12', -20, { chambre: '', lit: '' }, 'Chambre indisponible (travaux, panne)');
+      mvs('P13', -24 * 9, { iep: '7900113', entree: jISO(-24 * 9), service: U1, chambre: '8', lit: 'P' });
+      mvs('P13', -24 * 4, { chambre: '18', lit: 'P' }, 'Demande du patient');
+      mvs('P13', -5, { permission: { depart: hL(-5), retourPrevu: hL(4) } });
+      mvs('P14', -24 * 11, { iep: '7900114', entree: jISO(-24 * 11), service: U1, chambre: '18', lit: 'F' });
+      mvs('P14', -24 * 7, { service: U2, chambre: '', lit: '' }, 'Rapprochement familial (fictif)');
+      mvs('P14', -24 * 7 + 1, { chambre: 'A1', lit: '' });
+      mvs('P14', -26, { permission: { depart: hL(-26), retourPrevu: hL(-2) } });
+      mvs('P15', -24 * 5, { iep: '7900115', entree: jISO(-24 * 5), service: U1, chambre: '10', lit: 'F' });
+      mvs('P15', -24 * 2, { sortie: jISO(-24 * 2), modeSortie: 'Domicile', destination: 'avec suivi au centre médico-psychologique (fictif)' });
+    }
     // Rappel : P01 soins sans consentement (SDT), P03 soins libres, P04 SDRE (Unité 2)
     // Données cliniques du séjour (phase 5, 15 novembre 2026) : séjour ancien de P02 renseigné (codes CIM et dépendance
     // rappelés pour référence), feuilles de staff des séjours en cours, notes cliniques, note retirée (tout est fictif)

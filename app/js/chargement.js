@@ -26,7 +26,7 @@
     'ui-isocont',
     'ui-patients',
     'ui-liste-patients',
-    'ui-chambres',
+    'ui-chambres', 'ui-mouvements',
     'import-patients',
     'ui-import-patients',
     'ui-agenda',

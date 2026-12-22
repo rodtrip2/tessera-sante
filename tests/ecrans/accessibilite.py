@@ -110,6 +110,11 @@ with sync_playwright() as p:
         analyser(a, 'Mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.locator('.pa-titre').first.click(); time.sleep(0.6); analyser(a, 'Historique d’une mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.get_by_role('button', name='Lignes affichées…').click(); time.sleep(0.5); analyser(a, 'Lignes de la pancarte' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Chambres, admission, mouvements (0.137.0)
+        a.evaluate("SIC.ui.ouvrirFenetre('patients', 'plan')"); time.sleep(1); analyser(a, 'Chambres' + t, releve)
+        a.locator('.ch-plan .ch-patient').first.click(); time.sleep(0.6); analyser(a, 'Chambres, patient choisi' + t, releve); a.get_by_role('button', name='Ne plus choisir').click(); time.sleep(0.4)
+        a.get_by_role('button', name='+ Admission').click(); time.sleep(0.7); analyser(a, 'Admission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.evaluate("SIC.ui.ouvrirFenetre('patients', 'mouvements')"); time.sleep(0.8); analyser(a, 'Mouvements' + t, releve)
         # Transmissions ciblées (0.136.0) : patient, formulaire, rectificatif, relève
         a.evaluate("SIC.ui.ouvrirFenetre('transmissions', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8); analyser(a, 'Transmissions du patient' + t, releve)
         a.get_by_role('button', name='Nouvelle transmission', exact=True).click(); time.sleep(0.6); a.locator('dialog[open] summary').click(); analyser(a, 'Nouvelle transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)

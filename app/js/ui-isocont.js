@@ -200,7 +200,7 @@
     var barre = h('div', { class: 'barre' },
       h('h1', { text: 'Mesures' }), h('div', { class: 'espace' }),
       h('label', { class: 'case' }, cb, h('span', { text: 'Afficher les mesures terminées depuis plus de ' + joursTerm + ' jour' + (joursTerm > 1 ? 's' : '') })),
-      App.session.peut('MESURE_DEBUT') ? h('button', { class: 'btn primaire', onclick: modaleNouvelleMesure }, '+ Nouvelle mesure') : null);
+      App.session.peut('MESURE_DEBUT') ? h('button', { class: 'btn primaire', onclick: function () { modaleNouvelleMesure(); } }, '+ Nouvelle mesure') : null);
     if (!ms.length) return h('div', {}, barre, h('div', { class: 'panneau vide', text: 'Aucune mesure à afficher.' }));
 
     var tbody = h('tbody');
@@ -428,9 +428,11 @@
     return d.getFullYear() - n.getFullYear() - ((d.getMonth() < n.getMonth() || (d.getMonth() === n.getMonth() && d.getDate() < n.getDate())) ? 1 : 0);
   }
 
-  function modaleNouvelleMesure() {
+  /** `init` : { patient, service, lieu } proposés par un autre module (formulaire « isocont.mesure »). */
+  function modaleNouvelleMesure(init) {
+    init = init && init.patient ? init : {};
     var s = App.session, maintenant = Date.now();
-    var svDefaut = App.service !== '*' ? App.service : (services()[0] || {}).code;
+    var svDefaut = init.service ? init.service : App.service !== '*' ? App.service : (services()[0] || {}).code;
     var selSv = h('select', {}, services().map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === svDefaut }); }));
     var selPatient = h('select');
     var blocNouveau = h('div', { class: 'pile' });
@@ -485,7 +487,7 @@
       if (peutFiche && (!SIC.ui.identite || SIC.ui.identite.creationLibre())) selPatient.appendChild(h('option', { value: '__nouveau', text: '+ Nouveau patient' }));
       else if (!pts.length) selPatient.appendChild(h('option', { value: '', text: 'Aucune fiche dans ce service : à créer par un IDE, la secrétaire ou le cadre' }));
       pts.forEach(function (p) { selPatient.appendChild(h('option', { value: p.id, text: (p.nom || '') + ' ' + (p.prenom || '') + (p.ipp ? ' — IPP ' + p.ipp : '') })); });
-      if (pts.length) selPatient.value = pts[0].id;
+      if (pts.length) selPatient.value = init.patient && pts.some(function (p) { return p.id === init.patient; }) ? init.patient : pts[0].id;
       majPatient();
     }
     function majPatient() {
@@ -500,7 +502,7 @@
     }
     function majLieu() {
       var lieux = SIC.chambres.lieuxCSI(config(), selSv.value);
-      var avant = selLieu.value;
+      var avant = selLieu.value || init.lieu || '';
       vider(selLieu);
       lieux.forEach(function (l) { selLieu.appendChild(h('option', { value: l, text: l })); });
       selLieu.appendChild(h('option', { value: '__hors', text: lieu('Hors CSI (chambre)') }));
@@ -585,7 +587,7 @@
       if (selLieu.value && selLieu.value !== '__hors' && SIC.ui.chambres) {
         var idP = selPatient.value === '__nouveau' ? null : selPatient.value;
         var occ = SIC.chambres.csiOccupee(config(), SIC.ui.chambres.fiches(), selSv.value, selLieu.value, idP);
-        if (occ) al.push(selLieu.value + ' est occupée en chambre ouverte par ' + SIC.ui.chambres.nom(occ.patient) + ' : prévoyez une autre chambre pour ce patient (Patients → Plan du service).');
+        if (occ) al.push(selLieu.value + ' est occupée en chambre ouverte par ' + SIC.ui.chambres.nom(occ.patient) + ' : prévoyez une autre chambre pour ce patient (onglet Chambres).');
         var autre = SIC.ui.chambres.mesures(selSv.value).filter(function (m) { return m.lieu === selLieu.value && m.patientId !== idP; })[0];
         if (autre) al.push('Une mesure est déjà en cours en ' + selLieu.value + ' (' + SIC.ui.chambres.nom(autre.patientId) + ').');
       }
@@ -1217,7 +1219,7 @@
   // ================================================================ Journal : libellés lisibles
   var LIB_ONGLET_MASQUABLE = { tableau: 'Tableau de bord', mesures: 'Mesures', patients: 'Patients', jld: 'JLD', surveillance: 'Surveillance CSI', registre: 'Registre', stats: 'Statistiques' };
   var LIB_CONFIG = {
-    prescriptions: 'Prescriptions et surveillance : champs obligatoires', planSoins: 'Prescriptions et surveillance : plan de soins', pancarte: 'Prescriptions et surveillance : pancarte', secours: 'Secours du DPI', transmissions: 'Transmissions ciblées', validations: 'Validations : fonctions soumises à avis', modulesEtablissement: 'Modules ajoutés par l’établissement (approbations)', permissionsModules: 'Permissions accordées aux modules', etiquettesCommunes: 'Étiquettes communes (messages et documents)', barreModules: 'Barre des modules (favoris)', groupesBarre: 'Barre par groupes', aujourdhui: 'Disposition de la page « Aujourd’hui »', boitesMail: 'Messageries du service (boîtes aux lettres)', comptesPoles: 'Comptes qui suivent un pôle', rolesServices: 'Rôles selon le service', remisesRefusees: 'Remises de clés refusées par l’administrateur', accesClinique: 'Données cliniques : accès et bris de glace', consultations: 'Traçabilité des consultations des dossiers patients', controles: 'Contrôles des CSI et contrôles périodiques', audits: 'Audits internes (grilles, auditeurs)', formalites: 'Formalités d’admission et de sortie', formations: 'Formations (enregistrement dans le logiciel de gestion du temps)', heures: 'Heures supplémentaires (motifs, heures payées, enregistrement)', agendaReglages: 'Agenda : réglages par service', travaux: 'Demandes de travaux : réglages', conges: 'Congés : réglages', messagerie: 'Messagerie : réglages', documents: 'Documents : réglages', masquesDocuments: 'Documents : masques de fond', salles: 'Salles et bureaux : réglages', infos: 'Informations du service : réglages', poles: 'Pôles', chambres: 'Chambres et lits', delegations: 'Prêts de droits', comptesDemandes: 'Comptes d’intervenants extérieurs : demandes', charteIntervenants: 'Charte de confidentialité des intervenants', intervenants: 'Prise en charge : types et champs',
+    prescriptions: 'Prescriptions et surveillance : champs obligatoires', planSoins: 'Prescriptions et surveillance : plan de soins', pancarte: 'Prescriptions et surveillance : pancarte', secours: 'Secours du DPI', transmissions: 'Transmissions ciblées', mouvements: 'Mouvements et admission', validations: 'Validations : fonctions soumises à avis', modulesEtablissement: 'Modules ajoutés par l’établissement (approbations)', permissionsModules: 'Permissions accordées aux modules', etiquettesCommunes: 'Étiquettes communes (messages et documents)', barreModules: 'Barre des modules (favoris)', groupesBarre: 'Barre par groupes', aujourdhui: 'Disposition de la page « Aujourd’hui »', boitesMail: 'Messageries du service (boîtes aux lettres)', comptesPoles: 'Comptes qui suivent un pôle', rolesServices: 'Rôles selon le service', remisesRefusees: 'Remises de clés refusées par l’administrateur', accesClinique: 'Données cliniques : accès et bris de glace', consultations: 'Traçabilité des consultations des dossiers patients', controles: 'Contrôles des CSI et contrôles périodiques', audits: 'Audits internes (grilles, auditeurs)', formalites: 'Formalités d’admission et de sortie', formations: 'Formations (enregistrement dans le logiciel de gestion du temps)', heures: 'Heures supplémentaires (motifs, heures payées, enregistrement)', agendaReglages: 'Agenda : réglages par service', travaux: 'Demandes de travaux : réglages', conges: 'Congés : réglages', messagerie: 'Messagerie : réglages', documents: 'Documents : réglages', masquesDocuments: 'Documents : masques de fond', salles: 'Salles et bureaux : réglages', infos: 'Informations du service : réglages', poles: 'Pôles', chambres: 'Chambres et lits', delegations: 'Prêts de droits', comptesDemandes: 'Comptes d’intervenants extérieurs : demandes', charteIntervenants: 'Charte de confidentialité des intervenants', intervenants: 'Prise en charge : types et champs',
     etablissement: 'Nom de l’établissement', services: 'Services', modulesServices: 'Modules activés par service', fichePatient: 'Fiche patient par service (psychiatrie, libellés des médecins)', identitePatients: 'Identité des patients (affichage, création des fiches)', conservation: 'Conservation des données (durées)', importPatients: 'Modèles d’import de la liste des patients (DPI)', patientsListe: 'Liste des patients : sorties récentes, couleurs des modes, affichages par défaut', patientsChamps: 'Fiche patient : données complémentaires (par service et par rôle)', champsAjoutes: 'Données ajoutées (patients, médecins ; types, droits, protection)', reglagesDonnees: 'Réglages des données (couleurs, délais)', capacites: 'Capacité d’accueil des services', vuesEnsemble: 'Vue d’ensemble : vues, colonnes, groupes, synthèse', psychologues: 'Liste commune des psychologues', largeursColonnes: 'Largeur des colonnes (tableaux d’Isocont)', vehicules: 'Véhicules : types de véhicules et de signalements, données ajoutées', groupes: 'Groupes d’agents', medecins: 'Liste commune des médecins', suiviMedical: 'Suivi médical : délais d’alerte, gardes et astreintes, lieux de présence', vehiculesInformation: 'Véhicules : destinataires de l’information d’une pré-réservation remplacée', agenda: 'Agenda : identité du patient, types d’alertes, tâches, check-lists, couleurs, validation des permissions', exports: 'Dossier des exports', surveillance: 'Surveillance : professionnels attendus par poste', roles: 'Rôles et accès', organisationJLD: 'Organisation des envois au JLD', libelleJuge: 'Désignation du juge', verificationVersion: 'Vérification de la version (page GitHub)', listes: 'Listes de saisie (fonctions, motifs, raccourcis)', miroir: 'Dossier de secours', verrouDossier: 'Choix du dossier bloqué sur les postes', vigilance: 'Seuils des points de vigilance', affichage: 'Affichage (mesures terminées, connexion, logo)', lieuIsolement: 'Appellation des lieux dédiés à l’isolement', lieuxCSI: 'Chambres de soins intensifs', psychiatres: 'Liste des psychiatres',
     periodes: 'Postes de surveillance par défaut', periodesService: 'Postes de surveillance propres aux services', modesHospitalisation: 'Modes d’hospitalisation',
     parametres: 'Règles légales (seuils et cycles JLD)', delaiModeHospiHeures: 'Délai de bascule du mode d’hospitalisation (registre)',
@@ -1309,6 +1311,7 @@
       case 'statsMethode': return SIC.ui.methode.resumeConfig(v);
       case 'informateursTiers': return ['psychiatre'].concat((v || []).map(function (x) { return x.libelle; })).join(', ');
       case 'roles': return M.rolesConfig({ roles: v }).filter(function (r) { return !r.admin; }).map(function (r) { return r.registreSeul ? r.libelle + (r.services ? '' : ' (tous les services)') + ' : registre seulement' : r.libelle + (r.services ? '' : ' (tous les services)') + ' : ' + SIC.ui.roles.resumeAcces(r.acces) + (r.ongletsMasques.length ? ' ; onglets masqués : ' + r.ongletsMasques.map(function (o) { return lieu(LIB_ONGLET_MASQUABLE[o]); }).join(', ') : '') + ' ; journal ' + ({ complet: 'complet', services: 'de ses services', siennes: 'de ses saisies', aucun: 'masqué' })[r.journal]; }).join(' ; ');
+      case 'mouvements': return Object.keys(v || {}).map(function (sv) { var om = SIC.mouvements.options({ mouvements: v }, sv); return (sv === '*' ? 'établissement' : U.libService(sv)) + ' : ' + om.motifsChambre.length + ' motifs de changement de chambre, ' + om.modesSortie.length + ' modes de sortie, identité complète à l’admission ' + (om.identiteComplete ? 'obligatoire' : 'facultative'); }).join(' ; ') || 'réglages proposés';
       case 'transmissions': return Object.keys(v || {}).map(function (sv) { var otc = SIC.transmissionsCiblees.options({ transmissions: v }, sv); return (sv === '*' ? 'établissement' : U.libService(sv)) + ' : ' + otc.cibles.length + ' cibles, équipes à ' + Object.keys(otc.debuts).map(function (k) { return otc.debuts[k]; }).join(', ') + ', non lue pendant ' + otc.jours + ' jours, motif d’un rectificatif ' + (otc.motifRectificatif ? 'obligatoire' : 'facultatif'); }).join(' ; ') || 'réglages proposés';
       case 'secours': var osc = SIC.secours.options({ secours: v }); return (Object.keys(osc.modules).map(function (sv) { return (sv === '*' ? 'établissement' : U.libService(sv)) + ' : ' + SIC.secours.MODULES.filter(function (m) { return osc.modules[sv][m.id]; }).map(function (m) { return m.libelle + ', ' + SIC.secours.ETATS_MODULE[osc.modules[sv][m.id]].toLowerCase(); }).join(' ; '); }).concat(osc.textesPropres ? ['textes de l’établissement'] : []).join(' ; ')) || 'réglages par défaut';
       case 'pancarte': return Object.keys(v || {}).map(function (sv) { var opa = SIC.pancarte.options({ pancarte: v }, sv); return (sv === '*' ? 'établissement' : U.libService(sv)) + ' : ' + opa.lignes.map(function (l) { return SIC.pancarte.ligne(l).libelle; }).join(', ') + ' ; lien avec les soins ' + opa.lien + ' min' + (sv === '*' && opa.correction.active ? ' ; température corrigée selon le lieu' : ''); }).join(' ; ') || 'réglages par défaut';
@@ -1432,7 +1435,9 @@
         var ivj = (function () { try { return (App.session.etatModule('patients').intervenants || {})[d.intervenant]; } catch (err) { return null; } })();
         return 'Prise en charge de ' + nomPatient(d.patientId).trim() + ' : ' + (d.retire ? 'un professionnel ou une structure retiré' : (ivj ? ivj.nom : 'professionnel ou structure') + (d.commentaire ? ' — ' + d.commentaire : ''));
       case 'SEJOUR':
-        return 'Séjour de ' + nomPatient(d.patientId).trim() + ' : ' + [d.iep ? 'n° ' + d.iep : '', d.entree ? 'entrée le ' + d.entree.split('-').reverse().join('/') : '', d.sortie ? 'sortie le ' + d.sortie.split('-').reverse().join('/') : '', d.service ? 'unité : ' + libService(d.service) : '', d.chambre ? 'chambre ' + d.chambre + (d.lit ? ', lit ' + d.lit : '') : ''].filter(Boolean).join(', ');
+        return 'Séjour de ' + nomPatient(d.patientId).trim() + ' : ' + [d.iep ? 'n° ' + d.iep : '', d.entree ? 'entrée le ' + d.entree.split('-').reverse().join('/') : '', d.sortie ? 'sortie le ' + d.sortie.split('-').reverse().join('/') : '', d.service ? 'unité : ' + libService(d.service) : '', d.chambre ? 'chambre ' + d.chambre + (d.lit ? ', lit ' + d.lit : '') : d.chambre === '' ? 'sans chambre' : '',
+          d.placement ? 'placé en ' + d.placement.piece + ', chambre gardée' : d.placement === null ? 'retour en chambre' : '', d.permission ? 'permission, retour prévu le ' + d.permission.retourPrevu.slice(8, 10) + '/' + d.permission.retourPrevu.slice(5, 7) + ' à ' + d.permission.retourPrevu.slice(11) : d.permission === null ? 'retour de permission' : '',
+          d.modeSortie ? 'mode de sortie : ' + d.modeSortie : '', d.destination, d.mvt && d.mvt.motif ? 'motif : ' + d.mvt.motif : '', d.mvt && d.mvt.heure ? 'mouvement du ' + d.mvt.heure.slice(8, 10) + '/' + d.mvt.heure.slice(5, 7) + ' à ' + d.mvt.heure.slice(11) : ''].filter(Boolean).join(', ');
       case 'MODE_HOSPI':
         var def = (config().modesHospitalisation || []).filter(function (x) { return x.code === d.mode; })[0];
         return nomPatient(d.patientId).trim() + ' — mode d’hospitalisation : ' + d.mode + (def ? ' (' + def.libelle.toLowerCase() + ')' : '') + ' à partir du ' + date(d.date);
@@ -1838,7 +1843,7 @@
   // ================================================================ Déclaration auprès de la coquille
   U.vues.tableau = vueTableau; U.vues.mesures = vueMesures; U.vues.jld = vueJLD; U.vues.surveillance = vueSurveillance; U.vues.registre = vueRegistre;
   // Interface ajoutée au contrat du module (module-isocont.js) ; Patients et Statistiques s'ajoutent à U.vues depuis leurs fichiers
-  SIC.modules.completerInterface('isocont', { vues: U.vues, journal: journal, admin: { panneaux: panneauxAdmin }, informations: informationsIsocont,
+  SIC.modules.completerInterface('isocont', { vues: U.vues, formulaires: { 'isocont.mesure': function (v) { return modaleNouvelleMesure(v); } }, journal: journal, admin: { panneaux: panneauxAdmin }, informations: informationsIsocont,
     pastille: function () { try { return informationsIsocont().length; } catch (e) { return 0; } } });
   Object.assign(U, {
     mesuresVisibles: mesuresVisibles, badgeType: badgeType, badgePause: badgePause, alerteChamp: alerteChamp, tiersBadge: tiersBadge,

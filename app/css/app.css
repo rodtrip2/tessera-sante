@@ -1009,7 +1009,19 @@ html.taille-tres-grande body { zoom: 1.3; }
 .ch-patient { font-size: .88rem; text-align: left; border-radius: 4px; padding: 0 4px; white-space: normal; overflow-wrap: anywhere; }
 .ch-patient.etat-ailleurs { color: var(--ink-2); font-style: italic; }
 .ch-patient.etat-mesure { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
-.ch-patient.etat-chambreOuverte { background: var(--late-soft); color: var(--late); }
+.ch-patient.garde-mesure { background: var(--late-soft); color: var(--late); font-style: normal; }
+.ch-patient.etat-chambreOuverte { background: var(--warn-soft); color: var(--warn); }
+.ch-patient.en-permission { background: var(--muted-soft); color: var(--ink-2); border-bottom: 1px dashed var(--ink-2); }
+.ch-patient[draggable="true"] { cursor: grab; }
+.ch-patient.choisi { outline: 2px solid var(--accent); outline-offset: 1px; font-weight: 700; }
+.ch-piece.survol, .ch-lit.survol { outline: 2px dashed var(--accent); outline-offset: 1px; }
+.ch-ici { align-self: flex-start; }
+.ch-choix { position: sticky; top: 0; z-index: 3; background: var(--accent-soft); color: var(--ink); border: 1px solid var(--accent); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
+.ch-passe .ch-plan-cadre, .ch-passe .ch-installer { background: repeating-linear-gradient(135deg, var(--surface), var(--surface) 14px, var(--muted-soft) 14px, var(--muted-soft) 28px); border-style: dashed; }
+.ch-vue { grid-template-columns: minmax(0, 1fr); }
+.ch-hors .ch-occupant { display: inline-flex; }
+.ch-date { white-space: nowrap; }
+.ch-installer li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .ch-patient.etat-usage { background: var(--accent-soft); }
 .ch-outils { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .ch-legende span { margin-right: 10px; }

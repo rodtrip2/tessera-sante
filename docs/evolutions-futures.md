@@ -380,6 +380,11 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 - **Fonctionnement envisagé** : les fichiers des mois clos rangés dans une archive unique, pour diviser le nombre de fichiers (sauvegarde, antivirus, copie de secours) et la place perdue en blocs de 4 Ko (place occupée 4 fois le contenu).
 - **À trancher** : touche au principe « fichiers jamais modifiés » ; décision à prendre avec le service informatique et le responsable de la sécurité informatique.
 
+### Lien avec le logiciel d'admission de l'établissement
+
+- **Besoin** (demande du porteur du 22 décembre 2026) : depuis la version 0.137.0, une admission peut être saisie dans Tessera (*Unité → Chambres → + Admission*), en double avec le logiciel d'admission. À terme, reprendre de ce logiciel l'identité, le statut de l'identité et les mouvements (entrées, changements de service, sorties).
+- **À étudier** avec le service informatique et le bureau des entrées : fichier déposé régulièrement ou messages d'échange entre logiciels hospitaliers (HL7, FHIR) ; règle à garder : aucune sortie appliquée sans validation, matricule INS non conservé.
+
 ## Écartée pour l'instant
 
 ### Agenda : échéances des certificats légaux

@@ -142,81 +142,93 @@
     return moves.length;
   }
 
-  // ------------------------------------------------------------ Plan du service (0.29.1)
+  // ------------------------------------------------------------ Chambres : plan du service (0.29.1), déplacements (0.137.0)
   var LIB_COULEURS = { '': 'Sans couleur', bleu: 'Bleu', vert: 'Vert', jaune: 'Jaune', orange: 'Orange', rouge: 'Rouge', violet: 'Violet', gris: 'Gris' };
-  var vuePlanEtat = { service: null, edition: null };
+  var vuePlanEtat = { service: null, edition: null, choisi: null, date: '' };
   function peutRegler(sv) { var r = s().roles(); return !s().apercu && (r.indexOf('ADMIN') >= 0 || (r.indexOf('CADRE') >= 0 && U.services().some(function (x) { return x.code === sv; }))); }
-  /** Mesures en cours du service, lues dans Isocont si l'agent en détient la clé (sinon le plan s'en passe). */
-  function mesures(sv) {
-    try { var e = s().ouvert('isocont') ? s().etatModule('isocont') : null; return e ? SIC.modules.lire('isocont.enCours', e, { services: [sv] }) || [] : []; } catch (err) { return []; }
+  /** Mesures en cours du service (ou à l'instant `au`), lues dans Isocont si l'agent en détient la clé (sinon la vue s'en passe). */
+  function mesures(sv, au) {
+    try { var e = s().ouvert('isocont') ? s().etatModule('isocont') : null; return e ? SIC.modules.lire('isocont.enCours', e, au ? { services: [sv], au: au } : { services: [sv] }) || [] : []; } catch (err) { return []; }
   }
   function ouvrirFiche(id) {
     var full = ((U.st() && U.st().patients) || {})[id] || fiches()[id];
     if (full && U.fichePatient) U.fichePatient.modale(full);
   }
-  function placer(sv, patient, piece) {
-    var f = fiches()[patient], sj = f && K.sejourEnCours(f, sv);
+  function choisir(id) { vuePlanEtat.choisi = id; U.rendreContenu(); }
+  /** Retour en chambre, tout de suite : la chambre avait été gardée. */
+  function revenir(sv, id) {
+    var sj = K.sejourEnCours(fiches()[id], sv);
     if (!sj) return U.toast('Aucun séjour en cours pour ce patient dans ce service.');
-    return s().enregistrer('SEJOUR', { patientId: patient, sejourId: sj.id, placement: piece ? { piece: piece } : null }).then(function () { U.toast(piece ? nom(patient) + ' : ' + piece + ' (chambre gardée).' : nom(patient) + ' : retour en chambre.'); U.rendreContenu(); }, function (e) { U.toast(e.message); });
-  }
-  /** Placement temporaire dans une pièce (chambre gardée) : choix du patient. */
-  function modalePlacer(sv, p) {
-    var o = K.occupation(fiches(), sv), ids = [];
-    // Patients sur un lit du service, hors mesure en cours (déjà en CSI) et hors ceux déjà dans la pièce
-    var enMesure = mesures(sv).map(function (m) { return m.patientId; }), dedans = (p.presents || []).map(function (y) { return y.patient; });
-    Object.keys(o).forEach(function (k) { o[k].forEach(function (y) { if (ids.indexOf(y.patient) < 0 && enMesure.indexOf(y.patient) < 0 && dedans.indexOf(y.patient) < 0) ids.push(y.patient); }); });
-    ids.sort(function (a, b) { return nom(a).localeCompare(nom(b)); });
-    if (!ids.length) return U.toast('Aucun patient à placer (patients sur un lit du service, hors mesure en cours).');
-    var sel = h('select', { 'aria-label': 'Patient à placer' }, ids.map(function (id) { return h('option', { value: id, text: nom(id) }); }));
-    var occupe = p.type === 'csi' ? K.csiOccupee(cfg(), fiches(), sv, p.nom, null) : null;
-    U.modale('Placer un patient : ' + p.nom, h('div', { class: 'pile' },
-      h('p', { class: 'muted', text: p.type === 'csi' ? 'CSI en chambre ouverte (en fin de mesure, en attendant de regagner sa chambre…). Le patient garde sa chambre, estompée sur le plan.' : 'Le patient garde sa chambre, estompée sur le plan, tant qu’il est dans cette pièce.' }),
-      occupe ? h('p', { class: 'alerte', text: 'Cette CSI est déjà occupée par ' + nom(occupe.patient) + '.' }) : null,
-      h('label', {}, 'Patient', sel)),
-      [{ texte: 'Annuler' }, { texte: 'Placer', classe: 'primaire', action: function () { placer(sv, sel.value, p.nom); } }]);
+    return s().enregistrer('SEJOUR', { patientId: id, sejourId: sj.id, placement: null }).then(function () { vuePlanEtat.choisi = null; U.toast(nom(id) + ' : retour en chambre.'); U.rendreContenu(); }, function (e) { U.toast(e.message); });
   }
   var LIB_ETAT = { present: '', ailleurs: 'chambre gardée', mesure: '', chambreOuverte: 'chambre ouverte', usage: '' };
-  function bPatient(sv, y, peutPlacer) {
-    var suffixe = y.etat === 'ailleurs' ? ' → ' + y.ou : (y.etat === 'mesure' ? ' — ' + (y.type || 'mesure') : (y.etat === 'chambreOuverte' ? ' — chambre ouverte' : ''));
-    var b = h('button', { class: 'btn lien ch-patient etat-' + y.etat, type: 'button', title: 'Ouvrir la fiche du patient' + (LIB_ETAT[y.etat] ? ' (' + LIB_ETAT[y.etat] + ')' : ''), text: nom(y.patient) + suffixe, onclick: function () { ouvrirFiche(y.patient); } });
-    var retour = peutPlacer && (y.etat === 'usage' || (y.etat === 'chambreOuverte' && y.du)) ? h('button', { class: 'btn petit', type: 'button', title: 'Retour en chambre', 'aria-label': 'Retour en chambre : ' + nom(y.patient), onclick: function () { placer(sv, y.patient, null); } }, '↩') : null;
+  /** Patient sur le plan : le choisir pour le déplacer (qui saisit les séjours), sinon ouvrir sa fiche. `c` : contexte de la vue. */
+  function bPatient(c, y) {
+    var garde = y.etat === 'ailleurs' && c.enMesure[y.patient], sj = K.sejourEnCours(c.fiches[y.patient], c.sv) || {}, perm = sj.permission && y.etat !== 'mesure';
+    var suffixe = y.etat === 'ailleurs' ? ' → ' + y.ou : (y.etat === 'mesure' ? ' — ' + (y.type || 'mesure') : (y.etat === 'chambreOuverte' ? ' — chambre ouverte' : '')) + (perm ? ' — en permission' : '') + (sj.suppose ? ' (chambre supposée)' : '');
+    var choisi = c.agir && c.choisi === y.patient;
+    var b = h('button', { class: 'btn lien ch-patient etat-' + y.etat + (garde ? ' garde-mesure' : '') + (perm ? ' en-permission' : '') + (choisi ? ' choisi' : ''), type: 'button', draggable: c.agir ? 'true' : null, 'aria-pressed': c.agir ? String(choisi) : null, 'data-patient': y.patient,
+      title: (c.agir ? 'Choisir ce patient pour le déplacer' : 'Ouvrir la fiche du patient') + (LIB_ETAT[y.etat] ? ' (' + LIB_ETAT[y.etat] + ')' : ''), text: nom(y.patient) + suffixe, onclick: function () { if (c.agir) choisir(choisi ? null : y.patient); else ouvrirFiche(y.patient); } });
+    if (c.agir) b.addEventListener('dragstart', function (ev) { ev.dataTransfer.setData('text/plain', y.patient); ev.dataTransfer.effectAllowed = 'move'; });
+    var retour = c.agir && (y.etat === 'usage' || (y.etat === 'chambreOuverte' && y.du)) ? h('button', { class: 'btn petit', type: 'button', title: 'Retour en chambre', 'aria-label': 'Retour en chambre : ' + nom(y.patient), onclick: function () { revenir(c.sv, y.patient); } }, '↩') : null;
     return h('div', { class: 'ch-occupant' }, b, retour);
   }
+  /** Zone où déposer un patient (souris), et bouton « Placer ici » quand un patient est choisi (doigt, clavier). */
+  function cibleDepot(c, el, libelle, fn, sauf) {
+    if (!c.agir) return null;
+    el.addEventListener('dragover', function (ev) { ev.preventDefault(); ev.stopPropagation(); el.classList.add('survol'); });
+    el.addEventListener('dragleave', function () { el.classList.remove('survol'); });
+    el.addEventListener('drop', function (ev) { ev.preventDefault(); ev.stopPropagation(); el.classList.remove('survol'); var id = ev.dataTransfer.getData('text/plain'); if (id && K.sejourEnCours(c.fiches[id], c.sv) && !(sauf && sauf(id))) fn(id); });
+    return c.choisi && !(sauf && sauf(c.choisi)) ? h('button', { class: 'btn petit primaire ch-ici', type: 'button', 'aria-label': 'Placer ici : ' + libelle, onclick: function () { fn(c.choisi); } }, 'Placer ici') : null;
+  }
+  function poser(el, enfant) { if (enfant) el.appendChild(enfant); }
   function caseGrille(el, x, y, w, hh) { el.style.gridColumn = (x + 1) + ' / span ' + w; el.style.gridRow = (y + 1) + ' / span ' + hh; return el; }
-  /** Plan d'un service (fenêtres Patients, Vue d'ensemble, Isolement et contention) : clic sur un patient → sa fiche. */
-  function vuePlan() { return h('div', { class: 'pile' }, contenuPlan()); }
+  /** Chambres d'un service (fenêtres Patients, Vue d'ensemble, Isolement et contention). */
+  function vuePlan() { return h('div', { class: 'pile ch-vue' + (vuePlanEtat.date && !vuePlanEtat.edition ? ' ch-passe' : '') }, contenuPlan()); }
   function contenuPlan() {
-    var svs = U.services();
+    var svs = U.services(), MO = U.mouvements;
     if (!svs.length) return [h('section', { class: 'panneau' }, h('p', { class: 'muted', text: 'Aucun service.' }))];
     var sv = U.App.service && U.App.service !== '*' && svs.some(function (x) { return x.code === U.App.service; }) ? U.App.service : (vuePlanEtat.service && svs.some(function (x) { return x.code === vuePlanEtat.service; }) ? vuePlanEtat.service : svs[0].code);
-    var selSv = svs.length > 1 && (!U.App.service || U.App.service === '*') ? h('select', { 'aria-label': 'Service du plan', class: 'champ-moyen', onchange: function () { vuePlanEtat.service = selSv.value; vuePlanEtat.edition = null; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === sv }); })) : null;
-    var l = K.liste(cfg(), sv), regle = peutRegler(sv);
-    var barre = h('div', { class: 'barre' }, h('h1', { text: 'Plan du service' + (selSv ? '' : ' — ' + U.libService(sv)) }), selSv, h('div', { class: 'espace' }),
-      l && regle && !vuePlanEtat.edition ? h('button', { class: 'btn', type: 'button', onclick: function () { vuePlanEtat.edition = { service: sv, pieces: K.disposer(l).map(function (p) { return Object.assign({}, p); }), colonnes: l.colonnes }; U.rendreContenu(); } }, 'Modifier le plan') : null);
-    if (!l) return [barre, h('section', { class: 'panneau' }, h('p', { class: 'muted', text: 'La liste des chambres de ce service n’est pas encore réglée' + (regle ? ' : Administration → Patients → Chambres et lits.' : ' (réglage du cadre).') }))];
-    if (vuePlanEtat.edition && vuePlanEtat.edition.service === sv) return [barre, editeurPlan(sv)];
-    var pl = K.plan(cfg(), fiches(), sv, { mesures: mesures(sv) }), peutPlacer = !s().apercu && s().peut('SEJOUR');
-    var grille = h('div', { class: 'ch-plan', role: 'list', 'aria-label': 'Plan du service' });
+    var selSv = svs.length > 1 && (!U.App.service || U.App.service === '*') ? h('select', { 'aria-label': 'Service du plan', class: 'champ-moyen', onchange: function () { vuePlanEtat.service = selSv.value; vuePlanEtat.edition = null; vuePlanEtat.choisi = null; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === sv }); })) : null;
+    var l = K.liste(cfg(), sv), regle = peutRegler(sv), edition = vuePlanEtat.edition && vuePlanEtat.edition.service === sv, au = edition ? '' : vuePlanEtat.date;
+    var quand = h('input', { type: 'datetime-local', value: au, max: U.versSaisie(Date.now()), 'aria-label': 'Occupation à une date passée', onchange: function () { var t = new Date(quand.value).getTime(); vuePlanEtat.date = isFinite(t) && t < Date.now() - 60000 ? quand.value : ''; vuePlanEtat.choisi = null; U.rendreContenu(); } });
+    var peut = !s().apercu && s().peut('SEJOUR');
+    var barre = h('div', { class: 'barre' }, h('h1', { text: 'Chambres' + (selSv ? '' : ' — ' + U.libService(sv)) }), selSv, h('div', { class: 'espace' }),
+      l && !edition ? h('label', { class: 'en-ligne ch-date' }, 'À la date du', quand) : null,
+      peut && !edition && !au ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { MO.modaleAdmission(sv); } }, '+ Admission') : null,
+      l && regle && !edition ? h('button', { class: 'btn', type: 'button', onclick: function () { vuePlanEtat.edition = { service: sv, pieces: K.disposer(l).map(function (p) { return Object.assign({}, p); }), colonnes: l.colonnes }; U.rendreContenu(); } }, 'Modifier le plan') : null);
+    if (!l) return [barre, h('section', { class: 'panneau' }, h('p', { class: 'muted', text: 'La liste des chambres de ce service n’est pas encore réglée' + (regle ? ' : Administration → Patients → Chambres et lits.' : ' (réglage du cadre).') }))].concat(MO.listesSousPlan({ sv: sv, fiches: fiches(), agir: peut, choisi: null, enMesure: {} }));
+    if (edition) return [barre, editeurPlan(sv)];
+    var t = au ? new Date(au).getTime() : Date.now(), fs = au ? SIC.mouvements.fichesAu(fiches(), t) : fiches(), ms = mesures(sv, au ? t : 0);
+    var c = { sv: sv, fiches: fs, agir: peut && !au, choisi: vuePlanEtat.choisi, enMesure: {}, au: au };
+    ms.forEach(function (m) { c.enMesure[m.patientId] = m.lieu || true; });
+    if (c.choisi && !K.sejourEnCours(fs[c.choisi], sv)) c.choisi = vuePlanEtat.choisi = null;
+    var pl = K.plan(cfg(), fs, sv, { mesures: ms });
+    var grille = h('div', { class: 'ch-plan', role: 'list', 'aria-label': 'Chambres du service' });
     grille.style.gridTemplateColumns = 'repeat(' + pl.colonnes + ', minmax(8.5rem, 1fr))';
     pl.pieces.forEach(function (p) {
-      var corps = [];
+      var corps = [], boite;
       p.lits.forEach(function (x) {
-        corps.push(h('div', { class: 'ch-lit' + (x.occupants.length > 1 ? ' conflit' : '') }, x.nom ? h('span', { class: 'ch-nom-lit', text: x.nom }) : null,
-          x.occupants.length ? x.occupants.map(function (y) { return bPatient(sv, y, peutPlacer); }) : (p.presents.length && !x.nom ? null : h('span', { class: 'muted', text: 'libre' }))));
+        var el = h('div', { class: 'ch-lit' + (x.occupants.length > 1 ? ' conflit' : '') }, x.nom ? h('span', { class: 'ch-nom-lit', text: x.nom }) : null,
+          x.occupants.length ? x.occupants.map(function (y) { return bPatient(c, y); }) : (p.presents.length && !x.nom ? null : h('span', { class: 'muted', text: 'libre' })));
+        if (p.type !== 'csi') poser(el, cibleDepot(c, el, K.libelle(p.nom, x.nom), function (id) { MO.deplacer(sv, id, { piece: p, lit: x }); }, function (id) { return x.occupants.some(function (y) { return y.patient === id && (y.etat === 'present' || !!c.enMesure[id]); }); }));
+        corps.push(el);
       });
-      p.presents.forEach(function (y) { corps.push(bPatient(sv, y, peutPlacer)); });
-      var simple = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9à-ÿ]/g, ''); };
-      var placable = peutPlacer && (p.type === 'csi' || (p.type === 'piece' && p.usage));
+      p.presents.forEach(function (y) { corps.push(bPatient(c, y)); });
+      var simple = function (v) { return String(v || '').toLowerCase().replace(/[^a-z0-9à-ÿ]/g, ''); };
       var titre = p.type === 'csi' ? U.lieu('CSI') : (p.type === 'piece' ? K.NATURES[p.nature] || '' : (p.lits.length > 1 ? p.lits.length + ' lits' : ''));
-      grille.appendChild(caseGrille(h('div', { class: 'ch-piece type-' + p.type + (p.couleur ? ' couleur-' + p.couleur : '') + (p.presents.some(function (y) { return y.etat === 'mesure'; }) ? ' en-mesure' : ''), role: 'listitem' },
-        h('div', { class: 'ch-tete' }, h('b', { text: p.nom }), titre && simple(p.nom).indexOf(simple(titre)) < 0 ? h('small', { class: 'muted', text: titre }) : null, placable ? h('button', { class: 'btn petit', type: 'button', title: 'Placer un patient ici (chambre gardée)', 'aria-label': 'Placer un patient : ' + p.nom, onclick: function () { modalePlacer(sv, p); } }, '+') : null),
-        corps), p.x, p.y, p.w, p.h));
+      boite = h('div', { class: 'ch-piece type-' + p.type + (p.couleur ? ' couleur-' + p.couleur : '') + (p.presents.some(function (y) { return y.etat === 'mesure'; }) ? ' en-mesure' : ''), role: 'listitem' },
+        h('div', { class: 'ch-tete' }, h('b', { text: p.nom }), titre && simple(p.nom).indexOf(simple(titre)) < 0 ? h('small', { class: 'muted', text: titre }) : null), corps);
+      if (p.type === 'csi' || (p.type === 'piece' && p.usage)) poser(boite, cibleDepot(c, boite, p.nom, function (id) { MO.deplacer(sv, id, { piece: p }); }, function (id) { return p.presents.some(function (y) { return y.patient === id; }); }));
+      grille.appendChild(caseGrille(boite, p.x, p.y, p.w, p.h));
     });
     var alertes = pl.alertes.map(function (a) { return h('p', { class: 'alerte', text: a.texte + (a.patients ? ' (' + a.patients.map(nom).join(', ') + ')' : '') }); });
-    var hors = pl.horsPlan.length ? h('p', { class: 'muted', text: 'Hors du plan : ' + pl.horsPlan.map(function (y) { return nom(y.patient) + ' (' + (y.etat === 'mesure' ? (y.type || 'mesure') + ', ' : '') + (y.lieu || 'lieu non précisé') + ')'; }).join(' ; ') }) : null;
-    var legende = h('p', { class: 'ch-legende muted' }, h('span', { class: 'ch-patient etat-present', text: 'Patient dans sa chambre' }), ' ', h('span', { class: 'ch-patient etat-ailleurs', text: 'Chambre gardée (patient ailleurs)' }), ' ', h('span', { class: 'ch-patient etat-mesure', text: 'Mesure en cours' }), ' ', h('span', { class: 'ch-patient etat-chambreOuverte', text: 'CSI en chambre ouverte' }));
-    return [barre, alertes.length ? h('div', { class: 'pile' }, alertes) : null, h('section', { class: 'panneau ch-plan-cadre' }, grille), hors, legende,
-      s().ouvert('isocont') ? null : h('p', { class: 'muted', text: 'Mesures d’isolement et de contention non affichées : réservées aux agents qui ont accès au module.' })].filter(Boolean);
+    var hors = pl.horsPlan.length ? h('p', { class: 'muted' }, 'Hors du plan : ', pl.horsPlan.map(function (y) { return h('span', { class: 'ch-hors' }, bPatient(c, { patient: y.patient, etat: y.etat === 'mesure' ? 'mesure' : 'present', type: y.type }), h('span', { text: ' (' + (y.lieu || 'lieu non précisé') + ') ' })); })) : null;
+    var legende = h('p', { class: 'ch-legende muted' }, [['etat-present', 'Dans sa chambre'], ['etat-ailleurs', 'Chambre gardée, patient ailleurs dans le service'], ['etat-ailleurs garde-mesure', 'Chambre gardée pendant une mesure'], ['etat-mesure', 'Mesure en cours'], ['etat-chambreOuverte', 'CSI en chambre ouverte'], ['en-permission', 'En permission']].map(function (x) { return [h('span', { class: 'ch-patient ' + x[0], text: x[1] }), ' ']; }));
+    var aide = c.agir && !c.choisi ? h('p', { class: 'muted', text: 'Cliquez un patient puis « Placer ici », ou faites-le glisser vers un lit ou une pièce.' }) : null;
+    var passe = au ? h('div', { class: 'info ch-avis-passe' }, h('b', { text: 'Occupation du ' + au.slice(8, 10) + '/' + au.slice(5, 7) + '/' + au.slice(0, 4) + ' à ' + au.slice(11) }), h('span', { text: ' Consultation seule, d’après les mouvements enregistrés et le plan actuel. « Chambre supposée » : la chambre a été saisie après cette date. ' }), h('button', { class: 'btn petit', type: 'button', onclick: function () { vuePlanEtat.date = ''; U.rendreContenu(); } }, 'Revenir à maintenant')) : null;
+    return [barre, passe, c.choisi ? MO.barreChoisi(c, ms.filter(function (m) { return m.patientId === c.choisi; })) : aide, alertes.length ? h('div', { class: 'pile' }, alertes) : null, h('section', { class: 'panneau ch-plan-cadre' }, grille), hors, legende]
+      .concat(MO.listesSousPlan(c), [s().ouvert('isocont') ? null : h('p', { class: 'muted', text: 'Mesures d’isolement et de contention non affichées : réservées aux agents qui ont accès au module.' })]).filter(Boolean);
   }
   /** Éditeur du plan (cadre et administrateur) : glisser-déposer ou boutons, taille, couleur. */
   function editeurPlan(sv) {
@@ -276,8 +288,8 @@
         } }, 'Enregistrer le plan')));
   }
 
-  U.chambres = { vuePlan: vuePlan, mesures: mesures, panneau: panneau, selecteurLit: selecteurLit, cascade: cascade, enregistrerSejour: enregistrerSejour, fiches: fiches, nom: nom };
-  // Onglet « Plan du service » des fenêtres Patients et Isolement et contention (la Vue d'ensemble l'ajoute dans ui-vue.js)
+  U.chambres = { vuePlan: vuePlan, mesures: mesures, panneau: panneau, selecteurLit: selecteurLit, cascade: cascade, enregistrerSejour: enregistrerSejour, fiches: fiches, nom: nom, bPatient: bPatient, choisir: choisir, revenir: revenir, ouvrirFiche: ouvrirFiche };
+  // Onglet « Chambres » des fenêtres Patients et Isolement et contention (la Vue d'ensemble l'ajoute dans ui-vue.js)
   ['patients', 'isocont'].forEach(function (id) {
     var m = SIC.modules.obtenir(id);
     // Ajout à l'objet des vues existant (d'autres fichiers y ajoutent les leurs après celui-ci)
