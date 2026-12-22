@@ -113,7 +113,8 @@
     return U.modale(titre + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, l.map(function (m) {
       return h('div', { class: 'ps-trace' }, h('b', { text: PS.lib(m.heure) + ' : ' + resume(m) }), m.hors.length ? h('div', { class: 'rx-attention', text: 'Hors des seuils prescrits : ' + m.hors.map(libHors).join(' ; ') }) : null, details(m) ? h('div', { text: details(m) }) : null, h('small', { class: 'muted', text: 'Saisi par ' + RX.auteur(m.par, m.nom) + ', ' + RX.quand(m.le) }),
         m.corrections.map(function (k) { return h('div', { class: 'muted', text: 'Avant la correction du ' + RX.quand(k.le) + ' (' + k.raison + ') : ' + PS.lib(k.heure) + ', ' + resume(k) }); }),
-        peut(c) && m.par === s().utilisateur.id ? h('div', { class: 'rx-actions' }, h('button', { class: 'btn petit', type: 'button', onclick: function (e) { fermer(e, function () { modaleCorriger(c, m); }); } }, 'Corriger')) : null);
+        peut(c) && m.par === s().utilisateur.id ? h('div', { class: 'rx-actions' }, h('button', { class: 'btn petit', type: 'button', onclick: function (e) { fermer(e, function () { modaleCorriger(c, m); }); } }, 'Corriger')) : null,
+        U.transmissionsCiblees.reperes(c.f, function (y) { return y.lien.type === 'mesure' && y.lien.id === m.id; }), c.ecrit ? U.transmissionsCiblees.boutonLien(c.f, { type: 'mesure', element: m.id, rx: '', libelle: 'Pancarte, ' + PS.lib(m.heure) + ' : ' + resume(m) }) : null);
     })), [{ texte: 'Fermer' }].concat(ajouter && peut(c) ? [{ texte: 'Ajouter une mesure', classe: 'primaire', action: function () { suite = ajouter; } }] : [])).then(function () { if (suite) suite(); });
   }
   function modaleCorriger(c, m) {

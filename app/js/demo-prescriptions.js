@@ -50,7 +50,8 @@
     rx('P01', -40, acte('soin', 'surveillances', 'SUR-PAR', { rythme: { type: 'heures', heures: ['08:00', '18:00'] }, seuils: { pas: { bas: 90, haut: 160 }, temp: { haut: 38.5 } }, appel: 'malaise ou sueurs (fictif)' }));
     rx('P01', -5, acte('examen', 'examens', 'EXA-ECG', { rythme: { type: 'une' }, precision: 'avant reprise du traitement (fictif)' }));
     var per = rx('P02', -32, trait('T09', { quantite: '', unite: '', rythme: { type: 'continu' }, perfusion: { poche: 500, mode: '24h', valeur: 1500, materiel: 'gravite', gouttes: 20 }, consigne: 'Réévaluer demain (fictif).' }), U1);
-    rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }));
+    // Rôle propre, décidée dans une transmission ciblée (demo-transmissions.js, 0.136.0)
+    rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { origine: 'propre', transmission: 'TC-DEMO6', rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }), U1, IDE);
     rx('P02', -4, acte('examen', 'examens', 'EXA-ION', { origine: 'protocole', protocole: 'PRO-HYP-01 · Hypoglycémie : resucrage (fictif)', rythme: { type: 'une' }, jeun: true, debut: dh(16) }), U1, IDE);
     rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'heures', heures: ['08:00'] } }), U2, IDE);
 

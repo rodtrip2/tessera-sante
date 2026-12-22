@@ -109,7 +109,8 @@
         actions.length ? h('div', { class: 'rx-actions' }, actions) : null);
     }
     function fermer(e) { e.target.closest('dialog').querySelector('.tete button').click(); }
-    return U.modale(p.libelle + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x), x.doubles.length ? h('p', { class: 'erreur', text: 'Cette prise a été validée ' + l.length + ' fois, sur des postes différents : vérifiez si elle a été donnée deux fois et prévenez le médecin si besoin.' }) : null, l.map(bloc)), boutons)
+    var TC = U.transmissionsCiblees, lies = {}; l.forEach(function (a) { lies[a.id] = 1; });
+    return U.modale(p.libelle + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x), TC.reperes(c.f, function (y) { return y.lien.type === 'prise' && lies[y.lien.id]; }), x.doubles.length ? h('p', { class: 'erreur', text: 'Cette prise a été validée ' + l.length + ' fois, sur des postes différents : vérifiez si elle a été donnée deux fois et prévenez le médecin si besoin.' }) : null, l.map(bloc), c.ecrit ? TC.boutonLien(c.f, { type: 'prise', element: x.prise.id, rx: p.id, libelle: p.libelle + (p.dosage ? ' ' + p.dosage : '') + ' : ' + libPrise(x.prise) }) : null), boutons)
       .then(function () { if (suite) suite(); });
   }
   function modaleCorriger(c, x, a) {
@@ -220,7 +221,7 @@
   }
   function ligne(c, p, items, ds, t) {
     var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
-    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null), h('small', { text: [p.dosage, P.resume(p)].filter(Boolean).join(' · ') })),
+    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, P.resume(p)].filter(Boolean).join(' · ') })),
       ds.slice(0, COLONNES).map(function (d, i) {
         var a = P.local(d), b = P.local(ds[i + 1]), l = items.filter(function (x) { return x.place >= a && x.place < b; }), ici = t >= d && t < ds[i + 1];
         // Si besoin : toute heure passée ou actuelle ; perfusion : poche posée hors de l'heure prévue, maintenant seulement

@@ -11,7 +11,7 @@ Ce relevé ne couvre qu'une partie du RGAA (environ un tiers des critères se v�
     python3 tests/ecrans/accessibilite.py --axe chemin/vers/axe.min.js [--rapport rapport.md] [--json releve.json]
 Lancé sur GitHub par le flux « Accessibilité » (.github/workflows/accessibilite.yml). Ne bloque pas : il rend compte.
 """
-import argparse, json, time, datetime
+import argparse, json, re, time, datetime
 from playwright.sync_api import sync_playwright
 
 p_args = argparse.ArgumentParser()
@@ -110,6 +110,13 @@ with sync_playwright() as p:
         analyser(a, 'Mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.locator('.pa-titre').first.click(); time.sleep(0.6); analyser(a, 'Historique d’une mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.get_by_role('button', name='Lignes affichées…').click(); time.sleep(0.5); analyser(a, 'Lignes de la pancarte' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Transmissions ciblées (0.136.0) : patient, formulaire, rectificatif, relève
+        a.evaluate("SIC.ui.ouvrirFenetre('transmissions', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8); analyser(a, 'Transmissions du patient' + t, releve)
+        a.get_by_role('button', name='Nouvelle transmission', exact=True).click(); time.sleep(0.6); a.locator('dialog[open] summary').click(); analyser(a, 'Nouvelle transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.get_by_role('button', name=re.compile('^Rectifier')).first.click(); time.sleep(0.6); analyser(a, 'Rectifier une transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        for o, l in (('service', 'Transmissions du service'), ('releve', 'Synthèse de relève')):
+            a.evaluate("SIC.ui.ouvrirFenetre('transmissions', '" + o + "')"); time.sleep(0.8); analyser(a, l + t, releve)
+        a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
         a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         if a.locator('.se-bandeau').count() == 0:

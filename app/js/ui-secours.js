@@ -24,17 +24,26 @@
   function exercice(i) { return i.motif === S.EXERCICE; }
 
   // ------------------------------------------------------------ Éléments à ressaisir (lus à la volée dans les modules)
-  var memo = { etat: null, par: {} };
-  /** Éléments d'un incident ; null si l'agent n'a pas la clé du module qui les a saisis. */
+  var memo = {};
+  function lecteurs(i) { var r = rolesDans(i.service); return S.MODULES.filter(function (m) { var c = SIC.modules.obtenir(m.id); return SIC.modules.enService(m.id, cfg()) && c.droits.peut(r, SIC[SOURCES[m.id]].LECTURE, cfg()); }); }
+  var SOURCES = { prescriptions: 'prescriptions', transmissions: 'transmissionsCiblees' };
+  function etatDe(id) { try { return s().detientCle(id) ? s().etatModule(id) : null; } catch (e) { return null; }}
+  /** Éléments d'un incident, tous modules lus par l'agent ; null s'il n'en lit aucun ou s'il lui manque la clé de l'un d'eux. */
   function elements(i) {
-    var e = null; try { e = s().detientCle('prescriptions') ? s().etatModule('prescriptions') : null; } catch (x) { e = null; }
-    if (!e) return null;
-    if (memo.etat !== e) memo = { etat: e, par: {} };
-    var k = [i.id, i.debut, i.arret && i.arret.le].join('|');
-    return memo.par[k] = memo.par[k] || SIC.modules.lire('prescriptions.aReprendre', e, { service: i.service, debut: i.debut, fin: i.arret ? i.arret.le : '' }) || [];
+    var l = lecteurs(i), r = [];
+    if (!l.length) return null;
+    for (var n = 0; n < l.length; n++) {
+      var id = l[n].id, e = etatDe(id), k = [i.id, i.debut, i.arret && i.arret.le].join('|');
+      if (!e) return null;
+      if (!memo[id] || memo[id].etat !== e) memo[id] = { etat: e, par: {} };
+      r = r.concat(memo[id].par[k] = memo[id].par[k] || SIC.modules.lire(id + '.aReprendre', e, { service: i.service, debut: i.debut, fin: i.arret ? i.arret.le : '' }) || []);
+    }
+    return r;
   }
-  /** Lecture permise dans le service de l'incident : données cliniques, pour les seuls rôles lecteurs des prescriptions. */
-  function lisible(i) { return SIC.prescriptions.droits.peut(rolesDans(i.service), SIC.prescriptions.LECTURE, cfg()); }
+  /** Lecture permise dans le service de l'incident : données cliniques, pour les seuls rôles lecteurs. */
+  function lisible(i) { return lecteurs(i).length > 0; }
+  /** L'agent voit-il tout ce qui est à ressaisir ? Demandé pour valider la fin de la reprise. */
+  function voitTout(i) { return lecteurs(i).length === S.MODULES.filter(function (m) { return SIC.modules.enService(m.id, cfg()); }).length; }
   function enReprise(i) { return S.aReprendre(i, elements(i), Date.now()); }
   function ouverture(id, sv) { return actif() ? S.acces(st(), cfg(), id, sv, elements, Date.now()) : 'ouvert'; }
   /** Fenêtre montrée dans la barre : Secours seulement pendant un incident ou une reprise ; module réservé aux incidents, fermé partout : masqué. */
@@ -169,10 +178,10 @@
   function nomPatient(id) { var f = U.prescriptions.fiches()[id], g = f && f.fusionneDans ? U.prescriptions.fiches()[f.fusionneDans] || f : f, sj = g && U.prescriptions.sejourEnCours(g); return g ? (sj && sj.chambre ? 'Ch. ' + sj.chambre + ' · ' : '') + U.prescriptions.nomP(g) + (sj ? '' : ' (sorti)') : 'Patient ' + id; }
   function blocReprise(i) {
     var titre = h('h2', { text: U.libService(i.service) + ' : incident du ' + lib(i.debut) + (exercice(i) ? ' (exercice)' : '') });
-    if (!lisible(i)) return h('section', { class: 'panneau' }, titre, h('p', { class: 'muted', text: 'Votre rôle n’ouvre pas la lecture des prescriptions : la liste à ressaisir ne vous est pas montrée.' }));
+    if (!lisible(i)) return h('section', { class: 'panneau' }, titre, h('p', { class: 'muted', text: 'Votre rôle n’ouvre pas la lecture de ces saisies : la liste à ressaisir ne vous est pas montrée.' }));
     var e = elements(i);
-    if (!e) return h('section', { class: 'panneau' }, titre, h('p', { class: 'muted', text: 'La clé du module Prescriptions et surveillance ne vous est pas remise.' }));
-    var r = S.reprise(i, e), roles = rolesDans(i.service), chef = !s().apercu && S.droits.peut(roles, 'SECOURS_FIN', cfg()), fait = r.total - r.reste;
+    if (!e) return h('section', { class: 'panneau' }, titre, h('p', { class: 'muted', text: 'La clé de l’un des modules à reprendre ne vous est pas encore remise : la liste serait incomplète.' }));
+    var r = S.reprise(i, e), roles = rolesDans(i.service), chef = !s().apercu && voitTout(i) && S.droits.peut(roles, 'SECOURS_FIN', cfg()), fait = r.total - r.reste;
     async function valider() { try { await s().enregistrer('SECOURS_FIN', { incident: i.id, saisie: i.saisie, service: i.service, total: r.total, nom: moi() }); U.toast('Reprise dans le DPI terminée.'); U.rendreContenu(); } catch (x) { U.alerte(x.message); } }
     return h('section', { class: 'panneau pile', 'data-reprise': i.id }, titre,
       !i.arret ? h('p', { class: 'se-etat se-rouge', text: 'Le mode secours est encore activé : la liste se remplit au fil des saisies. La ressaisie commence quand il est arrêté.' }) : h('p', { class: 'muted', text: 'DPI de retour le ' + lib(i.arret.heure) + ', mode secours arrêté par ' + auteur(i.arret) + '.' + (i.fin ? ' Reprise validée par ' + auteur(i.fin) + ', puis rouverte : des saisies d’un autre poste sont arrivées ensuite.' : '') }),

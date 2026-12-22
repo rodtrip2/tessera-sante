@@ -24,19 +24,20 @@
   function rolesDans(sv) { var RS = SIC.rolesServices, u = s().utilisateur; return RS && u && !s().apercu && RS.aDesRoles(cfg(), u) ? RS.rolesDans(Object.assign({}, u, { services: (s().compteEffectif() || u).services }), cfg(), sv) : s().roles(); }
   function present(f) { var c = s().compteEffectif() || {}; return !!sejourEnCours(f) && ((c.services || []).indexOf(f.service) >= 0 || (c.roles || []).indexOf('ADMIN') >= 0); }
   /** Accès de l'agent aux prescriptions du patient : { ok, raison } (rôle lecteur, patients présents, bris de glace). */
-  function acces(f) {
+  function acces(f, m) {
     var roles = rolesDans(f.service), bris = {};
     try { bris = (s().etatModule('patients') || {}).bris || {}; } catch (e) { bris = {}; }
-    return AC.acces({ config: cfg(), roles: roles, lecteur: P.droits.peut(roles, P.LECTURE, cfg()), present: present(f), service: f.service, bris: bris, agent: s().utilisateur.id, patientId: f.id, maintenant: Date.now() });
+    return AC.acces({ config: cfg(), roles: roles, lecteur: m ? m.lecteur(roles) : P.droits.peut(roles, P.LECTURE, cfg()), present: present(f), service: f.service, bris: bris, agent: s().utilisateur.id, patientId: f.id, maintenant: Date.now() });
   }
   function moi() { return ((s().compteEffectif() || {}).nom || '').slice(0, 80); }
   function idsDe(f) { return [f.id].concat(Object.keys(fiches()).filter(function (k) { return fiches()[k] && fiches()[k].fusionneDans === f.id; })); }
   function auteur(id, nom) { return nom || s().nomAuteur(id); }
   /** 'ouvert', 'lecture' (reprise dans le DPI en cours) ou 'ferme' : état du module dans ce service (module Secours, 0.135.0). */
   function ouverture(sv) { return U.secours ? U.secours.ouverture('prescriptions', sv) : 'ouvert'; }
-  function patients() {
+  /** Patients présents des services affichés ; `m` : autre module du dossier (Transmissions), qui partage le choix du patient. */
+  function patients(m) {
     var mes = U.App.service !== '*' ? [U.App.service] : s().mesServices(), LP = SIC.listePatients;
-    return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0 && ouverture(f.service) !== 'ferme'; })
+    return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0 && (m ? m.ouverture : ouverture)(f.service) !== 'ferme'; })
       .sort(function (a, b) { return (choix.tri === 'chambre' ? String(sejourEnCours(a).chambre || '~').localeCompare(String(sejourEnCours(b).chambre || '~'), 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr'); });
   }
 
@@ -157,8 +158,9 @@
     return { el: h('label', {}, 'Protocole appliqué' + (P.options(cfg()).obligatoires.protocole ? ' (obligatoire)' : ''), inp, h('datalist', { id: 'rx-protocoles' }, ps.map(function (p) { return h('option', { value: p.code + ' · ' + p.libelle }); }))), lire: function () { return inp.value; } };
   }
 
-  function modaleNouvelle(f, sj) {
-    var roles = rolesDans(f.service), medecin = P.peutMedecin(roles, cfg()), cat = 'traitement', F = null, sel = null, origine = null, proto = null;
+  /** `depuis` : { transmission, cible } quand le soin est décidé dans une transmission ciblée. */
+  function modaleNouvelle(f, sj, depuis) {
+    var roles = rolesDans(f.service), medecin = P.peutMedecin(roles, cfg()), cat = depuis ? 'soin' : 'traitement', F = null, sel = null, origine = null, proto = null;
     var segments = h('div', { class: 'segment', role: 'group', 'aria-label': 'Catégorie' }), corps = h('div', { class: 'pile' });
     function categories() {
       return P.CATEGORIES.filter(function (c) { return medecin || c.listes.some(function (l) { return L.elements(st().listes, l, f.service).some(function (e) { return P.origines(roles, cfg(), l, e).length; }); }); });
@@ -197,11 +199,12 @@
     }
     var cs = categories();
     if (!cs.length) { U.alerte('Aucun élément des listes ne vous est ouvert pour ce service. Le cadre ou l’administrateur complète les listes.'); return; }
+    if (depuis && !cs.some(function (c) { return c.code === 'soin'; })) { U.alerte('Aucun soin de la liste ne vous est ouvert pour ce service.'); return; }
     if (!cs.some(function (c) { return c.code === cat; })) cat = cs[0].code;
     dessinerSegments(); choisir();
-    return U.modale('Nouvelle prescription — ' + nomP(f), h('div', { class: 'pile' }, segments, corps), [{ texte: 'Annuler' }, { texte: medecin ? 'Prescrire et signer' : 'Enregistrer et signer', classe: 'primaire', action: async function () {
+    return U.modale('Nouvelle prescription — ' + nomP(f), h('div', { class: 'pile' }, depuis ? h('p', { class: 'info', text: 'Soin décidé dans la transmission « ' + depuis.cible + ' ».' }) : segments, corps), [{ texte: 'Annuler' }, { texte: medecin ? 'Prescrire et signer' : 'Enregistrer et signer', classe: 'primaire', action: async function () {
       if (!sel || !F) throw new Error('Choisissez d’abord ce que vous prescrivez.');
-      await s().enregistrer('PRESCRIPTION', Object.assign({ id: 'RX-' + C.hex(C.aleatoire(8)), patientId: f.id, sejour: sj.id, service: f.service, nom: moi(), categorie: cat, liste: sel.liste, element: sel.e ? sel.e.code : '', libelle: sel.libelle, qui: (sel.e && sel.e.qui) || '', origine: origine, protocole: proto ? proto.lire() : '' }, F.lire()));
+      await s().enregistrer('PRESCRIPTION', Object.assign({ id: 'RX-' + C.hex(C.aleatoire(8)), patientId: f.id, sejour: sj.id, service: f.service, nom: moi(), categorie: cat, liste: sel.liste, element: sel.e ? sel.e.code : '', libelle: sel.libelle, qui: (sel.e && sel.e.qui) || '', origine: origine, protocole: proto ? proto.lire() : '' }, depuis ? { transmission: depuis.transmission } : {}, F.lire()));
       U.toast('Prescription enregistrée.');
     } }], { large: true });
   }
@@ -239,23 +242,25 @@
       h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) }),
       h('div', { class: 'rx-actions' }, agir ? [bouton('Modifier', function () { modaleModifier(f, p); }, 'Modifier'),
         p.suspension ? bouton('Reprendre', async function () { try { await s().enregistrer('PRESCRIPTION_ETAT', { id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: 'reprise', nom: moi() }); } catch (e) { U.alerte(e.message); } }, 'Reprendre') : bouton('Suspendre', function () { modaleEtat(p, 'suspendue'); }, 'Suspendre'),
-        bouton('Arrêter', function () { modaleEtat(p, 'arretee'); }, 'Arrêter')] : null, p.versions.length || p.etats.length ? bouton('Historique', function () { modaleHistorique(p); }, 'Historique de') : null));
+        bouton('Arrêter', function () { modaleEtat(p, 'arretee'); }, 'Arrêter')] : null, p.versions.length || p.etats.length ? bouton('Historique', function () { modaleHistorique(p); }, 'Historique de') : null, U.transmissionsCiblees.boutonLien(f, { type: 'rx', element: p.id, rx: p.id, libelle: 'Prescription : ' + [p.libelle, p.dosage].filter(Boolean).join(' ') }, true)),
+      U.transmissionsCiblees.reperes(f, function (l) { return l.lien.rx === p.id || l.id === p.transmission; }, p.transmission));
   }
   var trace = null;
   /**
    * Écran d'un patient : accès contrôlé et tracé, bandeau, puis `corps({ f, sj, roles, ecrit })`. `boutons(c)` : actions du
    * bandeau. Commun à l'ordonnance et au plan de soins (ui-plan-soins.js).
    */
-  function dossier(f, boutons, corps) {
-    var a = acces(f), sj = sejourEnCours(f);
+  function dossier(f, boutons, corps, m) {
+    var a = acces(f, m), sj = sejourEnCours(f);
     if (!a.ok) {
       var peutB = AC.peutBriser(cfg(), rolesDans(f.service), f.service) && !s().apercu && U.accesClinique && U.accesClinique.modaleBris;
-      return h('div', { class: 'ac-restreint', role: 'note' }, h('b', { text: 'Prescriptions : accès restreint' }), h('span', { text: a.raison === 'absent' ? ' (patient non présent dans vos services). ' : ' (votre rôle n’ouvre pas cette lecture). ' }),
+      return h('div', { class: 'ac-restreint', role: 'note' }, h('b', { text: (m ? m.libelle : 'Prescriptions') + ' : accès restreint' }), h('span', { text: a.raison === 'absent' ? ' (patient non présent dans vos services). ' : ' (votre rôle n’ouvre pas cette lecture). ' }),
         peutB ? h('button', { class: 'btn petit danger', type: 'button', onclick: function () { U.accesClinique.modaleBris(f, U.rendreContenu); } }, 'Bris de glace…') : null);
     }
     // Consultation tracée une fois à l'ouverture du dossier d'un patient, pas à chaque actualisation de l'écran
-    if (trace !== f.id) { trace = f.id; if (U.tracerConsultation) U.tracerConsultation(f, 'prescriptions', a.raison === 'bris' ? 'bris de glace' : ''); }
-    var roles = rolesDans(f.service), relit = ouverture(f.service) === 'lecture', ecrit = a.raison !== 'bris' && !relit && !s().apercu, t = Date.now(), c = { f: f, sj: sj, roles: roles, ecrit: ecrit }, age = SIC.listePatients && SIC.listePatients.age ? SIC.listePatients.age(f.naissance, t) : null;
+    var cleTrace = f.id + '|' + (m ? m.id : 'prescriptions');
+    if (trace !== cleTrace) { trace = cleTrace; if (U.tracerConsultation) U.tracerConsultation(f, m ? m.id : 'prescriptions', a.raison === 'bris' ? 'bris de glace' : ''); }
+    var roles = rolesDans(f.service), relit = (m ? m.ouverture : ouverture)(f.service) === 'lecture', ecrit = a.raison !== 'bris' && !relit && !s().apercu, t = Date.now(), c = { f: f, sj: sj, roles: roles, ecrit: ecrit }, age = SIC.listePatients && SIC.listePatients.age ? SIC.listePatients.age(f.naissance, t) : null;
     return h('div', { class: 'pile' },
       h('div', { class: 'rx-patient' }, h('b', { text: nomP(f) }), [sj.chambre ? 'Chambre ' + sj.chambre : '', f.naissance ? 'né(e) le ' + fr(f.naissance) + (age !== null && age !== undefined && age !== '' ? ' (' + age + ' ans)' : '') : '', 'entrée le ' + fr(sj.entree) + ' (J' + Math.max(0, Math.round((PS.ms(P.local(t).slice(0, 10) + 'T12:00') - PS.ms(sj.entree.slice(0, 10) + 'T12:00')) / PS.JOUR)) + ')'].concat(U.pancarte.bandeau(c)).filter(Boolean).map(function (x) { return h('span', { text: x }); }),
         h('div', { class: 'rx-actions' }, boutons(c))),
@@ -277,17 +282,17 @@
   }
   function vueOrdonnance() { return ecranPatient('Prescriptions', ordonnance); }
   /** Choix du patient, commun à l'ordonnance et au plan de soins. */
-  function ecranPatient(titre, contenu) {
-    if (!P.fonctionActive(cfg())) return h('p', { class: 'muted', text: 'Fonction désactivée par l’établissement (onglet « Validations »).' });
+  function ecranPatient(titre, contenu, m) {
+    if (!(m ? m.active() : P.fonctionActive(cfg()))) return h('p', { class: 'muted', text: 'Fonction désactivée par l’établissement (onglet « Validations »).' });
     var svs = U.App.service !== '*' ? [U.App.service] : s().mesServices();
-    if (svs.length && svs.every(function (x) { return ouverture(x) === 'ferme'; })) return h('div', { class: 'pile' }, h('h1', { text: titre }), h('p', { class: 'info', text: 'Dans ce service, « Prescriptions et surveillance » ne s’ouvre que pendant une panne du DPI, quand le mode secours est activé.' }), U.secours.boutonActiver());
-    var l = patients(), f = l.filter(function (x) { return x.id === choix.patient; })[0] || l[0] || null;
+    if (svs.length && svs.every(function (x) { return (m ? m.ouverture : ouverture)(x) === 'ferme'; })) return h('div', { class: 'pile' }, h('h1', { text: titre }), h('p', { class: 'info', text: 'Dans ce service, « ' + (m ? m.libelle : 'Prescriptions et surveillance') + ' » ne s’ouvre que pendant une panne du DPI, quand le mode secours est activé.' }), U.secours.boutonActiver());
+    var l = patients(m), f = l.filter(function (x) { return x.id === choix.patient; })[0] || l[0] || null;
     choix.patient = f ? f.id : null;
     return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: titre }),
       l.length ? h('label', { class: 'en-ligne' }, 'Patient', h('select', { class: 'rx-choix-patient', onchange: function (e) { choix.patient = e.target.value; choix.toutes = false; U.rendreContenu(); } }, l.map(function (x) { var sj = sejourEnCours(x); return h('option', { value: x.id, text: (sj.chambre ? 'Ch. ' + sj.chambre + ' · ' : '') + nomP(x), selected: x.id === choix.patient }); }))) : null,
       l.length > 1 ? h('label', { class: 'en-ligne' }, 'Ranger par', h('select', { onchange: function (e) { choix.tri = e.target.value; U.rendreContenu(); } }, [['chambre', 'chambre'], ['nom', 'nom']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === choix.tri }); }))) : null),
       f ? contenu(f) : h('p', { class: 'muted', text: 'Aucun patient hospitalisé dans ces services.' }),
-      h('small', { class: 'muted', text: 'Le dossier patient informatisé (DPI) reste la référence. Tessera ne contrôle ni les doses, ni les interactions, ni les allergies.' }));
+      h('small', { class: 'muted', text: 'Le dossier patient informatisé (DPI) reste la référence.' + (m ? '' : ' Tessera ne contrôle ni les doses, ni les interactions, ni les allergies.') }));
   }
   function vueListes() { return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Listes des prescriptions' })), U.listesSoins.ecran()); }
 
@@ -300,6 +305,13 @@
     pastille: function () { return U.planSoins ? U.planSoins.enRetard().length : 0; },
     informations: function () { return U.planSoins ? U.planSoins.informations() : []; },
     admin: { onglets: function () { return [['prescriptions-listes', 'Listes', [U.listesSoins.panneauListes()]], ['prescriptions-plan', 'Plan de soins', [U.planSoins.panneauReglages()]], ['prescriptions-pancarte', 'Pancarte', [U.pancarte.panneauReglages()]], ['prescriptions-reglages', 'Champs obligatoires', [U.listesSoins.panneauObligatoires()]]]; }, cadre: function () { return [U.listesSoins.panneauListes(), U.planSoins.panneauReglages(), U.pancarte.panneauReglages()]; } },
+    // Actions croisées (0.136.0) : soin décidé dans une transmission ciblée ; l'agent le choisit dans la liste, le règle et le signe
+    formulaires: { 'prescriptions.soin': function (v) {
+      var f = fiches()[v.patient], sj = f && sejourEnCours(f), a = f && acces(f);
+      if (!f || !sj || !a.ok || a.raison === 'bris' || ouverture(f.service) !== 'ouvert' || s().apercu || !P.peutPrescrire(rolesDans(f.service), cfg())) throw new Error('Vous ne pouvez pas prescrire de soin pour ce patient.');
+      modaleNouvelle(f, sj, { transmission: v.transmission || '', cible: v.cible || '' });
+      return true;
+    } },
     // Export du droit d'accès : prescriptions du patient, versions et changements compris
     droitAcces: function (etat, pt) {
       return P.dePatient(etat, pt.id).map(function (p) {
