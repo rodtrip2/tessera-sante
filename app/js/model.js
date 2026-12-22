@@ -327,6 +327,7 @@
     messagerie: {},        // messagerie : onglet Informations, pièces jointes, conservation, affichage par service (0.23.0)
     prescriptions: {},     // prescriptions et surveillance : champs obligatoires (0.132.0)
     planSoins: {},         // plan de soins : délais, motifs, lecture des changements, par service (0.133.0)
+    mouvements: {},        // motifs de changement de chambre, modes de sortie, admission, par service (0.137.0)
     transmissions: {},     // transmissions ciblées : cibles, équipes, lecture, par service (0.136.0)
     secours: {},           // secours du DPI : modules ouverts seulement pendant un incident, textes (0.135.0)
     pancarte: {},          // pancarte : lignes, lien avec les soins, correction de la température (0.134.0)
@@ -2263,6 +2264,7 @@
     { code: 'documents', libelle: 'Documents : corbeille, masques de fond', cles: ['documents', 'masquesDocuments'] },
     { code: 'conges', libelle: 'Congés : types, droits, validateurs, jours fériés, couleurs, avertissement', cles: ['conges'] },
     { code: 'prescriptions', libelle: 'Prescriptions et surveillance : champs obligatoires, plan de soins, pancarte', cles: ['prescriptions', 'planSoins', 'pancarte'] },
+    { code: 'mouvements', libelle: 'Mouvements : motifs, modes de sortie, admission', cles: ['mouvements'] },
     { code: 'transmissions', libelle: 'Transmissions ciblées : cibles, équipes, lecture', cles: ['transmissions'] },
     { code: 'secours', libelle: 'Secours du DPI : modules ouverts pendant un incident, textes', cles: ['secours'] },
     { code: 'travaux', libelle: 'Demandes de travaux : types, lieux, gravités, urgences, délai d’affichage, numéro des services techniques', cles: ['travaux'] },

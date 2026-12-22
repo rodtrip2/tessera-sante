@@ -11,8 +11,8 @@
   function fr(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''; }
 
   function feuille(f, sj, choix, homonymes) {
-    var t = Date.now(), sv = f.service, pg = IS.page({ plan: RX.etat().plan, ps: P.dePatient(RX.etat(), RX.idsDe(f), sj.id), de: IS.depart(choix.de, t), maintenant: t, o: PS.options(cfg(), sv), resume: P.resume, statut: function (p) { return P.statut(p, t); },
-      voie: function (p) { return p.voie ? p.voie : ''; }, categories: P.CATEGORIES.filter(function (c) { return choix[c.code]; }), mesures: choix.mesures ? PA.options(cfg(), sv, s().preferences && s().preferences.pancarte).lignes.map(function (c) { var l = PA.ligne(c); return l.libelle + (l.unite ? ' (' + l.unite + ')' : ''); }) : [], vierges: choix.vierges });
+    var t = Date.now(), sv = f.service, pg = IS.page({ plan: RX.etat().plan, ps: P.dePatient(RX.etat(), RX.idsDe(f), sj.id), de: IS.depart(choix.de, t), maintenant: t, o: PS.options(cfg(), sv), resume: RX.resume, statut: function (p) { return P.statut(p, t); },
+      voie: function (p) { return p.voie ? p.voie : ''; }, categories: P.CATEGORIES.filter(function (c) { return choix[c.code]; }), mesures: choix.mesures ? PA.options(cfg(), sv, s().preferences && s().preferences.pancarte).lignes.map(function (c) { var l = PA.ligne(c); return l.libelle + (l.unite ? ' (' + PA.unite(l.code, PA.options(cfg(), sv).unites) + ')' : ''); }) : [], vierges: choix.vierges });
     var signatures = []; for (var i = 1; i <= 6; i++) signatures.push(h('span', { text: i + '. Nom, fonction, paraphe :' }));
     var entete = h('div', { class: 'im-tete' }, h('div', {}, h('b', { class: 'im-nom', text: RX.nomP(f) }), h('div', { text: ['né(e) le ' + (fr(f.naissance) || '…'), sj.chambre ? 'chambre ' + sj.chambre : '', U.libService(sv), 'entrée le ' + fr(sj.entree)].filter(Boolean).join(' · ') })), h('div', { class: 'im-droite' }, h('b', { text: 'Plan de soins sur 24 h' }), h('div', { text: 'du ' + pg.du + ' au ' + pg.au })));
     return h('section', { class: 'im-page' }, entete,

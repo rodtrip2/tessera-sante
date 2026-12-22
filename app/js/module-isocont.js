@@ -40,11 +40,26 @@
    */
   function enCours(st, options) {
     var res = [];
+    if (options.au) return enCoursAu(st, options);
     if (!st || !st.mesures) return res;
     Object.keys(st.mesures).forEach(function (k) {
       var m = st.mesures[k];
       if (typeof m.fin === 'number' || m.annulee || m.somatique || (options.services && options.services.indexOf(m.service) < 0)) return;
       res.push({ patientId: m.patientId, service: m.service, lieu: m.lieu || '', csi: !!m.csi, type: m.type, debut: m.debut });
+    });
+    return res;
+  }
+
+  /** Mêmes mesures à un instant passé (`options.au`, 0.137.0 : chambres à une date passée), avec leur lieu d'alors. */
+  function enCoursAu(st, options) {
+    var res = [], t = options.au;
+    if (!st || !st.mesures) return res;
+    Object.keys(st.mesures).forEach(function (k) {
+      var m = st.mesures[k];
+      if (m.annulee || m.debut > t || (typeof m.fin === 'number' && m.fin <= t)) return;
+      var sg = (Array.isArray(m.segments) ? m.segments : []).filter(function (x) { return x.debut <= t; }).pop() || m;
+      if (sg.nature === 'somatique' || (options.services && options.services.indexOf(sg.service) < 0)) return;
+      res.push({ patientId: m.patientId, service: sg.service, lieu: sg.lieu || '', csi: !!sg.csi, type: m.type, debut: m.debut });
     });
     return res;
   }
@@ -107,7 +122,7 @@
         { code: 'patients', libelle: 'Patients' },
         { code: 'tableau', libelle: 'Tableau de bord' }, { code: 'mesures', libelle: 'Mesures' },
         { code: 'jld', libelle: 'JLD' }, { code: 'surveillance', libelle: 'Surveillance CSI' }, { code: 'registre', libelle: 'Registre' },
-        { code: 'stats', libelle: 'Statistiques' }, { code: 'plan', libelle: 'Plan du service' }
+        { code: 'stats', libelle: 'Statistiques' }, { code: 'plan', libelle: 'Chambres' }
       ].map(function (o) { o.masquable = M.ONGLETS_MASQUABLES.indexOf(o.code) >= 0; return o; })
     },
 
@@ -126,6 +141,8 @@
     ],
 
     // Besoins : la fiche commune du module Patients (étape 5), indispensable
+    // Nouvelle mesure proposée par un autre module (Chambres, 0.137.0) : l'agent complète et valide lui-même
+    formulaires: [{ nom: 'isocont.mesure', version: 1, libelle: 'Nouvelle mesure d’isolement ou de contention', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'service', libelle: 'Service' }, { cle: 'lieu', libelle: 'Lieu' }] }],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }]
   };
 

@@ -23,7 +23,7 @@
   function mesVues() { try { return session() && session().etat ? V.vuesPour(cfg(), compte()) : []; } catch (e) { return []; } }
   Object.defineProperty(contrat.vues, 'onglets', { configurable: true, get: function () {
     var l = mesVues().map(function (v) { return { code: 'v:' + v.id, libelle: v.nom }; });
-    l.push({ code: 'plan', libelle: 'Plan du service' });   // chambres et lits (0.29.1)
+    l.push({ code: 'plan', libelle: 'Chambres' });   // chambres et lits (0.29.1)
     l.push({ code: 'instantanes', libelle: 'Instantanés' });
     return l;
   } });

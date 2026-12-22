@@ -134,8 +134,8 @@
     if (r.type === 'continu') return 'en continu';
     return '';
   }
-  /** Ce qui est prescrit, en une phrase : dose, voie, rythme. */
-  function resume(p) {
+  /** Ce qui est prescrit, en une phrase : dose, voie, rythme ; `u` : unités d'affichage des seuils (pancarte). */
+  function resume(p, u) {
     var l = [];
     if (p.categorie === 'traitement') {
       if (p.perfusion) { var d = debit(p.perfusion); l.push('poche de ' + fr(p.perfusion.poche) + ' ml', d ? fr(d.mlh, 1) + ' ml/h' + (d.gouttes === null ? '' : ' (' + d.gouttes + ' gouttes/min)') : ''); if (p.perfusion.ajouts) l.push('ajouts : ' + p.perfusion.ajouts); }
@@ -145,7 +145,7 @@
     if (p.categorie === 'examen') { if (p.precision) l.push(p.precision); if (p.jeun) l.push('à jeun'); }
     l.push(libRythme(p.rythme));
     if (p.categorie === 'soin' && p.dm && p.dm.length) l.push('dispositifs : ' + p.dm.map(function (x) { return x.libelle; }).join(', '));
-    var appel = [PA.libSeuils(p.seuils), p.appel].filter(Boolean).join(' ; ');
+    var appel = [PA.libSeuils(p.seuils, u), p.appel].filter(Boolean).join(' ; ');
     if (appel) l.push('appeler le médecin si ' + appel);
     return l.filter(Boolean).join(' · ');
   }
@@ -179,7 +179,7 @@
     if (e.type === 'PRESCRIPTION_MODIFICATION' && !p.arret) {
       // L'élément, la catégorie et l'origine ne changent pas : un autre produit est une autre prescription
       var x = lire(Object.assign({}, d, { categorie: p.categorie, liste: p.liste, element: p.element, libelle: p.libelle, origine: p.origine, stupefiant: p.stupefiant }));
-      p.versions.push({ resume: resume(p), rythme: p.rythme, perfusion: p.perfusion, dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
+      p.versions.push({ resume: resume(p), brut: p.seuils && p.seuils.gly ? { categorie: p.categorie, rythme: p.rythme, dm: p.dm, seuils: p.seuils, appel: p.appel } : undefined, rythme: p.rythme, perfusion: p.perfusion, dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
       Object.keys(x).forEach(function (k) { p[k] = x[k]; });
       if (!x.perfusion) delete p.perfusion;
       p.modifieLe = e.at; p.modifiePar = e.by; p.modifieNom = texte(d.nom, 80);

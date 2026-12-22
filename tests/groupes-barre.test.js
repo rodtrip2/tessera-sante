@@ -42,7 +42,7 @@ test('Barre de Tessera : groupes déclarés par les modules, Aujourd’hui en t�
 });
 
 test('Droits : une partie sans onglet ouvert à l’agent n’apparaît pas ; onglets réduits à ceux qui lui sont ouverts', () => {
-  const b = barre({ permis: (id, o) => !(id === 'isocont') && o !== 'plan' && o !== 'journal' });
+  const b = barre({ permis: (id, o) => !(id === 'isocont') && o !== 'plan' && o !== 'mouvements' && o !== 'journal' });
   assert.deepEqual(cles(b, 'unite'), ['patients:fiches', 'suivi']);
   assert.deepEqual(b.groupes.filter((g) => g.code === 'unite')[0].entrees[0].onglets, ['fiches']);
   assert.deepEqual(codes(barre({ fenetres: fenetres.filter((f) => f.id === 'agenda') })), ['agenda'], 'intervenant extérieur : son agenda seulement');

@@ -243,7 +243,8 @@
       if (c.type === 'notes') SIC.champs.notes(c, v, true).forEach(function (n) { el('Données ajoutées', c.libelle + ' — note du ' + U.date(Date.parse(n.le)), [c.libelle, U.date(Date.parse(n.le)) + ' : ' + n.texte + (n.retire ? ' (retirée le ' + U.date(Date.parse(n.retire.le)) + ')' : '')], motif || (n.tiers ? 'tiers' : '')); });
       else el('Données ajoutées', c.libelle, [c.libelle, SIC.champs.lib(c, v)], motif);
     });
-    (p.sejours || []).forEach(function (x) { el('Séjours', 'Séjour ' + (x.iep || '') + ' du ' + jour(x.entree), [x.iep || '', jour(x.entree), x.sortie ? jour(x.sortie) : 'en cours', x.service ? U.libService(x.service) : '', x.chambre || '', x.lit || ''], '', ['Numéro de séjour', 'Entrée', 'Sortie', 'Unité', 'Chambre', 'Lit']); });
+    (p.sejours || []).forEach(function (x) { el('Séjours', 'Séjour ' + (x.iep || '') + ' du ' + jour(x.entree), [x.iep || '', jour(x.entree), x.sortie ? jour(x.sortie) : 'en cours', x.service ? U.libService(x.service) : '', x.chambre || '', x.lit || ''], '', ['Numéro de séjour', 'Entrée', 'Sortie', 'Unité', 'Chambre', 'Lit']);
+      SIC.mouvements.parcours(x).forEach(function (m) { el('Mouvements', SIC.mouvements.TYPES[m.type] + ' du ' + U.date(Date.parse(m.du)), [m.sansHeure ? jour(SIC.mouvements.local(Date.parse(m.du)).slice(0, 10)) : U.date(Date.parse(m.du)), SIC.mouvements.TYPES[m.type], SIC.mouvements.detail(m, U.libService)], '', ['Date', 'Mouvement', 'Détail']); }); });
     // Professionnels ou structures de la prise en charge (0.21.0) : type et nom, sans coordonnées ni commentaires internes
     var ep = null; try { ep = U.App.session.etatModule('patients'); } catch (e) { ep = null; }
     (ep && SIC.intervenants ? SIC.intervenants.pourExport(ep, (ep.fiches || {})[p.id] || p, U.config()) : []).forEach(function (l) { el('Professionnels ou structures participant à la prise en charge', l[1], [l[0], l[1]], l[2] ? 'tiers' : '', ['Type', 'Nom']); });

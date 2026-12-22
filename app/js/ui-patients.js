@@ -365,6 +365,7 @@
             h('td', { text: x.service ? U.libService(x.service) : '—' }), h('td', { text: x.chambre || '—' }), h('td', { text: x.lit || '—' }),
             h('td', { class: 'actions-ligne' }, peut ? h('button', { class: 'btn petit', type: 'button', onclick: function () { fermerPuis(function () { modaleSejour(f, x); }); } }, 'Modifier') : null));
         })))) : h('p', { class: 'muted', text: 'Aucun séjour enregistré.' }),
+      (f.sejours || []).slice().reverse().map(function (x) { return U.mouvements.parcoursSejour(x); }),
       peut ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', onclick: function () { fermerPuis(function () { modaleSejour(f, null); }); } }, '+ Nouveau séjour')) : null);
     // Fiche en onglets (0.43.0, demande du porteur du 12 novembre 2026 : fiches trop longues) ; les champs restent dans la
     // page (enregistrés ensemble), seul l'onglet choisi est affiché
@@ -480,7 +481,7 @@
       h('div', { class: 'grille-2' }, h('label', {}, 'Entrée', entree), h('label', {}, 'Sortie (vide : séjour en cours)', sortie)),
       litSel.noeud,
       x.mouvements && x.mouvements.length > 1 ? h('details', {}, h('summary', { text: 'Lits successifs (' + x.mouvements.length + ')' }), h('ul', { class: 'liste-simple' }, x.mouvements.map(function (m) { return h('li', { text: (m.piece !== undefined ? (m.retour ? 'Retour en chambre' : m.piece + ' (chambre gardée)') : SIC.chambres.libelle(m.chambre, m.lit)) + ' — depuis le ' + U.date(Date.parse(m.du)).slice(0, 10) }); }))) : null,
-      x.placement ? h('p', { class: 'info', text: 'Actuellement en ' + x.placement.piece + ', chambre gardée (retour depuis le plan du service).' }) : null,
+      x.placement ? h('p', { class: 'info', text: 'Actuellement en ' + x.placement.piece + ', chambre gardée (retour depuis l’onglet Chambres).' }) : null,
       !sj && P.sejourEnCours(p) ? h('p', { class: 'alerte', text: 'Un séjour est déjà en cours (entrée le ' + jj(P.sejourEnCours(p).entree) + ') : indiquez sa date de sortie s’il est terminé.' }) : null), [
       { texte: 'Annuler' },
       { texte: 'Enregistrer', classe: 'primaire', action: async function () {

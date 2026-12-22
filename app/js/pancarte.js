@@ -27,7 +27,12 @@
   var TYPES_DOULEUR = ['Brûlure', 'Décharge électrique', 'Crampe', 'Pression, serrement', 'Élancement', 'À la mobilisation'];
   // Lieu de prise de la température : valeurs proposées, appliquées seulement si l'établissement active la correction
   var CORRECTIONS = { 'Buccale': 0.3, 'Axillaire': 0.5, 'Inguinale': 0.5 };
-  var DEFAUT = { lignes: ['pa', 'fc', 'temp', 'spo2', 'fr', 'dou', 'gly', 'poids', 'ent', 'sor'], lien: 120, correction: { active: false, valeurs: CORRECTIONS } };
+  /**
+   * Unités au choix (0.137.0) : une mesure est gardée dans l'unité de référence (g/l pour la glycémie), avec l'unité de sa
+   * saisie ; seul l'affichage est converti. `k` : 1 g/l de glucose (180,16 g/mol) = 5,551 mmol/l = 100 mg/dl.
+   */
+  var UNITES = { gly: { 'g/l': { k: 1, decimales: 2, min: 0.1, max: 9.99 }, 'mmol/l': { k: 1000 / 180.156, decimales: 1, min: 0.6, max: 55.5 }, 'mg/dl': { k: 100, decimales: 0, min: 10, max: 999 } } };
+  var DEFAUT = { unites: {}, lignes: ['pa', 'fc', 'temp', 'spo2', 'fr', 'dou', 'gly', 'poids', 'ent', 'sor'], lien: 120, correction: { active: false, valeurs: CORRECTIONS } };
   // Surveillances de départ reliées à la pancarte (liste de l'établissement antérieure à la colonne « Mesures » comprise)
   var LIENS = { 'SUR-PAR': ['pas', 'pad', 'fc', 'temp', 'spo2'], 'SUR-TEM': ['temp'], 'SUR-POU': ['fc'], 'SUR-SAT': ['spo2'], 'SUR-FR': ['fr'], 'SUR-GLY': ['gly'], 'SUR-POI': ['poids'], 'SUR-HYD': ['ent'], 'SUR-DIU': ['sor'], 'SUR-TRA': ['sel'], 'SUR-DOU': ['dou'], 'SUR-CON': ['gcs'] };
 
@@ -38,6 +43,15 @@
   function nombre(v) { var s = String(v == null ? '' : v).trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? +s : NaN; }
   function arrondi(n, d) { var k = Math.pow(10, d); return Math.round(n * k) / k; }
   function fr(n, d) { return n.toLocaleString('fr-FR', { maximumFractionDigits: d === undefined ? 2 : d, useGrouping: false }); }
+  /** Unité d'une mesure selon le choix `u` ({ gly: 'mmol/l' }), sinon l'unité de référence. */
+  function unite(code, u) { return UNITES[code] && u && UNITES[code][u[code]] ? u[code] : (mesure(code) || {}).unite || ''; }
+  function def(code, u) { return UNITES[code] ? UNITES[code][unite(code, u)] : null; }
+  /** Bornes et décimales de saisie dans l'unité choisie. */
+  function bornes(code, u) { return def(code, u) || mesure(code); }
+  /** Unité de référence → unité affichée (arrondie), et l'inverse (assez précis pour revenir à la valeur saisie). */
+  function affiche(code, v, u) { var x = def(code, u); return x && v !== undefined ? arrondi(v * x.k, x.decimales) : v; }
+  function interne(code, v, u) { var x = def(code, u); return x && x.k !== 1 ? arrondi(v / x.k, 6) : v; }
+  function lireUnites(v) { var r = {}; Object.keys(UNITES).forEach(function (c) { if (v && UNITES[c][v[c]]) r[c] = v[c]; }); return r; }
   function codes(l) { return (Array.isArray(l) ? l : []).filter(function (c, i, t) { return mesure(c) && t.indexOf(c) === i; }); }
   /** Mesures lues dans un tableur : codes ou libellés séparés par des virgules ; { codes, inconnues }. */
   function lireCodes(v) {
@@ -58,6 +72,7 @@
     v = v && typeof v === 'object' ? v : {};
     var r = {}, l;
     if (Array.isArray(v.lignes)) { l = v.lignes.filter(function (c, i, t) { return ligne(c) && t.indexOf(c) === i; }); if (l.length) r.lignes = l; }
+    if (v.unites && Object.keys(lireUnites(v.unites)).length) r.unites = lireUnites(v.unites);
     if (typeof v.lien === 'number' && v.lien >= 0 && v.lien <= 720) r.lien = Math.round(v.lien);
     if (etablissement && v.correction && typeof v.correction === 'object') {
       var c = v.correction.valeurs && typeof v.correction.valeurs === 'object' ? v.correction.valeurs : CORRECTIONS, x = {};
@@ -76,7 +91,8 @@
   // ------------------------------------------------------------ Lecture d'une saisie
   function lire(d) {
     var x = { heure: PS.dateHeure(d.heure), valeurs: {}, lieux: {}, note: texte(d.note, 500), correction: 0 }, v = d.valeurs && typeof d.valeurs === 'object' ? d.valeurs : {}, l = d.lieux && typeof d.lieux === 'object' ? d.lieux : {};
-    MESURES.forEach(function (m) { var n = nombre(v[m.code]); if (!isNaN(n) && n >= m.min && n <= m.max) x.valeurs[m.code] = arrondi(n, m.decimales); });
+    var u = lireUnites(d.unites);
+    MESURES.forEach(function (m) { var n = nombre(v[m.code]), b = bornes(m.code, u); if (!isNaN(n) && n >= b.min && n <= b.max) { x.valeurs[m.code] = interne(m.code, arrondi(n, b.decimales), u); if (u[m.code] && u[m.code] !== m.unite) (x.unites = x.unites || {})[m.code] = u[m.code]; } });
     if (x.valeurs.pas !== undefined && texte(l.pa)) x.lieux.pa = texte(l.pa, 80);
     if (x.valeurs.temp !== undefined) {
       if (texte(l.temp)) x.lieux.temp = texte(l.temp, 80);
@@ -100,8 +116,8 @@
     });
     return r;
   }
-  function libSeuils(seuils) {
-    return Object.keys(seuils || {}).filter(mesure).map(function (c) { var m = mesure(c), s = seuils[c], u = m.unite ? ' ' + m.unite : ''; return m.libelle.toLowerCase() + ' ' + [s.bas !== undefined ? 'moins de ' + fr(s.bas) + u : '', s.haut !== undefined ? 'plus de ' + fr(s.haut) + u : ''].filter(Boolean).join(' ou '); }).join(' ; ');
+  function libSeuils(seuils, un) {
+    return Object.keys(seuils || {}).filter(mesure).map(function (c) { var m = mesure(c), s = seuils[c], u = m.unite ? ' ' + unite(c, un) : ''; return m.libelle.toLowerCase() + ' ' + [s.bas !== undefined ? 'moins de ' + fr(affiche(c, s.bas, un)) + u : '', s.haut !== undefined ? 'plus de ' + fr(affiche(c, s.haut, un)) + u : ''].filter(Boolean).join(' ou '); }).join(' ; ');
   }
   /** Mesures hors des seuils des prescriptions en vigueur à l'heure de la mesure : [{ code, sens, seuil, rx, libelle }]. */
   function horsSeuils(m, prescriptions, patientId) {
@@ -132,11 +148,11 @@
     if (d.retiree === true) { m.retiree = { le: e.at, raison: texte(d.raison, 300) }; return; }
     x = lire(d);
     if (!x.heure || !Object.keys(x.valeurs).length) return;
-    m.corrections.push({ heure: m.heure, valeurs: m.valeurs, lieux: m.lieux, correction: m.correction, douleur: m.douleur, note: m.note, raison: texte(d.raison, 300), le: e.at });
-    delete m.douleur; Object.assign(m, x, { hors: horsSeuils(x, prescriptions, m.patientId) });
+    m.corrections.push({ heure: m.heure, valeurs: m.valeurs, lieux: m.lieux, unites: m.unites, correction: m.correction, douleur: m.douleur, note: m.note, raison: texte(d.raison, 300), le: e.at });
+    delete m.douleur; delete m.unites; Object.assign(m, x, { hors: horsSeuils(x, prescriptions, m.patientId) });
   }
-  /** Toutes les valeurs d'une mesure, en une phrase. */
-  function libValeurs(m) { return LIGNES.filter(function (l) { return libValeur(m, l.code); }).map(function (l) { return l.libelle.replace(/ \(.*/, '') + ' ' + libValeur(m, l.code) + (l.unite && l.unite !== '/15' ? ' ' + l.unite : l.unite); }).join(' · '); }
+  /** Toutes les valeurs d'une mesure, en une phrase ; `u` : unités affichées (à défaut, celles de la saisie). */
+  function libValeurs(m, u) { u = u || m.unites; return LIGNES.filter(function (l) { return libValeur(m, l.code); }).map(function (l) { return l.libelle.replace(/ \(.*/, '') + ' ' + libValeur(m, l.code, u) + (l.unite && l.unite !== '/15' ? ' ' + unite(l.code, u) : l.unite); }).join(' · '); }
   /** Mesures d'un patient (`ids` : sa fiche et celles fusionnées avec elle), dans l'ordre des heures ; retirées comprises si demandé. */
   function dePatient(st, ids, sejour, retirees) {
     ids = [].concat(ids);
@@ -148,12 +164,12 @@
   /** Indice de masse corporelle (poids en kg ÷ taille en m, au carré), ou null. */
   function imc(ms) { var p = derniere(ms, 'poids'), t = derniere(ms, 'taille'); return p && t ? arrondi(p.valeur / Math.pow(t.valeur / 100, 2), 1) : null; }
   /** Texte d'une ligne pour une mesure : « 120/80 », « 38,2 », « EN 4/10 » ; '' si elle n'y figure pas. */
-  function libValeur(m, codeLigne) {
+  function libValeur(m, codeLigne, u) {
     var v = ligne(codeLigne).mesures.map(function (c) { return valeur(m, c); });
     if (v[0] === undefined) return '';
     if (codeLigne === 'pa') return v[0] + (v[1] !== undefined ? '/' + v[1] : '');
     if (codeLigne === 'dou') return (m.douleur.echelle === 'ALGOPLUS' ? 'Algoplus' : m.douleur.echelle) + ' ' + v[0] + '/' + ECHELLES.filter(function (e) { return e.code === m.douleur.echelle; })[0].max;
-    return fr(v[0]);
+    return fr(affiche(codeLigne, v[0], u));
   }
   /** Total par jour d'une ligne qui s'additionne : { 'AAAA-MM-JJ': total }. */
   function parJour(ms, code) { var r = {}; ms.forEach(function (m) { var v = valeur(m, code); if (v !== undefined) r[m.heure.slice(0, 10)] = (r[m.heure.slice(0, 10)] || 0) + v; }); return r; }
@@ -188,11 +204,13 @@
     var v = d.valeurs || {}, l = d.lieux || {}, n = 0, w = d.douleur || {}, ech = ECHELLES.filter(function (e) { return e.code === w.echelle; })[0];
     if (!PS.dateHeure(d.heure)) throw new Error('Indiquez l’heure de la mesure.');
     if (d.heure > PS.local(c.maintenant)) throw new Error('Une mesure se saisit à l’heure où elle est faite, jamais à l’avance.');
+    if (d.unites !== undefined && (!d.unites || typeof d.unites !== 'object' || Object.keys(d.unites).some(function (k) { return !UNITES[k] || !UNITES[k][d.unites[k]]; }))) throw new Error('Unité de mesure inconnue.');
+    var un = lireUnites(d.unites);
     MESURES.forEach(function (y) {
       if (texte(v[y.code]) === '') return;
-      var x = nombre(v[y.code]), max = y.code === 'dou' && ech ? ech.max : y.max; n++;
-      if (isNaN(x) || x < y.min || x > max) throw new Error(y.libelle + ' : un nombre entre ' + fr(y.min) + ' et ' + fr(max) + (y.unite && y.unite !== '/15' ? ' ' + y.unite : '') + '.');
-      if (arrondi(x, y.decimales) !== x) throw new Error(y.libelle + ' : ' + (y.decimales ? pluriel(y.decimales) + ' au plus après la virgule.' : 'un nombre entier.'));
+      var x = nombre(v[y.code]), b = bornes(y.code, un), max = y.code === 'dou' && ech ? ech.max : b.max, lu = unite(y.code, un); n++;
+      if (isNaN(x) || x < b.min || x > max) throw new Error(y.libelle + ' : un nombre entre ' + fr(b.min) + ' et ' + fr(max) + (lu && lu !== '/15' ? ' ' + lu : '') + '.');
+      if (arrondi(x, b.decimales) !== x) throw new Error(y.libelle + ' : ' + (b.decimales ? pluriel(b.decimales) + ' au plus après la virgule.' : 'un nombre entier.'));
     });
     if (!n) throw new Error('Saisissez au moins une mesure.');
     if (texte(v.pad) && !texte(v.pas)) throw new Error('Pression artérielle : indiquez aussi la systolique.');
@@ -205,7 +223,7 @@
   }
   function pluriel(n) { return n + (n > 1 ? ' chiffres' : ' chiffre'); }
 
-  return { MESURES: MESURES, LIGNES: LIGNES, LIEUX_PA: LIEUX_PA, LIEUX_TEMP: LIEUX_TEMP, ECHELLES: ECHELLES, LOCALISATIONS: LOCALISATIONS, TYPES_DOULEUR: TYPES_DOULEUR, CORRECTIONS: CORRECTIONS, DEFAUT: DEFAUT, LIENS: LIENS, mesure: mesure, ligne: ligne, nombre: nombre, fr: fr, codes: codes, lireCodes: lireCodes,
+  return { MESURES: MESURES, LIGNES: LIGNES, LIEUX_PA: LIEUX_PA, LIEUX_TEMP: LIEUX_TEMP, ECHELLES: ECHELLES, LOCALISATIONS: LOCALISATIONS, TYPES_DOULEUR: TYPES_DOULEUR, CORRECTIONS: CORRECTIONS, DEFAUT: DEFAUT, LIENS: LIENS, UNITES: UNITES, unite: unite, affiche: affiche, interne: interne, bornes: bornes, mesure: mesure, ligne: ligne, nombre: nombre, fr: fr, codes: codes, lireCodes: lireCodes,
     mesuresDe: mesuresDe, lireReglage: lireReglage, options: options, correctionDe: correctionDe, lire: lire, valeur: valeur, lireSeuils: lireSeuils, libSeuils: libSeuils, horsSeuils: horsSeuils, etatInitial: etatInitial, appliquer: appliquer, dePatient: dePatient, derniere: derniere, imc: imc,
     libValeur: libValeur, libValeurs: libValeurs, parJour: parJour, soinsLies: soinsLies, controler: controler };
 });

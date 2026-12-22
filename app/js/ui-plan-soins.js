@@ -62,7 +62,7 @@
   function entetePrise(x) {
     var p = x.p;
     return h('div', { class: 'pile serre' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null),
-      h('div', { text: P.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
+      h('div', { text: RX.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       x.prevu ? h('div', { class: 'muted', text: 'Prévu le ' + PS.lib(x.prevu) + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) + (x.deplacement.motif ? ' (' + x.deplacement.motif + ')' : '') : '') }) : null);
   }
   function modalePrise(c, x) {
@@ -185,7 +185,7 @@
       h('ul', { class: 'rx-lignes' }, (vue.toutLire ? l : l.slice(0, 3)).map(function (y) {
         var p = y.p, ch = y.changement, av = ch.type === 'modifiee' && p.versions[p.versions.length - 1];
         return h('li', { class: 'ps-lecture-ligne' }, h('div', {}, h('div', { class: 'rx-tete' }, h('span', { class: 'badge ' + (ch.type === 'arretee' || ch.type === 'suspendue' ? 'warn' : 'iso'), text: PS.CHANGEMENTS[ch.type] }), h('b', { text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null),
-          h('div', { text: P.resume(p) }), av ? h('div', { class: 'muted', text: 'Avant : ' + [av.dosage !== p.dosage ? av.dosage : '', av.resume].filter(Boolean).join(' · ') }) : null, ch.motif ? h('div', { text: 'Motif : ' + ch.motif }) : null, h('small', { class: 'muted', text: RX.auteur(ch.par, ch.nom) + ', ' + RX.quand(ch.le) })),
+          h('div', { text: RX.resume(p) }), av ? h('div', { class: 'muted', text: 'Avant : ' + [av.dosage !== p.dosage ? av.dosage : '', RX.resumeV(av, p)].filter(Boolean).join(' · ') }) : null, ch.motif ? h('div', { text: 'Motif : ' + ch.motif }) : null, h('small', { class: 'muted', text: RX.auteur(ch.par, ch.nom) + ', ' + RX.quand(ch.le) })),
           h('button', { class: 'btn', type: 'button', 'aria-label': 'J’ai lu : ' + p.libelle, onclick: function () { lire([y]); } }, 'J’ai lu'));
       })), l.length > 3 ? h('button', { class: 'btn petit', type: 'button', 'aria-expanded': vue.toutLire ? 'true' : 'false', onclick: function () { vue.toutLire = !vue.toutLire; U.rendreContenu(); } }, vue.toutLire ? 'Réduire' : 'Voir la suite (' + (l.length - 3) + ')') : null);
   }
@@ -221,7 +221,7 @@
   }
   function ligne(c, p, items, ds, t) {
     var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
-    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, P.resume(p)].filter(Boolean).join(' · ') })),
+    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') })),
       ds.slice(0, COLONNES).map(function (d, i) {
         var a = P.local(d), b = P.local(ds[i + 1]), l = items.filter(function (x) { return x.place >= a && x.place < b; }), ici = t >= d && t < ds[i + 1];
         // Si besoin : toute heure passée ou actuelle ; perfusion : poche posée hors de l'heure prévue, maintenant seulement
