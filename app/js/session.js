@@ -2227,8 +2227,9 @@
     await d.ecrireEvenement(j.cle, evt);
     j.connus.add(evt.id + '.enc');
     noterHorloge(this, d);
-    j.evts.push(evt);
-    this.evts.push(evt);
+    // Saisie déjà reprise par une lecture en cours : ajoutée une seule fois
+    j.evts = j.evts.concat(sansDoublons(j.evts, [evt]));
+    this.evts = this.evts.concat(sansDoublons(this.evts, [evt]));
     // Repère d'intégrité de l'agent (par journal) : permet de détecter la disparition de ses dernières saisies.
     // Le compteur ne recule jamais : un poste qui ne voit pas une saisie perdue ne doit pas effacer l'écart.
     if (j.reperesLus[by] === undefined) {
@@ -3416,6 +3417,12 @@
     return suite;
   };
   async function synchroniserUneFois(s) { return Session.prototype.synchroniserUneFois.call(s); }
+  /** Saisies de `nouvelles` absentes de `presentes` (une saisie comptée deux fois fausserait le repère d'intégrité de l'agent). */
+  function sansDoublons(presentes, nouvelles) {
+    if (!nouvelles.length) return nouvelles;
+    var vus = new Set(presentes.map(function (e) { return e.id; }));
+    return nouvelles.filter(function (e) { if (vus.has(e.id)) return false; vus.add(e.id); return true; });
+  }
   /**
    * Lit les saisies nouvelles d'un journal et vérifie leurs signatures : { evenements, interruption, duree, verification }
    * (durées en ms). Un journal momentanément illisible rend son erreur sans empêcher la lecture des autres.
@@ -3451,6 +3458,8 @@
     var t1 = horloge();
     r.evenements = await verifierLues(s, j, r.evenements);
     res.verification = horloge() - t1;
+    // Deux lectures simultanées du même journal (0.132.0) : une saisie déjà reprise par l'autre n'est pas ajoutée deux fois
+    r.evenements = sansDoublons(j.evts, r.evenements);
     j.evts = j.evts.concat(r.evenements);
     res.evenements = res.evenements.concat(r.evenements);
     if (complete && !r.interrompu) j.lectureFaite = true;   // copie du poste tenue à jour après le calcul (majMemoire)
@@ -3577,7 +3586,7 @@
     this.interruption = interruption ? String(interruption.message || interruption) : null;
     this.derniereSynchro = Date.now();
     if (nouveaux.length || !this.etat) {
-      this.evts = this.evts.concat(nouveaux);
+      this.evts = this.evts.concat(sansDoublons(this.evts, nouveaux));
       allegerContenus(this, nouveaux);
       var tc = horloge();
       this.recalculer({ source: 'synchro', nouveaux: nouveaux.length });
