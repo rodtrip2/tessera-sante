@@ -42,7 +42,7 @@ test('Fonction livrée désactivée, rangée chez le délégué, le RSSI et les 
 });
 
 test('Réglages : 5 ans par défaut, tous les écrans, cadre et direction ; valeurs hors bornes écartées', () => {
-  assert.deepEqual(CS.options({}), { conservationAns: 5, ecrans: ['fiche', 'isocont', 'clinique', 'export'], lecteurs: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'] });
+  assert.deepEqual(CS.options({}), { conservationAns: 5, ecrans: ['fiche', 'isocont', 'clinique', 'prescriptions', 'export'], lecteurs: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'] });
   assert.equal(CS.options({ consultations: { conservationAns: 0 } }).conservationAns, 5);
   assert.equal(CS.options({ consultations: { conservationAns: 99 } }).conservationAns, 5);
   assert.equal(CS.options({ consultations: { conservationAns: '2' } }).conservationAns, 2);

@@ -24,13 +24,14 @@
     { code: 'agenda', libelle: 'Agenda', dessin: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18', 'M8 3v4', 'M16 3v4'] },
     { code: 'documents', libelle: 'Mes documents', dessin: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'] },
     { code: 'unite', libelle: 'Unité', dessin: ['M3 18V6', 'M3 14h18v4', 'M21 14v-2a3 3 0 0 0-3-3h-7v5', 'M7 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'] },
+    { code: 'patient', libelle: 'Patient', dessin: ['M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M5 21v-1a7 7 0 0 1 14 0v1', 'M12 15v4', 'M10 17h4'] },
     { code: 'equipe', libelle: 'Équipe', dessin: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20v-1a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v1', 'M17 11a3 3 0 1 0 0-6', 'M18 14a5 5 0 0 1 3.5 4.8V20'] },
     { code: 'logistique', libelle: 'Logistique', dessin: ['M2 6h12v10H2z', 'M14 10h4l4 3v3h-8z', 'M6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'M17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'] },
     { code: 'qualite', libelle: 'Qualité', dessin: ['M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6z', 'M8.5 12l2.5 2.5 4.5-5'] },
     { code: 'autres', libelle: 'Autres modules', dessin: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'] }
   ];
-  // Rang d'un module qui a son propre bouton : entre l'unité et l'équipe
-  var APRES_UNITE = 2;
+  // Rang d'un module qui a son propre bouton : entre le patient et l'équipe
+  var APRES_PATIENT = 3;
   var A_PART = [
     { code: 'seul', libelle: 'Bouton à part' }, { code: 'entete', libelle: 'En haut de l’écran' }, { code: 'menu', libelle: 'Menu « Plus »' }
   ];
@@ -125,7 +126,7 @@
         var onglets = p.onglets ? p.onglets.filter(function (x) { return !o.permis || o.permis(f.id, x); }) : null;
         if (onglets && !onglets.some(function (x) { return x !== 'journal'; })) return;   // rien d'ouvert à l'agent dans cette partie du module
         var g = p.groupe === 'seul' ? parCode['seul:' + f.id] : parCode[p.groupe];
-        if (!g) base.push(g = parCode['seul:' + f.id] = { code: 'seul:' + f.id, libelle: f.libelle, module: f.id, entrees: [], rang: APRES_UNITE + 0.5 });
+        if (!g) base.push(g = parCode['seul:' + f.id] = { code: 'seul:' + f.id, libelle: f.libelle, module: f.id, entrees: [], rang: APRES_PATIENT + 0.5 });
         g.entrees.push({ cle: f.id + (p.onglets ? ':' + p.onglets[0] : ''), module: f.id, libelle: p.libelle || f.libelle, onglets: onglets, rang: p.rang > 0 ? p.rang : 100, n: n++ });
       });
     });

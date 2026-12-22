@@ -1836,3 +1836,39 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .liste-disposition { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .liste-disposition li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .liste-disposition li .espace { flex: 1; }
+
+/* Prescriptions et surveillance (0.132.0) : listes et ordonnance du patient */
+.voie { --voie: #5d6863; display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border: 1px solid var(--voie); border-left-width: 5px; border-radius: 5px; background: color-mix(in srgb, var(--voie) 14%, var(--surface)); color: var(--ink); font-size: .8rem; white-space: nowrap; }
+.voie-orale { --voie: #2f7d4a; }
+.voie-injectable { --voie: #b98500; }
+.voie-perfusion { --voie: #c0392b; }
+.voie-peau { --voie: #8a5a2b; }
+.voie-respiratoire { --voie: #2f6fb0; }
+.voie-locale { --voie: #7a4fb0; }
+.rx-segment { flex-wrap: wrap; }
+.rx-voies-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; }
+.rx-listes .barre { margin-bottom: 0; }
+.rx-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
+.rx-patient .btn { margin-left: auto; }
+.rx-lignes, .rx-resultats, .rx-historique { list-style: none; margin: 0; padding: 0; }
+.rx-categorie { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.rx-categorie h2 { margin: 0 0 10px; }
+.rx-lignes { display: grid; gap: 8px; }
+.rx-categorie .rx-lignes { margin-top: 10px; }
+.rx-ligne { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.rx-ligne.rx-suspendue { border-left: 5px solid var(--warn); }
+.rx-ligne.rx-arretee .rx-nom, .rx-ligne.rx-terminee .rx-nom { text-decoration: line-through; }
+.rx-tete, .rx-actions, .rx-choisi, .rx-heures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rx-heure { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; }
+.rx-liste td .btn + .btn { margin-left: 4px; }
+.rx-attention { color: var(--warn); font-weight: 600; }
+.rx-resultats { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.rx-resultats li { padding: 0; }
+.rx-resultats li.muted { padding: 10px 12px; }
+.rx-resultats button { width: 100%; min-height: 44px; padding: 8px 12px; border: none; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.rx-resultats button:hover { background: var(--surface-2); }
+.rx-resultats button:focus-visible, .rx-puce:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rx-puce { min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.rx-puce.actif { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.rx-historique li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rx-hors-liste summary { color: var(--ink-2); font-size: .85rem; }

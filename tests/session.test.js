@@ -573,3 +573,23 @@ test('Aperçu de l’affichage d’un rôle : droits et services du rôle, aucun
   admin.definirApercu('CADRE'); admin.verrouiller();
   assert.equal(admin.apercu, null);
 });
+
+test('Lectures simultanées des journaux : aucune saisie comptée deux fois, repères d’intégrité justes (0.132.0)', async () => {
+  const { racine, admin } = await nouveauDossier();
+  for (let i = 0; i < 6; i++) await admin.enregistrer('CONFIG', { cle: 'etablissement', valeur: 'Établissement ' + i + ' (fictif)' });
+  const n = admin.evts.length, unique = (l) => new Set(l.map((e) => e.id)).size;
+  // Journaux relus de zéro (clés reçues) pendant que l'écran et la minuterie demandent aussi une lecture
+  const lecture = admin.modulesAjoutes();
+  while (!admin.dansSynchro) await null;
+  await Promise.all([lecture, admin.synchroniser(), admin.synchroniser()]);
+  assert.equal(admin.evts.length, n); assert.equal(unique(admin.evts), n);
+  // Saisie enregistrée pendant une lecture
+  await Promise.all([admin.enregistrer('CONFIG', { cle: 'etablissement', valeur: 'Pendant (fictif)' }), admin.synchroniser(), admin.synchroniser()]);
+  await admin.synchroniser();
+  assert.equal(admin.evts.length, n + 1); assert.equal(unique(admin.evts), n + 1);
+  // Repère écrit ensuite, relu par une autre connexion : aucune anomalie
+  await admin.enregistrer('CONFIG', { cle: 'etablissement', valeur: 'Après (fictif)' });
+  const autre = await connecter(racine, 'admin', 'mot de passe solide');
+  await autre.verifierIntegrite();
+  assert.deepEqual(autre.integrite.reperes, []); assert.equal(autre.anomaliesIntegrite(), false);
+});

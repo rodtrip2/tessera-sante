@@ -98,6 +98,13 @@ with sync_playwright() as p:
         a.evaluate('SIC.ui.barreParGroupes.modale()'); time.sleep(0.6)
         analyser(a, 'Disposer la barre' + t, releve)
         a.keyboard.press('Escape'); time.sleep(0.4)
+        # Prescriptions (0.132.0) : fenêtre de prescription, un soin choisi
+        a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'ordonnance')"); time.sleep(1)
+        a.get_by_role('button', name='Nouvelle prescription').click(); time.sleep(0.6)
+        analyser(a, 'Nouvelle prescription' + t, releve)
+        a.locator('dialog[open]').get_by_role('button', name='Soins et surveillances').click(); a.locator('dialog[open] .rx-resultats button').first.click(); time.sleep(0.5)
+        analyser(a, 'Nouvelle prescription › Soin' + t, releve)
+        a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("(async () => { await SIC.ui.App.session.enregistrerPreference('groupesBarre', { mode: 'modules' }); SIC.ui.rendreContenu(); })()"); time.sleep(1)
         for nom in noms_modules(a):
             try:
