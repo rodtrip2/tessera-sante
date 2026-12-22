@@ -816,6 +816,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M6 2h8l5 5v15H6z', 'M14 2v5h5', 'M9 12h7', 'M9 15h7', 'M9 18h5'], theme: 'organisation',
+    groupes: [{ groupe: 'documents', rang: 1 }],
     // Clés propres (0.113.0) : clés de partage des documents (agents, services, rôles des services, groupes)
     cles: { prefixes: ['k-'], noms: function (config, comptes, avecEtat) { return avecEtat ? clesNecessaires(config, comptes) : []; },
       remise: function (nom, compte, config, membre) { return aDroitCle(nom, compte, config, membre); } },

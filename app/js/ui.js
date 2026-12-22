@@ -896,10 +896,10 @@
     admin: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
     module: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z']
   };
-  function icone(id) {
+  function icone(id, dessin) {
     var svg = document.createElementNS(NS_SVG, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'icone-module'); svg.setAttribute('aria-hidden', 'true');
-    var m = SIC.modules && SIC.modules.obtenir(id), d = m && Array.isArray(m.dessin) && m.dessin.length ? m.dessin : (ICONES[id] || ICONES.module);
+    var m = SIC.modules && SIC.modules.obtenir(id), d = dessin || (m && Array.isArray(m.dessin) && m.dessin.length ? m.dessin : (ICONES[id] || ICONES.module));
     d.forEach(function (t) { var p = document.createElementNS(NS_SVG, 'path'); p.setAttribute('d', t); svg.appendChild(p); });
     return svg;
   }
@@ -939,7 +939,7 @@
     if (App.fenetre === 'aujourdhui') return [['aujourdhui', 'Aujourd’hui']];
     if (App.fenetre === 'admin') {
       // Validations (13 novembre 2026) : fonctions soumises à avis, consultées par le cadre, modifiées par l'administrateur
-      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(App.session.roles().indexOf('CADRE') >= 0 ? [['cadre-aujourdhui', 'Page « Aujourd’hui »']] : [], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
+      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(App.session.roles().indexOf('CADRE') >= 0 ? [['cadre-aujourdhui', GB.options(config()).active ? 'Page « Aujourd’hui » et barre' : 'Page « Aujourd’hui »']] : [], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
       return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['admin-installes', 'Modules installés'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
     }
     var id = App.fenetre === 'patients' ? 'patients' : (App.session ? App.session.moduleAffiche() : null);
@@ -974,14 +974,14 @@
     App.ongletsFenetres[App.fenetre] = App.onglet;
     try { var p = positions(); p[App.fenetre] = { onglet: App.onglet, service: App.service }; localStorage.setItem(clePositions(), JSON.stringify(p)); } catch (e) { /* stockage indisponible */ }
   }
-  function ouvrirFenetre(id) {
+  function ouvrirFenetre(id, onglet) {
     var s = App.session, pseudo = id === 'patients' || id === 'admin' || id === 'aujourdhui';
     retenirPosition();
     if (!pseudo && !s.choisirModule(id)) return;
     App.fenetre = id;
     try { if (id !== 'aujourdhui') localStorage.setItem('sic-fenetre', id); if (!pseudo) localStorage.setItem('sic-module', id); } catch (e) { /* stockage indisponible */ }
     var codes = onglets().map(function (o) { return o[0]; }), pos = positions()[id] || {};
-    var voulu = App.ongletsFenetres[id] || pos.onglet;
+    var voulu = onglet || App.ongletsFenetres[id] || pos.onglet;
     App.onglet = codes.indexOf(voulu) >= 0 ? voulu : codes[0];
     if (pos.service && (pos.service === '*' || services().some(function (x) { return x.code === pos.service; }))) App.service = pos.service;
     rendreContenu();
@@ -1015,17 +1015,9 @@
   }
   function menuModules() {
     var fs = fenetres(), zone = h('div', { class: 'pile menu-modules' }), q = h('input', { type: 'search', class: 'menu-modules-recherche', placeholder: 'Rechercher un module', 'aria-label': 'Rechercher un module' });
-    var aff = affichageActuel(), dispo = h('div', { class: 'menu-modules-disposition' });
+    var aff = affichageActuel();
     function majPref(cle, l) { return App.session.enregistrerPreference(cle, l).catch(function (e) { SIC.ui.alerte(e.message); }); }
     function fermerEtOuvrir(id) { var d = document.querySelector('dialog[open]'); if (d) d.dispatchEvent(new Event('cancel')); setTimeout(function () { ouvrirFenetre(id); }, 0); }
-    function dessinerDisposition() {
-      vider(dispo);
-      dispo.appendChild(h('div', { class: 'segment', role: 'group', 'aria-label': 'Position de la barre des modules' }, AFFICHAGE.barre.map(function (x) {
-        return h('button', { type: 'button', class: 'segment-choix' + (aff.barre === x[0] ? ' actif' : ''), 'aria-pressed': aff.barre === x[0] ? 'true' : 'false', onclick: function () { aff.barre = x[0]; appliquerAffichage(aff); enregistrerAffichage(aff); dessinerDisposition(); dessiner(); } },
-          x[0] === 'bas' ? 'Barre en bas' : 'Barre à gauche');
-      })));
-      dispo.appendChild(caseRetractable(aff, function () { appliquerAffichage(aff); enregistrerAffichage(aff); }));
-    }
     function ligne(f, ep) {
       var oui = ep.indexOf(f.id) >= 0, n = pastilleDe(f.id), k = ep.indexOf(f.id), vertical = aff.barre === 'gauche';
       return h('div', { class: 'menu-module' + (oui ? ' epingle' : '') + (f.id === App.fenetre ? ' ouvert' : '') },
@@ -1048,11 +1040,12 @@
     }
     q.addEventListener('input', dessiner);
     q.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var b = zone.querySelector('.menu-module-nom'); if (b) { ev.preventDefault(); b.click(); } } });
-    dessinerDisposition(); dessiner();
+    dessiner();
     return modale('Modules', h('div', { class: 'pile' }, q, zone,
-      h('section', { class: 'menu-modules-groupe' }, h('h3', { text: 'Disposition de la barre' }), dispo),
+      h('section', { class: 'menu-modules-groupe' }, h('h3', { text: 'Disposition de la barre' }), affichageBarre(aff, dessiner)),
       h('small', { class: 'muted', text: 'Les modules épinglés restent dans la barre, dans l’ordre choisi ; les autres sont ici. Un clic droit sur un module de la barre le retire de la barre. Vos choix vous suivent sur tous les postes.' })),
-      [{ texte: 'Revenir aux favoris proposés', action: async function () { await App.session.enregistrerPreference('barreModules', null); } }, { texte: 'Fermer' }], { focus: q, classe: 'dialog-modules' });
+      [SIC.ui.barreParGroupes ? { texte: 'Barre par groupes…', action: function () { setTimeout(function () { SIC.ui.barreParGroupes.modale(); }, 0); } } : null,
+        { texte: 'Revenir aux favoris proposés', action: async function () { await App.session.enregistrerPreference('barreModules', null); } }, { texte: 'Fermer' }].filter(Boolean), { focus: q, classe: 'dialog-modules' });
   }
   /** Réglage de l'établissement : barre des favoris (désactivée par défaut) et favoris proposés par rôle. */
   function panneauBarre() {
@@ -1070,6 +1063,61 @@
         await enregistrerConfig([['barreModules', { active: cb.checked, defauts: d }]]);
       }));
   }
+  // ---------------------------------------------------------------- Barre par groupes (0.130.0, décision du porteur du 20 décembre 2026)
+  var GB = SIC.groupesBarre;
+  App.entreesGroupes = {};
+  /** Onglet d'un module ouvert à l'agent : fonction activée, droit, journal selon son niveau, onglets de ses rôles. */
+  function ongletPermis(idModule, o) {
+    var s = App.session, def = SIC.modules.onglets(idModule).filter(function (x) { return x.code === o; })[0];
+    if (def && typeof def.visible === 'function' && !def.visible(config())) return false;
+    if (def && def.droit && s.roles().indexOf('ADMIN') < 0 && ![].concat(def.droit).some(function (t) { return s.peut(t); })) return false;
+    var anonyme = droits().registreSeul(s.roles(), config());
+    if (o === 'journal') return droits().niveauJournal(s.roles(), config()) !== 'aucun' && !anonyme;
+    if (anonyme) return o === 'registre';
+    return droits().ongletVisible(s.roles(), config(), o);
+  }
+  /** Barre par groupes de l'agent ; null si l'établissement ou l'agent garde un bouton par module. */
+  function barreGroupes() {
+    var s = App.session, perso = ((s && s.preferences) || {}).groupesBarre;
+    if (!s || !GB.active(config(), perso)) return null;
+    return GB.construire({ disposition: GB.retenue(config(), App.service, perso), fenetres: fenetres(), module: function (id) { return SIC.modules.obtenir(id); }, permis: ongletPermis });
+  }
+  /** Ouvre un groupe : la dernière partie affichée, sinon la première. */
+  function ouvrirGroupe(g) { ouvrirEntree(g, g.entrees.filter(function (e) { return e.cle === App.entreesGroupes[g.code]; })[0] || g.entrees[0]); }
+  function ouvrirEntree(g, e) {
+    var dernier = App.ongletsFenetres[e.module] || (positions()[e.module] || {}).onglet;
+    if (App.fenetre === e.module) dernier = App.onglet;
+    App.groupe = g.code;
+    ouvrirFenetre(e.module, e.onglets && e.onglets.indexOf(dernier) < 0 ? e.onglets[0] : dernier);
+  }
+  function navGroupes(barre, ici) {
+    var ps = GB.pastilles(barre, pastilleDe), total = 0;
+    var boutons = barre.groupes.filter(function (g) { return !g.masque || (ici && ici.groupe.code === g.code); }).map(function (g) {
+      var actif = !!ici && ici.groupe.code === g.code, n = ps[g.code] || 0;
+      total += n;
+      return h('button', { type: 'button', class: 'bouton-module' + (actif ? ' actif' : '') + (g.masque ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: g.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (g.masque ? ' (masqué dans la barre)' : ''), onclick: function () { ouvrirGroupe(g); } },
+        icone(g.module || g.code, g.module ? null : GB.dessin(g.code)), h('span', { class: 'bouton-module-libelle', text: g.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
+    });
+    if (boutons.length < 2) return null;
+    return h('nav', { class: 'barre-modules barre-groupes' + (total ? ' avec-pastilles' : ''), 'aria-label': 'Groupes de modules' }, [h('span', { class: 'barre-poignee', 'aria-hidden': 'true' })].concat(boutons));
+  }
+  /** Modules d'un groupe, en tête de la fenêtre ; null si le groupe n'en montre qu'un. */
+  function navEntrees(ici) {
+    if (!ici || ici.groupe.entrees.length < 2) return null;
+    var vus = {};
+    return h('nav', { class: 'onglets-groupe-barre', 'aria-label': 'Modules du groupe ' + ici.groupe.libelle }, ici.groupe.entrees.map(function (e) {
+      var actif = e.cle === ici.entree.cle, n = vus[e.module] ? 0 : pastilleDe(e.module);
+      vus[e.module] = true;
+      return h('button', { type: 'button', 'aria-current': actif ? 'page' : null, onclick: function () { ouvrirEntree(ici.groupe, e); } }, lieu(e.libelle), n ? h('span', { class: 'pastille', text: String(n) }) : null);
+    }));
+  }
+  /** Icônes fixes de l'en-tête (messagerie) : toujours accessibles, avec le nombre d'informations. */
+  function boutonsEntete(barre) {
+    return barre.entete.map(function (id) {
+      var f = fenetres().filter(function (x) { return x.id === id; })[0], n = pastilleDe(id), lib = f.libelle + (n ? ', ' + n + ' information(s) pour vous' : '');
+      return h('button', { type: 'button', class: 'btn petit bouton-entete-module' + (App.fenetre === id ? ' actif' : ''), 'aria-current': App.fenetre === id ? 'page' : null, title: lib, 'aria-label': lib, onclick: function () { ouvrirFenetre(id); } }, icone(id), n ? h('span', { class: 'pastille', text: String(n) }) : null);
+    });
+  }
   function barreModules() {
     var fs = fenetres();
     if (fs.length < 2) return null;
@@ -1084,7 +1132,8 @@
       [h('span', { class: 'barre-poignee', 'aria-hidden': 'true' }), menu, h('span', { class: 'barre-separateur', 'aria-hidden': 'true' })].concat(BM.boutons(ep, App.fenetre).filter(function (x) { return parId[x.id]; }).map(function (x) { return boutonModule(parId[x.id], x.temporaire); })));
   }
   /** Fenêtre affichée : bandeau de titre et onglets propres au module. */
-  function titreFenetre() {
+  function titreFenetre(ici) {
+    if (ici && !ici.groupe.module) return h('div', { class: 'fenetre-titre' }, icone(ici.groupe.code, GB.dessin(ici.groupe.code)), h('b', { text: ici.groupe.libelle }));
     var f = fenetres().filter(function (x) { return x.id === App.fenetre; })[0] || { id: App.fenetre, libelle: (SIC.modules.obtenir(App.fenetre) || {}).libelle || '' };
     return h('div', { class: 'fenetre-titre' }, icone(f.id), h('b', { text: f.libelle }));
   }
@@ -1201,25 +1250,21 @@
     // Rôle « registre seulement » : un seul onglet, le registre tel qu'il s'affiche habituellement
     var anonyme = droits().registreSeul(s.roles(), config());
     // Onglets affichés : réglage des rôles (Rôles et accès), journal selon son niveau, administration pour l'administrateur
-    // Onglets réservés à un droit (ex. « Tâches du service » : régler les tâches), déclarés par le module affiché
-    var droitOnglet = {};
-    // Onglets d'une fonction soumise à avis (ex. « Entretiens » de l'Équipe) : `visible(config)` déclaré par le module
-    var visibleOnglet = {};
-    SIC.modules.onglets(s.moduleAffiche()).forEach(function (o) { if (o.droit) droitOnglet[o.code] = o.droit; if (typeof o.visible === 'function') visibleOnglet[o.code] = o.visible; });
-    if (App.fenetre === 'patients' && SIC.modules.obtenir('patients')) SIC.modules.obtenir('patients').vues.onglets.forEach(function (o) { if (typeof o.visible === 'function') visibleOnglet[o.code] = o.visible; });
+    // Onglets réservés à un droit (ex. « Tâches du service » : régler les tâches) ou d'une fonction soumise à avis (ex.
+    // « Entretiens » de l'Équipe), déclarés par le module affiché : ongletPermis
+    var idFenetre = App.fenetre === 'patients' ? 'patients' : s.moduleAffiche();
     function affichable(o) {
       if (App.fenetre === 'aujourdhui') return o === 'aujourdhui';
       if (o === 'aujourdhui') return false;
       if (estOngletAdmin(o)) return estAdmin;
       if (o === 'validations') return !!(SIC.ui.validations && SIC.ui.validations.consultable());
       if (o === 'usage') return !!(SIC.ui.usage && SIC.ui.usage.consultable());
-      if (visibleOnglet[o] && !visibleOnglet[o](config())) return false;
-      if (droitOnglet[o] && !estAdmin && ![].concat(droitOnglet[o]).some(function (t) { return s.peut(t); })) return false;
-      if (o === 'journal') return nivJournal !== 'aucun' && !anonyme;
-      if (anonyme) return o === 'registre';
-      return droits().ongletVisible(s.roles(), config(), o);
+      return ongletPermis(idFenetre, o);
     }
     if (!affichable(App.onglet)) App.onglet = (onglets().filter(function (o) { return affichable(o[0]); })[0] || ['aucun'])[0];
+    // Barre par groupes (0.130.0) : groupe et partie du module où se trouve l'écran affiché
+    var gb = barreGroupes(), ici = gb ? GB.trouver(gb, App.groupe, App.fenetre, App.onglet) : null;
+    if (ici) { App.groupe = ici.groupe.code; App.entreesGroupes[ici.groupe.code] = ici.entree.cle; }
     var conflits = nivJournal === 'aucun' ? 0 : conflitsVisibles().length;
     // Pages de tableaux : toute la largeur de l'écran (les pages de réglage gardent une largeur de lecture)
     zoneContenu.classList.toggle('large', ['tableau', 'mesures', 'patients', 'fiches', 'agenda', 'mon-agenda', 'jld', 'surveillance', 'registre', 'journal', 'stats', 'instantanes', 'vues'].indexOf(App.onglet) >= 0 || /^v:/.test(String(App.onglet || '')));
@@ -1252,8 +1297,11 @@
         h('div', { class: 'utilisateur' }, h('b', { text: s.utilisateur.nom }), s.utilisateur.roles.map(function (r) { return droits().libRole(config(), r); }).join(' · '))),
       selApercu(s),
       SIC.ui.modaleRecherche && !anonyme ? h('button', { class: 'btn petit', type: 'button', title: 'Rechercher dans Tessera (Ctrl + K)', onclick: function () { SIC.ui.modaleRecherche(); } }, 'Rechercher') : null,
+      gb ? boutonsEntete(gb) : null,
       // En-tête sur une seule rangée (0.79.0, constat E1 de l'audit) : actions moins fréquentes dans le menu « Plus »
       menuEntete([
+        gb ? gb.menu.map(function (id) { var f = fenetres().filter(function (x) { return x.id === id; })[0]; return h('button', { class: 'btn petit', type: 'button', onclick: function () { ouvrirFenetre(id); } }, f.libelle); }) : null,
+        gb && SIC.ui.barreParGroupes ? h('button', { class: 'btn petit', type: 'button', title: 'Ordre des groupes, groupes masqués, position de la barre', onclick: function () { SIC.ui.barreParGroupes.modale(); } }, 'Disposer la barre…') : null,
         s.utilisateur.id !== 'secours' ? h('button', { class: 'btn petit', type: 'button', onclick: modaleMonMotDePasse }, 'Mot de passe') : null,
         anonyme ? null : h('button', { class: 'btn petit', type: 'button', title: 'Fichiers exportés (décomptes, registres, statistiques…)', onclick: modaleExports }, 'Exports'),
         boutonAffichage(), boutonTheme(),
@@ -1293,21 +1341,26 @@
       return h('button', { 'aria-current': App.onglet === o[0] ? 'page' : null, onclick: function () { App.onglet = o[0]; rendreContenu(); } },
         lieu(o[1]), o[0] === 'journal' && conflits ? h('span', { class: 'pastille', text: conflits }) : null);
     }
-    var visibles = onglets().filter(function (o) { return affichable(o[0]); });
+    var visibles = onglets().filter(function (o) { return affichable(o[0]) && (!ici || !ici.entree.onglets || ici.entree.onglets.indexOf(o[0]) >= 0 || o[0] === App.onglet); });
     if (App.fenetre === 'admin') {
       // Administration (0.81.0, constat E2 de l'audit) : onglets rangés par thème, tous visibles sur quelques rangées
       groupesAdmin(visibles).forEach(function (g) {
         nav.appendChild(h('div', { class: 'groupe-onglets', role: 'group', 'aria-label': g.titre }, h('span', { class: 'groupe-onglets-titre', text: g.titre }), g.onglets.map(boutonOnglet)));
       });
     } else visibles.forEach(function (o) { nav.appendChild(boutonOnglet(o)); });
-    var barre = barreModules();
+    var barre = gb ? navGroupes(gb, ici) : barreModules(), entrees = navEntrees(ici);
     document.body.classList.toggle('avec-barre-modules', !!barre);
     if (barre) zoneEntete.appendChild(barre);
 
     zoneContenu.style.minHeight = zoneContenu.offsetHeight + 'px';   // évite que la page se replie pendant la reconstruction
     vider(zoneContenu);
     var corps = h('div', { class: 'fenetre-corps' });
-    zoneContenu.appendChild(h('section', { class: 'fenetre', 'aria-label': 'Fenêtre du module' }, h('div', { class: 'fenetre-tete' }, titreFenetre(), nav), corps));
+    zoneContenu.appendChild(h('section', { class: 'fenetre', 'aria-label': 'Fenêtre du module' }, entrees
+      ? [h('div', { class: 'fenetre-tete' }, titreFenetre(ici), entrees), visibles.length > 1 ? h('div', { class: 'fenetre-tete fenetre-tete-module' }, nav) : null]
+      : h('div', { class: 'fenetre-tete' }, titreFenetre(ici), nav), corps));
+    // Petit écran : la partie affichée du groupe reste visible dans la rangée qui défile
+    var courante = entrees && entrees.querySelector('[aria-current]');
+    if (courante) entrees.scrollLeft = Math.max(0, courante.offsetLeft - entrees.offsetLeft - 40);
     var vues = { aucun: function () { return h('p', { class: 'muted', text: 'Aucun onglet n’est ouvert à vos rôles : demandez à l’administrateur de vérifier vos accès.' }); }, journal: vueJournal, admin: function () { return vueAdmin('general'); }, groupes: function () { return SIC.ui.vueGroupes ? SIC.ui.vueGroupes() : h('p', { class: 'muted', text: 'Groupes indisponibles.' }); } };
     modulesAdmin().forEach(function (x) { vues['admin-' + x[0]] = function () { return vueAdmin(x[0]); }; });
     vues.aujourdhui = function () { return SIC.ui.vueAujourdhui ? SIC.ui.vueAujourdhui() : vues.aucun(); };
@@ -1316,7 +1369,7 @@
     vues['admin-installes'] = function () { return SIC.ui.modulesInstalles ? SIC.ui.modulesInstalles.vue() : h('p', { class: 'muted', text: 'Écran indisponible.' }); };
     vues['admin-accueil'] = function () { return SIC.ui.vueAccueilAdmin ? SIC.ui.vueAccueilAdmin() : vueAdmin('general'); };
     // Disposition de « Aujourd'hui » réglée par le cadre pour ses services (0.126.0)
-    vues['cadre-aujourdhui'] = function () { return h('div', { class: 'pile' }, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null); };
+    vues['cadre-aujourdhui'] = function () { return h('div', { class: 'pile' }, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null, SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null); };
     modulesCadre().forEach(function (m) { vues['cadre-' + m.id] = function () { return h('div', { class: 'pile' }, m.interface.admin.cadre()); }; });
     var mAff = moduleAffiche(), vuesAff = (mAff.interface && mAff.interface.vues) || {}, vuesModule = interfaceModule().vues || {};
     var mPat = SIC.modules.obtenir('patients'), vuesPat = (mPat && mPat.interface && mPat.interface.vues) || {};
@@ -1948,7 +2001,7 @@
         : [['comptes', 'Comptes', [pIncomplets, pPoles, comptes].filter(Boolean)],
           ['roles', 'Rôles et accès', [SIC.ui.roles.panneau()]],
           ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pCourbe, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
-          ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].concat(pModule.services)],
+          ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre(), SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].concat(pModule.services)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), pExports].concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), demo]]],
       isocont: pModule.onglets,
@@ -2643,6 +2696,20 @@
       choix('barre', 'Barre des modules'), caseRetractable(a, function () { appliquerAffichage(a); })),
     [{ texte: 'Fermer', classe: 'primaire', action: function () { return enregistrerAffichage(a); } }]);
   }
+  /** Position et rétractation de la barre, appliquées et enregistrées aussitôt (menu « Modules », disposition des groupes). */
+  function affichageBarre(aff, apres) {
+    aff = aff || affichageActuel();
+    var zone = h('div', { class: 'menu-modules-disposition' });
+    function maj() { appliquerAffichage(aff); enregistrerAffichage(aff); }
+    (function dessiner() {
+      vider(zone);
+      zone.appendChild(h('div', { class: 'segment', role: 'group', 'aria-label': 'Position de la barre' }, AFFICHAGE.barre.map(function (x) {
+        return h('button', { type: 'button', class: 'segment-choix' + (aff.barre === x[0] ? ' actif' : ''), 'aria-pressed': aff.barre === x[0] ? 'true' : 'false', onclick: function () { aff.barre = x[0]; maj(); dessiner(); if (apres) apres(); } }, x[0] === 'bas' ? 'Barre en bas' : 'Barre à gauche');
+      })));
+      zone.appendChild(caseRetractable(aff, maj));
+    })();
+    return zone;
+  }
   /** Case « rétractation automatique » de la barre des modules (0.96.0). */
   function caseRetractable(a, apres) {
     var cb = h('input', { type: 'checkbox', checked: a.retractable === true, onchange: function () { a.retractable = cb.checked; apres(); } });
@@ -2657,7 +2724,7 @@
    * Échap ou après le choix d'une action.
    */
   function menuEntete(items) {
-    items = items.filter(Boolean);
+    items = [].concat.apply([], items).filter(Boolean);
     var liste = h('div', { class: 'menu-entete-liste', role: 'menu', hidden: true }, items);
     var b = h('button', { class: 'btn petit', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Mot de passe, exports, affichage, thème, à propos', onclick: function () { basculer(liste.hidden); } }, 'Plus ▾');
     var boite = h('div', { class: 'menu-entete' }, b, liste);
@@ -2709,8 +2776,8 @@
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K') && !dlg && SIC.ui.modaleRecherche) { ev.preventDefault(); SIC.ui.modaleRecherche(); return; }
     if (dlg || dansChamp(document.activeElement)) return;
     if (ev.altKey && /^[1-9]$/.test(ev.key)) {
-      var f = fenetres()[+ev.key - 1];
-      if (f) { ev.preventDefault(); ouvrirFenetre(f.id); }
+      var gr = barreGroupes(), f = gr ? gr.groupes.filter(function (g) { return !g.masque; })[+ev.key - 1] : fenetres()[+ev.key - 1];
+      if (f) { ev.preventDefault(); if (gr) ouvrirGroupe(f); else ouvrirFenetre(f.id); }
       return;
     }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -2737,7 +2804,7 @@
     vues: (SIC.ui && SIC.ui.vues) || {}, actions: (SIC.ui && SIC.ui.actions) || {},
     rendreRepliable: rendreRepliable, replierVue: replierVue, controleRepli: controleRepli, deplier: deplier, replierPanneaux: replierPanneaux, ongletsLocaux: ongletsLocaux,
     h: h, vider: vider, date: date, court: court, duree: duree, relatif: relatif, versSaisie: versSaisie, depuisSaisie: depuisSaisie,
-    ouvrirFenetre: ouvrirFenetre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
+    ouvrirFenetre: ouvrirFenetre, fenetres: fenetres, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
     boutonEnregistrer: boutonEnregistrer, enregistrerConfig: enregistrerConfig, lignesDe: lignesDe, zoneTexte: zoneTexte, periodeDepuis: periodeDepuis, changerDossier: function () { return changerDossier(); },

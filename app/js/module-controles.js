@@ -441,6 +441,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M9 4h6v3H9z', 'M7 5H5v15h14V5h-2', 'M8.5 12.5l2 2 4-4.5'], theme: 'soins',
+    groupes: [{ groupe: 'qualite', rang: 1 }],
     icone: 'CT',
     acces: ACCES,
     droits: D,

@@ -1747,6 +1747,23 @@ html.barre-gauche.barre-retractable .barre-modules:not(:hover):not(:focus-within
 @media (prefers-reduced-motion: reduce) { .barre-modules, .barre-modules *, .btn, nav.onglets button { transition: none !important; } }
 @media print { html.barre-gauche body.avec-barre-modules, body.avec-barre-modules { padding: 0; } }
 
+/* ---------- Barre par groupes (0.130.0) : modules du groupe en tête de la fenêtre, icône fixe de l'en-tête, réglage */
+.onglets-groupe-barre { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; padding: 8px 12px; overflow-x: auto; scrollbar-width: thin; }
+.onglets-groupe-barre button { flex: none; padding: 7px 13px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.onglets-groupe-barre button:hover { background: var(--surface-2); color: var(--ink); }
+.onglets-groupe-barre button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.onglets-groupe-barre button[aria-current=page] { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+:root[data-theme="dark"] .onglets-groupe-barre button[aria-current=page] { color: var(--ink); }
+.onglets-groupe-barre .pastille, .bouton-entete-module .pastille { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--bad-ink); font-size: .8rem; font-weight: 700; line-height: 18px; text-align: center; }
+.onglets-groupe-barre .pastille { margin-left: 6px; }
+.bouton-entete-module { display: inline-flex; align-items: center; gap: 5px; }
+.bouton-entete-module .icone-module { width: 22px; height: 22px; }
+.entete-haut .btn.petit.bouton-entete-module.actif { background: var(--accent-soft); color: var(--accent); }
+:root[data-theme="dark"] .entete-haut .btn.petit.bouton-entete-module.actif { color: var(--ink); }
+.places-modules th[scope=col] { font-size: .8rem; text-align: center; }
+html:not(.barre-gauche) .barre-groupes .bouton-module .pastille { right: 6px; }
+@media print { .onglets-groupe-barre { display: none !important; } }
+
 /* ---------- Menu « Modules » : liste, épinglage, disposition */
 dialog.dialog-modules { width: min(640px, calc(100vw - 32px)); }
 .menu-modules-recherche { font-size: 1rem; padding: 10px 12px !important; }

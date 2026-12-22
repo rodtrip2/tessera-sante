@@ -265,6 +265,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7', 'M2.5 20c.6-3.6 3.2-6 6.5-6s5.9 2.4 6.5 6', 'M16 4.3a3.5 3.5 0 0 1 0 6.4', 'M18 14.4c1.9.8 3.2 2.9 3.5 5.6'], theme: 'equipe',
+    groupes: [{ groupe: 'equipe', rang: 1 }],
     // Clés propres (0.113.0) : coordonnées personnelles des agents (`e-p.<service>`) et des médecins (`e-m.<service>`)
     // remises au cadre du service (médecins : aussi aux chefs de service et de pôle)
     cles: { prefixes: ['e-p.', 'e-m.'], noms: function (config, comptes, avecEtat) { var r = []; if (avecEtat) (config.services || []).forEach(function (x) { r.push('e-p.' + x.code, 'e-m.' + x.code); }); return r; },

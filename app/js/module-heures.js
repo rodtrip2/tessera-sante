@@ -294,6 +294,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z', 'M12 7v5l3 2', 'M17 3l2 2'], theme: 'equipe',
+    groupes: [{ groupe: 'equipe', rang: 3 }],
     icone: 'HS',
     acces: ACCES,
     droits: D,

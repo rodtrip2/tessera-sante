@@ -276,7 +276,8 @@
     libelle: 'Patients',
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
-    dessin: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.5a4 4 0 0 1 0 7', 'M19 14.5a6 6 0 0 1 3 5.5v1'], theme: 'soins', epingle: { rang: 2, roles: ['IDE', 'AS'] }, rangAdmin: 2,
+    dessin: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.5a4 4 0 0 1 0 7', 'M19 14.5a6 6 0 0 1 3 5.5v1'], theme: 'soins',
+    groupes: [{ groupe: 'unite', rang: 1, libelle: 'Patients', onglets: ['fiches', 'journal'] }, { groupe: 'unite', rang: 2, libelle: 'Chambres', onglets: ['plan'] }], epingle: { rang: 2, roles: ['IDE', 'AS'] }, rangAdmin: 2,
     icone: 'PA',
     reference: true,            // module de référence : son onglet s'affiche en tête de celui du module affiché
 

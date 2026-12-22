@@ -283,6 +283,8 @@
     barreModules: {},
     // Disposition de la page « Aujourd'hui » (disposition.js, 0.126.0) : { '*' | service: { ordre, masques } }
     aujourdhui: {},
+    // Barre par groupes (groupes-barre.js, 0.130.0) : { active (désactivée par défaut), dispositions: { '*' | service: { ordre, masques, modules } } }
+    groupesBarre: {},
     // Messageries du service sans connexion (messageries.js, 14 novembre 2026) : { '*': [boîtes], <service>: [boîtes] }
     boitesMail: {},
     // Contrôles des CSI (module-controles.js, 14 novembre 2026) : { '*': { csiLibre: { actif, liste, deuxAgents }, surveillance: { actif } }, <service>: ... }
@@ -2265,7 +2267,7 @@
     { code: 'psychiatres', libelle: 'Liste des médecins (noms) et ancienne liste des psychiatres', cles: ['psychiatres', 'medecins'] },
     { code: 'suiviMedical', libelle: 'Module Suivi médical : délais d’alerte, gardes et astreintes, lieux de présence', cles: ['suiviMedical'] },
     { code: 'saisie', libelle: 'Postes de surveillance, modes d’hospitalisation et listes de saisie', cles: ['libelleJuge', 'periodes', 'periodesService', 'surveillance', 'modesHospitalisation', 'listes', 'informateursTiers', 'organisationJLD'] },
-    { code: 'affichage', libelle: 'Points de vigilance, écran de connexion (contact, consigne, logo), barre des modules, page « Aujourd’hui »', cles: ['vigilance', 'affichage', 'barreModules', 'aujourdhui'] },
+    { code: 'affichage', libelle: 'Points de vigilance, écran de connexion (contact, consigne, logo), barre des modules, page « Aujourd’hui »', cles: ['vigilance', 'affichage', 'barreModules', 'groupesBarre', 'aujourdhui'] },
     { code: 'boitesMail', libelle: 'Messageries du service : boîtes aux lettres et webmail', cles: ['boitesMail'] },
     { code: 'accesClinique', libelle: 'Données cliniques : rôles limités aux patients présents, bris de glace (rôles, durée)', cles: ['accesClinique'] },
     { code: 'consultations', libelle: 'Traçabilité des consultations des dossiers patients : durée de conservation, écrans tracés, rôles lecteurs', cles: ['consultations'] },

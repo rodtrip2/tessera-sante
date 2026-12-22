@@ -57,6 +57,7 @@
     'ui-delegations',
     'ui-roles-services',
     'ui-aujourdhui',
+    'ui-groupes-barre',
     'ui-groupes',
     'ui-tableur',
     'ui-documents',

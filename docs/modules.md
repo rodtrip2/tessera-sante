@@ -58,6 +58,7 @@ Le fichier de logique déclare un objet au registre : `SIC.modules.declarer(cont
 | `auteur`, `licence`, `depot` | auteur et licence | nom ou organisation ; licence (`EUPL-1.2`…) ; adresse du dépôt du module |
 | `dessin` | oui | icône : tracés SVG d'un dessin au trait 24 × 24 (`['M8 3h8v4H8z', …]`) |
 | `theme` | non | groupe de l'onglet d'administration : `soins`, `organisation` (par défaut), `equipe` |
+| `groupes` | non | place dans la barre par groupes : `[{ groupe, rang, libelle, onglets }]`, `groupe` parmi `agenda`, `documents`, `unite`, `equipe`, `logistique`, `qualite`, `autres`, ou `seul` (bouton propre), `entete` (icône en haut de l'écran), `menu` (menu « Plus ») ; `onglets` pour n'y montrer qu'une partie du module ; sans déclaration, groupe du thème (0.130.0) |
 | `epingle` | non | favoris proposés : `{ rang, roles: ['IDE'] }` (barre des modules, après « Aujourd'hui ») |
 | `acces` | oui | accès cochables pour les rôles : `[{ code, libelle, types }]` |
 | `droits` | oui | `SIC.droits.creer({ roles, droits, acces, typesAdmin, rolesFournis, module, lireAcces, … })` |

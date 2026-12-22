@@ -25,6 +25,7 @@
  *   dessin       icône : tracés SVG d'un dessin au trait 24 × 24
  *   theme        thème de son onglet d'administration : 'soins', 'organisation' (par défaut) ou 'equipe'
  *   rangAdmin    rang parmi les premiers onglets d'administration (Isocont 1, Patients 2, Agenda 3) ; sans rang : à la suite
+ *   groupes      place dans la barre par groupes (groupes-barre.js, 0.130.0) : [{ groupe, rang, libelle, onglets }]
  *   epingle      favoris proposés : { rang, roles } (barre des modules, après « Aujourd'hui »)
  *   cles         clés propres : { prefixes, noms(config, comptes, avecEtat), remise(nom, compte, config, membre) } ; sans
  *                remise, une clé n'est remise qu'aux agents qui ont droit au module ; forme déclarée sans code (0.123.0,
@@ -54,6 +55,8 @@
   var FORMATS = [1, 2, 3];
   // Permissions et dépendances (0.120.0) : permissions.js, chargé avant ce fichier dans la page
   function PM() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); if (g && g.SIC && g.SIC.permissions) return g.SIC.permissions; return typeof require === 'function' ? require('./permissions.js') : null; }
+  // Barre par groupes (0.130.0) : groupes-barre.js, chargé avant ce fichier dans la page
+  function GB() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); if (g && g.SIC && g.SIC.groupesBarre) return g.SIC.groupesBarre; return typeof require === 'function' ? require('./groupes-barre.js') : null; }
   // Licences acceptées pour un module d'un autre développeur : l'EUPL-1.2 et les licences compatibles qu'elle liste
   var LICENCES = ['EUPL-1.2', 'GPL-2.0-only', 'GPL-3.0-only', 'AGPL-3.0-only', 'LGPL-2.1-only', 'LGPL-3.0-only', 'MPL-2.0', 'EPL-1.0', 'CECILL-2.1', 'OSL-3.0', 'CC-BY-SA-3.0'];
   /** Préfixe des types de saisie d'un module au format 2 : son identifiant en majuscules, tirets remplacés, suivi de « _ ». */
@@ -200,6 +203,7 @@
     // Présentation et intégration déclarées (0.113.0) : un module s'ajoute sans modifier le socle
     if (c.dessin !== undefined && (!Array.isArray(c.dessin) || !c.dessin.length || c.dessin.some(function (d) { return typeof d !== 'string' || !MOTIF_TRACE.test(d); }))) throw erreur(id, 'icône : liste de tracés SVG (lettres M, L, H, V, C, S, Q, T, A, Z et nombres).');
     if (c.theme !== undefined && THEMES.indexOf(c.theme) < 0) throw erreur(id, 'thème de l’administration : ' + THEMES.join(', ') + '.');
+    if (c.groupes !== undefined && GB()) { var refusG = GB().refus(c.groupes, Object.keys(onglets)); if (refusG) throw erreur(id, refusG); }
     if (c.epingle !== undefined && (!c.epingle || !Array.isArray(c.epingle.roles) || c.epingle.roles.some(function (r) { return !/^[A-Z][A-Z0-9_]{1,30}$/.test(r); }))) throw erreur(id, 'favoris proposés : { rang, roles: [codes des rôles] }.');
     if (c.cles && c.cles.par !== undefined) c.cles = clesParService(c, c.cles);
     if (c.cles !== undefined) {

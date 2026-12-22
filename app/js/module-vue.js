@@ -500,6 +500,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M3 4h18v16H3z', 'M3 9h18', 'M3 14h18', 'M9 4v16', 'M15 4v16'], theme: 'soins',
+    groupes: [{ groupe: 'unite', rang: 7 }],
     icone: 'VE',
     acces: ACCES,
     droits: D,

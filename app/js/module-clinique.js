@@ -159,6 +159,7 @@
     version: '0.1.0',
     // Présentation déclarée (0.113.0) : icône (tracés 24 × 24), thème de l'administration, favoris proposés
     dessin: ['M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'], theme: 'soins',
+    groupes: [{ groupe: 'unite', rang: 4 }],
     icone: 'CL',
     acces: ACCES,
     droits: D,
