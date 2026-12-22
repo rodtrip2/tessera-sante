@@ -105,6 +105,11 @@ with sync_playwright() as p:
         analyser(a, 'Valider un horaire' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.locator('.ps-grille .ps-prise').first.click(); time.sleep(0.6)
         analyser(a, 'Une prise' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Pancarte (0.134.0) : saisie, historique, lignes affichées
+        a.get_by_role('button', name='+ Mesure').click(); time.sleep(0.6); a.locator('dialog[open] [data-mesure=temp]').fill('37'); a.locator('dialog[open] [data-mesure=dou]').fill('3')
+        analyser(a, 'Mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.locator('.pa-titre').first.click(); time.sleep(0.6); analyser(a, 'Historique d’une mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.get_by_role('button', name='Lignes affichées…').click(); time.sleep(0.5); analyser(a, 'Lignes de la pancarte' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         # Prescriptions (0.132.0) : fenêtre de prescription, un soin choisi
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'ordonnance')"); time.sleep(1)
         a.get_by_role('button', name='Nouvelle prescription').click(); time.sleep(0.6)
