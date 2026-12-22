@@ -284,3 +284,20 @@ Suite du report de la maquette (accord du porteur du 22 décembre 2026). Module 
 - **Reste pour les lots suivants** : évaluation de la douleur, détails propres à chaque voie (site, lot), registre des stupéfiants, traitements remis pour une permission, cathéters, liens avec la pancarte et les transmissions ciblées, impression du plan, proposition aux autres prises du même moment après un vomissement.
 - **Points à valider** : direction des soins, commission médicale et pharmacien (fenêtre d'une heure, délai de retard, règles bloquantes d'intervalle et de maximum) ; délégué à la protection des données (administrations nominatives, traces de lecture par agent : représentants du personnel aussi) ; actes ouverts aux aides-soignants par les listes de départ.
 - **Documents à mettre à jour** : `docs/architecture.md`, `docs/fiche-technique.md`, `kit/13`, `kit/17`, `CLAUDE.md` § 7, `CHANGELOG.md`.
+
+## 0.134.0 — Prescriptions et surveillance : pancarte (22 décembre 2026)
+
+Suite du report de la maquette (« Oui » du porteur, 22 décembre 2026). Même fonction soumise à avis (`prescriptions`), livrée désactivée.
+
+- **Pancarte en tête du plan de soins**, sur le même axe du temps, repliable : courbes (pression artérielle, pouls, température), une ligne par mesure, valeur hors des seuils prescrits signalée (« ! » et couleur). Clic sur une valeur : détail et correction ; clic sur une case vide : saisie à cette heure (jamais à l'avance) ; clic sur le titre : historique (24 h, 7 jours, 30 jours, séjour, dates ; par mesure ou par jour ; courbe et tableau).
+- **Mesures** : pression artérielle, pouls, température, saturation, fréquence respiratoire, glycémie capillaire, douleur (échelles EN, EVA, EVS, Algoplus, localisation et type), score de Glasgow, poids, taille, entrées, sorties, selles. Les bornes de saisie écartent les fautes de frappe, sans rien dire de l'état du patient.
+- **Seuils d'appel prescrits** : à la prescription d'un soin ou d'une surveillance relié à la pancarte, « moins de » et « plus de » par mesure. Tessera compare la mesure à ce qu'a écrit le prescripteur, sans autre interprétation, et affiche « Prévenez le médecin ».
+- **Lien avec les soins** : valider une surveillance ouvre ses mesures ; une mesure saisie propose de valider le soin prévu le plus proche (120 minutes au plus, réglable). Une seule saisie `MESURE` porte les deux (`prises`), avec les contrôles et les droits d'une administration.
+- **Température selon le lieu de prise** : correction **désactivée par défaut**, réservée à l'administrateur ; valeurs proposées (buccale + 0,3 ; axillaire et inguinale + 0,5) à fixer par l'établissement ; valeur mesurée et lieu toujours gardés.
+- **Bandeau du patient** : jour d'hospitalisation (J0 : jour d'entrée), dernier poids, taille, indice de masse corporelle.
+- **Fichiers** : `app/js/pancarte.js`, `app/js/ui-pancarte.js`, `app.css` (`.pa-*`), `tests/pancarte.test.js` ; colonne « Mesures de la pancarte » des listes Soins et Surveillances (`listes-soins.js`), import et export compris.
+- **Saisies** : `MESURE`, `MESURE_CORRECTION` (par l'auteur seulement ; correction ou retrait, raison obligatoire). **Accès** : `prescriptions.mesures` ; IDE, AS et médecins par défaut.
+- **Réglages** : `pancarte` (`'*'` ou service : `lignes`, `lien` ; `'*'` seulement : `correction`) ; préférence de l'agent `pancarte.lignes` ; champs obligatoires ajoutés : au moins une mesure pour valider une surveillance (oui), lieux de prise (non).
+- **Reste pour les lots suivants** : grilles d'hydratation et d'alimentation, scores (Cushman, CIWA-Ar, RUD…) et créateur de formulaires de soins, volumes des perfusions ajoutés aux entrées, réévaluation de la douleur, vomissement noté dans la pancarte, mesures propres à l'établissement.
+- **Points à valider** : direction des soins et commission médicale (lignes par défaut, délai de 120 minutes, correction de la température, unité de la glycémie en g/l) ; délégué à la protection des données (mesures nominatives).
+- **Documents à mettre à jour** : `docs/architecture.md`, `docs/fiche-technique.md`, `kit/13`, `kit/17`, `CLAUDE.md` § 7, `CHANGELOG.md`.

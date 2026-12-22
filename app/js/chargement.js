@@ -45,7 +45,7 @@
     'ui-formations',
     'ui-heures',
     'ui-clinique',
-    'ui-prescriptions', 'ui-plan-soins',
+    'ui-prescriptions', 'ui-pancarte', 'ui-plan-soins',
     'ui-listes-soins',
     'ui-conges',
     'ui-messagerie',

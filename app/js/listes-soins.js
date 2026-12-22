@@ -13,9 +13,9 @@
  * Aucun contrôle de dose ni d'interaction.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.SIC = root.SIC || {}).listesSoins = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./pancarte.js'));
+  else (root.SIC = root.SIC || {}).listesSoins = factory(root.SIC.pancarte);
+})(typeof self !== 'undefined' ? self : this, function (PA) {
   'use strict';
 
   /** Voies d'administration : code, libellé, famille (couleur de l'étiquette) et pictogramme. */
@@ -34,10 +34,12 @@
   var TYPES_PROTOCOLE = [{ code: 'medical', libelle: 'Médical' }, { code: 'paramedical', libelle: 'Paramédical' }];
 
   /**
-   * Colonnes : { cle, libelle (titre du tableur), type ('texte' par défaut, 'oui', 'choix', 'voies'), max, requis, choix,
+   * Colonnes : { cle, libelle (titre du tableur), type ('texte' par défaut, 'oui', 'choix', 'voies', 'mesures'), max, requis, choix,
    * defaut, alias (autres titres reconnus à l'import) }.
    */
   var CODE = { cle: 'code', libelle: 'Code', max: 40, requis: true, alias: ['reference', 'ref', 'identifiant', 'code produit', 'ucd', 'cip'] };
+  // Mesures que le soin ou la surveillance remplit dans la pancarte (0.134.0)
+  var MESURES = { cle: 'mesures', libelle: 'Mesures de la pancarte', type: 'mesures', alias: ['mesures', 'pancarte', 'parametres'] };
   var LISTES = [
     { code: 'traitements', libelle: 'Traitements (médicaments)', un: 'un traitement', nom: 'dci', aide: 'Médicaments du livret de l’établissement, sous leur dénomination commune (DCI). Les dispositifs médicaux ont leur propre liste.', colonnes: [CODE,
       { cle: 'dci', libelle: 'DCI', max: 160, requis: true, alias: ['medicament', 'denomination commune', 'denomination', 'libelle', 'nom'] },
@@ -54,10 +56,10 @@
     { code: 'soins', libelle: 'Soins', un: 'un soin', nom: 'libelle', aide: 'Soins prescrits par le médecin ou relevant du rôle propre.', colonnes: [CODE,
       { cle: 'libelle', libelle: 'Soin', max: 200, requis: true, alias: ['libelle', 'nom', 'designation'] },
       { cle: 'qui', libelle: 'Qui peut le prescrire', type: 'choix', choix: QUI_SOIN, defaut: 'ide', alias: ['qui', 'prescripteur'] },
-      { cle: 'dm', libelle: 'Dispositifs médicaux à choisir', type: 'oui', alias: ['dispositifs', 'dispositifs medicaux'] }] },
+      { cle: 'dm', libelle: 'Dispositifs médicaux à choisir', type: 'oui', alias: ['dispositifs', 'dispositifs medicaux'] }, MESURES] },
     { code: 'surveillances', libelle: 'Surveillances', un: 'une surveillance', nom: 'libelle', aide: 'Mesures et surveillances répétées (paramètres vitaux, hydratation, transit…).', colonnes: [CODE,
       { cle: 'libelle', libelle: 'Surveillance', max: 200, requis: true, alias: ['libelle', 'nom', 'designation'] },
-      { cle: 'qui', libelle: 'Qui peut la prescrire', type: 'choix', choix: QUI_SOIN, defaut: 'ide', alias: ['qui', 'prescripteur', 'qui peut le prescrire'] }] },
+      { cle: 'qui', libelle: 'Qui peut la prescrire', type: 'choix', choix: QUI_SOIN, defaut: 'ide', alias: ['qui', 'prescripteur', 'qui peut le prescrire'] }, MESURES] },
     { code: 'examens', libelle: 'Examens', un: 'un examen', nom: 'libelle', aide: 'Analyses, imagerie et autres examens, avec les agents qui peuvent les demander.', colonnes: [CODE,
       { cle: 'libelle', libelle: 'Examen', max: 200, requis: true, alias: ['libelle', 'nom', 'analyse', 'designation'] },
       { cle: 'type', libelle: 'Type', type: 'choix', choix: TYPES_EXAMEN, defaut: 'autre', alias: ['categorie'] },
@@ -75,7 +77,7 @@
     surveillances: [['SUR-PAR', 'Paramètres vitaux', 'as'], ['SUR-TEM', 'Température', 'as'], ['SUR-POU', 'Pouls', 'as'], ['SUR-SAT', 'Saturation en oxygène', 'as'], ['SUR-FR', 'Fréquence respiratoire', 'ide'], ['SUR-GLY', 'Glycémie capillaire', 'ide'],
       ['SUR-POI', 'Poids', 'as'], ['SUR-HYD', 'Hydratation', 'as'], ['SUR-ALI', 'Alimentation', 'as'], ['SUR-TRA', 'Transit', 'as'], ['SUR-DIU', 'Diurèse', 'as'], ['SUR-SOM', 'Sommeil', 'as'], ['SUR-DOU', 'Douleur', 'ide'], ['SUR-CON', 'État de conscience', 'ide'],
       ['SUR-PON', 'Point de ponction', 'ide'], ['SUR-RAP', 'Surveillance rapprochée', 'ide'], ['SUR-SUI', 'Risque suicidaire', 'med'], ['SUR-SEV', 'Sevrage alcoolique', 'ide']]
-      .map(function (x) { return { code: x[0], libelle: x[1], qui: x[2] }; }),
+      .map(function (x) { return { code: x[0], libelle: x[1], qui: x[2], mesures: PA.LIENS[x[0]] || [] }; }),
     examens: [['EXA-NFS', 'Numération formule sanguine', 'biologie'], ['EXA-ION', 'Ionogramme sanguin', 'biologie'], ['EXA-GLY', 'Glycémie veineuse', 'biologie'], ['EXA-LIT', 'Lithiémie', 'biologie'], ['EXA-ECG', 'Électrocardiogramme', 'autre'],
       ['EXA-EEG', 'Électroencéphalogramme', 'autre'], ['EXA-RXT', 'Radiographie du thorax', 'imagerie'], ['EXA-ECH', 'Échographie abdominale', 'imagerie']]
       .map(function (x) { return { code: x[0], libelle: x[1], type: x[2], lieu: '', qui: 'med' }; })
@@ -109,6 +111,7 @@
       var v = (brut || {})[c.cle];
       if (c.type === 'oui') { if (oui(v)) e[c.cle] = true; return; }
       if (c.type === 'voies') { var r = lireVoies(v); e[c.cle] = r.codes; if (r.inconnues.length) erreurs.push('voie inconnue : ' + r.inconnues.join(', ')); return; }
+      if (c.type === 'mesures') { var w = PA.lireCodes(v); e[c.cle] = w.codes; if (w.inconnues.length) erreurs.push('mesure inconnue : ' + w.inconnues.join(', ')); return; }
       if (c.type === 'choix') {
         var p = plat(v), t = c.choix.filter(function (x) { return p && (plat(x.code) === p || plat(x.libelle) === p); })[0];
         if (p && !t) erreurs.push('« ' + c.libelle + ' » : valeur inconnue (' + texte(v, 40) + ')');
@@ -187,6 +190,7 @@
   function valeurTableur(c, v) {
     if (c.type === 'oui') return v ? 'oui' : 'non';
     if (c.type === 'voies') return (v || []).join(', ');
+    if (c.type === 'mesures') return (v || []).map(function (x) { return PA.mesure(x) ? PA.mesure(x).libelle.replace(/ \(.*/, '') : ''; }).filter(Boolean).join(', ');
     if (c.type === 'choix') { var t = c.choix.filter(function (x) { return x.code === v; })[0]; return t ? t.libelle : ''; }
     return v == null ? '' : String(v);
   }

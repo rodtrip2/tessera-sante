@@ -1926,3 +1926,48 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
   .ps-grille { min-width: 740px; }
   .ps-grille thead th:first-child { width: 170px; }
 }
+
+/* Pancarte (0.134.0) : en tête du plan, sur le même axe du temps */
+.pa-tete { position: sticky; left: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; max-width: min(1200px, calc(100vw - 70px)); }
+.pa-tete .btn { padding: 4px 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 500; }
+.pa-tete .btn.primaire { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.pa-resume { flex: 1 1 260px; font-size: .8rem; color: var(--ink-2); }
+.pa-ligne-courbes td { padding: 0 !important; height: 110px; }
+.pa-courbes { display: block; width: 100%; height: 110px; }
+.pa-courbes path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pa-pa { stroke: var(--accent); }
+.pa-courbes .pa-pa { stroke-width: 5; }
+.pa-fc { stroke: var(--bad); }
+.pa-temp { stroke: #3f7fd0; stroke-dasharray: 6 4; }
+.pa-courbes .pa-point { stroke-width: 8; stroke-linecap: round; stroke-dasharray: none; }
+.pa-legende span { display: block; padding-left: 20px; background: linear-gradient(currentColor, currentColor) left center / 12px 3px no-repeat; }
+.pa-legende .pa-l-pa { background-image: linear-gradient(var(--accent), var(--accent)); }
+.pa-legende .pa-l-fc { background-image: linear-gradient(var(--bad), var(--bad)); }
+.pa-legende .pa-l-temp { background-image: linear-gradient(90deg, #3f7fd0 40%, transparent 40% 60%, #3f7fd0 60%); }
+.pa-corps tr:not(.ps-categorie) th:first-child { padding-top: 3px; padding-bottom: 3px; }
+.pa-corps tr:not(.ps-categorie) td { padding: 2px; }
+.pa-corps tr[data-mesure-ligne]:hover > * { background: var(--accent-soft); }
+.pa-titre { padding: 2px 0; border: none; background: none; color: var(--ink); font-size: .85rem; font-weight: 600; text-align: left; text-decoration: underline; cursor: pointer; }
+.pa-corps th small { display: inline; margin-left: 6px; }
+.pa-valeur, .pa-vide { width: 100%; min-height: 28px; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font-size: .85rem; cursor: pointer; }
+.pa-valeur { font-weight: 600; }
+.pa-valeur small { display: inline; font-weight: 400; }
+.pa-hors { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.pa-hors-txt { color: var(--bad); font-weight: 600; }
+.pa-vide { opacity: 0; color: var(--ink-2); }
+.pa-vide:hover, .pa-vide:focus-visible { opacity: 1; border-color: var(--line-strong); }
+.pa-valeur:focus-visible, .pa-vide:focus-visible, .pa-titre:focus-visible { outline: 2px solid var(--accent); }
+.pa-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; align-items: end; }
+.pa-champs small { display: block; }
+.pa-autres summary { cursor: pointer; padding: 6px 0; }
+.pa-seuil { flex-wrap: wrap; margin: 4px 0; }
+.pa-choix li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.pa-choix .case { flex: 1; }
+.pa-graphique { width: 100%; height: auto; }
+.pa-graphique text { fill: var(--ink-2); font-size: 12px; }
+.pa-axe { stroke: var(--line); }
+.pa-graphique path.pa-serie, .pa-graphique path.pa-serie2 { fill: none; stroke: var(--accent); stroke-width: 2; }
+.pa-graphique circle { fill: var(--accent); }
+.pa-graphique path.pa-serie2 { stroke-dasharray: 6 4; }
+.pa-graphique .pa-point-hors { fill: var(--bad); }
+.pa-barre { stroke: var(--accent); stroke-width: 10; }

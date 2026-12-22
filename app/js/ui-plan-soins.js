@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, L = SIC.listesSoins, C = SIC.crypto, RX = U.prescriptions;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, PA = SIC.pancarte, C = SIC.crypto, RX = U.prescriptions;
   var COLONNES = 12, vue = { pas: 2, decalage: 0, replies: {}, toutLire: false };
   var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', retard: '!', afaire: '○', avenir: '·' };
 
@@ -71,19 +71,29 @@
     if (!c.ecrit || !peutAdm(p, c.roles)) return U.modale(p.libelle, entetePrise(x), [{ texte: 'Fermer' }]);
     var F = champsPrise(p, c.f.service, { heure: x.heureProposee }), vers = RX.champDate('Nouvelle heure', x.attendu, false), motifD = h('input', { type: 'text', maxlength: 300 });
     var zoneD = h('div', { class: 'pile serre' }, vers.el, h('label', {}, 'Motif du déplacement' + (obligatoire('motifDeplacement') ? ' (obligatoire)' : ''), motifD));
+    var codes = PA.mesuresDe(p), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null;
     var choix = sansPrevu ? null : radios('ps-etat', [['fait', traitement ? 'Administré' : 'Fait'], ['partiel', traitement ? 'Pris en partie' : 'Fait en partie'], ['nonfait', traitement ? 'Non administré' : 'Non fait'], ['deplacer', 'Déplacer']], 'fait', maj);
     function etat() { return choix ? choix.lire() : 'fait'; }
-    function maj() { var d = etat() === 'deplacer'; F.el.hidden = d; zoneD.hidden = !d; if (!d) F.montrer(etat()); }
+    function maj() { var d = etat() === 'deplacer'; if (G) G.el.hidden = d || etat() === 'nonfait'; F.el.hidden = d; zoneD.hidden = !d; if (!d) F.montrer(etat()); }
     maj();
     var tot = x.prevu ? P.local(PS.ms(x.attendu) - o.avance * PS.MIN) : '', trop = tot && P.local(Date.now()) < tot;
     return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
-      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, choix ? choix.el : null, F.el, zoneD),
+      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         var b = baseDe(x, c.f, c.sj);
         if (etat() === 'deplacer') { await s().enregistrer('ADMINISTRATION_DEPLACEMENT', Object.assign(b, { rx: p.id, saisie: p.saisie, prevu: x.prevu, vers: vers.lire(), motif: motifD.value })); U.toast('Prise déplacée.'); return; }
-        await s().enregistrer('ADMINISTRATION', Object.assign(b, { prises: [lignePrise(x, F.lire(etat()))] }));
+        var l = F.lire(etat()), avecM = mesuresSaisies(x, G, etat());
+        if (avecM) { var d = Object.assign(U.pancarte.donnees(c, G, l.heure, l.note, [lignePrise(x, l)]), { patientId: p.patientId }); await s().enregistrer('MESURE', d); U.toast('Enregistré, reporté dans la pancarte.'); U.pancarte.signalerHors([d.id]); return; }
+        await s().enregistrer('ADMINISTRATION', Object.assign(b, { prises: [lignePrise(x, l)] }));
         U.toast('Enregistré.');
       } }]);
+  }
+  /** Des mesures sont-elles saisies pour ce soin ? Refuse leur absence quand le réglage la demande. */
+  function mesuresSaisies(x, G, etat) {
+    if (!G || etat === 'nonfait') return false;
+    if (G.remplies().length) return true;
+    if (obligatoire('mesureSoin')) throw new Error('« ' + x.p.libelle + ' » : saisissez au moins une mesure.');
+    return false;
   }
   function libPrise(x) { return PS.ETATS[x.etat] + ' le ' + PS.lib(x.heure) + (x.quantite ? ' · ' + x.quantite + (x.unite ? ' ' + x.unite : '') : '') + (x.justification ? ' (' + x.justification + ')' : '') + (x.motif ? ' · ' + x.motif : '') + (x.note ? ' · ' + x.note : ''); }
   function probleme(code) { return PS.PROBLEMES.filter(function (y) { return y.code === code; })[0] || { libelle: code }; }
@@ -123,24 +133,30 @@
   function modaleGroupe(titre, lignes) {
     var quand = RX.champDate('Heure de l’administration', P.local(Date.now()), true), plusieurs = lignes.some(function (l) { return l.c.f.id !== lignes[0].c.f.id; });
     var L2 = lignes.map(function (l) {
-      var cb = h('input', { type: 'checkbox', checked: true }), motif = champMotif(l.c.f.service, '', 'Motif, ' + l.x.p.libelle);
-      motif.el.hidden = true; cb.addEventListener('change', function () { motif.el.hidden = cb.checked; ligne.classList.toggle('ps-non', !cb.checked); });
-      var ligne = h('li', { class: 'ps-groupe-ligne' }, h('label', { class: 'case' }, cb, h('span', {}, h('b', { text: l.x.p.libelle }), ' ' + [l.x.p.dosage, dose(l.x.p)].filter(Boolean).join(' · ') + ' ', l.x.p.voie ? U.listesSoins.etiquetteVoie(l.x.p.voie) : null, h('small', { class: 'muted', text: ' prévu ' + PS.lib(l.x.attendu, P.local(Date.now()).slice(0, 10)) }), l.x.p.consigne ? h('small', { class: 'ps-consigne', text: l.x.p.consigne }) : null)), motif.el);
-      return { l: l, cb: cb, motif: motif, el: ligne };
+      var cb = h('input', { type: 'checkbox', checked: true }), motif = champMotif(l.c.f.service, '', 'Motif, ' + l.x.p.libelle), codes = PA.mesuresDe(l.x.p), G = codes.length && U.pancarte.peut(l.c) ? U.pancarte.champsMesures(l.c, codes) : null;
+      motif.el.hidden = true; cb.addEventListener('change', function () { motif.el.hidden = cb.checked; if (G) G.el.hidden = !cb.checked; ligne.classList.toggle('ps-non', !cb.checked); });
+      var ligne = h('li', { class: 'ps-groupe-ligne' }, h('label', { class: 'case' }, cb, h('span', {}, h('b', { text: l.x.p.libelle }), ' ' + [l.x.p.dosage, dose(l.x.p)].filter(Boolean).join(' · ') + ' ', l.x.p.voie ? U.listesSoins.etiquetteVoie(l.x.p.voie) : null, h('small', { class: 'muted', text: ' prévu ' + PS.lib(l.x.attendu, P.local(Date.now()).slice(0, 10)) }), l.x.p.consigne ? h('small', { class: 'ps-consigne', text: l.x.p.consigne }) : null)), G ? G.el : null, motif.el);
+      return { l: l, cb: cb, G: G, motif: motif, el: ligne };
     });
     var groupes = []; L2.forEach(function (y) { var g = groupes[groupes.length - 1]; if (!g || g.c.f.id !== y.l.c.f.id) groupes.push(g = { c: y.l.c, l: [] }); g.l.push(y); });
     return U.modale(titre, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Tout est coché : décochez ce qui n’a pas été administré ou fait, et indiquez le motif. Pour une quantité différente, ouvrez la prise dans le plan.' }), quand.el,
       groupes.map(function (g) { return h('section', { class: 'ps-groupe' }, plusieurs ? h('h3', { text: (g.c.sj.chambre ? 'Ch. ' + g.c.sj.chambre + ' · ' : '') + RX.nomP(g.c.f) }) : null, h('ul', { class: 'rx-lignes' }, g.l.map(function (y) { return y.el; }))); })),
       [{ texte: 'Annuler' }, { texte: 'Valider et signer', classe: 'primaire', action: async function () {
-        var envois = {}, t = quand.lire();
+        var envois = {}, avecMesures = [], t = quand.lire();
         L2.forEach(function (y) {
-          var x = y.l.x, k = x.p.patientId, e = envois[k] = envois[k] || Object.assign(baseDe(x, y.l.c.f, y.l.c.sj), { prises: [] });
+          var x = y.l.x, k = x.p.patientId, e;
+          if (mesuresSaisies(x, y.G, y.cb.checked ? 'fait' : 'nonfait')) { avecMesures.push(Object.assign(U.pancarte.donnees(y.l.c, y.G, t, '', [lignePrise(x, { etat: 'fait', heure: t })]), { patientId: k })); return; }
+          e = envois[k] = envois[k] || Object.assign(baseDe(x, y.l.c.f, y.l.c.sj), { prises: [] });
           e.prises.push(lignePrise(x, y.cb.checked ? { etat: 'fait', heure: t } : { etat: 'nonfait', heure: t, motif: y.motif.lire(), quantite: '' }));
         });
         // Tout est contrôlé avant le premier enregistrement : un refus chez un patient n'en laisse pas d'autres à moitié validés
         var u = s().compteEffectif() || s().utilisateur;
-        Object.keys(envois).forEach(function (k) { P.controler('ADMINISTRATION', envois[k], { compte: Object.assign({}, u, { id: s().utilisateur.id, roles: RX.rolesDans(envois[k].service) }), etat: st(), config: cfg() }); });
+        function ctx(d) { return { compte: Object.assign({}, u, { id: s().utilisateur.id, roles: RX.rolesDans(d.service) }), etat: st(), config: cfg() }; }
+        Object.keys(envois).forEach(function (k) { P.controler('ADMINISTRATION', envois[k], ctx(envois[k])); });
+        avecMesures.forEach(function (d) { P.controler('MESURE', d, ctx(d)); });
         for (var k in envois) await s().enregistrer('ADMINISTRATION', envois[k]);
+        for (var i = 0; i < avecMesures.length; i++) await s().enregistrer('MESURE', avecMesures[i]);
+        U.pancarte.signalerHors(avecMesures.map(function (d) { return d.id; }));
         U.toast(pluriel(L2.length, 'ligne validée', 'lignes validées') + '.');
       } }], { large: true });
   }
@@ -194,13 +210,13 @@
       var j = P.local(d), nv = j.slice(0, 10) !== jourAv; jourAv = j.slice(0, 10);
       return h('th', { scope: 'col', class: t >= d && t < ds[i + 1] ? 'ps-maintenant' : null }, nv ? h('span', { class: 'ps-jour', text: j.slice(8, 10) + '/' + j.slice(5, 7) }) : null, deux(new Date(d).getHours()) + ' h');
     }));
-    var corps = [];
+    var corps = [U.pancarte.corps(c, ps, ds, t)];
     P.CATEGORIES.forEach(function (k) {
       var l = ps.filter(function (p) { var x = P.statut(p, t); return p.categorie === k.code && (par[p.id] || (x !== 'arretee' && x !== 'terminee')); }), ouvert = !vue.replies[k.code];
       corps.push(h('tbody', { 'data-categorie': k.code }, h('tr', { class: 'ps-categorie' }, h('th', { scope: 'rowgroup', colspan: COLONNES + 1 }, h('button', { type: 'button', 'aria-expanded': ouvert ? 'true' : 'false', onclick: function () { vue.replies[k.code] = ouvert; U.rendreContenu(); } }, (ouvert ? '▾ ' : '▸ ') + k.libelle + ' (' + l.length + ')'))),
         ouvert ? l.sort(function (x, y) { return x.libelle.localeCompare(y.libelle, 'fr'); }).map(function (p) { return ligne(c, p, par[p.id] || [], ds, t); }) : null));
     });
-    return h('div', { class: 'ps-defile', tabindex: 0, role: 'region', 'aria-label': 'Plan de soins, du ' + PS.lib(de) + ' au ' + PS.lib(a) }, h('table', { class: 'ps-grille' }, h('thead', {}, tete), corps));
+    return h('div', { class: 'ps-defile', tabindex: 0, role: 'region', 'aria-label': 'Plan de soins, du ' + PS.lib(de) + ' au ' + PS.lib(a) }, h('table', { class: 'ps-grille sans-tri sans-largeurs' }, h('thead', {}, tete), corps));
   }
   function ligne(c, p, items, ds, t) {
     var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
@@ -223,7 +239,7 @@
       att.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'À valider : ' }), boutonsHoraires(att, 'Valider les prises de')) : c.ecrit && ps.length ? h('p', { class: 'muted', text: 'Rien à valider pour le moment.' }) : null,
       h('div', { class: 'ps-outils' }, h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: aller(-6) }, '‹ Avant'), h('button', { class: 'btn', type: 'button', disabled: !vue.decalage, onclick: aller(0) }, 'Maintenant'), h('button', { class: 'btn', type: 'button', onclick: aller(6) }, 'Après ›')),
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
-      ps.length ? grille(c, ps) : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }), ps.length ? legende() : null);
+      grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));
   }
   function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, RX.boutonNouvelle, corpsPlan); }); }
 
