@@ -31,7 +31,9 @@
   var TYPES_PLAN = ['ADMINISTRATION', 'ADMINISTRATION_CORRECTION', 'ADMINISTRATION_SIGNALEMENT', 'ADMINISTRATION_DEPLACEMENT'], TYPE_LECTURE = 'PRESCRIPTION_LECTURE';
   // Pancarte (0.134.0) : une mesure peut valider en même temps le soin prévu (`prises`, comme une administration)
   var TYPES_MESURE = ['MESURE', 'MESURE_CORRECTION'];
-  var TYPES = TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, 'PRESCRIPTIONS_LISTE']);
+  // Plan imprimé (0.135.0) : trace de l'impression, sans contenu
+  var IMPRESSION = 'PRESCRIPTIONS_IMPRESSION';
+  var TYPES = TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, 'PRESCRIPTIONS_LISTE', IMPRESSION]);
   // Repères de droits (jamais écrits) : accès réglés rôle par rôle
   var LECTURE = 'PRESCRIPTIONS_LECTURE', MEDECIN = 'PRESCRIPTIONS_MEDECIN', IDE = 'PRESCRIPTIONS_IDE', AS = 'PRESCRIPTIONS_AS', ADMINISTRER = 'PRESCRIPTIONS_ADMINISTRER';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
@@ -280,6 +282,11 @@
       return;
     }
     if (!fonctionActive(cfg)) throw new Error('Prescriptions et surveillance : fonction désactivée par l’établissement (onglet « Validations »).');
+    if (type === IMPRESSION) {
+      if (!D.peut(roles, IMPRESSION, cfg)) throw new Error('Votre rôle ne permet pas d’imprimer le plan de soins.');
+      if (!d.service || !Array.isArray(d.patients) || !d.patients.length) throw new Error('Aucun plan à imprimer.');
+      return;
+    }
     if (TYPES_MESURE.indexOf(type) >= 0) {
       if (!D.peut(roles, type, cfg)) throw new Error('Votre rôle ne permet pas de saisir des mesures.');
       PA.controler(type, d, { st: st.mesures || {}, prescriptions: st.prescriptions, agent: c && c.id, maintenant: (ctx && ctx.maintenant) || Date.now(), o: PA.options(cfg, d.service), obligatoires: o.obligatoires });
@@ -338,18 +345,53 @@
     }
   }
 
+  // ------------------------------------------------------------ Reprise dans le DPI après un incident (module Secours, 0.135.0)
+  /**
+   * Ce qui a été saisi dans un service pendant un incident : `o` = { service, debut (heure locale), fin (date ISO ; vide :
+   * incident en cours) }. Une prescription est un élément, avec ses changements ; chaque administration et chaque mesure
+   * aussi. L'identifiant change avec la saisie : ce qui est corrigé ensuite est à reprendre de nouveau.
+   */
+  function aReprendre(st, o) {
+    var de = new Date(PS.ms(o.debut)).toISOString(), a = o.fin || '9999', finLocale = o.fin ? local(PS.ms(o.fin)) : '9999', r = [];
+    function dans(le) { return le >= de && le <= a; }
+    function soin(p, x, id, type, libelle, detail) {
+      var chg = (x.corrections || []).concat(x.signalements || []);
+      if (!(dans(x.le) || (x.heure >= o.debut && x.heure <= finLocale) || chg.some(function (c) { return dans(c.le); }))) return;
+      r.push({ id: id + ':' + x.id + ':' + chg.length, patientId: x.patientId, qui: 'soin', type: type, groupe: true, libelle: libelle, detail: detail, heure: x.heure, le: x.le, par: x.par, nom: x.nom });
+    }
+    Object.keys(st.prescriptions || {}).forEach(function (k) {
+      var p = st.prescriptions[k], l = [{ le: p.le, t: 'nouvelle' }];
+      if (p.service !== o.service) return;
+      p.versions.slice(1).concat(p.modifieLe ? [{ le: p.modifieLe }] : []).forEach(function (v) { l.push({ le: v.le, t: 'modifiée' }); });
+      p.etats.forEach(function (e) { l.push({ le: e.le, t: { suspendue: 'suspendue', reprise: 'reprise', arretee: 'arrêtée' }[e.etat] + (e.motif ? ' (' + e.motif + ')' : '') }); });
+      l = l.filter(function (x) { return dans(x.le); });
+      if (l.length) r.push({ id: 'rx:' + p.id + ':' + l[l.length - 1].le, patientId: p.patientId, qui: p.origine === 'medicale' ? 'med' : 'soin', type: 'Prescription', groupe: false, libelle: [p.libelle, p.dosage].filter(Boolean).join(' ') + ' : ' + l.map(function (x) { return x.t; }).join(', '),
+        detail: resume(p) + (p.consigne ? ' · consigne : ' + p.consigne : '') + (p.protocole ? ' · protocole : ' + p.protocole : ''), heure: local(PS.ms(l[l.length - 1].le)), le: l[l.length - 1].le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
+      ((st.plan && st.plan.parRx[p.id]) || []).forEach(function (x) {
+        soin(p, x, 'adm', 'Administrations et soins', [p.libelle, p.dosage].filter(Boolean).join(' '), PS.ETATS[x.etat].toLowerCase() + (x.quantite ? ', ' + x.quantite + ' ' + accorder(x.quantite, x.unite) : '') + (x.motif ? ' : ' + x.motif : '') +
+          x.signalements.map(function (g) { return ' ; ' + (PS.PROBLEMES.filter(function (y) { return y.code === g.probleme; })[0] || {}).libelle; }).join('') + (x.note ? ' ; note : ' + x.note : ''));
+      });
+    });
+    Object.keys(st.mesures || {}).forEach(function (k) {
+      var m = st.mesures[k];
+      if (m.service !== o.service || (m.retiree && !(o.fin && m.corrections.some(function (c) { return c.le > o.fin; })))) return;
+      soin(null, m, 'mes', 'Mesures', PA.libValeurs(m), (m.retiree ? 'mesure retirée depuis' : '') + (m.note ? 'note : ' + m.note : ''));
+    });
+    return r;
+  }
+
   // ------------------------------------------------------------ Contrat
   var ACCES = [
-    { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE] },
-    { code: 'prescriptions.medecin', libelle: 'Prescrire médicalement (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, MEDECIN].concat(TYPES_PATIENT) },
-    { code: 'prescriptions.ide', libelle: 'Prescrire ce qui relève du rôle propre infirmier, de la liste IDE ou d’un protocole', types: [LECTURE, IDE].concat(TYPES_PATIENT) },
-    { code: 'prescriptions.as', libelle: 'Ajouter et valider les soins et surveillances ouverts aux aides-soignants, saisir des mesures', types: [LECTURE, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE) },
-    { code: 'prescriptions.administrer', libelle: 'Valider le plan de soins : administrations, soins, examens ; confirmer la lecture des changements de traitement', types: [LECTURE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PLAN, TYPES_MESURE) },
-    { code: 'prescriptions.mesures', libelle: 'Saisir des mesures dans la pancarte', types: [LECTURE].concat(TYPES_MESURE) },
-    { code: 'prescriptions.listes', libelle: 'Compléter les listes pour son service (traitements, dispositifs médicaux, soins, surveillances, examens, protocoles)', types: [LECTURE, 'PRESCRIPTIONS_LISTE'] }
+    { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE, IMPRESSION] },
+    { code: 'prescriptions.medecin', libelle: 'Prescrire médicalement (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, IMPRESSION, MEDECIN].concat(TYPES_PATIENT) },
+    { code: 'prescriptions.ide', libelle: 'Prescrire ce qui relève du rôle propre infirmier, de la liste IDE ou d’un protocole', types: [LECTURE, IMPRESSION, IDE].concat(TYPES_PATIENT) },
+    { code: 'prescriptions.as', libelle: 'Ajouter et valider les soins et surveillances ouverts aux aides-soignants, saisir des mesures', types: [LECTURE, IMPRESSION, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE) },
+    { code: 'prescriptions.administrer', libelle: 'Valider le plan de soins : administrations, soins, examens ; confirmer la lecture des changements de traitement', types: [LECTURE, IMPRESSION, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PLAN, TYPES_MESURE) },
+    { code: 'prescriptions.mesures', libelle: 'Saisir des mesures dans la pancarte', types: [LECTURE, IMPRESSION].concat(TYPES_MESURE) },
+    { code: 'prescriptions.listes', libelle: 'Compléter les listes pour son service (traitements, dispositifs médicaux, soins, surveillances, examens, protocoles)', types: [LECTURE, IMPRESSION, 'PRESCRIPTIONS_LISTE'] }
   ];
-  var MED = [LECTURE, MEDECIN].concat(TYPES_PATIENT, TYPES_MESURE);
-  var DROITS = { IDE: [LECTURE, IDE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), AS: [LECTURE, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), CADRE: [LECTURE, 'PRESCRIPTIONS_LISTE'], MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED };
+  var MED = [LECTURE, IMPRESSION, MEDECIN].concat(TYPES_PATIENT, TYPES_MESURE);
+  var DROITS = { IDE: [LECTURE, IMPRESSION, IDE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), AS: [LECTURE, IMPRESSION, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), CADRE: [LECTURE, IMPRESSION, 'PRESCRIPTIONS_LISTE'], MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED };
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, droits: DROITS, acces: ACCES, typesAdmin: ['PRESCRIPTIONS_LISTE'], rolesFournis: M.ROLES_FOURNIS,
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: 'prescriptions', rolesEncadrement: ['CADRE'],
@@ -360,7 +402,7 @@
   var contrat = {
     id: 'prescriptions',
     libelle: 'Prescriptions et surveillance',
-    version: '0.3.0',
+    version: '0.4.0',
     dessin: ['M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7z', 'M7 10l7 7', 'M19 15v6', 'M16 18h6'], theme: 'soins',
     groupes: [{ groupe: 'patient', rang: 1 }],
     icone: 'PS',
@@ -369,7 +411,7 @@
     clesBrisDeGlace: true,   // clé remise aussi aux rôles qui peuvent recourir au bris de glace (acces-clinique.js)
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: cibles,
       // Une prescription s'arrête ou se modifie par ceux qui en ont le droit ; elle ne s'annule pas depuis le journal
-      sansAnnulation: TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE]), droitSaisie: droitSaisie },
+      sansAnnulation: TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, IMPRESSION]), droitSaisie: droitSaisie },
     // Plan de soins : le cadre règle ses services, l'administrateur l'établissement
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { planSoins: PS.controlerReglage, pancarte: PS.controlerReglage } },
     vues: { onglets: [{ code: 'plan', libelle: 'Plan de soins' }, { code: 'tour', libelle: 'Tour du service' }, { code: 'ordonnance', libelle: 'Prescriptions' }, { code: 'listes', libelle: 'Listes' }] },
@@ -377,11 +419,12 @@
       description: 'Données de santé rattachées au séjour : prescriptions du médecin, soins et surveillances du rôle propre, applications de protocoles, administrations (heure, agent, motif de non-administration), mesures de la pancarte (paramètres vitaux, poids, douleur, entrées et sorties) et lecture des changements de traitement par les agents. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Le dossier patient informatisé reste la référence : risque de double prescription à examiner avec la direction des soins, la commission médicale et le pharmacien avant tout usage courant. Tessera ne contrôle ni les doses ni les interactions ; une mesure n’est comparée qu’aux seuils écrits par le prescripteur. Désactivé : la fenêtre est masquée, les données sont conservées ; les listes peuvent être préparées dans l’administration.',
       ou: 'Administration → Prescriptions et surveillance ; Rôles et accès' }],
     migrations: [],
-    fournitures: [],
+    fournitures: [{ nom: 'prescriptions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Saisies à reporter dans le DPI après un incident',
+      champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre }],
     besoins: []
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, LECTURE: LECTURE, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, LECTURE: LECTURE, IMPRESSION: IMPRESSION, aReprendre: aReprendre, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
     CHAMPS_OBLIGATOIRES: CHAMPS_OBLIGATOIRES, options: options, lire: lire, nombre: nombre, local: local, libDate: libDate, debit: debit, libRythme: libRythme, resume: resume, statut: statut, reduire: reduire, dePatient: dePatient, fonctionActive: fonctionActive,
     peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
 });

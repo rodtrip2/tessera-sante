@@ -241,7 +241,7 @@
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
       grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));
   }
-  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, RX.boutonNouvelle, corpsPlan); }); }
+  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
 
   // ------------------------------------------------------------ Tour du service
   /** Prises attendues que l'agent peut valider, pour ses patients présents : [{ c, x }]. */
@@ -250,7 +250,7 @@
     var r = [], t = Date.now();
     RX.patients().forEach(function (f) {
       var a = RX.acces(f), sj = RX.sejourEnCours(f), roles = RX.rolesDans(f.service);
-      if (!a.ok || a.raison === 'bris' || !(P.droits.peut(roles, 'ADMINISTRATION', cfg()))) return;
+      if (!a.ok || a.raison === 'bris' || RX.ouverture(f.service) !== 'ouvert' || !(P.droits.peut(roles, 'ADMINISTRATION', cfg()))) return;
       var c = { f: f, sj: sj, roles: roles, ecrit: true };
       PS.attendues(st().plan, P.dePatient(st(), RX.idsDe(f), sj.id), t, options(f.service)).forEach(function (x) { if (peutAdm(x.p, roles)) r.push({ c: c, x: x }); });
     });
@@ -260,7 +260,7 @@
     if (!P.fonctionActive(cfg())) return h('p', { class: 'muted', text: 'Fonction désactivée par l’établissement (onglet « Validations »).' });
     var l = lignesService(), groupes = [];
     l.forEach(function (y) { var g = groupes[groupes.length - 1]; if (!g || g.c.f.id !== y.c.f.id) groupes.push(g = { c: y.c, l: [] }); g.l.push(y); });
-    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Tour du service' })),
+    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Tour du service' }), U.impressionSoins.bouton(null, 'Imprimer les plans sur 24 h')),
       h('p', { class: 'muted', text: 'Prises, soins et examens à faire maintenant ou en retard depuis moins de 24 h, pour les patients du service affiché.' }),
       l.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'Valider un horaire : ' }), boutonsHoraires(l, 'Tour de')) : h('p', { class: 'info', text: s().apercu ? 'Aperçu : aucune validation possible.' : 'Rien à valider pour le moment.' }),
       groupes.map(function (g) {

@@ -8,7 +8,7 @@ Parcours des écrans dans un vrai navigateur (mode démonstration, données fict
 Le script s'arrête avec un code d'erreur si une vérification échoue ou si le navigateur signale une erreur.
 Options : --captures DOSSIER (garde une capture des écrans vérifiés), --url ADRESSE.
 """
-import argparse, os, sys, time
+import argparse, datetime, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 p_args = argparse.ArgumentParser()
@@ -1869,6 +1869,28 @@ with sync_playwright() as p:
     a.keyboard.press('Escape'); time.sleep(0.5)
     a.get_by_role('button', name='Lignes affichées…').click(); time.sleep(0.4); dp.get_by_label('Poids', exact=True).uncheck(); dp.get_by_role('button', name='Enregistrer').click(); time.sleep(1)
     verifier(a.locator('[data-mesure-ligne=poids]').count() == 0 and a.locator('[data-mesure-ligne=pa]').count() == 1, 'pancarte : ligne masquée par l’agent')
+    # Secours du DPI (0.135.0) : impression sur 24 h, activation, arrêt, reprise
+    a.evaluate("window.print = () => { window.__plans = document.querySelectorAll('.im-page').length }")
+    a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8)
+    verifier(dp.locator('.im-grille thead tr').count() == 2 and 'Ne plus donner' in dp.locator('.im-page').inner_text() and dp.locator('.im-signatures span').count() == 6, 'plan imprimé : identité répétée, traitements arrêtés, signatures'); capture(a, 'plan-imprime')
+    a.keyboard.press('Escape'); time.sleep(0.5)
+    a.evaluate("SIC.ui.enregistrerConfig([['secours', { modules: { '*': { prescriptions: 'incident' } } }]])"); time.sleep(1); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(1)
+    verifier(a.locator('.barre-groupes button', has_text='Patient').count() == 0 and a.locator('.se-bandeau').count() == 0, 'secours : module réservé aux incidents absent de la barre')
+    a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); capture(a, 'secours-activer')
+    dp.locator('select').first.select_option('U1'); dp.locator('select').nth(1).select_option('Panne du DPI')
+    dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(0.5)
+    verifier(dp.count() == 1 and a.locator('.se-bandeau').count() == 0, 'secours : lecture des effets demandée avant l’activation')
+    dp.locator('input[type=date]').first.fill((datetime.date.today() - datetime.timedelta(days=1)).isoformat())
+    dp.get_by_label('J’ai lu ce que fait l’activation').check(); dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(2.5)
+    verifier('Secours' in a.locator('.barre-groupes button').first.inner_text() and a.locator('.barre-groupes button', has_text='Patient').count() == 1 and a.locator('.se-bandeau.se-rouge').count() == 1, 'secours : activé, en tête de la barre, bandeau, prescriptions ouvertes'); capture(a, 'secours-incident')
+    a.get_by_role('button', name='Arrêter le mode secours…').click(); time.sleep(0.5); dp.get_by_label('Le DPI est de nouveau').check(); dp.get_by_role('button', name='Arrêter le mode secours').click(); time.sleep(2)
+    n = a.locator('.se-ligne').count()
+    verifier(a.locator('.se-bandeau.se-ambre').count() == 1 and n >= 3 and a.locator('.se-ligne[data-qui=med] .btn').count() == 0, 'secours : reprise affichée après l’arrêt, prescriptions médicales réservées au médecin')
+    a.get_by_role('button', name=re.compile('^Ressaisi : ')).first.click(); time.sleep(1)
+    verifier(a.locator('.se-ligne.se-fait').count() == 1 and a.get_by_role('button', name='Valider la fin de la reprise').count() == 0, 'secours : ligne ressaisie, validation refusée tant qu’il reste des lignes'); capture(a, 'secours-reprise')
+    a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
+    verifier(a.get_by_role('button', name='Nouvelle prescription').count() == 0 and 'lecture seule' in a.locator('main').inner_text(), 'secours : prescriptions en lecture seule pendant la reprise')
+    a.evaluate("SIC.ui.enregistrerConfig([['secours', { modules: { '*': { prescriptions: 'toujours' } } }]])"); time.sleep(1); a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
     a.locator('nav.onglets button', has_text='Tour du service').click(); time.sleep(0.8)
     verifier(a.locator('.ps-tour li').count() >= 1 and 'BRAVO' in a.locator('main').inner_text(), 'tour du service : prises attendues par patient'); capture(a, 'tour-du-service')
     a.locator('nav.onglets button', has_text='Prescriptions').click(); time.sleep(0.8)

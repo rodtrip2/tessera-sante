@@ -915,6 +915,9 @@
     // Page « Aujourd'hui » (0.26.4) : ouverte à la connexion, en tête de la barre des modules
     if (ms.length && SIC.ui.vueAujourdhui && !s.apercu && !limite) res.push({ id: 'aujourdhui', libelle: 'Aujourd’hui' });
     if (ms.length && s.ouvert && s.ouvert('patients') && SIC.modules.obtenir('patients') && !limite) res.push({ id: 'patients', libelle: 'Patients' });
+    // Secours du DPI (0.135.0) : en tête pendant un incident et la reprise ; modules réservés aux incidents masqués le reste du temps
+    var SE = SIC.ui.secours;
+    if (SE) { ms = ms.filter(function (m) { return SE.moduleAffiche(m); }); ms.sort(function (a, b) { return (b.id === 'secours') - (a.id === 'secours'); }); }
     ms.forEach(function (m) { res.push({ id: m.id, libelle: m.libelle }); });
     // Administration : l'administrateur ; le cadre y trouve les groupes d'agents de ses services (décision du 8 novembre 2026)
     // Barre par groupes : « Paramètres », ouverts à tous (réglages personnels de l'agent), sauf pendant l'aperçu d'un rôle
@@ -998,7 +1001,7 @@
   function pastilleDe(id) { var m = SIC.modules.obtenir(id); try { if (m && !SIC.modules.permis(id, 'notifier', config())) return 0; return m && m.interface && m.interface.pastille ? m.interface.pastille() : (id === 'admin' && SIC.ui.pastilleGroupes ? SIC.ui.pastilleGroupes() : 0); } catch (e) { return 0; } }
   function boutonModule(f, temporaire) {
     var actif = f.id === App.fenetre, n = pastilleDe(f.id);
-    var b = h('button', { type: 'button', class: 'bouton-module' + (actif ? ' actif' : '') + (temporaire ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: f.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (temporaire ? ' (non épinglé)' : ''), onclick: function () { ouvrirFenetre(f.id); } },
+    var b = h('button', { type: 'button', class: 'bouton-module' + (f.id === 'secours' ? ' bouton-secours' : '') + (actif ? ' actif' : '') + (temporaire ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: f.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (temporaire ? ' (non épinglé)' : ''), onclick: function () { ouvrirFenetre(f.id); } },
       icone(f.id), h('span', { class: 'bouton-module-libelle', text: f.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
     // Clic droit sur un module épinglé = le désépingler (le menu « Modules » le garde)
     if (!temporaire) b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); changerEpingles(BM.epingler(epinglesActuels(), f.id, false)); toast('« ' + f.libelle + ' » retiré de la barre : il reste dans le menu « Modules ».'); });
@@ -1101,7 +1104,7 @@
     var boutons = barre.groupes.filter(function (g) { return !g.masque || (ici && ici.groupe.code === g.code); }).map(function (g) {
       var actif = !!ici && ici.groupe.code === g.code, n = ps[g.code] || 0;
       total += n;
-      return h('button', { type: 'button', class: 'bouton-module' + (actif ? ' actif' : '') + (g.masque ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: g.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (g.masque ? ' (masqué dans la barre)' : ''), onclick: function () { ouvrirGroupe(g); } },
+      return h('button', { type: 'button', class: 'bouton-module' + (g.code === 'secours' ? ' bouton-secours' : '') + (actif ? ' actif' : '') + (g.masque ? ' temporaire' : ''), 'aria-current': actif ? 'page' : null, title: g.libelle + (n ? ' — ' + n + ' information(s) pour vous' : '') + (g.masque ? ' (masqué dans la barre)' : ''), onclick: function () { ouvrirGroupe(g); } },
         icone(g.module || g.code, g.module ? null : GB.dessin(g.code)), h('span', { class: 'bouton-module-libelle', text: g.libelle }), n ? h('span', { class: 'pastille', text: String(n) }) : null);
     });
     if (boutons.length < 2) return null;
@@ -1135,7 +1138,7 @@
     var total = Object.keys(pastilles).reduce(function (t, k) { return t + (+pastilles[k] || 0); }, 0);
     // Rétractation automatique (0.96.0) : poignée visible quand la barre est repliée, point rouge s'il y a des informations
     return h('nav', { class: 'barre-modules' + (total ? ' avec-pastilles' : ''), 'aria-label': 'Modules' },
-      [h('span', { class: 'barre-poignee', 'aria-hidden': 'true' }), menu, h('span', { class: 'barre-separateur', 'aria-hidden': 'true' })].concat(BM.boutons(ep, App.fenetre).filter(function (x) { return parId[x.id]; }).map(function (x) { return boutonModule(parId[x.id], x.temporaire); })));
+      [h('span', { class: 'barre-poignee', 'aria-hidden': 'true' }), menu, h('span', { class: 'barre-separateur', 'aria-hidden': 'true' })].concat(BM.boutons(parId.secours ? ['secours'].concat(ep.filter(function (x) { return x !== 'secours'; })) : ep, App.fenetre).filter(function (x) { return parId[x.id]; }).map(function (x) { return boutonModule(parId[x.id], x.temporaire); })));
   }
   /** Fenêtre affichée : bandeau de titre et onglets propres au module. */
   function titreFenetre(ici) {
@@ -1311,6 +1314,7 @@
       menuEntete([
         gb ? gb.menu.map(function (id) { var f = fenetres().filter(function (x) { return x.id === id; })[0]; return h('button', { class: 'btn petit', type: 'button', onclick: function () { ouvrirFenetre(id); } }, f.libelle); }) : null,
         gb && SIC.ui.barreParGroupes ? h('button', { class: 'btn petit', type: 'button', title: 'Ordre des groupes, groupes masqués, position de la barre', onclick: function () { SIC.ui.barreParGroupes.modale(); } }, 'Disposer la barre…') : null,
+        SIC.ui.secours && SIC.ui.secours.servicesActivables().length ? h('button', { class: 'btn petit', type: 'button', title: 'Panne du DPI : activer ou arrêter le mode secours', onclick: function () { SIC.ui.secours.modale(); } }, 'Mode secours…') : null,
         s.utilisateur.id !== 'secours' ? h('button', { class: 'btn petit', type: 'button', onclick: modaleMonMotDePasse }, 'Mot de passe') : null,
         anonyme ? null : h('button', { class: 'btn petit', type: 'button', title: 'Fichiers exportés (décomptes, registres, statistiques…)', onclick: modaleExports }, 'Exports'),
         boutonAffichage(), boutonTheme(),
@@ -1326,6 +1330,7 @@
     if (s.apercu) zoneEntete.appendChild(h('div', { class: 'bandeau-apercu', role: 'status' },
       h('span', { text: 'Aperçu de l’affichage du rôle « ' + s.apercu.libelle + ' », sur tous les services : aucune saisie n’est enregistrée. Choisissez un service dans la liste pour voir ce qu’un agent de ce service voit.' }),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { s.definirApercu(null); rendreContenu(); } }, 'Revenir à mon affichage')));
+    try { var bsd = SIC.ui.secours ? SIC.ui.secours.bandeau() : null; if (bsd) zoneEntete.appendChild(bsd); } catch (e) { console.error(e); }
     var bl = SIC.ui.miroir.bandeauLocal(); if (bl) zoneEntete.appendChild(bl);
     var ea = s.etatAttestation && s.etatAttestation();
     if (ea && ea.attestateur && !s.formation && ea.anomalies.some(function (x) { return x.bloquante; })) zoneEntete.appendChild(h('div', { class: 'bandeau-secours', role: 'alert' },

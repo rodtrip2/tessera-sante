@@ -110,6 +110,15 @@ with sync_playwright() as p:
         analyser(a, 'Mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.locator('.pa-titre').first.click(); time.sleep(0.6); analyser(a, 'Historique d’une mesure' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.get_by_role('button', name='Lignes affichées…').click(); time.sleep(0.5); analyser(a, 'Lignes de la pancarte' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
+        a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        if a.locator('.se-bandeau').count() == 0:
+            a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); analyser(a, 'Activer le mode secours' + t, releve)
+            d = a.locator('dialog[open]'); d.locator('select').first.select_option('U1'); d.locator('select').nth(1).select_option('Panne du DPI')
+            d.locator('input[type=date]').first.fill((datetime.date.today() - datetime.timedelta(days=1)).isoformat())
+            d.locator('input[type=checkbox]').last.check(); d.get_by_role('button', name='Activer le mode secours').click(); time.sleep(2.5); analyser(a, 'Incident en cours' + t, releve)
+            a.get_by_role('button', name='Arrêter le mode secours…').click(); time.sleep(0.5); d.locator('input[type=checkbox]').last.check(); d.get_by_role('button', name='Arrêter le mode secours').click(); time.sleep(2)
+        a.evaluate("SIC.ui.ouvrirFenetre('secours', 'reprise')"); time.sleep(0.8); analyser(a, 'Reprise dans le DPI' + t, releve)
         # Prescriptions (0.132.0) : fenêtre de prescription, un soin choisi
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'ordonnance')"); time.sleep(1)
         a.get_by_role('button', name='Nouvelle prescription').click(); time.sleep(0.6)
