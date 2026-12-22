@@ -100,6 +100,7 @@ with sync_playwright() as p:
         a.keyboard.press('Escape'); time.sleep(0.4)
         # Plan de soins (0.133.0) : une prise, un horaire entier
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
+        a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         a.locator('.ps-attendues button').first.click(); time.sleep(0.6); a.locator('dialog[open] input[type=checkbox]').first.uncheck()
         analyser(a, 'Valider un horaire' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.locator('.ps-grille .ps-prise').first.click(); time.sleep(0.6)
