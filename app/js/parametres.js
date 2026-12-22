@@ -15,6 +15,7 @@
   var GROUPES = [
     { code: 'accueil', libelle: 'Accueil', section: 'tessera' },
     { code: 'perso', libelle: 'Mes réglages', section: 'tessera' },
+    { code: 'secours', libelle: 'Mode secours', section: 'tessera' },
     { code: 'etablissement', libelle: 'Établissement et services', section: 'tessera' },
     { code: 'agents', libelle: 'Agents et accès', section: 'tessera' },
     { code: 'securite', libelle: 'Sécurité', section: 'tessera' },
@@ -32,6 +33,7 @@
     'admin|securite': 'securite',
     'admin|sauvegardes': 'donnees', 'admin-patients|conservation': 'donnees', 'admin-patients|consultations': 'donnees', journal: 'donnees',
     'admin|affichage': 'affichage', 'cadre-aujourdhui': 'affichage',
+    'admin-secours': 'secours',
     validations: 'validations', usage: 'validations',
     'admin-installes': 'installes',
     'admin|apropos': 'apropos'

@@ -28,6 +28,7 @@
   /** Toutes les pages ouvertes à l'agent ; `onglets` : [[code, libellé]] visibles, `rubriques` : contenu de l'administration. */
   function pages(onglets, rubriques) {
     var res = pagesPerso();
+    if (U.secours && U.secours.servicesActivables().length) res.push({ groupe: 'secours', titre: 'Activer ou arrêter le mode secours', description: 'Panne du DPI : pourquoi l’activer, ce que fait l’activation.', action: U.secours.modale });
     onglets.forEach(function (o) {
       var code = o[0], m = /^cadre-(.+)$/.exec(code), mod = m && SIC.modules.obtenir(m[1]);
       var liste = code === 'admin' ? rubriques.general : /^admin-/.test(code) ? rubriques[code.slice(6)] : null;

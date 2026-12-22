@@ -125,7 +125,7 @@
     if (e.type === 'MESURE') {
       x = lire(d);
       if (!d.id || !d.patientId || m || !x.heure || !Object.keys(x.valeurs).length) return;
-      st[d.id] = Object.assign(x, { id: d.id, evt: e.id, patientId: d.patientId, sejour: d.sejour || '', le: e.at, par: e.by, nom: texte(d.nom, 80), corrections: [], retiree: null, hors: horsSeuils(x, prescriptions, d.patientId) });
+      st[d.id] = Object.assign(x, { id: d.id, evt: e.id, patientId: d.patientId, sejour: d.sejour || '', service: texte(d.service, 40), le: e.at, par: e.by, nom: texte(d.nom, 80), corrections: [], retiree: null, hors: horsSeuils(x, prescriptions, d.patientId) });
       return;
     }
     if (e.type !== 'MESURE_CORRECTION' || !m || m.patientId !== d.patientId || (d.saisie && d.saisie !== m.evt) || m.par !== e.by || m.retiree) return;
@@ -135,6 +135,8 @@
     m.corrections.push({ heure: m.heure, valeurs: m.valeurs, lieux: m.lieux, correction: m.correction, douleur: m.douleur, note: m.note, raison: texte(d.raison, 300), le: e.at });
     delete m.douleur; Object.assign(m, x, { hors: horsSeuils(x, prescriptions, m.patientId) });
   }
+  /** Toutes les valeurs d'une mesure, en une phrase. */
+  function libValeurs(m) { return LIGNES.filter(function (l) { return libValeur(m, l.code); }).map(function (l) { return l.libelle.replace(/ \(.*/, '') + ' ' + libValeur(m, l.code) + (l.unite && l.unite !== '/15' ? ' ' + l.unite : l.unite); }).join(' · '); }
   /** Mesures d'un patient (`ids` : sa fiche et celles fusionnées avec elle), dans l'ordre des heures ; retirées comprises si demandé. */
   function dePatient(st, ids, sejour, retirees) {
     ids = [].concat(ids);
@@ -205,5 +207,5 @@
 
   return { MESURES: MESURES, LIGNES: LIGNES, LIEUX_PA: LIEUX_PA, LIEUX_TEMP: LIEUX_TEMP, ECHELLES: ECHELLES, LOCALISATIONS: LOCALISATIONS, TYPES_DOULEUR: TYPES_DOULEUR, CORRECTIONS: CORRECTIONS, DEFAUT: DEFAUT, LIENS: LIENS, mesure: mesure, ligne: ligne, nombre: nombre, fr: fr, codes: codes, lireCodes: lireCodes,
     mesuresDe: mesuresDe, lireReglage: lireReglage, options: options, correctionDe: correctionDe, lire: lire, valeur: valeur, lireSeuils: lireSeuils, libSeuils: libSeuils, horsSeuils: horsSeuils, etatInitial: etatInitial, appliquer: appliquer, dePatient: dePatient, derniere: derniere, imc: imc,
-    libValeur: libValeur, parJour: parJour, soinsLies: soinsLies, controler: controler };
+    libValeur: libValeur, libValeurs: libValeurs, parJour: parJour, soinsLies: soinsLies, controler: controler };
 });

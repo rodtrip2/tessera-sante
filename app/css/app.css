@@ -1971,3 +1971,58 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .pa-graphique path.pa-serie2 { stroke-dasharray: 6 4; }
 .pa-graphique .pa-point-hors { fill: var(--bad); }
 .pa-barre { stroke: var(--accent); stroke-width: 10; }
+
+/* Secours du DPI (0.135.0) : bandeau, incident, reprise */
+.bouton-secours { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
+.bouton-secours:hover, .bouton-secours.actif { background: var(--bad); color: var(--bad-ink); }
+.bouton-secours.actif::after { background: var(--bad-ink); }
+:root[data-theme="dark"] .bouton-secours.actif { color: var(--bad-ink); }
+.se-bandeau { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 6px 12px; font-size: .9rem; border-bottom: 1px solid currentColor; }
+.se-rouge { background: var(--bad-soft); color: var(--bad); }
+.se-ambre { background: var(--warn-soft); color: var(--warn); }
+.se-etat { margin: 0; padding: 12px 14px; border: 1px solid currentColor; border-radius: var(--radius); }
+.se-etat h2, .se-etat p { margin: 0 0 8px; }
+.se-etat h2 { color: inherit; }
+.se-texte ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.se-texte h3 { margin: 0; }
+.se-patient { margin-top: 8px; }
+.se-patient .rx-tete { margin-bottom: 8px; }
+.se-patient h3 { margin: 0; }
+.se-ligne { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.se-ligne.se-fait { background: var(--ok-soft); }
+.se-corps { flex: 1 1 320px; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.se-corps summary { cursor: pointer; font-size: .85rem; padding: 4px 0; }
+.se-marque { font-size: .85rem; font-weight: 650; color: var(--warn); }
+.se-fait .se-marque { color: var(--ok); }
+.se-detail { margin: 4px 0; padding-left: 18px; display: grid; gap: 3px; font-size: .88rem; }
+.se-valider { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 2px solid var(--ok); border-radius: var(--radius); }
+progress { width: 100%; accent-color: var(--accent); }
+
+/* Plan de soins imprimé sur 24 h (0.135.0) : toujours noir sur blanc, A4 paysage */
+@page im-plan { size: A4 landscape; margin: 8mm; }
+.im-apercu { overflow: auto; max-height: 55vh; border: 1px solid var(--line); border-radius: var(--radius); }
+.im-page { page: im-plan; background: #fff; color: #000; padding: 10px; font-size: 12px; min-width: 980px; }
+.im-tete { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #000; padding-bottom: 4px; }
+.im-nom { font-size: 1.3em; }
+.im-droite { text-align: right; }
+.im-cadre { border: 1px solid #000; padding: 4px 6px; margin-top: 4px; }
+.im-fort { border-width: 3px; font-weight: 700; }
+.im-grille { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 6px 0; background: #fff; }
+.im-grille th, .im-grille td { border: 1px solid #555; padding: 2px; text-align: center; color: #000; background: #fff; font-size: 12px; height: 24px; }
+.im-col-nom { width: 35%; }
+.im-grille thead th { position: static; }
+.im-grille .im-identite th { text-align: left; font-weight: 700; }
+.im-grille tbody th { text-align: left; font-weight: 400; white-space: normal; }
+.im-grille small { display: block; color: #000; }
+.im-grille .im-section th { background: #e4e4e4; font-weight: 700; }
+.im-legende { margin: 4px 0; color: #000; }
+.im-signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.im-signatures span { border: 1px solid #555; padding: 4px 4px 14px; }
+@media print {
+  .im-page { padding: 0; min-width: 0; font-size: 8.5pt; }
+  .im-page + .im-page { break-before: page; }
+  .im-grille th, .im-grille td { font-size: 8pt; height: 7mm; }
+  .im-grille tr { break-inside: avoid; }
+  .im-grille thead { display: table-header-group; }
+  .se-bandeaux, .se-actions, .se-valider { display: none !important; }
+}

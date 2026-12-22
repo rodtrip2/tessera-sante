@@ -18,8 +18,7 @@
   function svg(tag, attrs, texte) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (texte != null) e.textContent = texte; return e; }
   function unite(m) { return m.unite ? ' (' + m.unite + ')' : ''; }
   function libHors(x) { var m = PA.mesure(x.code); return m.libelle + (x.sens === 'bas' ? ' en dessous de ' : ' au-dessus de ') + PA.fr(x.seuil) + (m.unite ? ' ' + m.unite : '') + ' (' + x.libelle + ')'; }
-  function lignesDe(m) { return PA.LIGNES.filter(function (l) { return PA.libValeur(m, l.code); }); }
-  function resume(m) { return lignesDe(m).map(function (l) { return l.libelle.replace(/ \(.*/, '') + ' ' + PA.libValeur(m, l.code) + (l.unite && l.unite !== '/15' ? ' ' + l.unite : l.unite); }).join(' · '); }
+  function resume(m) { return PA.libValeurs(m); }
   /** Précisions d'une mesure ; `l` : seulement celles de cette ligne. */
   function details(m, l) {
     var pour = function (c) { return !l || l.code === c; };

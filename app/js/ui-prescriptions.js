@@ -32,9 +32,11 @@
   function moi() { return ((s().compteEffectif() || {}).nom || '').slice(0, 80); }
   function idsDe(f) { return [f.id].concat(Object.keys(fiches()).filter(function (k) { return fiches()[k] && fiches()[k].fusionneDans === f.id; })); }
   function auteur(id, nom) { return nom || s().nomAuteur(id); }
+  /** 'ouvert', 'lecture' (reprise dans le DPI en cours) ou 'ferme' : état du module dans ce service (module Secours, 0.135.0). */
+  function ouverture(sv) { return U.secours ? U.secours.ouverture('prescriptions', sv) : 'ouvert'; }
   function patients() {
     var mes = U.App.service !== '*' ? [U.App.service] : s().mesServices(), LP = SIC.listePatients;
-    return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0; })
+    return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0 && ouverture(f.service) !== 'ferme'; })
       .sort(function (a, b) { return (choix.tri === 'chambre' ? String(sejourEnCours(a).chambre || '~').localeCompare(String(sejourEnCours(b).chambre || '~'), 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr'); });
   }
 
@@ -253,11 +255,12 @@
     }
     // Consultation tracée une fois à l'ouverture du dossier d'un patient, pas à chaque actualisation de l'écran
     if (trace !== f.id) { trace = f.id; if (U.tracerConsultation) U.tracerConsultation(f, 'prescriptions', a.raison === 'bris' ? 'bris de glace' : ''); }
-    var roles = rolesDans(f.service), ecrit = a.raison !== 'bris' && !s().apercu, t = Date.now(), c = { f: f, sj: sj, roles: roles, ecrit: ecrit }, age = SIC.listePatients && SIC.listePatients.age ? SIC.listePatients.age(f.naissance, t) : null;
+    var roles = rolesDans(f.service), relit = ouverture(f.service) === 'lecture', ecrit = a.raison !== 'bris' && !relit && !s().apercu, t = Date.now(), c = { f: f, sj: sj, roles: roles, ecrit: ecrit }, age = SIC.listePatients && SIC.listePatients.age ? SIC.listePatients.age(f.naissance, t) : null;
     return h('div', { class: 'pile' },
       h('div', { class: 'rx-patient' }, h('b', { text: nomP(f) }), [sj.chambre ? 'Chambre ' + sj.chambre : '', f.naissance ? 'né(e) le ' + fr(f.naissance) + (age !== null && age !== undefined && age !== '' ? ' (' + age + ' ans)' : '') : '', 'entrée le ' + fr(sj.entree) + ' (J' + Math.max(0, Math.round((PS.ms(P.local(t).slice(0, 10) + 'T12:00') - PS.ms(sj.entree.slice(0, 10) + 'T12:00')) / PS.JOUR)) + ')'].concat(U.pancarte.bandeau(c)).filter(Boolean).map(function (x) { return h('span', { text: x }); }),
         h('div', { class: 'rx-actions' }, boutons(c))),
-      a.raison === 'bris' ? h('p', { class: 'alerte', text: 'Lecture par bris de glace (tracée) : lecture seule.' }) : null, corps(c));
+      a.raison === 'bris' ? h('p', { class: 'alerte', text: 'Lecture par bris de glace (tracée) : lecture seule.' }) : null,
+      relit ? h('p', { class: 'alerte', text: 'Mode secours arrêté : lecture seule, le temps de tout ressaisir dans le DPI. Les nouvelles saisies se font dans le DPI.' }) : null, corps(c));
   }
   function boutonNouvelle(c) { return c.ecrit && P.peutPrescrire(c.roles, cfg()) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { modaleNouvelle(c.f, c.sj); } }, 'Nouvelle prescription') : null; }
   function ordonnance(f) { return dossier(f, boutonNouvelle, lignesOrdonnance); }
@@ -276,6 +279,8 @@
   /** Choix du patient, commun à l'ordonnance et au plan de soins. */
   function ecranPatient(titre, contenu) {
     if (!P.fonctionActive(cfg())) return h('p', { class: 'muted', text: 'Fonction désactivée par l’établissement (onglet « Validations »).' });
+    var svs = U.App.service !== '*' ? [U.App.service] : s().mesServices();
+    if (svs.length && svs.every(function (x) { return ouverture(x) === 'ferme'; })) return h('div', { class: 'pile' }, h('h1', { text: titre }), h('p', { class: 'info', text: 'Dans ce service, « Prescriptions et surveillance » ne s’ouvre que pendant une panne du DPI, quand le mode secours est activé.' }), U.secours.boutonActiver());
     var l = patients(), f = l.filter(function (x) { return x.id === choix.patient; })[0] || l[0] || null;
     choix.patient = f ? f.id : null;
     return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: titre }),
@@ -286,7 +291,7 @@
   }
   function vueListes() { return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Listes des prescriptions' })), U.listesSoins.ecran()); }
 
-  var LIB = { PRESCRIPTION: 'Prescription', PRESCRIPTION_MODIFICATION: 'Prescription modifiée', PRESCRIPTION_ETAT: 'Prescription suspendue, reprise ou arrêtée', PRESCRIPTIONS_LISTE: 'Liste des prescriptions',
+  var LIB = { PRESCRIPTION: 'Prescription', PRESCRIPTION_MODIFICATION: 'Prescription modifiée', PRESCRIPTION_ETAT: 'Prescription suspendue, reprise ou arrêtée', PRESCRIPTIONS_LISTE: 'Liste des prescriptions', PRESCRIPTIONS_IMPRESSION: 'Plan de soins imprimé',
     ADMINISTRATION: 'Administration', ADMINISTRATION_CORRECTION: 'Administration corrigée', ADMINISTRATION_SIGNALEMENT: 'Problème signalé après une prise', ADMINISTRATION_DEPLACEMENT: 'Prise déplacée', PRESCRIPTION_LECTURE: 'Changements de traitement lus',
     MESURE: 'Mesure', MESURE_CORRECTION: 'Mesure corrigée ou retirée' };
   SIC.modules.completerInterface('prescriptions', {
@@ -307,6 +312,7 @@
       resume: function (e) {
         var d = e.data || {};
         if (e.type === 'PRESCRIPTIONS_LISTE') { var l = L.liste(d.liste); return (l ? l.libelle : d.liste) + ' (' + (d.service === '*' ? 'établissement' : U.libService(d.service)) + ') : ' + (d.mode === 'retrait' ? (d.codes || []).length + ' élément(s) retiré(s) (' + (d.codes || []).slice(0, 5).join(', ') + ')' : (d.elements || []).length + ' élément(s)' + (d.mode === 'remplacer' ? ', liste remplacée' : ' ajoutés ou modifiés') + (d.fichier ? ' (« ' + d.fichier + ' »)' : '')); }
+        if (e.type === P.IMPRESSION) return (d.patients || []).map(function (id) { return fiches()[id] ? nomP(fiches()[id]) : id; }).join(', ') + ' : 24 heures à partir du ' + PS.lib(String(d.de));
         if (P.TYPES_MESURE.indexOf(e.type) >= 0) return U.pancarte.resumeJournal(e);
         if (P.TYPES_PLAN.indexOf(e.type) >= 0 || e.type === 'PRESCRIPTION_LECTURE') return U.planSoins.resumeJournal(e);
         var f = fiches()[d.patientId], p = st().prescriptions[d.id];
@@ -316,5 +322,5 @@
       effetAnnulation: function (e) { return e.type === 'PRESCRIPTION' ? 'La prescription disparaît de l’ordonnance ; elle reste au journal.' : 'Le changement est annulé.'; }
     }
   });
-  U.prescriptions = { modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches };
+  U.prescriptions = { modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
 })();

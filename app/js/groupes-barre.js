@@ -20,6 +20,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // « secours » (0.135.0) : présent seulement pendant un incident et la reprise qui suit, toujours en tête, jamais masqué
+  var SECOURS = { code: 'secours', libelle: 'Secours du DPI', dessin: ['M12 3l9.5 17h-19z', 'M12 10v4', 'M12 17v.5'] };
   var GROUPES = [
     { code: 'agenda', libelle: 'Agenda', dessin: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18', 'M8 3v4', 'M16 3v4'] },
     { code: 'documents', libelle: 'Mes documents', dessin: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'] },
@@ -35,7 +37,7 @@
   var A_PART = [
     { code: 'seul', libelle: 'Bouton à part' }, { code: 'entete', libelle: 'En haut de l’écran' }, { code: 'menu', libelle: 'Menu « Plus »' }
   ];
-  var PLACES = GROUPES.map(function (g) { return g.code; }).concat(A_PART.map(function (p) { return p.code; }));
+  var PLACES = [SECOURS.code].concat(GROUPES.map(function (g) { return g.code; })).concat(A_PART.map(function (p) { return p.code; }));
   var PAR_THEME = { soins: 'unite', organisation: 'logistique', equipe: 'equipe' };
   var MOTIF_MODULE = /^[a-z][a-z0-9-]{1,30}$/, MOTIF_SERVICE = /^[A-Za-z0-9 _-]{1,40}$/, MOTIF_ONGLET = /^[a-z][a-z0-9-]{0,30}$/;
   var FIXES = ['aujourdhui', 'admin'], MAX = 60;
@@ -117,7 +119,7 @@
    */
   function construire(o) {
     var d = o.disposition || { ordre: [], masques: [], modules: {} }, parCode = {}, entete = [], menu = [], n = 0;
-    var base = GROUPES.map(function (g, i) { return parCode[g.code] = { code: g.code, libelle: g.libelle, module: null, entrees: [], rang: i }; });
+    var base = [SECOURS].concat(GROUPES).map(function (g, i) { return parCode[g.code] = { code: g.code, libelle: g.libelle, module: null, entrees: [], rang: i }; });
     (o.fenetres || []).forEach(function (f) {
       if (FIXES.indexOf(f.id) >= 0) return;
       placesDe(o.module ? o.module(f.id) || { id: f.id } : { id: f.id }, d.modules).forEach(function (p) {
@@ -137,13 +139,14 @@
         var ra = rang[a.g.code] !== undefined ? rang[a.g.code] : MAX + a.g.rang, rb = rang[b.g.code] !== undefined ? rang[b.g.code] : MAX + b.g.rang;
         return ra - rb || a.i - b.i;
       }).map(function (x) {
-        return { code: x.g.code, libelle: x.g.libelle, module: x.g.module, masque: d.masques.indexOf(x.g.code) >= 0, fixe: false,
+        return { code: x.g.code, libelle: x.g.libelle, module: x.g.module, masque: x.g.code !== SECOURS.code && d.masques.indexOf(x.g.code) >= 0, fixe: x.g.code === SECOURS.code,
           entrees: x.g.entrees.sort(function (a, b) { return a.rang - b.rang || a.n - b.n; }).map(function (e) { return { cle: e.cle, module: e.module, libelle: e.libelle, onglets: e.onglets }; }) };
       });
     function fixe(id) {
       return (o.fenetres || []).filter(function (f) { return f.id === id; }).map(function (f) { return { code: id, libelle: f.libelle, module: id, masque: false, fixe: true, entrees: [{ cle: id, module: id, libelle: f.libelle, onglets: null }] }; });
     }
-    return { groupes: fixe('aujourdhui').concat(groupes, fixe('admin')), entete: entete, menu: menu };
+    function est(g) { return g.code === SECOURS.code; }
+    return { groupes: groupes.filter(est).concat(fixe('aujourdhui'), groupes.filter(function (g) { return !est(g); }), fixe('admin')), entete: entete, menu: menu };
   }
 
   /**
@@ -201,12 +204,12 @@
   }
 
   function libelleGroupe(code, nomModule) {
-    var g = GROUPES.concat(A_PART).filter(function (x) { return x.code === code; })[0];
+    var g = [SECOURS].concat(GROUPES, A_PART).filter(function (x) { return x.code === code; })[0];
     if (g) return g.libelle;
     var id = code.slice(5);
     return nomModule ? nomModule(id) : id;
   }
-  function dessin(code) { var g = GROUPES.filter(function (x) { return x.code === code; })[0]; return g ? g.dessin : null; }
+  function dessin(code) { var g = [SECOURS].concat(GROUPES).filter(function (x) { return x.code === code; })[0]; return g ? g.dessin : null; }
   /** Description du réglage pour le journal. */
   function decrire(v, nomModule) {
     var o = options({ groupesBarre: v }), nom = function (c) { return libelleGroupe(c, nomModule); };
