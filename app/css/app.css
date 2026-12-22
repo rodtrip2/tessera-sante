@@ -1872,3 +1872,57 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .rx-puce.actif { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 .rx-historique li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .rx-hors-liste summary { color: var(--ink-2); font-size: .85rem; }
+
+/* Plan de soins (0.133.0) : grille horaire, validation, lecture des changements */
+.ps-defile { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.ps-defile:focus-visible { outline: 2px solid var(--accent); }
+.ps-grille { width: 100%; min-width: 900px; border-collapse: collapse; table-layout: fixed; margin: 0; }
+.ps-grille th, .ps-grille td { padding: 6px 4px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.ps-grille thead th { font-size: .8rem; vertical-align: bottom; background: var(--surface-2); color: var(--ink-2); }
+.ps-grille thead th:first-child { width: 260px; }
+.ps-grille th:first-child { position: sticky; left: 0; z-index: 1; padding: 6px 10px; border-left: none; text-align: left; white-space: normal; overflow-wrap: anywhere; background: var(--surface); font-weight: 400; color: var(--ink); }
+.ps-grille thead th:first-child { background: var(--surface-2); }
+.ps-grille th small { display: block; color: var(--ink-2); font-size: .8rem; }
+.ps-jour { display: block; color: var(--ink); }
+.ps-grille .ps-maintenant { background: var(--accent-soft); color: var(--ink); }
+.ps-grille .ps-categorie th { background: var(--surface-2); }
+.ps-categorie button { border: none; background: none; padding: 4px 0; color: var(--ink); font-weight: 600; cursor: pointer; }
+.ps-finie th b { text-decoration: line-through; }
+.ps-prise { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; margin: 2px; padding: 0; border: 2px solid transparent; border-radius: 6px; font-size: .95rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.ps-prise.ps-rond { border-radius: 50%; }
+.ps-prise:focus-visible, .ps-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ps-fait { background: #276b43; color: #fff; }
+.ps-partiel { background: #fff; border-color: #276b43; color: #276b43; }
+.ps-nonfait { background: #b3261e; color: #fff; }
+.ps-retard { background: #f0a92e; color: #2b1c00; }
+.ps-afaire { background: var(--surface); border-color: var(--accent); color: var(--ink); }
+.ps-avenir { background: var(--surface); border-color: var(--line-strong); color: var(--ink-2); }
+.ps-double { background: #5b2a86; color: #fff; }
+.ps-repere { position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); box-sizing: content-box; }
+.ps-plus { width: 28px; height: 28px; padding: 0; border: 1px dashed var(--line-strong); border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 1rem; cursor: pointer; }
+.ps-plus:hover { background: var(--accent-soft); color: var(--ink); }
+.ps-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .8rem; color: var(--ink-2); }
+.ps-legende .ps-prise { width: 20px; height: 20px; margin-right: 5px; font-size: .75rem; cursor: default; vertical-align: middle; }
+.ps-outils, .ps-attendues { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ps-outils { justify-content: space-between; }
+.ps-btn-retard { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); font-weight: 600; }
+.ps-lecture { padding: 12px 14px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: var(--radius); background: var(--surface); }
+.ps-lecture h2 { margin: 0; font-size: 1.05rem; }
+.ps-lecture .rx-lignes { margin-top: 8px; }
+.ps-lecture-ligne, .ps-tour li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ps-lecture-ligne > div { flex: 1 1 280px; }
+.ps-tour { margin-top: 8px; gap: 0; }
+.ps-tour-nom { flex: 1 1 240px; }
+.ps-choix { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ps-motif { flex-wrap: wrap; }
+.ps-motif select, .ps-motif input { flex: 1 1 200px; width: auto; }
+.ps-quantite input { width: 5.5em; }
+.ps-groupe h3 { margin: 6px 0; font-size: 1rem; }
+.ps-groupe-ligne { display: grid; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.ps-groupe-ligne.ps-non { border-color: var(--bad); background: var(--bad-soft); }
+.ps-consigne { display: block; color: var(--ink-2); }
+.ps-trace { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+@media (max-width: 700px) {
+  .ps-grille { min-width: 740px; }
+  .ps-grille thead th:first-child { width: 170px; }
+}

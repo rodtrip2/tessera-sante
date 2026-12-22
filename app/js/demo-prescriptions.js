@@ -3,14 +3,17 @@
  * Jeu de démonstration — Prescriptions et surveillance (0.132.0) : extrait fictif des listes (aucun livret réel dans le
  * dépôt) et prescriptions fictives montrant les cas de figure : traitement à heures fixes, si besoin, perfusion, produit
  * de la liste IDE, protocole, modifié, suspendu, arrêté, à venir ; soins avec dispositifs médicaux, surveillances,
- * examens. Chargé à la demande, avec le jeu de démonstration (chargement.js).
+ * examens. Plan de soins (0.133.0) : prises validées, refusée, prise en partie, corrigée, avec note ou problème signalé,
+ * déplacée, si besoin, poches successives, en retard, à faire ; changements de traitement à lire. Chargé à la demande, avec le jeu de démonstration (chargement.js).
  */
 (function (root) {
   'use strict';
   var SIC = root.SIC = root.SIC || {};
   (SIC.demoParties = SIC.demoParties || []).push({ id: 'prescriptions', module: 'prescriptions', rang: 130, generer: function (c) {
-    var L = SIC.listesSoins, P = SIC.prescriptions, ajouter = c.ajouter, t = c.t, U1 = c.U1, U2 = c.U2;
+    var L = SIC.listesSoins, P = SIC.prescriptions, PS = SIC.planSoins, t = c.t, U1 = c.U1, U2 = c.U2;
     if (!L || !P) return;
+    // Les saisies sont aussi relues au fur et à mesure, pour valider les prises aux heures réellement prévues
+    var evts = [], ajouter = function (at, type, data, by) { evts.push({ id: 'demo-rx-' + evts.length, at: new Date(at).toISOString(), by: by || 'demo', type: type, data: data }); c.ajouter(at, type, data, by); };
     var liste = function (code, elements, service, h) { ajouter(t(h || -24 * 30), 'PRESCRIPTIONS_LISTE', { liste: code, service: service || '*', mode: 'ajouter', elements: elements }); };
     var TRT = {};
     var trt = [['T01', 'Paracétamol', 'cp 1 g', 'PO', '1', 'cp', 'ide'], ['T02', 'Lorazépam', 'cp sécable 1 mg', 'PO, SL', '1', 'cp'], ['T03', 'Cyamémazine', 'sol. buv. 40 mg/ml', 'PO', '25', 'goutte'], ['T04', 'Loxapine', 'sol. inj. 50 mg/2 ml', 'IM', '1', 'ampoule'],
@@ -37,7 +40,7 @@
     var IDE = 'Agent A (fictif)';
     var lor = rx('P01', -72, trait('T02', { rythme: { type: 'heures', heures: ['08:00', '12:00', '20:00'] } }));
     ajouter(t(-20), 'PRESCRIPTION_MODIFICATION', Object.assign({}, lor, trait('T02', { rythme: { type: 'heures', heures: ['08:00', '20:00'] }, debut: dh(-20), consigne: 'Vérifier la prise (fictif).', nom: 'Dr Arnaud (fictif)' })));
-    rx('P01', -70, trait('T03', { rythme: { type: 'besoin', indication: 'anxiété, après entretien (fictif)', minimum: 6, maximum: 3 } }));
+    var cya = rx('P01', -70, trait('T03', { rythme: { type: 'besoin', indication: 'anxiété, après entretien (fictif)', minimum: 6, maximum: 3 } }));
     rx('P01', -48, trait('T01', { origine: 'liste', rythme: { type: 'besoin', indication: 'douleur (fictif)', minimum: 6, maximum: 3 } }), U1, IDE);
     var que = rx('P01', -60, trait('T05', { rythme: { type: 'heures', heures: ['22:00'] } }));
     ajouter(t(-6), 'PRESCRIPTION_ETAT', Object.assign({ etat: 'suspendue', motif: 'en attente de l’électrocardiogramme (fictif)', nom: 'Dr Arnaud (fictif)' }, que));
@@ -46,9 +49,37 @@
     rx('P01', -24, acte('soin', 'soins', 'SOI-PAN', { origine: 'propre', rythme: { type: 'jours', intervalle: 2, heures: ['10:30'] }, dm: [{ code: 'DM03', libelle: 'Sérum physiologique 10 ml, dosette de lavage' }, { code: 'DM01', libelle: 'Compresses stériles 10 × 10 cm' }, { code: 'DM06', libelle: 'Pansement adhésif avec compresse' }], consigne: 'Plaie superficielle de la main (fictif).' }), U1, IDE);
     rx('P01', -40, acte('soin', 'surveillances', 'SUR-PAR', { rythme: { type: 'heures', heures: ['08:00', '18:00'] }, appel: 'tension systolique inférieure à 90 (fictif)' }));
     rx('P01', -5, acte('examen', 'examens', 'EXA-ECG', { rythme: { type: 'une' }, precision: 'avant reprise du traitement (fictif)' }));
-    rx('P02', -30, trait('T09', { quantite: '', unite: '', rythme: { type: 'continu' }, perfusion: { poche: 500, mode: '24h', valeur: 1500, materiel: 'gravite', gouttes: 20 }, consigne: 'Réévaluer demain (fictif).' }), U1);
+    var per = rx('P02', -32, trait('T09', { quantite: '', unite: '', rythme: { type: 'continu' }, perfusion: { poche: 500, mode: '24h', valeur: 1500, materiel: 'gravite', gouttes: 20 }, consigne: 'Réévaluer demain (fictif).' }), U1);
     rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }));
     rx('P02', -4, acte('examen', 'examens', 'EXA-ION', { origine: 'protocole', protocole: 'PRO-HYP-01 · Hypoglycémie : resucrage (fictif)', rythme: { type: 'une' }, jeun: true, debut: dh(16) }), U1, IDE);
     rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'heures', heures: ['08:00'] } }), U2, IDE);
+
+    // ---- Plan de soins : tout est validé jusqu'à il y a douze heures, puis il reste des prises en retard et à faire
+    var a = 0, now = P.local(c.now || Date.now()), limite = P.local(t(-12));
+    var valider = function (k, prevu, heure, d) {
+      var id = 'AD-DEMO' + (++a), x = Object.assign({ id: id, rx: k.id, prevu: prevu, heure: heure, etat: 'fait' }, d);
+      ajouter(PS.ms(heure), 'ADMINISTRATION', { patientId: k.patientId, sejour: k.sejour, service: k.service, nom: IDE, prises: [x] }, 'demo-a');
+      return Object.assign({}, k, { id: id, rx: k.id });
+    };
+    var st = P.reduire(evts.slice().sort(function (x, y) { return x.at < y.at ? -1 : x.at > y.at ? 1 : 0; }));
+    Object.keys(st.prescriptions).forEach(function (id) {
+      var p = st.prescriptions[id], k = { id: p.id, patientId: p.patientId, sejour: p.sejour, service: p.service };
+      if (['heures', 'jours'].indexOf(p.rythme.type) < 0) return;
+      PS.horaires(p, [], p.versions.length ? p.versions[0].debut : p.debut, limite).forEach(function (h, i) {
+        var q = p.categorie === 'traitement' ? { quantite: p.quantite } : {}, heure = P.local(PS.ms(h) + ((i * 7) % 25) * 6e4);
+        if (p.id === lor.id && i === 1) q = { etat: 'nonfait', motif: PS.options({}, U1).motifs[0], note: 'Dit ne pas en avoir besoin (fictif).' };
+        if (p.id === lor.id && i === 2) q.note = 'Pris après explication (fictif).';
+        var x = valider(k, h, heure, q);
+        if (p.id === lor.id && i === 3) ajouter(PS.ms(heure) + 6e5, 'ADMINISTRATION_SIGNALEMENT', Object.assign({}, x, { probleme: 'partie', precision: 'moitié du comprimé retrouvée (fictif)', heure: P.local(PS.ms(heure) + 6e5), nom: 'Agent C (fictif)' }), 'demo-c');
+        if (p.categorie === 'soin' && i === 1) ajouter(PS.ms(heure) + 3e5, 'ADMINISTRATION_CORRECTION', Object.assign({}, x, { etat: 'fait', heure: P.local(PS.ms(heure) - 6e5), note: 'Repris à distance du repas (fictif).', raison: 'heure mal saisie (fictif)', nom: IDE }), 'demo-a');
+      });
+    });
+    // Si besoin : deux prises, à plus de six heures d'intervalle
+    valider(cya, '', dh(-28), { quantite: '25', note: 'Après entretien (fictif).' }); valider(cya, '', dh(-9), { quantite: '15', justification: 'premier palier suffisant (fictif)' });
+    // Poches de huit heures : la suivante est attendue maintenant
+    [-32, -24, -16, -8].forEach(function (h) { valider(per, dh(h), dh(h)); });
+    // Prochaine prise de lorazépam déplacée
+    var suite = PS.horaires(st.prescriptions[lor.id], [], now, P.local(t(24)))[0];
+    if (suite) ajouter(t(-1), 'ADMINISTRATION_DEPLACEMENT', Object.assign({}, lor, { rx: lor.id, prevu: suite, vers: P.local(PS.ms(suite) + 36e5), motif: 'examen prévu à cette heure (fictif)', nom: IDE }), 'demo-a');
   } });
 })(typeof self !== 'undefined' ? self : this);
