@@ -119,7 +119,7 @@
    */
   function construire(o) {
     var d = o.disposition || { ordre: [], masques: [], modules: {} }, parCode = {}, entete = [], menu = [], n = 0;
-    var base = [SECOURS].concat(GROUPES).map(function (g, i) { return parCode[g.code] = { code: g.code, libelle: g.libelle, module: null, entrees: [], rang: i }; });
+    var base = [SECOURS].concat(GROUPES).map(function (g, i) { return parCode[g.code] = { code: g.code, libelle: g.libelle, module: null, entrees: [], rang: i - 1 }; });   // rang de GROUPES, Secours avant
     (o.fenetres || []).forEach(function (f) {
       if (FIXES.indexOf(f.id) >= 0) return;
       placesDe(o.module ? o.module(f.id) || { id: f.id } : { id: f.id }, d.modules).forEach(function (p) {

@@ -104,6 +104,8 @@ test('Barre par groupes : « Secours du DPI » en tête, jamais masqué, absent 
   const l = b(['aujourdhui', 'prescriptions', 'secours', 'admin']);
   assert.deepEqual(l.map((g) => g.code), ['secours', 'aujourdhui', 'patient', 'admin']);
   assert.equal(l[0].masque, false);
+  // Le groupe Secours ne décale pas les autres : un module à part reste juste après « Patient »
+  assert.deepEqual(G.construire({ disposition: null, fenetres: [{ id: 'equipe', libelle: 'e' }, { id: 'xseul', libelle: 'x' }, { id: 'prescriptions', libelle: 'p' }], module: (id) => id === 'xseul' ? { id, groupes: [{ groupe: 'seul' }] } : id === 'equipe' ? { id, theme: 'equipe' } : SIC.modules.obtenir(id) }).groupes.map((g) => g.code), ['patient', 'seul:xseul', 'equipe']);
   assert.ok(!b(['aujourdhui', 'prescriptions']).some((g) => g.code === 'secours'));
 });
 
