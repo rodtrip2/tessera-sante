@@ -35,6 +35,7 @@
     { code: 'fiche', libelle: 'Fiche du patient (Patients)' },
     { code: 'isocont', libelle: 'Mesures d’isolement et de contention du patient' },
     { code: 'clinique', libelle: 'Données cliniques du séjour' },
+    { code: 'prescriptions', libelle: 'Prescriptions du patient' },
     { code: 'export', libelle: 'Exports et impressions au nom du patient (décompte, droit d’accès)' }
   ];
   var AUTRES = { registre: 'Registre des consultations', purge: 'Purge des traces échues' };

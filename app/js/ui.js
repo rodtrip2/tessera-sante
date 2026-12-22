@@ -1444,7 +1444,7 @@
   // ---------------------------------------------------------------- Annulation depuis le journal
   function boutonAnnulationJournal(etat, e) {
     var a = N.annulabilite(etat, e);
-    if (!a || !App.session.peut(a.droit) || !App.session.peut('ANNULATION')) return null;
+    if (!a || !App.session.peut(a.droit) || !App.session.peut('ANNULATION') || !App.session.annulableAuJournal(e)) return null;
     return h('button', { class: 'btn petit', title: a.action === 'retablir' ? 'Annuler cette annulation : la saisie d’origine produit de nouveau son effet' : 'Annuler cette saisie (motif obligatoire ; elle reste au journal)', onclick: function () { modaleAnnulationJournal(e, a); } }, a.action === 'retablir' ? 'Rétablir' : 'Annuler');
   }
   function modaleAnnulationJournal(e, a) {

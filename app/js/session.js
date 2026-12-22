@@ -97,7 +97,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1, INCIDENT_MODULE: 1 };   // INCIDENT_MODULE : cadre isolé d'un module (0.121.0)
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { prescriptions: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -2052,6 +2052,16 @@
   /** Saisie permise à un agent pour lui-même (ses propres absences dans l'Agenda), même sans l'accès correspondant. */
   /** Délai pendant lequel l'auteur annule lui-même sa saisie (bouton « Annuler » du message de confirmation, 0.26.4). */
   var DELAI_ANNULATION_AUTEUR = 2 * 60 * 1000, NON_ANNULABLES_AUTEUR = { CONFIG: 1, LOT: 1, COMPTE: 1, INTEGRITE: 1, ANNULATION: 1 };
+  /**
+   * Saisie qui ne s'annule pas depuis le journal (contrat : `saisies.sansAnnulation`, 0.132.0), par exemple une
+   * prescription : elle s'arrête ou se modifie, par ceux qui en ont le droit. `trouver(id)` rend une saisie ; une
+   * annulation est jugée d'après la saisie qu'elle vise. L'annulation immédiate par l'auteur reste possible.
+   */
+  function sansAnnulation(e, trouver) {
+    for (var i = 0; e && e.type === 'ANNULATION' && i < 10; i++) e = trouver(e.data && e.data.cible);
+    var m = e && SIC.modules && SIC.modules.moduleDuType ? SIC.modules.moduleDuType(e.type) : null, l = m && m.saisies && m.saisies.sansAnnulation;
+    return Array.isArray(l) && l.indexOf(e.type) >= 0;
+  }
   function annulableParAuteur(s, e) {
     if (!e || !s.utilisateur || e.by !== s.utilisateur.id || NON_ANNULABLES_AUTEUR[e.type] || e.lot) return false;
     if (!(Date.now() - Date.parse(e.at) < DELAI_ANNULATION_AUTEUR)) return false;
@@ -2189,6 +2199,7 @@
     // Aperçu d'un rôle : rien n'est enregistré (seules les traces techniques des opérations réellement faites passent)
     if (this.apercu && type !== 'COMPTE') throw new Error('Aperçu de l’affichage du rôle « ' + this.apercu.libelle + ' » : aucune saisie n’est enregistrée. Revenez à votre affichage (liste « Affichage » en haut de l’écran) pour saisir.');
     if ((type === 'VALEUR' || type === 'COMPLEMENT') && data && data.op && (data.op.retrait || data.op.tiers) && !(options && options.sansControle)) controlerRetrait(this, type, data);
+    if (type === 'ANNULATION' && !(data && data.immediate === true) && !(options && options.sansControle) && !this.annulableAuJournal({ type: 'ANNULATION', data: data })) throw new Error('Cette saisie ne s’annule pas depuis le journal : elle se modifie ou s’arrête dans son module.');
     if (type === 'VALEUR') { if (!(options && options.sansControle)) controlerValeur(this, data); }
     else {
       if (!(options && options.sansControle) && !this.peut(type) && !permisPourSoi(this, type, data)) throw new Error("Votre rôle ne permet pas cette action.");
@@ -2247,6 +2258,8 @@
     }
     return evt;
   };
+  /** Faux si la saisie (ou celle que vise une annulation) ne s'annule pas depuis le journal. */
+  Session.prototype.annulableAuJournal = function (e) { var evts = this.evts; return !sansAnnulation(e, function (id) { return evts.filter(function (x) { return x.id === id; })[0]; }); };
   Session.prototype.annulableParAuteur = function (e) { return annulableParAuteur(this, e); };
 
   // ---------------------------------------------------------- Pièces jointes (Messagerie, 0.23.0)
@@ -3272,6 +3285,7 @@
   function autoriseSaisieLue(s, e, tl, at, index) {
     var type = e.type, data = e.data || {};
     if (type === 'CONFIG' || type === 'COMPTE' || type === 'VALEUR') return true;   // réglages : contrôlés à leur application
+    if (type === 'ANNULATION' && data.immediate !== true && sansAnnulation(index()[data.cible], function (id) { return index()[id]; })) return false;
     var sg = e.sg || e.by, etat = s.controle && s.controle.etat, brut = (s.comptes || []).filter(function (c) { return c.id === sg; })[0];
     if (etat && Array.isArray(etat.admins) ? etat.admins.indexOf(sg) >= 0 : !!(brut && (brut.roles || []).indexOf('ADMIN') >= 0)) return true;
     if (!brut) return false;
@@ -3280,7 +3294,11 @@
     var cfg = configA(s, tl, rangConfig(tl, at)), t = Date.parse(at) || Date.now(), DL = socle('delegations', './delegations.js'), RS = socle('rolesServices', './roles-services.js');
     var x = DL ? DL.appliquer(cpt, cfg, t) : cpt, roles = RS && RS.aDesRoles(cfg, x) ? RS.rolesTous(x, cfg) : (x.roles || []), m = moduleDe(type);
     var peut = function (ty) { try { return !!moduleDe(ty).droits.peut(roles, ty, cfg); } catch (er) { return true; } };
-    if (peut(type)) return true;
+    if (peut(type)) {
+      // Droit qui dépend du contenu de la saisie (contrat : `saisies.droitSaisie`, 0.132.0), ex. prescription médicale
+      var dt = SIC.modules && SIC.modules.moduleDuType ? SIC.modules.moduleDuType(type) : null, ds = dt && dt.saisies && dt.saisies.droitSaisie;
+      try { return !ds || !!ds(type, data, roles, cfg, function (id) { return index()[id]; }); } catch (er) { return true; }
+    }
     // Annulation immédiate de sa propre saisie (deux minutes à l'écriture ; marge pour l'écart d'horloge)
     if (type === 'ANNULATION' && data.immediate === true && data.cible) {
       var v = index()[data.cible];
