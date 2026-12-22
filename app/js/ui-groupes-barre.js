@@ -53,7 +53,7 @@
     }
     async function enregistrer(v) { await s().enregistrerPreference('groupesBarre', v); U.rendreContenu(); }
     U.modale('Disposer la barre', h('div', { class: 'pile' },
-      h('p', { class: 'muted', text: 'Pour vous seul, sur tous les postes. En ce moment : ' + origine + '. « Aujourd’hui » reste en tête et l’administration en dernier. Un groupe masqué réapparaît quand un lien ouvre l’un de ses modules ; ses informations ne sont plus comptées dans la barre.' }),
+      h('p', { class: 'muted', text: 'Pour vous seul, sur tous les postes. En ce moment : ' + origine + '. « Aujourd’hui » reste en tête et les paramètres en dernier. Un groupe masqué réapparaît quand un lien ouvre l’un de ses modules ; ses informations ne sont plus comptées dans la barre.' }),
       h('label', {}, 'Présentation de la barre', mode), zone, h('h3', { text: 'Position' }), U.affichageBarre()), [
       { texte: 'Annuler' },
       p.propre ? { texte: 'Revenir à l’ordre du service', action: function () { return enregistrer(valeur(true)); } } : null,

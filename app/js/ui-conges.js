@@ -233,7 +233,8 @@
     var p = j.periodes.filter(function (x) { return x.effet === 'bloquee'; })[0] || j.periodes.filter(function (x) { return x.effet === 'eviter'; })[0] || j.periodes[0];
     return p ? 'cg-p-' + p.effet : j.horsDelai && tete ? 'cg-p-delai' : '';
   }
-  function couleurPeriode(el, j) { var p = j.periodes.filter(function (x) { return x.couleur; })[0]; if (p && p.effet === 'info') { el.style.backgroundColor = p.couleur; el.style.backgroundColor = 'color-mix(in srgb, ' + p.couleur + ' 45%, transparent)'; var e = U.encreSurTeinte(p.couleur, 45); if (e) el.style.color = e; } return el; }
+  // Thème sombre (0.131.0) : teinte plus légère, une couleur claire mêlée pour moitié au fond sombre donne un gris sans contraste
+  function couleurPeriode(el, j) { var part = U.encreSur(getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()) === '#ffffff' ? 22 : 45, p = j.periodes.filter(function (x) { return x.couleur; })[0]; if (p && p.effet === 'info') { el.style.backgroundColor = p.couleur; el.style.backgroundColor = 'color-mix(in srgb, ' + p.couleur + ' ' + part + '%, transparent)'; var e = U.encreSurTeinte(p.couleur, part); if (e) el.style.color = e; } return el; }
   function legende(t) {
     var stt = ['souhait', 'demande', 'valide', 'refuse'].filter(function (k) { return k !== 'souhait' || (o().souhaits && t.souhaits !== false); });
     var ps = C.periodes(st(), t.service, t.debut, t.fin);

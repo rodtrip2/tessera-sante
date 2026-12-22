@@ -832,12 +832,13 @@
     b.setAttribute('aria-pressed', sombre ? 'true' : 'false');
     b.title = sombre ? 'Passer à l’affichage clair (choix mémorisé pour votre compte)' : 'Passer à l’affichage sombre (choix mémorisé pour votre compte)';
   }
+  function changerTheme() {
+    var t = themeActuel() === 'dark' ? 'light' : 'dark';
+    appliquerTheme(t);
+    if (App.session && App.session.utilisateur) App.session.enregistrerPreference('theme', t).catch(function () { toast('Thème appliqué sur ce poste ; il n’a pas pu être enregistré pour votre compte.'); });
+  }
   function boutonTheme() {
-    var b = h('button', { id: 'bouton-theme', class: 'btn petit theme', type: 'button', onclick: function () {
-      var t = themeActuel() === 'dark' ? 'light' : 'dark';
-      appliquerTheme(t);
-      if (App.session && App.session.utilisateur) App.session.enregistrerPreference('theme', t).catch(function () { toast('Thème appliqué sur ce poste ; il n’a pas pu être enregistré pour votre compte.'); });
-    } });
+    var b = h('button', { id: 'bouton-theme', class: 'btn petit theme', type: 'button', onclick: changerTheme });
     majBoutonTheme(b);
     return b;
   }
@@ -916,9 +917,13 @@
     if (ms.length && s.ouvert && s.ouvert('patients') && SIC.modules.obtenir('patients') && !limite) res.push({ id: 'patients', libelle: 'Patients' });
     ms.forEach(function (m) { res.push({ id: m.id, libelle: m.libelle }); });
     // Administration : l'administrateur ; le cadre y trouve les groupes d'agents de ses services (décision du 8 novembre 2026)
-    if (s.roles().indexOf('ADMIN') >= 0 || (s.roles().indexOf('CADRE') >= 0 && SIC.groupes && !s.apercu)) res.push({ id: 'admin', libelle: 'Administration' });
+    // Barre par groupes : « Paramètres », ouverts à tous (réglages personnels de l'agent), sauf pendant l'aperçu d'un rôle
+    var par = parametresActifs();
+    if (s.roles().indexOf('ADMIN') >= 0 || (s.roles().indexOf('CADRE') >= 0 && SIC.groupes && !s.apercu) || (par && !s.apercu)) res.push({ id: 'admin', libelle: par ? 'Paramètres' : 'Administration' });
     return res;
   }
+  /** Paramètres par groupes (0.131.0) : présentation de l'administration liée à la barre par groupes. */
+  function parametresActifs() { var s = App.session; return !!(s && SIC.ui.parametres && GB.active(config(), (s.preferences || {}).groupesBarre)); }
   /** Onglets de l'administration (décision du 8 novembre 2026) : réglages généraux, puis un onglet par module. */
   function estOngletAdmin(o) { return o === 'admin' || /^admin-/.test(String(o || '')); }
   // Ordre : modules qui déclarent un rang (`rangAdmin` : Isocont, Patients, Agenda), puis les autres modules qui ont des
@@ -939,7 +944,8 @@
     if (App.fenetre === 'aujourdhui') return [['aujourdhui', 'Aujourd’hui']];
     if (App.fenetre === 'admin') {
       // Validations (13 novembre 2026) : fonctions soumises à avis, consultées par le cadre, modifiées par l'administrateur
-      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat(App.session.roles().indexOf('CADRE') >= 0 ? [['cadre-aujourdhui', GB.options(config()).active ? 'Page « Aujourd’hui » et barre' : 'Page « Aujourd’hui »']] : [], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
+      if (App.session && App.session.roles().indexOf('ADMIN') < 0 && App.session.roles().indexOf('CADRE') < 0) return [];
+      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat([['cadre-aujourdhui', GB.options(config()).active ? 'Page « Aujourd’hui » et barre' : 'Page « Aujourd’hui »']], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
       return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['admin-installes', 'Modules installés'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
     }
     var id = App.fenetre === 'patients' ? 'patients' : (App.session ? App.session.moduleAffiche() : null);
@@ -1253,7 +1259,9 @@
     // Onglets réservés à un droit (ex. « Tâches du service » : régler les tâches) ou d'une fonction soumise à avis (ex.
     // « Entretiens » de l'Équipe), déclarés par le module affiché : ongletPermis
     var idFenetre = App.fenetre === 'patients' ? 'patients' : s.moduleAffiche();
+    var par = App.fenetre === 'admin' && parametresActifs();
     function affichable(o) {
+      if (o === 'parametres') return par;
       if (App.fenetre === 'aujourdhui') return o === 'aujourdhui';
       if (o === 'aujourdhui') return false;
       if (estOngletAdmin(o)) return estAdmin;
@@ -1261,6 +1269,7 @@
       if (o === 'usage') return !!(SIC.ui.usage && SIC.ui.usage.consultable());
       return ongletPermis(idFenetre, o);
     }
+    if (!affichable(App.onglet) && par && !estAdmin) App.onglet = 'parametres';
     if (!affichable(App.onglet)) App.onglet = (onglets().filter(function (o) { return affichable(o[0]); })[0] || ['aucun'])[0];
     // Barre par groupes (0.130.0) : groupe et partie du module où se trouve l'écran affiché
     var gb = barreGroupes(), ici = gb ? GB.trouver(gb, App.groupe, App.fenetre, App.onglet) : null;
@@ -1342,7 +1351,8 @@
         lieu(o[1]), o[0] === 'journal' && conflits ? h('span', { class: 'pastille', text: conflits }) : null);
     }
     var visibles = onglets().filter(function (o) { return affichable(o[0]) && (!ici || !ici.entree.onglets || ici.entree.onglets.indexOf(o[0]) >= 0 || o[0] === App.onglet); });
-    if (App.fenetre === 'admin') {
+    if (par) nav = null;   // groupes et recherche dans la page (ui-parametres.js)
+    else if (App.fenetre === 'admin') {
       // Administration (0.81.0, constat E2 de l'audit) : onglets rangés par thème, tous visibles sur quelques rangées
       groupesAdmin(visibles).forEach(function (g) {
         nav.appendChild(h('div', { class: 'groupe-onglets', role: 'group', 'aria-label': g.titre }, h('span', { class: 'groupe-onglets-titre', text: g.titre }), g.onglets.map(boutonOnglet)));
@@ -1376,6 +1386,11 @@
     var vue = vues[App.onglet] || (App.fenetre === 'patients' ? vuesPat[App.onglet] : null) || vuesAff[App.onglet] || vuesModule[App.onglet] || vuesAff[(mAff.vues.onglets[0] || {}).code] || vues.aucun;
     // Charte de confidentialité des intervenants extérieurs (0.31.0) : à accepter avant tout affichage
     try { var ch = SIC.ui.delegations && SIC.ui.delegations.charte ? SIC.ui.delegations.charte() : null; if (ch) { corps.appendChild(ch); return; } } catch (e) { /* sans charte */ }
+    if (par) {
+      try { corps.appendChild(SIC.ui.parametres.vue({ onglets: visibles, rubriques: estAdmin ? rubriquesAdmin() : {}, vue: function () { return vue(maintenant); } })); }
+      catch (e) { corps.appendChild(h('div', { class: 'erreur', text: 'Erreur d’affichage : ' + e.message })); console.error(e); }
+      return;
+    }
     if (App.fenetre !== 'patients' && App.fenetre !== 'aujourdhui' && mAff === moduleActif() && !s.accesModule() && App.onglet !== 'journal' && !estOngletAdmin(App.onglet)) {
       corps.appendChild(h('div', { class: 'panneau vide', text: 'Les données du module « ' + moduleActif().libelle + ' » ne vous sont pas remises : vous n’y avez pas de rôle, ou il n’est activé pour aucun de vos services. Demandez à l’administrateur si vous devez y avoir accès.' }));
       return;
@@ -1626,8 +1641,29 @@
     return { code: x[0], libelle: x[1], debut: x[2], fin: x[3] };
   }
 
+  /** Onglet de l'administration, un groupe de rubriques à la fois : 'general' ou l'identifiant d'un module. */
   function vueAdmin(groupe) {
-    groupe = groupe || 'general';
+    var m = SIC.modules.obtenir(groupe);
+    return sousOngletsAdmin(rubriquesAdmin()[groupe] || [], groupe === 'general' ? 'Réglages généraux' : 'Administration' + (m ? ' — ' + m.libelle : ''));
+  }
+  /** Sous-onglets de l'administration : seul le contenu du sous-onglet choisi est affiché. */
+  function sousOngletsAdmin(liste, titre) {
+    if (!liste.length) return h('div', { class: 'panneau vide', text: 'Aucun réglage pour ce module.' });
+    if (!liste.some(function (x) { return x[0] === App.sousOngletAdmin; })) App.sousOngletAdmin = liste[0][0];
+    var actif = liste.filter(function (x) { return x[0] === App.sousOngletAdmin; })[0];
+    var nav = h('nav', { class: 'sous-onglets', 'aria-label': 'Rubriques de l’administration' }, liste.map(function (x) {
+      return h('button', { type: 'button', 'aria-current': x[0] === App.sousOngletAdmin ? 'page' : null, onclick: function () {
+        App.sousOngletAdmin = x[0];
+        try { localStorage.setItem('sic-admin', x[0]); } catch (e) { /* stockage indisponible */ }
+        rendreContenu();
+      } }, x[1]);
+    }));
+    // Rubrique longue (0.43.0) : panneaux repliables, le premier ouvert
+    var cmd = replierPanneaux(actif[2], 'admin|' + App.onglet + '|' + actif[0], 2);
+    return h('div', {}, h('h1', { text: titre }), liste.length > 1 ? nav : null, h('div', { class: 'contenu-sous-onglet' }, cmd, actif[2]));
+  }
+  /** Rubriques de l'administration : { general, <module> } → [[code, libellé, panneaux]]. */
+  function rubriquesAdmin() {
     var s = App.session, cfg = config();
     // -- Migration vers le trousseau de clés (coffre version 1, étape 4)
     var pTrousseau = null;
@@ -2001,33 +2037,16 @@
         : [['comptes', 'Comptes', [pIncomplets, pPoles, comptes].filter(Boolean)],
           ['roles', 'Rôles et accès', [SIC.ui.roles.panneau()]],
           ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pCourbe, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
-          ['services', 'Établissement et services', [pServices, pModulesServices, panneauBarre(), SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].concat(pModule.services)],
+          ['services', 'Établissement et services', [pServices, pModulesServices].concat(pModule.services)],
+          ['affichage', 'Disposition et affichage', [SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].filter(Boolean)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), pExports].concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), demo]]],
       isocont: pModule.onglets,
       patients: [['fiche', 'Fiche patient par service', [pFiche]]].concat(ongletsDe('patients'))
     };
     modulesAdmin().forEach(function (x) { if (!groupes[x[0]]) groupes[x[0]] = ongletsDe(x[0]); });
-    var titres = { general: 'Réglages généraux' };
-    modulesAdmin().forEach(function (x) { titres[x[0]] = 'Administration — ' + x[1]; });
-    return sousOngletsAdmin(avecNote(groupes[groupe] || []), titres[groupe] || 'Administration');
-
-    /** Sous-onglets de l'administration : seul le contenu du sous-onglet choisi est affiché. */
-    function sousOngletsAdmin(liste, titre) {
-      if (!liste.length) return h('div', { class: 'panneau vide', text: 'Aucun réglage pour ce module.' });
-      if (!liste.some(function (x) { return x[0] === App.sousOngletAdmin; })) App.sousOngletAdmin = liste[0][0];
-      var actif = liste.filter(function (x) { return x[0] === App.sousOngletAdmin; })[0];
-      var nav = h('nav', { class: 'sous-onglets', 'aria-label': 'Rubriques de l’administration' }, liste.map(function (x) {
-        return h('button', { type: 'button', 'aria-current': x[0] === App.sousOngletAdmin ? 'page' : null, onclick: function () {
-          App.sousOngletAdmin = x[0];
-          try { localStorage.setItem('sic-admin', x[0]); } catch (e) { /* stockage indisponible */ }
-          rendreContenu();
-        } }, x[1]);
-      }));
-      // Rubrique longue (0.43.0) : panneaux repliables, le premier ouvert
-      var cmd = replierPanneaux(actif[2], 'admin|' + App.onglet + '|' + actif[0], 2);
-      return h('div', {}, h('h1', { text: titre }), liste.length > 1 ? nav : null, h('div', { class: 'contenu-sous-onglet' }, cmd, actif[2]));
-    }
+    Object.keys(groupes).forEach(function (k) { groupes[k] = avecNote(groupes[k] || []); });
+    return groupes;
   }
 
   // ------------------------------------------------------------ Règles de connexion (0.75.0)
@@ -2808,7 +2827,7 @@
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
     boutonEnregistrer: boutonEnregistrer, enregistrerConfig: enregistrerConfig, lignesDe: lignesDe, zoneTexte: zoneTexte, periodeDepuis: periodeDepuis, changerDossier: function () { return changerDossier(); },
-    lieu: lieu, exporter: exporter, telechargerOctets: telechargerOctets, rendreContenu: rendreContenu, activerLargeurs: activerLargeurs, activerTris: activerTris, plusOptions: plusOptions, dernierChoix: dernierChoix, icone: icone, ongletsAdmin: function () { return App.fenetre === 'admin' ? onglets() : []; }, choisirOrdre: choisirOrdre, modaleAffichage: modaleAffichage, chambresTravaux: chambresTravaux,
+    lieu: lieu, exporter: exporter, telechargerOctets: telechargerOctets, rendreContenu: rendreContenu, activerLargeurs: activerLargeurs, activerTris: activerTris, plusOptions: plusOptions, dernierChoix: dernierChoix, icone: icone, ongletsAdmin: function () { return App.fenetre === 'admin' ? onglets() : []; }, choisirOrdre: choisirOrdre, modaleAffichage: modaleAffichage, modaleMonMotDePasse: modaleMonMotDePasse, changerTheme: changerTheme, chambresTravaux: chambresTravaux,
     demarrer: demarrer, verrouiller: verrouiller,
     retenirAccueil: function () { retenirAccueil(); }
   };

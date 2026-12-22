@@ -58,6 +58,7 @@
     'ui-roles-services',
     'ui-aujourdhui',
     'ui-groupes-barre',
+    'ui-parametres',
     'ui-groupes',
     'ui-tableur',
     'ui-documents',

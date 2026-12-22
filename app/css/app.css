@@ -1381,6 +1381,7 @@ fieldset.role > legend.repliable-titre { font-weight: 600; }
 .cg-col-ferie { box-shadow: inset 0 3px 0 #7ea1c7; }
 /* Périodes : voiles translucides, lisibles en thème clair comme en thème sombre */
 .cg-p-info { background-color: rgba(74, 132, 214, .2); }
+.cg-jour.cg-p-info small { color: inherit; }
 .cg-p-eviter { background-color: rgba(230, 140, 30, .25); }
 .cg-p-limite { background-color: rgba(0, 150, 136, .18); box-shadow: inset 0 2px 0 #00897b; }
 .cg-p-bloquee { background-image: repeating-linear-gradient(135deg, rgba(107, 63, 160, .32) 0 4px, rgba(107, 63, 160, .1) 4px 8px); box-shadow: inset 0 2px 0 #8e5ccf; }
@@ -1763,6 +1764,28 @@ html.barre-gauche.barre-retractable .barre-modules:not(:hover):not(:focus-within
 .places-modules th[scope=col] { font-size: .8rem; text-align: center; }
 html:not(.barre-gauche) .barre-groupes .bouton-module .pastille { right: 6px; }
 @media print { .onglets-groupe-barre { display: none !important; } }
+
+/* ---------- Paramètres par groupes (0.131.0) : groupes à gauche, recherche, cartes, page de détail */
+.parametres { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+.parametres-colonne { display: grid; gap: 12px; }
+.parametres-colonne input[type=search] { width: 100%; }
+.parametres-choix { display: none; }
+.parametres-section { display: grid; gap: 2px; margin-bottom: 14px; }
+.parametres-section-titre { padding: 4px 12px; color: var(--ink-2); font-size: .8rem; font-weight: 600; }
+.parametres-groupes button { padding: 9px 12px; border: none; border-left: 3px solid transparent; border-radius: 8px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.parametres-groupes button:hover { background: var(--surface-2); }
+.parametres-groupes button:focus-visible, .parametres-carte:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.parametres-groupes button[aria-current=page] { border-left-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.parametres-page { min-width: 0; }
+.parametres-page .contenu-sous-onglet { grid-template-columns: minmax(0, 1fr); }
+.parametres-cartes { display: grid; gap: 8px; }
+.parametres-carte { display: grid; gap: 3px; width: 100%; min-height: 60px; padding: 12px 16px; align-content: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.parametres-carte:hover { border-color: var(--accent); background: var(--surface-2); }
+.parametres-chemin { color: var(--ink-2); }
+.parametres-chemin .lien { padding: 4px 0; border: none; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; }
+:root[data-theme="dark"] .parametres-chemin .lien { color: var(--ink); }
+@media (max-width: 900px) { .parametres { grid-template-columns: minmax(0, 1fr); gap: 14px; } .parametres-choix { display: block; } .parametres-groupes { display: none; } }
+@media print { .parametres { display: block; } .parametres-colonne, .parametres-chemin { display: none; } }
 
 /* ---------- Menu « Modules » : liste, épinglage, disposition */
 dialog.dialog-modules { width: min(640px, calc(100vw - 32px)); }

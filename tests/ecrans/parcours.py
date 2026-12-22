@@ -1807,10 +1807,10 @@ with sync_playwright() as p:
     capture(a, 'barre-groupes-disposition')
     a.locator('dialog[open]').get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
     bg = [x.split('\n')[0] for x in a.locator('.barre-groupes button').all_inner_texts()]
-    verifier('Qualité' not in bg and bg.index('Équipe') < bg.index('Isolement et contention') and bg[-1] == 'Administration', 'barre par groupes : ordre et groupe masqué par l’agent (' + ', '.join(bg) + ')')
+    verifier('Qualité' not in bg and bg.index('Équipe') < bg.index('Isolement et contention') and bg[-1] == 'Paramètres', 'barre par groupes : ordre et groupe masqué par l’agent (' + ', '.join(bg) + ')')
     a.evaluate("SIC.ui.ouvrirFenetre('controles')"); time.sleep(1)
     verifier(a.locator('.barre-groupes button.temporaire', has_text='Qualité').count() == 1, 'barre par groupes : groupe masqué affiché le temps d’un lien')
-    a.evaluate("SIC.ui.ouvrirFenetre('admin'); SIC.ui.App.onglet = 'admin'; SIC.ui.App.sousOngletAdmin = 'services'; SIC.ui.rendreContenu()"); time.sleep(1.5)
+    a.evaluate("SIC.ui.ouvrirFenetre('admin'); SIC.ui.App.onglet = 'admin'; SIC.ui.App.sousOngletAdmin = 'affichage'; SIC.ui.rendreContenu()"); time.sleep(1.5)
     pg = a.locator('.panneau-groupes-barre'); pg.locator('details summary').click(); time.sleep(0.4)
     pg.get_by_label('Véhicules : Agenda', exact=True).check(); capture(a, 'barre-groupes-reglage')
     pg.get_by_role('button', name='Enregistrer').click(); time.sleep(1.5)
@@ -1818,6 +1818,24 @@ with sync_playwright() as p:
     verifier(r == {'ordre': [], 'masques': [], 'modules': {'vehicules': ['agenda', 'logistique']}}, 'barre par groupes : place d’un module réglée pour l’établissement (' + str(r) + ')')
     groupe('Agenda')
     verifier('Véhicules' in parties(), 'barre par groupes : module ajouté au groupe Agenda (' + ', '.join(parties()) + ')')
+    # Paramètres par groupes (0.131.0) : groupes à gauche, cartes, page de détail, recherche, réglages personnels
+    groupe('Paramètres')
+    def reglages(nom): a.locator('.parametres-groupes button', has_text=nom).first.click(); time.sleep(0.8)
+    gp = a.locator('.parametres-groupes button').all_inner_texts()
+    verifier(gp[:2] == ['Accueil', 'Mes réglages'] and all(x in gp for x in ['Agents et accès', 'Sécurité', 'Données et conservation', 'Unité', 'Isolement et contention', 'Logistique']), 'paramètres : groupes du socle et des modules (' + ', '.join(gp) + ')')
+    for nom in gp:
+        a.locator('.parametres-groupes button').get_by_text(nom, exact=True).click(); time.sleep(0.6)
+        verifier(a.locator('.parametres-page .erreur').count() == 0 and a.locator('.parametres-page').inner_text().strip() != '', 'paramètres : groupe « ' + nom + ' » affiché')
+    reglages('Agents et accès'); capture(a, 'parametres-cartes')
+    a.locator('.parametres-carte', has_text='Rôles et accès').click(); time.sleep(1)
+    verifier(a.locator('.parametres-chemin').inner_text().startswith('Agents et accès') and a.evaluate('SIC.ui.App.sousOngletAdmin') == 'roles', 'paramètres : page de détail avec le chemin suivi')
+    capture(a, 'parametres-detail')
+    a.get_by_label('Rechercher un réglage').fill('second facteur'); time.sleep(0.5)
+    a.locator('.parametres-carte', has_text='Connexion').first.click(); time.sleep(1)
+    verifier(a.evaluate('SIC.ui.App.sousOngletAdmin') == 'securite', 'paramètres : la recherche ouvre la rubrique du réglage trouvé')
+    reglages('Mes réglages'); a.locator('.parametres-carte', has_text='Ma barre').click(); time.sleep(0.6)
+    verifier(a.locator('dialog[open]', has_text='Disposer la barre').count() == 1, 'paramètres : réglages personnels de l’agent')
+    a.keyboard.press('Escape'); time.sleep(0.4)
     a.evaluate("(async () => { await SIC.ui.App.session.enregistrerPreference('groupesBarre', null); await SIC.ui.enregistrerConfig([['groupesBarre', { active: false }]]); SIC.ui.rendreContenu(); })()"); time.sleep(1.5)
     # Remises de clés à confirmer (0.71.0) : un prêt de droits écrit par le cadre depuis une autre session ne remet aucune
     # clé ; l'administrateur le voit (rappel, panneau « Clés à remettre ») et confirme
