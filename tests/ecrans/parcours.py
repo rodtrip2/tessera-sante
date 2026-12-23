@@ -1265,8 +1265,6 @@ with sync_playwright() as p:
     capture(a, 'medecin-suivi')
     l = a.evaluate("(() => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return SIC.ui.salles.miennes(d.getTime(), d.getTime() + 7 * 864e5).map(o => o.titre + '|' + SIC.ui.salles.nomSalle(o.salle)); })()")
     verifier(any(x.startswith('Présence') for x in l), 'médecin : ses présences et leur salle dans « Mon agenda » (' + ', '.join(l[:2]) + ')')
-    fenetre(a, 'Agenda du service', False); a.locator('nav.onglets button', has_text='Mon agenda').first.click(); time.sleep(1.2)
-    verifier(a.locator('section.panneau', has_text='Mes salles cette semaine').locator('li', has_text='Présence').count() >= 1, 'Mon agenda : « Mes salles cette semaine » avec la présence du médecin')
     # Observations médicales et bons somatiques (0.139.0) : le médecin prend en charge, conclut, écrit et rectifie
     dob = a.locator('dialog[open]')
     a.evaluate("SIC.ui.ouvrirFenetre('observations', 'bons')"); time.sleep(1); nb = a.locator('.ob-bon').count()
@@ -1279,6 +1277,8 @@ with sync_playwright() as p:
     a.locator('[data-observation]', has_text='Va mieux').first.get_by_role('button', name=re.compile('^Rectifier')).click(); time.sleep(0.5)
     dob.locator('select').first.select_option('Information incomplète'); dob.locator('textarea').fill('Appétit repris (fictif)'); dob.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2)
     ob = a.locator('[data-observation]', has_text='Va mieux').first.inner_text(); verifier('Rectificatif' in ob and 'Appétit repris' in ob, 'observation médicale : écrite puis rectifiée, texte d’origine gardé')
+    fenetre(a, 'Agenda du service', False); a.locator('nav.onglets button', has_text='Mon agenda').first.click(); time.sleep(1.2)
+    verifier(a.locator('section.panneau', has_text='Mes salles cette semaine').locator('li', has_text='Présence').count() >= 1, 'Mon agenda : « Mes salles cette semaine » avec la présence du médecin')
     # Échanges d'agenda par fichier .ics (lot A, 14 novembre 2026)
     titres = a.evaluate("(() => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return SIC.ui.agendaInt.evenementsExport(d.getTime(), d.getTime() + 35 * 864e5, ['agenda', 'absences', 'salles'], SIC.ui.App.session.mesServices().map(x => x.code || x)).map(e => e.titre + ' ' + (e.lieu || '')); })()")
     noms = a.evaluate("(() => { const st = SIC.ui.App.session.etatModule('patients') || {}; const f = Object.assign({}, st.fiches || {}, (SIC.ui.st && SIC.ui.st() && SIC.ui.st().patients) || {}); return Object.keys(f).map(k => f[k].nom).filter(Boolean); })()")
