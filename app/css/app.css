@@ -2073,6 +2073,12 @@ progress { width: 100%; accent-color: var(--accent); }
 .ob-repere dt { font-weight: 600; }
 .ob-repere dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .ob-repere { grid-template-columns: minmax(0, 1fr); } }
+/* Suivi social (0.140.0) */
+.so-note { border-left-color: var(--done); }
+.so-demarche { border-left-color: var(--line-strong); }
+.so-demarche.so-afaire { border-left-color: var(--warn); }
+.so-demarche.so-aboutie { border-left-color: var(--ok); }
+.so-demarche.so-retard { border-left-color: var(--bad); }
 .tc-origine { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
 .tc-origine summary { cursor: pointer; }
 .tc-origine[open] summary { margin-bottom: 8px; }

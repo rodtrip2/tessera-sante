@@ -264,6 +264,6 @@
     besoins: [{ fourniture: 'prescriptions.changements', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, NATURES: NATURES, EXAMEN_ENTREE: EXAMEN_ENTREE, MOTIFS_BON: MOTIFS_BON, DELAIS: DELAIS, STATUTS: STATUTS, MOTIFS: MOTIFS, PATIENT: PATIENT, MOTIFS_ANNULATION: MOTIFS_ANNULATION, DEFAUT: DEFAUT,
+  return { long: long, date: date, dateHeure: dateHeure, contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, NATURES: NATURES, EXAMEN_ENTREE: EXAMEN_ENTREE, MOTIFS_BON: MOTIFS_BON, DELAIS: DELAIS, STATUTS: STATUTS, MOTIFS: MOTIFS, PATIENT: PATIENT, MOTIFS_ANNULATION: MOTIFS_ANNULATION, DEFAUT: DEFAUT,
     options: options, bonsOuverts: bonsOuverts, fonctionActive: fonctionActive, reduire: reduire, dePatient: dePatient, bonsDe: bonsDe, statut: statut, enAttente: enAttente, parUrgence: parUrgence, delai: delai, somatique: somatique, regrouper: regrouper, peutMedecin: peutMedecin, peut: peut, controler: controler, deTransmission: deTransmission, aReprendre: aReprendre };
 });

@@ -132,6 +132,10 @@ with sync_playwright() as p:
             a.evaluate("SIC.ui.ouvrirFenetre('observations', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
         a.evaluate("SIC.ui.ouvrirFenetre('observations', 'somatique')"); time.sleep(0.8); a.get_by_role('button', name='Émettre un bon somatique').click(); time.sleep(0.6)
         a.locator('dialog[open]').get_by_role('button', name=re.compile('^Urgent')).click(); analyser(a, 'Bon somatique' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Suivi social (0.140.0)
+        for o, l in (('service', 'Démarches sociales du service'), ('patient', 'Suivi social du patient')):
+            a.evaluate("SIC.ui.ouvrirFenetre('social', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
+        a.get_by_role('button', name='Nouvelle démarche').click(); time.sleep(0.6); analyser(a, 'Nouvelle démarche sociale' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
         a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
