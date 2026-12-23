@@ -1151,10 +1151,11 @@ with sync_playwright() as p:
       await s.creerCompte({ nom: 'Ide Deux (fictif)', login: 'ide.u2', motDePasse: 'motdepasse-ide-u2', roles: ['IDE'], services: ['U2'] });
       await s.creerCompte({ nom: 'Garde (fictif)', login: 'garde', motDePasse: 'motdepasse-garde', roles: ['ADMIN_GARDE'], services: [] });
       await s.creerCompte({ nom: 'Dr Arnaud (fictif)', login: 'dr.arnaud', motDePasse: 'motdepasse-medecin', roles: ['MEDECIN'], services: ['U1'] });
+      await s.creerCompte({ nom: 'Mme Service (fictif)', login: 'as.social', motDePasse: 'motdepasse-social', roles: ['SOCIAL'], services: ['U1'] });
       const cm = s.comptes.find(c => c.login === 'dr.arnaud');
       const meds = JSON.parse(JSON.stringify(SIC.ui.config().medecins || { liste: [] })); const ma = (meds.liste || []).find(m => m.id === 'm-arnaud'); if (ma) { ma.compte = cm.id; await s.enregistrer('CONFIG', { cle: 'medecins', valeur: meds }); }
       await s.creerCompte({ nom: 'Directrice des soins (fictif)', login: 'ds', motDePasse: 'motdepasse-ds-01', roles: ['DIRECTEUR_SOINS'], services: [] });
-      await s.modifierCoffre(async (coffre, comptes) => { comptes.filter(c => /\\.u2$|^garde$|^ds$|^dr\\.arnaud$/.test(c.login)).forEach(c => { c.mdpProvisoire = false; }); }); }""")
+      await s.modifierCoffre(async (coffre, comptes) => { comptes.filter(c => /\\.u2$|^garde$|^ds$|^as\\.social$|^dr\\.arnaud$/.test(c.login)).forEach(c => { c.mdpProvisoire = false; }); }); }""")
     a.get_by_role('button', name='Verrouiller').click(); time.sleep(1)
     connecter(a, 'cadre', MDP)   # l'administrateur se reconnecte : remise des clés aux nouveaux comptes
     print('Cadre supérieur qui suit un pôle ; délais du Suivi médical par service (phase 3, 14 novembre 2026)')
@@ -1297,6 +1298,20 @@ with sync_playwright() as p:
     capture(a, 'mon-agenda-ics')
     a.get_by_role('button', name='Masquer l’agenda importé').click(); time.sleep(0.8)
     verifier(a.locator('.agenda-element.agenda-importe').count() == 0, 'import .ics : agenda importé masqué')
+
+    print('Suivi social (0.140.0)')
+    a.get_by_role('button', name='Verrouiller').click(); time.sleep(1)
+    connecter(a, 'as.social', 'motdepasse-social')
+    a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(1.2)
+    verifier('Démarches sociales à suivre' in a.locator('main').inner_text(), 'suivi social : échéances rappelées sur « Aujourd’hui »')
+    a.evaluate("SIC.ui.ouvrirFenetre('social', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
+    verifier('souhaite garder confidentielle' in a.locator('main').inner_text(), 'suivi social : texte réservé lu par le service social')
+    dso = a.locator('dialog[open]')
+    a.get_by_role('button', name='Nouvelle note').click(); time.sleep(0.5); dso.locator('select').first.select_option('Entretien'); dso.locator('textarea').fill('Point sur le budget (fictif)'); dso.get_by_label('Réservé au service social').check(); capture(a, 'note-sociale'); dso.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2)
+    verifier(dso.count() == 0 and a.locator('[data-note]', has_text='Point sur le budget').count() == 1, 'suivi social : note écrite')
+    a.get_by_role('button', name='Nouvelle démarche').click(); time.sleep(0.5); dso.locator('select').first.select_option('Budget, dettes'); dso.get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
+    a.locator('[data-demarche]', has_text='Budget, dettes').first.get_by_role('button', name=re.compile('^Mettre à jour')).click(); time.sleep(0.5); dso.locator('select').first.select_option('aboutie'); dso.get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
+    verifier('Aboutie' in a.locator('[data-demarche]', has_text='Budget, dettes').first.inner_text(), 'suivi social : démarche ouverte puis aboutie')
 
     print('Accès particuliers : intervenants extérieurs, prêts de droits (0.31.0)')
     a.get_by_role('button', name='Verrouiller').click(); time.sleep(1)
@@ -1960,6 +1975,10 @@ with sync_playwright() as p:
     verifier(dp.get_by_role('alert').first.is_visible(), 'bon urgent : rappel d’appeler le médecin de garde'); capture(a, 'bon-somatique'); dp.get_by_role('button', name='Émettre le bon').click(); time.sleep(1.2)
     verifier('Bon somatique : Demande du patient (urgent), en attente' in a.locator('.tc-carte', has_text='Bouche moins sèche').first.inner_text(), 'transmission : bon somatique et son état')
     a.evaluate("SIC.ui.ouvrirFenetre('observations', 'somatique')"); time.sleep(1); verifier(a.locator('.tc-origine').count() >= 1 and 'Non tracé' in a.locator('.ob-reperes').inner_text(), 'suivi somatique : repères, transmission d’origine lisible depuis le bon'); capture(a, 'suivi-somatique')
+    # Suivi social (0.140.0), lu par le cadre : texte réservé masqué, situation, démarches du service
+    a.evaluate("SIC.ui.ouvrirFenetre('social', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8); tso = a.locator('main').inner_text()
+    verifier('Texte réservé au service social' in tso and 'souhaite garder confidentielle' not in tso and 'Point sur le budget' not in tso and a.get_by_role('button', name='Nouvelle note').count() == 0, 'suivi social : texte réservé masqué au cadre, notes en lecture'); capture(a, 'suivi-social')
+    a.evaluate("SIC.ui.ouvrirFenetre('social', 'service')"); time.sleep(1); verifier('Échéance dépassée' in a.locator('[data-demarche]').first.inner_text() and a.locator('[data-demarche]').count() >= 3, 'démarches sociales du service : échéance dépassée en tête'); capture(a, 'demarches-sociales')
     a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
     # Secours du DPI (0.135.0) : impression sur 24 h, activation, arrêt, reprise
     a.evaluate("window.print = () => { window.__plans = document.querySelectorAll('.im-page').length }")

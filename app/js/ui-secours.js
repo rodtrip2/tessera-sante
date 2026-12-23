@@ -26,7 +26,7 @@
   // ------------------------------------------------------------ Éléments à ressaisir (lus à la volée dans les modules)
   var memo = {};
   function lecteurs(i) { var r = rolesDans(i.service); return S.MODULES.filter(function (m) { var c = SIC.modules.obtenir(m.id); return SIC.modules.enService(m.id, cfg()) && c.droits.peut(r, SIC[SOURCES[m.id]].LECTURE, cfg()); }); }
-  var SOURCES = { prescriptions: 'prescriptions', transmissions: 'transmissionsCiblees', observations: 'observations' };
+  var SOURCES = { prescriptions: 'prescriptions', transmissions: 'transmissionsCiblees', observations: 'observations', social: 'social' };
   function etatDe(id) { try { return s().detientCle(id) ? s().etatModule(id) : null; } catch (e) { return null; }}
   /** Éléments d'un incident, tous modules lus par l'agent ; null s'il n'en lit aucun ou s'il lui manque la clé de l'un d'eux. */
   function elements(i) {
