@@ -1975,11 +1975,18 @@ with sync_playwright() as p:
     dp.locator('input[type=date]').first.fill((datetime.date.today() - datetime.timedelta(days=1)).isoformat())
     dp.get_by_label('J’ai lu ce que fait l’activation').check(); dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(2.5)
     verifier('Secours' in a.locator('.barre-groupes button').first.inner_text() and a.locator('.barre-groupes button', has_text='Patient').count() == 1 and a.locator('.se-bandeau.se-rouge').count() == 1, 'secours : activé, en tête de la barre, bandeau, prescriptions ouvertes'); capture(a, 'secours-incident')
-    a.get_by_role('button', name='Arrêter le mode secours…').click(); time.sleep(0.5); dp.get_by_label('Le DPI est de nouveau').check(); dp.get_by_role('button', name='Arrêter le mode secours').click(); time.sleep(2)
-    n = a.locator('.se-ligne').count()
-    verifier(a.locator('.se-bandeau.se-ambre').count() == 1 and n >= 3 and a.locator('.se-ligne[data-qui=med] .btn').count() == 0, 'secours : reprise affichée après l’arrêt, prescriptions médicales réservées au médecin')
-    a.get_by_role('button', name=re.compile('^Ressaisi : ')).first.click(); time.sleep(1)
-    verifier(a.locator('.se-ligne.se-fait').count() == 1 and a.get_by_role('button', name='Valider la fin de la reprise').count() == 0, 'secours : ligne ressaisie, validation refusée tant qu’il reste des lignes'); capture(a, 'secours-reprise')
+    a.get_by_role('button', name='Arrêter le mode secours…').click(); time.sleep(0.5); dp.get_by_label('Le DPI est de nouveau').check(); dp.get_by_role('button', name='Arrêter le mode secours').click()
+    # Durée variable selon la machine : attente du résultat (15 s au plus), puis état imprimé pour comprendre un échec
+    def attendre(sel):
+        t0 = time.time()
+        try: a.wait_for_selector(sel, timeout=15000)
+        except Exception: pass
+        time.sleep(0.5); return round(time.time() - t0, 1)
+    d1 = attendre('.se-bandeau.se-ambre')
+    n = a.locator('.se-ligne').count(); etat = (d1, a.locator('.se-bandeau').all_inner_texts(), n, a.locator('.se-ligne[data-qui=med] .btn').all_inner_texts(), a.evaluate("[SIC.ui.App.fenetre, SIC.ui.App.onglet, SIC.ui.App.service, SIC.ui.App.session.roles().join()].join('|')"))
+    verifier(a.locator('.se-bandeau.se-ambre').count() == 1 and n >= 3 and a.locator('.se-ligne[data-qui=med] .btn').count() == 0, 'secours : reprise affichée après l’arrêt, prescriptions médicales réservées au médecin ' + str(etat))
+    a.get_by_role('button', name=re.compile('^Ressaisi : ')).first.click(); d2 = attendre('.se-ligne.se-fait')
+    verifier(a.locator('.se-ligne.se-fait').count() == 1 and a.get_by_role('button', name='Valider la fin de la reprise').count() == 0, 'secours : ligne ressaisie, validation refusée tant qu’il reste des lignes ' + str((d2, a.locator('.se-ligne.se-fait').all_inner_texts(), dp.all_inner_texts()))); capture(a, 'secours-reprise')
     a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
     verifier(a.get_by_role('button', name='Nouvelle prescription').count() == 0 and 'lecture seule' in a.locator('main').inner_text(), 'secours : prescriptions en lecture seule pendant la reprise')
     a.evaluate("SIC.ui.enregistrerConfig([['secours', { modules: { '*': { prescriptions: 'toujours', transmissions: 'toujours' } } }]])"); time.sleep(1); a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1)
