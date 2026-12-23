@@ -183,11 +183,10 @@
   }
 
   /** Liste détaillée des mesures d'un patient, et ses entrées du registre. */
-  function modaleMesures(p) {
-    if (U.tracerConsultation) U.tracerConsultation(p, 'isocont');   // traçabilité des consultations (ANS-3, 0.101.0)
+  /** Mesures et entrées du registre d'un patient (`dans(m)` : mesures retenues), communes à la fenêtre et à l'onglet de la fiche. */
+  function tablesMesures(p, dans, ouvrir) {
     var etat = U.st(), maintenant = Date.now(), cfg = U.config(), op = M.optionsPauses(cfg);
-    var ms = M.listeMesures(etat).filter(function (m) { return m.patientId === p.id && U.dansService(m); }).sort(function (a, b) { return b.debut - a.debut; });
-    function ouvrir(fn) { var dlg = document.querySelector('dialog'); if (dlg) dlg.dispatchEvent(new Event('cancel')); setTimeout(fn, 0); }
+    var ms = M.listeMesures(etat).filter(function (m) { return m.patientId === p.id && dans(m); }).sort(function (a, b) { return b.debut - a.debut; });
     var tableMesures = h('div', { class: 'table-wrap' }, h('table', {},
       h('thead', {}, h('tr', {}, ['Type', 'Service', 'Lieu', 'Début', 'Fin', op.retrancher ? 'Durée (délais JLD)' : 'Durée', 'Pauses', 'Cycle JLD', 'Tiers', ''].map(function (t) { return h('th', { text: t }); }))),
       h('tbody', {}, ms.map(function (m) {
@@ -220,17 +219,23 @@
           h('td', { class: 'nowrap', text: e.fin ? U.date(e.fin) : 'en cours' }),
           h('td', { class: 'nowrap', text: fd(e.dureeHeures) }));
       })))) : h('p', { class: 'muted', text: 'Aucune entrée.' });
-    var c = M.cumulsPatient(etat, p.id, maintenant);
+    return [h('h3', { text: ms.length + ' mesure(s) — comptées comme le juge, isolement et contention séparément' }),
+      tableMesures,
+      h('h3', { text: 'Entrées du registre' }),
+      h('p', { class: 'muted' }, h('small', { text: U.lieu('Une contention en CSI et l’isolement qui l’accompagne forment une seule entrée C ; les portions d’isolement avant et après la contention forment des entrées A.') + ' Une pause arrête l’entrée : la reprise en ouvre une nouvelle, et une pause de la contention pendant laquelle l’isolement continue forme une entrée A.' })),
+      tableRegistre];
+  }
+
+  function modaleMesures(p) {
+    if (U.tracerConsultation) U.tracerConsultation(p, 'isocont');   // traçabilité des consultations (ANS-3, 0.101.0)
+    var maintenant = Date.now(), c = M.cumulsPatient(U.st(), p.id, maintenant);
+    function ouvrir(fn) { var dlg = document.querySelector('dialog'); if (dlg) dlg.dispatchEvent(new Event('cancel')); setTimeout(fn, 0); }
     U.modale('Mesures — ' + (p.nom || '') + ' ' + (p.prenom || ''), h('div', { class: 'pile' },
       h('div', { class: 'recap' },
         h('div', { text: 'IPP ' + (p.ipp || '—') + (p.naissance ? ' · né(e) le ' + p.naissance.split('-').reverse().join('/') : '') + ' · ' + (U.modeActuel(p) || 'mode non renseigné') }),
         h('div', { text: 'Cumuls glissants : isolement ' + fd(c.iso48) + ' sur 48 h, ' + fd(c.iso15) + ' sur 15 jours ; contention ' + fd(c.cont48) + ' sur 48 h, ' + fd(c.cont15) + ' sur 15 jours.' })),
       blocAnnuel(p, maintenant),
-      h('h3', { text: ms.length + ' mesure(s) — comptées comme le juge, isolement et contention séparément' }),
-      tableMesures,
-      h('h3', { text: 'Entrées du registre' }),
-      h('p', { class: 'muted' }, h('small', { text: U.lieu('Une contention en CSI et l’isolement qui l’accompagne forment une seule entrée C ; les portions d’isolement avant et après la contention forment des entrées A.') + ' Une pause arrête l’entrée : la reprise en ouvre une nouvelle, et une pause de la contention pendant laquelle l’isolement continue forme une entrée A.' })),
-      tableRegistre), [{ texte: 'Fermer' },
+      tablesMesures(p, U.dansService, ouvrir)), [{ texte: 'Fermer' },
       U.App.session.peut('EXPORT_PATIENT') || U.App.session.peut('CONFIG') ? { texte: 'Exporter ses données (droit d’accès)', action: function () { U.qualite.exporterPatient(p); return false; } } : null].filter(Boolean), { large: true });
   }
 
@@ -532,5 +537,6 @@
       } }]);
   }
   // Fiche, mode d'hospitalisation et mesures, ouverts aussi depuis la fenêtre du module Patients (ui-liste-patients.js)
-  U.fichePatient = { modale: modaleFiche, mode: modaleMode, mesures: modaleMesures, psychiatrie: psy };
+  U.fichePatient = { modale: modaleFiche, mode: modaleMode, mesures: modaleMesures, psychiatrie: psy, duree: fd,
+    tablesMesures: function (p, services, ouvrir) { return tablesMesures(p, function (m) { return services.indexOf(m.service) >= 0; }, ouvrir); } };
 })();

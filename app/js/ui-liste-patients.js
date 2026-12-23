@@ -8,9 +8,9 @@
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, L = SIC.listePatients, P = SIC.patients, C = SIC.crypto;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, L = SIC.listePatients, P = SIC.patients, C = SIC.crypto, MV = SIC.mouvements;
   var CLE_POSTE = 'sic-patients-liste';
-  var etat = { vue: null, reglage: null, recherche: '' };
+  var etat = { vue: null, reglage: null, recherche: '', date: '' };
   try { var memo = JSON.parse(localStorage.getItem(CLE_POSTE) || 'null'); if (memo) { etat.vue = memo.vue || null; etat.reglage = memo.reglage ? L.reglage(memo.reglage) : null; } } catch (e) { /* stockage indisponible */ }
   function retenir() { try { localStorage.setItem(CLE_POSTE, JSON.stringify({ vue: etat.vue, reglage: etat.reglage })); } catch (e) { /* */ } }
 
@@ -20,7 +20,7 @@
   function opts() { return L.options(U.config()); }
   function vuesDefaut() { return L.vuesPour(U.config(), mesServices(), session().roles()); }
   function vuesPerso() { var p = session().preferences || {}; return Array.isArray(p.vuesPatients) ? p.vuesPatients.filter(function (v) { return v && v.id && v.nom; }) : []; }
-  function toutesVues() { return vuesDefaut().map(function (v) { return Object.assign({ perso: false }, v); }).concat(vuesPerso().map(function (v) { return { id: v.id, nom: v.nom, reglage: L.reglage(v.reglage), perso: true }; })); }
+  function toutesVues() { return vuesDefaut().map(function (v) { return Object.assign({ perso: false }, v, v.duService ? { nom: U.libService(v.duService) + ' : ' + v.nom } : {}); }).concat(vuesPerso().map(function (v) { return { id: v.id, nom: v.nom, reglage: L.reglage(v.reglage), perso: true }; })); }
   function reglageCourant() {
     if (etat.reglage) return etat.reglage;
     var v = toutesVues().filter(function (x) { return x.id === etat.vue; })[0] || toutesVues()[0];
@@ -41,26 +41,61 @@
     return SIC.champs.definitions(U.config(), { entite: 'patient' }).filter(function (c) { return c.type !== 'formule' && U.champs.lisible(c); }).map(function (c) { return { code: 'c:' + c.id, libelle: c.libelle, champ: c }; });
   }
   function toutesColonnes() { return L.COLONNES.concat(colonnesComplements()); }
-  function colonnesVisibles(r) { var iso = isocontLisible(); var sm = suiviLisible(); return toutesColonnes().filter(function (c) { return r.colonnes.indexOf(c.code) >= 0 && (!c.isocont || iso) && (!c.suivi || sm); }).sort(function (a, b) { return r.colonnes.indexOf(a.code) - r.colonnes.indexOf(b.code); }); }
+  /** Colonne lisible par l'agent : clé du module qui la fournit ; mode d'hospitalisation en psychiatrie seulement. */
+  function proposable(c) { return (!c.isocont || isocontLisible()) && (!c.suivi || suiviLisible()) && (!c.clinique || !!(U.clinique && U.clinique.disponible && U.clinique.disponible())) && (c.code !== 'mode' || servicesAffiches().some(function (sv) { return U.fichePatient.psychiatrie(sv); })); }
+  function colonnesVisibles(r) { return toutesColonnes().filter(function (c) { return r.colonnes.indexOf(c.code) >= 0 && proposable(c); }).sort(function (a, b) { return r.colonnes.indexOf(a.code) - r.colonnes.indexOf(b.code); }); }
   function libColonne(code, service) {
     if (code === 'medecin1' || code === 'medecin2') return P.optionsFiche(U.config(), service || (U.App.service !== '*' ? U.App.service : (mesServices()[0] || '')))[code];
     return (toutesColonnes().filter(function (c) { return c.code === code; })[0] || {}).libelle || code;
   }
+  /** Titre d'une colonne dans un affichage : celui choisi par l'agent ou le service, sinon celui d'origine. */
+  function titreColonne(code, r) { return ((r && r.libelles) || {})[code] || libColonne(code); }
+  // ------------------------------------------------------------ Situation (0.138.0)
+  function mesuresParPatient(services) {
+    var m = {}; if (!isocontLisible()) return m;
+    services.forEach(function (sv) { try { U.chambres.mesures(sv).forEach(function (x) { if (x.csi) m[x.patientId] = x; }); } catch (e) { /* sans la clé */ } });
+    return m;
+  }
+  function jjh(v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + ' à ' + v.slice(11, 16) : ''; }
+  /** Situation en clair ; `ctx` : { mesures, passe } (à une date passée, seulement ce que disent les mouvements). */
+  function situationDe(l, ctx) {
+    if (l.situation !== 'hospitalise') return 'Sorti(e)';
+    var sj = l.sejour, m = ctx.mesures[l.p.id];
+    if (!sj) return '';
+    if (m) return U.lieu(m.lieu || 'CSI');
+    if (sj.permission) return 'En permission' + (sj.permission.retourPrevu ? ', retour prévu le ' + jjh(sj.permission.retourPrevu) : '');
+    if (sj.placement) return sj.placement.piece;
+    if (!sj.chambre) return ctx.passe ? 'Sans chambre' : 'À installer';
+    return 'Présent(e)';
+  }
+  function motifDe(l) { return !l.sejour ? '' : U.clinique && U.clinique.motif ? U.clinique.motif(l.p, l.sejour.id) : undefined; }
+  function contexteTri(ctx) { return { nomMedecin: nomMed, motif: motifDe, situation: function (l) { return situationDe(l, ctx); } }; }
   function dateFr(iso) { return iso ? String(iso).split('-').reverse().join('/') : '—'; }
   function teinter(el, c) { if (c) el.style.setProperty('--c', c); return el; }
 
   // ------------------------------------------------------------ Cellules
-  function cellule(code, l, maintenant) {
+  function cellule(code, l, maintenant, ctx) {
+    ctx = ctx || { mesures: {}, cols: [] };
     var p = l.p, M = SIC.model;
     if (/^c:/.test(code)) { var cc = colonnesComplements().filter(function (c) { return c.code === code; })[0]; var v = cc ? U.champs.valeurDe(cc.champ, 'patient', p.id, p) : undefined; return h('td', { text: cc && v !== undefined ? SIC.champs.lib(cc.champ, v) || '—' : '—' }); }
     switch (code) {
       case 'patient': return h('td', { class: 'patient' }, h('b', { text: U.libPatient(p, { court: true }) }), U.badgesIdentite(p, l.homonymes),
         l.situation === 'recent' ? h('span', { class: 'badge', text: 'sorti(e) le ' + dateFr(l.sortie) }) : (l.situation === 'sorti' ? h('span', { class: 'badge', text: 'sorti(e)' }) : null));
+      case 'nom': return h('td', { class: 'patient' }, h('b', { text: p.nom || '?' }), p.nomNaissance && p.nomNaissance !== p.nom ? h('small', { class: 'muted', text: ' né(e) ' + p.nomNaissance }) : null, ctx.sansPatient ? U.badgesIdentite(p, l.homonymes) : null,
+        ctx.sansPatient && l.situation === 'recent' ? h('span', { class: 'badge', text: 'sorti(e) le ' + dateFr(l.sortie) }) : null);
+      case 'prenom': return h('td', { text: p.prenomUtilise || p.prenom || '—' });
+      case 'age': return h('td', { class: 'nowrap', text: l.age === null ? '—' : l.age + ' ans' });
+      case 'jours': return h('td', { class: 'nowrap', text: l.jours === null ? '—' : 'J' + l.jours });
+      case 'motif': var mo = motifDe(l); return h('td', { class: 'cl-court', text: mo === undefined ? 'accès restreint' : mo || '—' });
+      case 'situation': return h('td', { text: situationDe(l, ctx) || '—' });
+      case 'modeSortie': return h('td', { text: [l.modeSortie, l.destination].filter(Boolean).join(', ') || '—' });
       case 'ipp': return h('td', { class: 'nowrap', text: p.ipp || '—' });
-      case 'naissance': return h('td', { class: 'nowrap', text: p.naissance ? dateFr(p.naissance) + (l.age !== null ? ' (' + l.age + ' ans)' : '') : '—' });
+      case 'naissance': return h('td', { class: 'nowrap', text: p.naissance ? dateFr(p.naissance) + (l.age !== null && !ctx.avecAge ? ' (' + l.age + ' ans)' : '') : '—' });
       case 'sexe': return h('td', { text: P.SEXES[p.sexe] || '—' });
       case 'service': return h('td', { text: l.service ? U.libService(l.service) : '—' });
-      case 'chambre': return h('td', { class: 'nowrap', text: l.chambre ? l.chambre + (l.lit ? ' ' + l.lit : '') : '—' });
+      case 'chambre':
+        var mc = l.situation === 'hospitalise' && l.chambre ? ctx.mesures[p.id] : null, lc = l.chambre ? l.chambre + (l.lit ? ' ' + l.lit : '') : '—';
+        return h('td', { class: 'nowrap' }, mc ? h('span', { class: 'chambre-gardee', title: 'Chambre gardée pendant la mesure' }, lc + ' → ' + U.lieu(mc.lieu || 'CSI')) : lc, l.sejour && l.sejour.suppose ? h('small', { class: 'muted', text: ' supposée' }) : null);
       case 'entree': return h('td', { class: 'nowrap', text: dateFr(l.entree) });
       case 'sortie': return h('td', { class: 'nowrap', text: dateFr(l.sortie) });
       case 'mode': return h('td', {}, l.mode ? teinter(h('span', { class: 'badge mode-hospi', text: l.mode }), opts().couleursModes[l.mode]) : '—');
@@ -93,8 +128,11 @@
   // ------------------------------------------------------------ Vue
   function vueListe(maintenant) {
     var r = reglageCourant(), o = opts(), s = session(), peutFiche = s.peut('PATIENT');
-    var cols = colonnesVisibles(r);
-    var ls = L.lignes(U.st().patients, r, { maintenant: maintenant, services: servicesAffiches(), joursRecents: o.joursRecents, recherche: etat.recherche, nomMedecin: nomMed });
+    // Liste à une date passée (0.138.0) : reconstituée à partir des mouvements, en lecture seule
+    var passe = etat.date ? new Date(etat.date).getTime() : 0; if (!(passe > 0)) passe = 0;
+    var cols = colonnesVisibles(r).filter(function (c) { return !passe || L.ACTUELLES.indexOf(c.code) < 0; });
+    var ctx = { mesures: passe ? {} : mesuresParPatient(servicesAffiches()), passe: !!passe, sansPatient: !cols.some(function (c) { return c.code === 'patient'; }), avecAge: cols.some(function (c) { return c.code === 'age'; }) };
+    var ls = L.lignes(U.st().patients, passe ? Object.assign({}, r, { perimetre: 'hospitalises' }) : r, Object.assign(contexteTri(ctx), { maintenant: passe || maintenant, services: servicesAffiches(), joursRecents: o.joursRecents, recherche: etat.recherche, fichesAu: passe ? MV.fichesAu(U.st().patients, passe) : null }));
     // Choix de l'affichage enregistré
     var vues = toutesVues();
     var selVue = h('select', { 'aria-label': 'Affichage enregistré', onchange: function () {
@@ -109,7 +147,7 @@
       var x = h('select', { 'aria-label': lib, onchange: function () { f(x.value); } }, Object.keys(valeurs).map(function (k) { return h('option', { value: k, text: valeurs[k], selected: String(actuel) === k }); }));
       return h('label', { class: 'en-ligne nowrap' }, lib, x);
     }
-    var tris = {}; L.TRIS.forEach(function (k) { tris[k] = libColonne(k); });
+    var tris = {}; L.TRIS.filter(function (k) { return k === r.tri || proposable(toutesColonnes().filter(function (c) { return c.code === k; })[0]); }).forEach(function (k) { tris[k] = titreColonne(k, r); });
     // Filtres : modes, médecin, référent (soignant ou psychologue)
     var tousPat = Object.keys(U.st().patients).map(function (k) { return U.st().patients[k]; });
     var medecins = {}, referents = {};
@@ -140,16 +178,16 @@
     var classeCouleur = r.coloration === 'ligne' ? 'colore-ligne' : (r.coloration === 'texte' ? 'colore-texte' : '');
     function ligne(l) {
       var tr = h('tr', { class: (classeCouleur && l.mode ? classeCouleur : '') + (l.situation !== 'hospitalise' ? ' sorti' : '') },
-        cols.map(function (c) { return cellule(c.code, l, maintenant); }),
+        cols.map(function (c) { return cellule(c.code, l, passe || maintenant, ctx); }),
         h('td', { class: 'actions-ligne' },
           h('button', { class: 'btn petit', title: peutFiche ? 'Voir et corriger la fiche, ses séjours' : 'Voir la fiche (lecture seule)', onclick: function () { U.fichePatient.modale(l.p); } }, 'Fiche'), ' ',
-          s.peut('MODE_HOSPI') && U.fichePatient.psychiatrie(l.p.service) ? h('button', { class: 'btn petit', onclick: function () { U.fichePatient.mode(l.p); } }, 'Mode') : null));
+          !passe && s.peut('MODE_HOSPI') && U.fichePatient.psychiatrie(l.p.service) ? h('button', { class: 'btn petit', onclick: function () { U.fichePatient.mode(l.p); } }, 'Mode') : null));
       return classeCouleur && l.mode ? teinter(tr, o.couleursModes[l.mode]) : tr;
     }
     var corps;
     if (r.regroupement === 'chambre') {
       // Chambres indisponibles pendant des travaux (0.22.0) : signalées, même sans patient
-      var tv = U.chambresTravaux ? U.chambresTravaux(servicesAffiches()) : [], groupes = L.parChambre(ls);
+      var tv = U.chambresTravaux && !passe ? U.chambresTravaux(servicesAffiches()) : [], groupes = L.parChambre(ls);
       tv.forEach(function (t) { if (!groupes.some(function (g) { return g.chambre === t.chambre; })) groupes.push({ chambre: t.chambre, lignes: [] }); });
       if (tv.length) groupes.sort(function (a, b) { return L.compNaturel ? L.compNaturel(a.chambre, b.chambre) : String(a.chambre).localeCompare(String(b.chambre)); });
       corps = groupes.map(function (g) {
@@ -162,7 +200,7 @@
     function entete(c) {
       var triable = L.TRIS.indexOf(c.code) >= 0 && r.regroupement !== 'chambre', actif = r.tri === c.code;
       return h('th', { 'data-col': c.code, 'aria-sort': actif && triable ? (r.sens === 1 ? 'ascending' : 'descending') : null },
-        triable ? h('button', { class: 'btn lien tri', type: 'button', title: 'Trier', onclick: function () { changer(function (x) { if (x.tri === c.code) x.sens = -x.sens; else { x.tri = c.code; x.sens = 1; } }); } }, libColonne(c.code) + (actif ? (r.sens === 1 ? ' ▲' : ' ▼') : '')) : libColonne(c.code));
+        triable ? h('button', { class: 'btn lien tri', type: 'button', title: 'Trier', onclick: function () { changer(function (x) { if (x.tri === c.code) x.sens = -x.sens; else { x.tri = c.code; x.sens = 1; } }); } }, titreColonne(c.code, r) + (actif ? (r.sens === 1 ? ' ▲' : ' ▼') : '')) : titreColonne(c.code, r));
     }
     var tableau = h('table', { class: 'liste-patients entetes-souples' }, h('thead', {}, h('tr', {}, cols.map(entete), h('th'))), h('tbody', {}, corps));
     // Largeur des colonnes (0.20.0) : gardée avec l'affichage en cours ; « Enregistrer cet affichage » la garde pour
@@ -170,28 +208,32 @@
     tableau._largeurs = { titre: 'avec l’affichage en cours ; enregistrez l’affichage pour la garder', peutRegler: true,
       lire: function () { return r.largeurs || {}; },
       enregistrer: function (col, px) { changer(function (x) { x.largeurs = Object.assign({}, x.largeurs || {}); if (px) x.largeurs[col] = px; else delete x.largeurs[col]; }); return Promise.resolve(); } };
-    return h('div', {},
+    var quand = h('input', { type: 'datetime-local', value: etat.date, max: U.versSaisie(Date.now()), 'aria-label': 'Liste à une date passée', onchange: function () { var t = new Date(quand.value).getTime(); etat.date = isFinite(t) && t < Date.now() - 60000 ? quand.value : ''; U.rendreContenu(); } });
+    return h('div', { class: passe ? 'liste-passee' : null },
       h('div', { class: 'barre' }, h('h1', { text: 'Liste des patients' }),
-        peutFiche && U.identite.creationLibre() ? h('button', { class: 'btn primaire', onclick: function () { U.fichePatient.modale(null); } }, '+ Nouvelle fiche') : null,
-        peutFiche && U.importPatients ? h('button', { class: 'btn', onclick: function () { U.importPatients.ouvrir(); } }, 'Importer la liste du DPI…') : null,
+        !passe && peutFiche && U.identite.creationLibre() ? h('button', { class: 'btn primaire', onclick: function () { U.fichePatient.modale(null); } }, '+ Nouvelle fiche') : null,
+        !passe && peutFiche && U.importPatients ? h('button', { class: 'btn', onclick: function () { U.importPatients.ouvrir(); } }, 'Importer la liste du DPI…') : null,
+        h('button', { class: 'btn', type: 'button', onclick: function () { modaleSortis(servicesAffiches()); } }, 'Patients sortis…'),
         h('div', { class: 'espace' }), h('label', { class: 'en-ligne nowrap' }, 'Affichage', selVue), champ),
+      passe ? h('div', { class: 'info ch-avis-passe' }, h('b', { text: 'Patients présents le ' + dateFr(etat.date.slice(0, 10)) + ' à ' + etat.date.slice(11) }), h('span', { text: ' Chambres et mode d’hospitalisation à cette date ; médecins, référents et données ajoutées d’aujourd’hui. Une chambre « supposée » a été saisie après cette date. ' }), h('button', { class: 'btn petit', type: 'button', onclick: function () { etat.date = ''; U.rendreContenu(); } }, 'Revenir à maintenant')) : null,
       h('div', { class: 'barre reglages-liste' },
-        sel('Patients', L.PERIMETRES, r.perimetre, function (v) { changer(function (x) { x.perimetre = v; }); }),
+        passe ? null : sel('Patients', L.PERIMETRES, r.perimetre, function (v) { changer(function (x) { x.perimetre = v; }); }),
         sel('Présentation', L.REGROUPEMENTS, r.regroupement, function (v) { changer(function (x) { x.regroupement = v; }); }),
         r.regroupement === 'chambre' ? null : h('span', { class: 'en-ligne nowrap' }, sel('Tri', tris, r.tri, function (v) { changer(function (x) { x.tri = v; }); }),
           h('button', { class: 'btn petit', type: 'button', 'aria-label': r.sens === 1 ? 'Ordre croissant (inverser)' : 'Ordre décroissant (inverser)', onclick: function () { changer(function (x) { x.sens = -x.sens; }); } }, r.sens === 1 ? '▲' : '▼')),
         sel('Couleur selon le mode', L.COLORATIONS, r.coloration, function (v) { changer(function (x) { x.coloration = v; }); }),
+        h('label', { class: 'en-ligne nowrap' }, 'À la date du', quand),
         h('button', { class: 'btn petit', type: 'button', onclick: modaleColonnes }, 'Colonnes…'),
         h('button', { class: 'btn petit', type: 'button', title: 'Garder ce réglage dans « Mes affichages »', onclick: modaleEnregistrer }, modifie ? 'Enregistrer cet affichage…' : 'Mes affichages…')),
       filtres,
-      U.panneauDoublonsIdentite(tousPat.filter(function (p) { return !p.service || servicesAffiches().indexOf(p.service) >= 0; })),
+      passe ? null : U.panneauDoublonsIdentite(tousPat.filter(function (p) { return !p.service || servicesAffiches().indexOf(p.service) >= 0; })),
       ls.length ? h('div', { class: 'table-wrap' }, tableau) : h('div', { class: 'panneau vide', text: etat.recherche || nbFiltres ? 'Aucun patient ne correspond à la recherche ou aux filtres.' : 'Aucun patient.' }),
-      h('p', { class: 'muted' }, h('small', { text: ls.length + ' patient(s). ' + (r.perimetre === 'recents' ? 'Sorties récentes : ' + o.joursRecents + ' derniers jours (réglage de l’établissement). ' : '') + 'Une fiche sans séjour connu compte comme hospitalisée. Les statistiques d’isolement et de contention par patient restent dans l’onglet « Patients » du module Isolement et contention.' })));
+      h('p', { class: 'muted' }, h('small', { text: ls.length + ' patient(s). ' + (r.perimetre === 'recents' && !passe ? 'Sorties récentes : ' + o.joursRecents + ' derniers jours (réglage de l’établissement). ' : '') + 'Une fiche sans séjour connu compte comme hospitalisée. Les statistiques d’isolement et de contention par patient restent dans l’onglet « Patients » du module Isolement et contention.' })));
   }
 
   // ------------------------------------------------------------ Colonnes et affichages enregistrés
   function modaleColonnes() {
-    var r = reglageCourant(), iso = isocontLisible();
+    var r = reglageCourant(), titres = Object.assign({}, r.libelles);
     var ordre = r.colonnes.slice().concat(toutesColonnes().map(function (c) { return c.code; }).filter(function (c) { return r.colonnes.indexOf(c) < 0; }));
     var coches = {}; r.colonnes.forEach(function (c) { coches[c] = true; });
     var zone = h('div', { class: 'pile' });
@@ -199,42 +241,92 @@
       U.vider(zone);
       ordre.forEach(function (code, i) {
         var c = toutesColonnes().filter(function (x) { return x.code === code; })[0];
-        if (!c || (c.isocont && !iso) || (c.suivi && !suiviLisible())) return;
-        var cb = h('input', { type: 'checkbox', checked: !!coches[code], disabled: !!c.toujours, onchange: function () { coches[code] = cb.checked; } });
-        zone.appendChild(h('div', { class: 'agenda-point' }, h('label', { class: 'case' }, cb, h('span', { text: libColonne(code) + (c.isocont ? ' (module Isolement et contention)' : '') + (c.suivi ? ' (module Suivi médical)' : '') })),
+        if (!c || !proposable(c)) return;
+        var cb = h('input', { type: 'checkbox', checked: !!coches[code], onchange: function () { coches[code] = cb.checked; } });
+        var titre = h('input', { type: 'text', maxlength: 40, value: titres[code] || '', placeholder: libColonne(code), class: 'champ-moyen', 'aria-label': 'Titre de la colonne ' + libColonne(code), oninput: function () { titres[code] = titre.value; } });
+        zone.appendChild(h('div', { class: 'agenda-point' }, h('label', { class: 'case' }, cb, h('span', { text: libColonne(code) + (c.isocont ? ' (module Isolement et contention)' : '') + (c.suivi ? ' (module Suivi médical)' : '') + (c.clinique ? ' (module Données cliniques)' : '') })), titre,
           h('button', { class: 'btn petit', type: 'button', disabled: i === 0, title: 'Monter', 'aria-label': 'Monter ' + c.libelle, onclick: function () { ordre.splice(i - 1, 0, ordre.splice(i, 1)[0]); dessiner(); } }, '▲'),
           h('button', { class: 'btn petit', type: 'button', disabled: i === ordre.length - 1, title: 'Descendre', 'aria-label': 'Descendre ' + c.libelle, onclick: function () { ordre.splice(i + 1, 0, ordre.splice(i, 1)[0]); dessiner(); } }, '▼')));
       });
     }
     dessiner();
-    U.modale('Colonnes affichées', h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Cochez les colonnes à afficher et réglez leur ordre. Le réglage s’applique à l’affichage en cours ; enregistrez-le pour le retrouver.' }), zone), [
+    U.modale('Colonnes affichées', h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Cochez les colonnes à afficher, réglez leur ordre et, si besoin, écrivez un autre titre. La colonne « Patient » ou la colonne « Nom » reste affichée. Le réglage s’applique à l’affichage en cours ; enregistrez-le pour le retrouver.' }), zone), [
       { texte: 'Annuler' },
-      { texte: 'Appliquer', classe: 'primaire', action: function () { changer(function (x) { x.colonnes = ordre.filter(function (c) { return coches[c]; }); }); } }]);
+      { texte: 'Appliquer', classe: 'primaire', action: function () {
+        if (!coches.patient && !coches.nom) throw new Error('Gardez la colonne « Patient » ou la colonne « Nom ».');
+        changer(function (x) { x.colonnes = ordre.filter(function (c) { return coches[c]; }); x.libelles = titres; });
+      } }]);
   }
+  function servicesReglables() {
+    var s = session(), roles = s.roles(); if (s.apercu) return [];
+    return roles.indexOf('ADMIN') >= 0 ? U.tousServices() : roles.indexOf('CADRE') >= 0 ? U.tousServices().filter(function (x) { return mesServices().indexOf(x.code) >= 0; }) : [];
+  }
+  // ------------------------------------------------------------ Patients sortis (0.138.0)
+  var sortis = { periode: '30', du: '', au: '', tri: 'sortie', sens: -1 };
+  /** Patients sortis d'une période : date et mode de sortie, puis les colonnes de l'affichage en cours. */
+  function modaleSortis(services) {
+    var zone = h('div', { class: 'pile' }), r = reglageCourant(), auj = MV.local(Date.now()).slice(0, 10);
+    var cols = ['sortie', 'modeSortie'].concat(colonnesVisibles(r).filter(function (c) { return ['sortie', 'modeSortie', 'situation'].indexOf(c.code) < 0 && !c.isocont && !c.suivi; }).map(function (c) { return c.code; }));
+    var ctx = { mesures: {}, sansPatient: cols.indexOf('patient') < 0, avecAge: cols.indexOf('age') >= 0 };
+    function jourAu(n) { return MV.local(Date.now() - n * 864e5).slice(0, 10); }
+    function dessiner() {
+      var dates = sortis.periode === 'dates', de = dates ? sortis.du || jourAu(30) : jourAu(+sortis.periode), a = dates ? sortis.au || auj : auj;
+      var maj = function (k) { return function (e) { sortis[k] = e.target.value; dessiner(); }; };
+      var ls = de > a ? [] : L.sortis(U.st().patients, de, a, Object.assign(contexteTri(ctx), { services: services, tri: sortis.tri, sens: sortis.sens })), max = 300;
+      U.vider(zone);
+      zone.appendChild(h('div', { class: 'barre' }, h('label', { class: 'en-ligne nowrap' }, 'Sortis depuis', h('select', { 'aria-label': 'Période de sortie', onchange: maj('periode') }, [['7', '7 jours'], ['15', '15 jours'], ['30', '30 jours'], ['90', '3 mois'], ['365', '12 mois'], ['dates', 'Entre deux dates…']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: sortis.periode === x[0] }); }))),
+        dates ? h('span', { class: 'en-ligne' }, 'du', h('input', { type: 'date', value: de, max: auj, 'aria-label': 'Sortis du', onchange: maj('du') }), 'au', h('input', { type: 'date', value: a, max: auj, 'aria-label': 'Sortis au', onchange: maj('au') })) : null));
+      if (de > a) zone.appendChild(h('p', { class: 'erreur', text: 'La première date est après la seconde.' }));
+      zone.appendChild(ls.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'liste-sortis entetes-souples sans-tri' }, h('thead', {}, h('tr', {}, cols.map(function (c) {
+        var actif = sortis.tri === c, lib = titreColonne(c, r) + (actif ? (sortis.sens === -1 ? ' ▼' : ' ▲') : '');
+        return h('th', { scope: 'col', 'data-col': c, 'aria-sort': actif ? (sortis.sens === -1 ? 'descending' : 'ascending') : null }, L.TRIS.indexOf(c) >= 0 ? h('button', { class: 'btn lien tri', type: 'button', title: 'Trier', onclick: function () { if (actif) sortis.sens = -sortis.sens; else { sortis.tri = c; sortis.sens = 1; } dessiner(); } }, lib) : lib);
+      }), h('th'))), h('tbody', {}, ls.slice(0, max).map(function (l) {
+        return h('tr', {}, cols.map(function (c) { return cellule(c, l, Date.now(), ctx); }), h('td', { class: 'actions-ligne' }, h('button', { class: 'btn petit', type: 'button', onclick: function () { var d = zone.closest('dialog'); if (d) d.dispatchEvent(new Event('cancel')); setTimeout(function () { U.fichePatient.modale(l.p); }, 0); } }, 'Fiche')));
+      })))) : h('p', { class: 'muted', text: 'Aucun patient sorti sur cette période.' }));
+      zone.appendChild(h('p', { class: 'muted' }, h('small', { text: ls.length + ' sortie(s)' + (ls.length > max ? ', les ' + max + ' premières affichées : réduisez la période' : '') + '. Colonnes de l’affichage en cours, avec la chambre, l’unité et la durée du séjour terminé. Un patient sorti deux fois y figure deux fois.' })));
+    }
+    dessiner();
+    U.modale('Patients sortis — ' + services.map(U.libService).join(', '), zone, [{ texte: 'Fermer' }], { large: true });
+  }
+  U.listePatients = { sortis: modaleSortis };
   function modaleEnregistrer() {
     var s = session(), perso = vuesPerso().slice(), actuelle = perso.filter(function (v) { return v.id === etat.vue; })[0];
     var nom = h('input', { type: 'text', maxlength: 60, value: actuelle ? actuelle.nom : '', placeholder: 'ex. Mes patients, chambres du 2e étage' });
-    var liste = h('ul', { class: 'liste-simple' });
+    // Affichages du service (0.138.0) : réglés par le cadre pour ses services, par l'administrateur pour tous
+    var reglables = servicesReglables(), duService = JSON.parse(JSON.stringify((U.config().patientsListe || {}).vuesServices || {})), avant = JSON.stringify(duService);
+    var pour = reglables.length ? h('select', { 'aria-label': 'Enregistrer l’affichage pour' }, h('option', { value: '', text: 'moi seulement' }), reglables.map(function (x) { return h('option', { value: x.code, text: 'les agents du service ' + x.libelle }); })) : null;
+    var liste = h('ul', { class: 'liste-simple' }), listeS = h('ul', { class: 'liste-simple' });
     function dessiner() {
-      U.vider(liste);
+      U.vider(liste); U.vider(listeS);
+      reglables.forEach(function (x) { (duService[x.code] || []).forEach(function (v, i) { listeS.appendChild(h('li', {}, h('span', { text: x.libelle + ' : ' + v.nom + ' ' }), h('button', { class: 'btn petit danger', type: 'button', 'aria-label': 'Retirer ' + v.nom + ' (' + x.libelle + ')', onclick: function () { duService[x.code].splice(i, 1); if (!duService[x.code].length) delete duService[x.code]; dessiner(); } }, 'Retirer'))); }); });
+      if (!listeS.childNodes.length) listeS.appendChild(h('li', { class: 'muted', text: 'Aucun affichage propre au service.' }));
       if (!perso.length) liste.appendChild(h('li', { class: 'muted', text: 'Aucun affichage enregistré.' }));
       perso.forEach(function (v, i) { liste.appendChild(h('li', {}, h('span', { text: v.nom + ' ' }), h('button', { class: 'btn petit danger', type: 'button', onclick: function () { perso.splice(i, 1); dessiner(); } }, 'Retirer'))); });
     }
     dessiner();
     U.modale('Mes affichages', h('div', { class: 'pile' },
-      h('label', {}, 'Enregistrer l’affichage en cours sous le nom', nom),
-      h('small', { class: 'muted', text: 'Un nom déjà utilisé remplace l’affichage existant. Vos affichages suivent votre compte sur tous les postes ; les affichages par défaut de votre service et de votre métier sont réglés par l’administrateur.' }),
-      h('b', { text: 'Mes affichages enregistrés' }), liste), [
+      h('label', {}, 'Enregistrer l’affichage en cours sous le nom', nom), pour ? h('label', {}, 'Pour', pour) : null,
+      h('small', { class: 'muted', text: 'Un nom déjà utilisé remplace l’affichage existant. Vos affichages suivent votre compte sur tous les postes ; ceux du service sont réglés par le cadre et proposés en premier à ses agents ; les affichages par défaut le sont par l’administrateur.' }),
+      h('b', { text: 'Mes affichages enregistrés' }), liste, reglables.length ? h('b', { text: 'Affichages du service' }) : null, reglables.length ? listeS : null), [
       { texte: 'Fermer' },
       { texte: 'Enregistrer', classe: 'primaire', action: async function () {
-        var n = nom.value.trim();
-        if (n) {
+        var n = nom.value.trim(), sv = pour ? pour.value : '';
+        if (sv && !n) throw new Error('Donnez un nom à l’affichage du service.');
+        if (n && sv) {
+          var l = duService[sv] = duService[sv] || [], deja = l.filter(function (v) { return v.nom.toLowerCase() === n.toLowerCase(); })[0], ids = deja ? deja.id : 's' + C.hex(C.aleatoire(4));
+          if (deja) deja.reglage = reglageCourant(); else l.push({ id: ids, nom: n, reglage: reglageCourant() });
+          etat.vue = ids;
+        } else if (n) {
           var ex = perso.filter(function (v) { return v.nom.toLowerCase() === n.toLowerCase(); })[0];
           var id = ex ? ex.id : 'm' + C.hex(C.aleatoire(4));
           perso = perso.filter(function (v) { return v.id !== id; }).concat([{ id: id, nom: n, reglage: reglageCourant() }]);
           etat.vue = id;
         }
-        await s.enregistrerPreference('vuesPatients', perso);
+        if (JSON.stringify(duService) !== avant) {
+          var v = Object.assign({}, U.config().patientsListe || {}); if (Object.keys(duService).length) v.vuesServices = duService; else delete v.vuesServices;
+          await U.enregistrerConfig([['patientsListe', v]]);
+        }
+        if (JSON.stringify(perso) !== JSON.stringify(vuesPerso())) await s.enregistrerPreference('vuesPatients', perso);
         retenir();
         U.toast('Affichages enregistrés.');
       } }]);
@@ -271,8 +363,8 @@
           U.vider(zoneCols);
           ordre.forEach(function (code, k) {
             var c = colsAdmin.filter(function (y) { return y.code === code; })[0];
-            var cb = h('input', { type: 'checkbox', checked: rg.colonnes.indexOf(code) >= 0, disabled: !!c.toujours, onchange: function () { rg.colonnes = ordre.filter(function (y) { return y === code ? cb.checked : rg.colonnes.indexOf(y) >= 0; }); } });
-            zoneCols.appendChild(h('div', { class: 'agenda-point' }, h('label', { class: 'case' }, cb, h('span', { text: (/^c:/.test(code) ? c.libelle : libColonne(code)) + (c.isocont ? ' (Isolement et contention)' : '') + (c.suivi ? ' (Suivi médical)' : '') })),
+            var cb = h('input', { type: 'checkbox', checked: rg.colonnes.indexOf(code) >= 0, onchange: function () { rg.colonnes = ordre.filter(function (y) { return y === code ? cb.checked : rg.colonnes.indexOf(y) >= 0; }); } });
+            zoneCols.appendChild(h('div', { class: 'agenda-point' }, h('label', { class: 'case' }, cb, h('span', { text: (/^c:/.test(code) ? c.libelle : libColonne(code)) + (c.isocont ? ' (Isolement et contention)' : '') + (c.suivi ? ' (Suivi médical)' : '') + (c.clinique ? ' (Données cliniques)' : '') })),
               h('button', { class: 'btn petit', type: 'button', disabled: k === 0, 'aria-label': 'Monter ' + c.libelle, onclick: function () { ordre.splice(k - 1, 0, ordre.splice(k, 1)[0]); rg.colonnes = ordre.filter(function (y) { return rg.colonnes.indexOf(y) >= 0; }); dessinerCols(); } }, '▲'),
               h('button', { class: 'btn petit', type: 'button', disabled: k === ordre.length - 1, 'aria-label': 'Descendre ' + c.libelle, onclick: function () { ordre.splice(k + 1, 0, ordre.splice(k, 1)[0]); rg.colonnes = ordre.filter(function (y) { return rg.colonnes.indexOf(y) >= 0; }); dessinerCols(); } }, '▼')));
           });
@@ -301,10 +393,10 @@
       h('p', { class: 'muted', text: 'Utilisée quand l’agent choisit de colorer la ligne ou le texte selon le mode (et pour le badge du mode).' }),
       h('div', { class: 'ag-couleurs' }, champsCouleurs.map(function (x) { return h('label', { class: 'en-ligne' }, x.c, h('span', { text: x.m })); })),
       h('h3', { text: 'Affichages par défaut, par service et par métier' }),
-      h('p', { class: 'muted', text: 'Proposés dans la liste « Affichage » aux agents du service et du métier indiqués, dans cet ordre : le premier est ouvert par défaut. Réglez la liste des patients comme souhaité, puis « Reprendre l’affichage en cours ». Chaque agent peut aussi enregistrer ses propres affichages.' }),
+      h('p', { class: 'muted', text: 'Proposés dans la liste « Affichage » aux agents du service et du métier indiqués, dans cet ordre : le premier est ouvert par défaut. Réglez la liste des patients comme souhaité, puis « Reprendre l’affichage en cours ». Chaque agent peut aussi enregistrer ses propres affichages, et le cadre ceux de son service (bouton « Enregistrer cet affichage… » de la liste).' }),
       zone,
       U.boutonEnregistrer(async function () {
-        var valeur = {}, n = Math.round(+jours.value || 7);
+        var valeur = {}, vsv = (U.config().patientsListe || {}).vuesServices, n = Math.round(+jours.value || 7);
         if (n < 1 || n > 90) throw new Error('Sorties récentes : entre 1 et 90 jours.');
         if (n !== 7) valeur.joursRecents = n;
         var cs = {}; champsCouleurs.forEach(function (x) { if (x.c.value.toLowerCase() !== (L.COULEURS_MODES_DEFAUT[x.m] || '#545c57')) cs[x.m] = x.c.value.toLowerCase(); });
@@ -312,6 +404,7 @@
         var vs = vues.map(function (v) { return { id: v.id, nom: String(v.nom || '').trim(), services: v.services, roles: v.roles, reglage: L.reglage(v.reglage) }; }).filter(function (v) { return v.nom; });
         if (!vs.length) throw new Error('Gardez au moins un affichage par défaut.');
         if (JSON.stringify(vs) !== JSON.stringify(L.options({}).vues)) valeur.vues = vs;
+        if (vsv) valeur.vuesServices = vsv;   // affichages des services, réglés depuis la liste
         await U.enregistrerConfig([['patientsListe', valeur]]);
       }));
   }

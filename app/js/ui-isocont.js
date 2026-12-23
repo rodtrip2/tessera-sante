@@ -1301,7 +1301,7 @@
       case 'largeursColonnes': return Object.keys(v || {}).length + ' tableau(x) réglé(s)';
       case 'vuesEnsemble': return ((v && v.vues) || []).map(function (x) { return x.nom; }).join(', ') || 'vues proposées';
       case 'patientsChamps': return (Array.isArray(v) ? v : []).map(function (c) { return c.libelle + (c.actif === false ? ' (masquée)' : ''); }).join(', ') || 'aucune';
-      case 'patientsListe': var ol = SIC.listePatients.options({ patientsListe: v }); return 'sorties récentes : ' + ol.joursRecents + ' jours ; ' + ol.vues.length + ' affichage(s) par défaut (' + ol.vues.map(function (x) { return x.nom; }).join(', ') + ')';
+      case 'patientsListe': var ol = SIC.listePatients.options({ patientsListe: v }); return 'sorties récentes : ' + ol.joursRecents + ' jours ; ' + ol.vues.length + ' affichage(s) par défaut (' + ol.vues.map(function (x) { return x.nom; }).join(', ') + ')' + Object.keys(ol.vuesServices).map(function (k) { return ' ; ' + libService(k) + ' : ' + ol.vuesServices[k].map(function (x) { return x.nom; }).join(', '); }).join('');
       case 'importPatients': return Object.keys((v && v.modeles) || {}).map(function (k) { return k === '*' ? 'modèle de l’établissement' : 'modèle du service ' + libService(k); }).join(', ') || 'aucun modèle';
       case 'fichePatient': return Object.keys((v && v.services) || {}).map(function (c) { var o = SIC.patients.optionsFiche({ fichePatient: v }, c); return libService(c) + ' : ' + (o.psychiatrie ? 'psychiatrie' : 'autre discipline') + ' (' + o.medecin1 + ', ' + o.medecin2 + ')'; }).join(' ; ') || 'tous les services en psychiatrie, libellés par défaut';
       case 'lieuxCSI': return Object.keys(v || {}).map(function (k) { return k + ' : ' + (v[k] || []).join(', '); }).join(' ; ');

@@ -2064,3 +2064,8 @@ progress { width: 100%; accent-color: var(--accent); }
 .tc-repere:focus-visible, .tc-choix:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 760px) { .tc-dossier { grid-template-columns: minmax(0, 1fr); } .tc-cibles ul { grid-auto-flow: column; grid-auto-columns: minmax(150px, max-content); overflow-x: auto; padding-bottom: 4px; } }
 @media print { .tc-actions, .tc-synthese .btn { display: none !important; } .tc-fil { display: block; } .tc-carte { break-inside: avoid; margin-bottom: 6px; } .tc-synthese { display: block; } .tc-synthese .rx-tete { break-after: avoid; } }
+
+/* Liste des patients (0.138.0) : chambre gardée pendant une mesure, date passée, motif */
+.chambre-gardee { background: var(--late-soft); color: var(--late); border-radius: 4px; padding: 1px 5px; }
+.liste-passee .table-wrap { background: repeating-linear-gradient(135deg, var(--surface), var(--surface) 14px, var(--muted-soft) 14px, var(--muted-soft) 28px); border-style: dashed; }
+.liste-patients td.cl-court, .liste-sortis td.cl-court { max-width: 18em; }
