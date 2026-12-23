@@ -18,4 +18,4 @@ Seule la dernière version publiée (branche `main`) reçoit les corrections de 
 
 ## Contrôles automatiques
 
-À chaque demande de fusion : tests unitaires (dont tests d'attaque), empreintes de l'application, parcours des écrans et analyse du code par CodeQL. La publication exige des commits signés et l'accord du porteur.
+Le 1er de chaque mois : tests unitaires et parcours des écrans avec les dernières versions de Node et de Chromium (flux « Veille mensuelle »). À chaque demande de fusion : tests unitaires (dont tests d'attaque), empreintes de l'application, parcours des écrans et analyse du code par CodeQL. La publication exige des commits signés et l'accord du porteur.

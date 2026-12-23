@@ -189,7 +189,11 @@ Le service informatique peut aussi poser un quota sur le partage lui-même (gest
 
 **Depuis la version 0.85.0**, Tessera reste utilisable jusqu'à environ 10 services sur 2 à 3 ans. La connexion est encore longue à cette taille (environ 2 minutes de calcul, plus la lecture du partage), avec un gel de quelques secondes une fois par heure. **Au-delà**, il faudra charger les données par année (point 3).
 
+**Depuis les versions 0.116.0 à 0.119.0**, les journaux sont lus par groupes de quatre, les jours clos du mois en cours et du mois précédent ont une copie groupée (seule la liste des fichiers est relue), et les saisies déjà vérifiées peuvent être gardées sur le poste (livré désactivé). Ces gains n'ont pas été mesurés par un nouveau test de charge ; les modules cliniques, livrés désactivés, ne sont pas comptés dans les volumes ci-dessus.
+
 ## 7. À mesurer sur place, avec le service informatique
+
+- Le chronomètre de *À propos* (« Vitesse d'ouverture sur ce poste ») donne les durées réelles ; bouton *Copier les mesures*.
 
 - Le temps de lecture du dossier sur le vrai partage. Le script peut écrire une année réelle d'un service (`--disque`), à copier sur le partage, puis il suffit d'ouvrir Tessera sur ce dossier.
 - La durée de la sauvegarde et de l'analyse antivirus du dossier.

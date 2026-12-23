@@ -1,4 +1,4 @@
-# Reprise du projet — état au 14 décembre 2026 (version 0.112.1)
+# Reprise du projet — état au 23 décembre 2026 (version 0.141.0)
 
 *Point d'entrée pour une nouvelle session de travail (nouveau projet Claude, autre outil, autre contributeur). À lire après `CLAUDE.md`, qui fait foi pour les règles. À tenir à jour à la fin de chaque grande étape.*
 
@@ -13,7 +13,9 @@
 | Règles métier d'Isocont | `docs/consignes-isocont.md` |
 | Pistes pour plus tard (ne pas développer sans demande) | `docs/evolutions-futures.md` |
 | Historique détaillé des décisions | `docs/historique-decisions.md` |
-| Documentation reportée en attente | `docs/a-documenter.md` (vide au 14 décembre 2026) |
+| Documentation reportée en attente | `docs/a-documenter.md` (vide au 23 décembre 2026) |
+| Écrire un module ; modules d'autres développeurs | `docs/modules.md`, `exemples/module-pharmacie/`, `catalogue/` |
+| Contribuer, reprendre le projet | `CONTRIBUTING.md`, `kit/21-continuite-reversibilite.md` |
 | Journal des versions | `CHANGELOG.md` |
 | Signalement des failles | `SECURITY.md` |
 
@@ -28,7 +30,28 @@
 
 ## 3. État des chantiers
 
-**Fait récemment (12 au 14 décembre 2026)**
+**Fait récemment (15 au 23 décembre 2026)**
+- 0.113.0 à 0.129.0 : modules d'autres développeurs (contrat, permissions, cadre isolé, catalogue de modules gratuits), actions croisées, encarts, page « Aujourd'hui » réglable.
+- 0.116.0 à 0.119.0 : ouverture plus rapide.
+- 0.129.1 : continuité du projet, veille mensuelle (`veille.yml`).
+- 0.130.0, 0.131.0 : barre et Paramètres par groupes (désactivés par défaut).
+- 0.132.0 à 0.136.0, 0.139.0 à 0.141.0 : modules cliniques Prescriptions et surveillance, Secours du DPI, Transmissions, Observations médicales, Suivi social, tous livrés désactivés.
+- 0.137.0, 0.138.0 : chambres, mouvements, admission, liste des patients.
+- 0.141.0 : documentation à jour.
+
+**Lots suivants, avec l'accord du porteur pour chacun**
+- Recueil pour l'information médicale (Agence technique de l'information sur l'hospitalisation, ATIH) : préparer un fichier pour le département d'information médicale, sans rien transmettre.
+- Travail à plusieurs postes sans réseau et agent local facultatif : maquette d'abord.
+- Import de la sauvegarde du DPI : une structure d'exemple (sans donnée réelle) est attendue du porteur.
+- Isolement des modules du dépôt dans le cadre isolé : reporté.
+
+**Choix proposés, à confirmer par le porteur** (détail : `docs/historique-decisions.md`, « Choix de Claude, à confirmer » des versions 0.135.0 à 0.138.0 et 0.141.0)
+- Secours du DPI : Prescriptions « seulement pendant un incident » par défaut, lecture seule pendant la reprise.
+- Transmissions : « réservée au pôle » masquée à l'écran sans clé distincte ; lecture gardée par agent ; liste de départ des actions ; résultat exigé pour chaque patient présent dans une transmission de groupe.
+- Unité : mouvements gardés dans le module Patients ; affichage « Liste du service » ouvert par défaut.
+- Accès : motifs proposés pour le bris de glace.
+
+**Fait auparavant (12 au 14 décembre 2026)**
 - 0.96.0 : présentation de l'interface, barre des modules en bas ou à gauche, menu « Modules ».
 - 0.96.1 : publication par demande de fusion, parcours des écrans sur GitHub.
 - 0.97.0 à 0.100.0 : cryptographie et menace quantique (lots PQ de l'audit) — identifiants d'algorithme, inventaire, CodeQL, chiffrement post-quantique hybride ECDH + ML-KEM-1024 des clés des modules et des contenus réservés à leurs destinataires (fonction `chiffrement-post-quantique`, livrée désactivée).
@@ -42,7 +65,7 @@
 - 0.109.0 : tests d'attaque, marques d'effacement authentifiées (défaut corrigé).
 - 0.110.0 : plusieurs clés de sécurité par agent (5 au plus).
 - 0.111.0 : test de charge refait sur GitHub (`charge.yml`) : coût de P-384, traces des consultations.
-- 0.112.0 : relevé automatique d'accessibilité sur GitHub (`accessibilite.yml`), corrections, `docs/accessibilite.md`.
+- 0.112.0 : relevé automatique d'accessibilité sur GitHub (`accessibilite.yml`, à lancer à la main sur la branche), corrections, `docs/accessibilite.md`.
 - 0.112.1 : documentation à jour.
 
 **En attente d'avis ou de décision (hors code)**

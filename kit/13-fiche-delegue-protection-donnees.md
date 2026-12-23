@@ -1,6 +1,6 @@
 # Fiche pour le délégué à la protection des données — Tessera Santé
 
-*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 26 novembre 2026 (Tessera 0.95.1).*
+*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 23 décembre 2026 (Tessera 0.141.0).*
 
 | En bref | |
 | --- | --- |
@@ -14,7 +14,7 @@
 Votre rôle est de vérifier que chaque traitement a une finalité claire, ne collecte que le nécessaire, protège les données, respecte les droits des personnes et figure au registre. Tessera a été construit pour que ces vérifications soient possibles et que vos décisions soient appliquées par l'outil lui-même :
 
 - **chaque module est un traitement distinct**, avec sa fiche de registre proposée (document 05 du kit) ;
-- **les fonctions qui demandent votre avis sont livrées désactivées** (données cliniques, bris de glace, entretiens des agents, formations, heures supplémentaires, mesure d'usage) et rangées par interlocuteur dans l'onglet « Validations » de l'administration ; les **données cliniques et les données du personnel** exigent au minimum de vous avoir informé avant leur activation sur des données réelles ;
+- **les fonctions qui demandent votre avis sont livrées désactivées** (données cliniques, prescriptions, transmissions, observations médicales, suivi social, secours du DPI, bris de glace, entretiens des agents, formations, heures supplémentaires, mesure d'usage) et rangées par interlocuteur dans l'onglet « Validations » de l'administration ; les **données cliniques et les données du personnel** exigent au minimum de vous avoir informé avant leur activation sur des données réelles ;
 - un avis négatif rendu en cours de pilote **désactive la fonction** : les données déjà saisies sont masquées, conservées, reprises dans l'export du droit d'accès, puis purgeables à la fin de leur durée de conservation ;
 - chaque changement d'état d'une fonction est inscrit au journal avec sa date, son auteur et sa référence (votre avis, par exemple).
 
@@ -50,13 +50,16 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - **Traçabilité des consultations** (fonction soumise à avis, livrée désactivée, 0.101.0) : l'ouverture d'une fiche patient, des mesures d'isolement et de contention, des données cliniques d'un séjour et les exports au nom d'un patient sont tracés (date, agent, patient, écran, mention « hors de ses services »). Registre lisible par les rôles choisis par l'établissement (cadre, cadre supérieur, directeur des soins par défaut), traces chiffrées, purgées par mois entiers à la fin de leur durée (5 ans par défaut, réglable).
 - **Conservation et effacement** (fonction soumise à avis, livrée désactivée, 0.103.0 à 0.106.0) : une durée par type de donnée (patients, registre d'isolement et de contention, organisation du service, audits, documents, congés et absences, heures, formations, entretiens), « non fixée » par défaut. L'administrateur lance l'effacement des données échues ; une **archive chiffrée** est écrite avant (code d'ouverture affiché une fois, à garder sous scellé), puis chaque fichier effacé est déclaré au journal. Un séjour ou une mesure en cours n'est jamais effacé ; une donnée qui concerne aussi un patient non échu est gardée. **Attention** : la messagerie a déjà une durée (12 mois par défaut), qui devient effaçante dès l'activation.
 - **Identifiants de connexion** masqués dans le coffre (0.104.0).
+- **Consultation tracée d'un message** : son motif n'est lu au journal que par son auteur, l'administrateur, le directeur des soins et les rôles habilités à consulter (0.112.2, 0.114.1).
+- **Modules cliniques** (0.132.0 à 0.141.0, livrés désactivés) : chaque module a sa clé et sa fonction soumise à avis ; il peut n'être ouvert que **pendant une panne du DPI**, puis se referme une fois la reprise validée ; les saisies ne s'effacent pas, elles se corrigent avec leur trace.
 
 ## 5. Limites à connaître
 
 - Le contrôle des rôles se fait sur le poste, sans serveur. Entre modules, la séparation est cryptographique ; **entre services d'un même module**, elle repose sur l'interface : un agent du module techniquement compétent pourrait lire les données d'un autre service du même module, sans pouvoir y écrire hors de ses droits ni effacer la trace de ses saisies.
 - La consultation d'une fiche n'est tracée que si l'établissement active la traçabilité des consultations ; seule l'application trace (un détenteur de clé qui lirait les fichiers directement ne laisserait pas de trace).
 - Après un effacement, les sauvegardes du service informatique, le dossier de secours copié par robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
-- Un fichier exporté ou imprimé sort du chiffrement.
+- Un fichier exporté ou imprimé sort du chiffrement ; le plan de soins imprimé sur 24 heures est nominatif.
+- « Réservée au pôle » et « réservé au service social » masquent un texte à l'écran, sans clé distincte.
 - La perte simultanée de tous les moyens de déverrouillage rend les données irrécupérables (contrepartie d'un chiffrement effectif) : deux clés d'administration et un code de secours sous scellé y répondent.
 
 ## 6. Points sur lesquels votre avis est attendu
@@ -75,6 +78,11 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Usage de GitHub Pages pendant le pilote : seul le code y est servi, aucune donnée saisie n'y transite ; mais GitHub (société établie aux États-Unis) voit l'adresse IP du poste, l'heure de connexion et le navigateur de chaque ouverture : données de connexion des agents, transfert hors de l'Union européenne à apprécier et à inscrire au registre (hébergement sur l'intranet : plus aucune trace).
 - [ ] Traçabilité des consultations : durée de conservation des traces (5 ans proposés par le porteur ; la CNIL recommande en général de 6 mois à 1 an pour les journaux techniques : à arbitrer), rôles lecteurs (un rôle pour vous-même est à créer), inscription au registre, information des agents et droit du patient à connaître les accès à son dossier.
 - [ ] Durées de conservation par type de donnée (patients, registre, organisation, audits, documents, données du personnel avec les ressources humaines), procédure d'archivage, garde du code d'ouverture des archives, rotation des sauvegardes après un effacement ; messagerie à 12 mois effaçants.
+- [ ] Modules cliniques (traitements 20 à 24 du document 05) : activation permanente ou seulement pendant une panne du DPI ; analyse d'impact ; durées de conservation ; double saisie avec le DPI ; plan imprimé.
+- [ ] Données de tiers et textes réservés : exclusion ou non de l'export du droit d'accès (texte réservé au service social en particulier) ; transmission écartée pour erreur de patient.
+- [ ] Mouvements et permissions des patients, mode et destination de sortie : inscription au registre, conservation.
+- [ ] Lecture des changements de traitement tracée par agent (avec les représentants du personnel).
+- [ ] Saisies vérifiées gardées sur le poste ; modules ajoutés par l'établissement (fonctions livrées désactivées).
 - [ ] Information des patients et des agents (mentions proposées au document 05, § 4).
 
 ## 7. Documents de référence

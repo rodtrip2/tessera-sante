@@ -178,6 +178,15 @@ Le script lit le coffre du dossier indiqué (`coffre.json`, qui doit déjà exis
 
 **Travail hors réseau** (document 10) : la copie de l'outil sur le poste (`copie-locale-outil.ps1`) et sa mise en cache par le navigateur acceptent la page ainsi adaptée et la reprennent telle quelle (même dossier des données, même adresse de messagerie). `copie-locale-outil.ps1` n'accepte l'adaptation que si elle est celle notée par le script de mise à jour (`reference-empreintes`, à côté du dossier `app` de la source, lisible par le compte qui lance la copie ; autre emplacement : paramètre `-Reference`).
 
+## 3 quinquies. Modules ajoutés par l'établissement (facultatif)
+
+Fonction soumise à avis, **livrée désactivée** (*Validations*, responsable de la sécurité informatique et service informatique). L'administrateur ouvre *Administration → Modules installés → Approuver un module*, choisit les fichiers reçus, lit les permissions demandées et accorde celles qu'il accepte.
+
+- **Module isolé** (recommandé, par défaut) : aucun fichier à déposer sur le serveur ; le code approuvé est gardé avec l'approbation. Bouton *Essayer dans un cadre isolé* avant d'approuver.
+- **Module exécuté dans la page** : fichiers rangés dans `modules-etablissement\<identifiant>\<version>\`, à côté de `app` ; `mettre-a-jour-outil.ps1` les recopie, `verifier-outil.ps1` ne les signale pas comme fichiers en trop. Tessera doit être servi en HTTP ou HTTPS. Ces modules ne figurent pas dans la copie hors réseau.
+- **Nouvelle version** : elle n'est utilisée qu'après approbation ; l'ancienne continue jusque-là.
+- **Catalogue** : télécharger la liste des modules gratuits publiée par le projet, puis *Comparer au catalogue…* ; Tessera ne s'y connecte jamais.
+
 ## 4. Initialiser le dossier (administrateur)
 
 1. Sur l'écran *Initialiser le dossier* : nom affiché, identifiant (par exemple `prenom.nom`), mot de passe d'au moins 12 caractères. Ce premier compte est **cadre de santé et administrateur**.
@@ -210,6 +219,10 @@ Onglet *Administration* : l'onglet général porte les éléments communs ; chaq
 | Identité des patients | *Patients → Identité des patients* : affichage selon le référentiel national d'identitovigilance (recommandé, à valider avec la cellule d'identitovigilance) ; mode de création des fiches (libre, IPP obligatoire, import du DPI seulement). |
 | Conservation et traçabilité | *Patients → Conservation des données* et *Traçabilité des consultations* : durées à fixer avec le délégué à la protection des données ; fonctions soumises à avis, à activer dans *Validations* une fois leur avis rendu (ou sur accord hiérarchique pour le pilote). |
 | Sécurité et clés | Règles de connexion ; courbe des nouvelles clés (P-256 par défaut, P-384 au choix, avec le responsable de la sécurité informatique) : à décider **avant** de créer les comptes, pour que les clés soient créées d'emblée sur la courbe retenue. |
+| Disposition et affichage | **Barre par groupes** (désactivée par défaut) : modules rangés par usage (Unité, Patient, Équipe, Logistique, Qualité) ; l'Administration s'appelle alors « Paramètres ». Disposition de la page « Aujourd'hui », par établissement et par service. |
+| Prescriptions et surveillance (si activé) | Listes à importer par l'établissement (traitements d'après le livret de la pharmacie, dispositifs médicaux séparément, protocoles) ; listes de départ à relire pour les soins, surveillances et examens ; plan de soins (fenêtre de validation, retard, motifs, lecture des changements) ; pancarte (lignes, unité de la glycémie). |
+| Transmissions, observations, suivi social (si activés) | Cibles, actions, heures des équipes ; natures d'observation et motifs de bon ; démarches. Créer le rôle « Assistant(e) de service social » et lui donner les accès du Suivi social. |
+| Secours du DPI (si activé) | Pour chaque module clinique : ouvert « toujours » ou « seulement pendant un incident », par établissement et par service ; rôles qui activent, arrêtent et valident ; texte d'explication. |
 | Isolement et contention | Lieux d'isolement par service et leur appellation, liste des psychiatres, organisation des envois au juge (magistrat du siège du tribunal judiciaire, anciennement juge des libertés et de la détention, JLD), postes de surveillance, pauses (levées temporaires), masques du décompte du juge, alertes de l'établissement, cas particuliers. Règles légales : valeurs conformes aux textes, à ne modifier qu'en cas d'évolution réglementaire. Détail des réglages : `docs/consignes-isocont.md`. |
 
 ### Reprendre un paramétrage préparé ailleurs
