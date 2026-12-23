@@ -95,6 +95,29 @@
     if (obligatoire('mesureSoin')) throw new Error('« ' + x.p.libelle + ' » : saisissez au moins une mesure.');
     return false;
   }
+  /**
+   * « Fait maintenant » à la prescription d'un soin (0.141.0) : mesures et note saisies tout de suite. `c` : { f, sj, roles } ;
+   * `e` : élément de la liste. null si l'agent ne valide pas ce soin.
+   */
+  function champFait(c, e) {
+    var modele = { categorie: 'soin', element: e ? e.code : '', libelle: e ? e.libelle : '', qui: (e && e.qui) || '', mesures: e ? e.mesures : [] };
+    if (!peutAdm(modele, c.roles)) return null;
+    var codes = PA.mesuresDe(modele), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null, cb = h('input', { type: 'checkbox' }), note = h('input', { type: 'text', maxlength: 500 });
+    var zone = h('div', { class: 'pile serre ps-fait-detail', hidden: true }, G ? G.el : null, h('label', {}, G ? 'Note (facultative)' : 'Résultat ou note (facultatif)', note), G ? h('small', { class: 'muted', text: 'Les mesures sont reportées dans la pancarte.' }) : null);
+    cb.addEventListener('change', function () { zone.hidden = !cb.checked; });
+    return {
+      el: h('div', { class: 'pile serre ps-fait-maintenant' }, h('label', { class: 'case' }, cb, h('span', { text: 'Fait maintenant (puis selon le rythme choisi)' })), zone),
+      /** Contrôle ce qui est saisi avant toute écriture ; rend null, ou la fonction qui valide le soin une fois prescrit. */
+      preparer: function () {
+        if (!cb.checked) return null;
+        var t = P.local(Date.now()), avecM = mesuresSaisies({ p: modele }, G, 'fait'), l = { etat: 'fait', heure: t, motif: '', quantite: '', justification: '', note: note.value }, d = avecM ? U.pancarte.donnees(c, G, t, note.value) : null;
+        if (d) P.controler('MESURE', d, { compte: Object.assign({}, s().compteEffectif(), { id: s().utilisateur.id, roles: c.roles }), etat: st(), config: cfg() });
+        return { heure: t, valider: async function (id) {
+          var p = st().prescriptions[id], prise = lignePrise({ p: p, prevu: PS.prevuPour(p, [], t) }, l);
+          if (d) { d.prises = [prise]; await s().enregistrer('MESURE', d); U.pancarte.signalerHors([d.id]); } else await s().enregistrer('ADMINISTRATION', Object.assign(base(c.f, c.sj), { prises: [prise] }));
+        } };
+      } };
+  }
   function libPrise(x) { return PS.ETATS[x.etat] + ' le ' + PS.lib(x.heure) + (x.quantite ? ' · ' + x.quantite + (x.unite ? ' ' + x.unite : '') : '') + (x.justification ? ' (' + x.justification + ')' : '') + (x.motif ? ' · ' + x.motif : '') + (x.note ? ' · ' + x.note : ''); }
   function probleme(code) { return PS.PROBLEMES.filter(function (y) { return y.code === code; })[0] || { libelle: code }; }
   function modaleDetail(c, x) {
@@ -318,5 +341,5 @@
   }
   function lignesDroitAcces(etat, p) { return ((etat.plan && etat.plan.parRx[p.id]) || []).map(function (x) { return libPrise(x) + x.signalements.map(function (g) { return ' ; ' + probleme(g.probleme).libelle + (g.precision ? ' : ' + g.precision : ''); }).join(''); }).join(' | '); }
 
-  U.planSoins = { vuePlan: vuePlan, vueTour: vueTour, enRetard: enRetard, informations: informations, panneauReglages: panneauReglages, resumeJournal: resumeJournal, lignesDroitAcces: lignesDroitAcces };
+  U.planSoins = { champFait: champFait, vuePlan: vuePlan, vueTour: vueTour, enRetard: enRetard, informations: informations, panneauReglages: panneauReglages, resumeJournal: resumeJournal, lignesDroitAcces: lignesDroitAcces };
 })();

@@ -12,6 +12,10 @@
  * seul le lien est gardé ici, avec le libellé de l'élément. Un soin décidé dans une transmission est prescrit par le
  * formulaire du module Prescriptions, prérempli : ce module n'écrit jamais dans le journal d'un autre.
  *
+ * Actions (0.141.0) : une ligne par action, choisie dans une liste codée (actions du service, soins et surveillances du
+ * rôle propre lus dans le module Prescriptions) ou écrite ; `a` en garde le texte. Transmission de groupe : une
+ * transmission par patient présent, reliée au même événement de l'agenda (`groupe`), jamais les noms des autres.
+ *
  * Confidentialité, champ par champ : « donnée de tiers » (exclue de la communication du dossier au patient) et « réservée
  * au pôle » (masquée à l'écran hors du pôle de rédaction ; la clé reste celle du module). « Lu » est propre à chaque agent
  * et gardé dans ses préférences : personne d'autre ne voit qui a lu quoi.
@@ -32,12 +36,15 @@
   var CIBLES = [['CIB-DOU', 'Douleur'], ['CIB-ANX', 'Anxiété'], ['CIB-AGI', 'Agitation'], ['CIB-SUI', 'Idées suicidaires'], ['CIB-SOM', 'Troubles du sommeil'], ['CIB-REF', 'Refus de traitement'], ['CIB-ALI', 'Refus alimentaire'],
     ['CIB-HYD', 'Déshydratation'], ['CIB-TRA', 'Constipation'], ['CIB-VOM', 'Nausées, vomissements'], ['CIB-GLY', 'Hypoglycémie'], ['CIB-CHU', 'Chute'], ['CIB-ESC', 'Risque d’escarre'], ['CIB-HYG', 'Hygiène'],
     ['CIB-ACT', 'Activité thérapeutique'], ['CIB-ENT', 'Relation avec l’entourage'], ['CIB-SOR', 'Sortie, permission']].map(function (x) { return { code: x[0], libelle: x[1] }; });
+  var ACTIONS = [['ACT-ECO', 'Écoute, réassurance'], ['ACT-INF', 'Information du patient'], ['ACT-CAL', 'Temps calme proposé'], ['ACT-MED', 'Médecin prévenu'], ['ACT-CAD', 'Cadre prévenu'], ['ACT-FAM', 'Échange avec l’entourage'],
+    ['ACT-SBE', 'Traitement « si besoin » donné selon la prescription'], ['ACT-NMD', 'Aide non médicamenteuse (relaxation, musique, marche)'], ['ACT-ANI', 'Animation de l’activité'], ['ACT-REU', 'Point fait en équipe']].map(function (x) { return { code: x[0], libelle: x[1] }; });
+  var BON = { code: 'ACT-BON', libelle: 'Examen somatique demandé' };
   var PATIENT = 'Erreur de patient';
   var MOTIFS = [PATIENT, 'Erreur de saisie', 'Information incomplète', 'Information inexacte'];
   var EQUIPES = [{ code: 'matin', libelle: 'Équipe du matin' }, { code: 'apresmidi', libelle: 'Équipe d’après-midi' }, { code: 'nuit', libelle: 'Équipe de nuit' }];
-  var DEFAUT = { debuts: { matin: '06:30', apresmidi: '13:30', nuit: '21:00' }, motifRectificatif: true, jours: 7 };
+  var DEFAUT = { debuts: { matin: '06:30', apresmidi: '13:30', nuit: '21:00' }, motifRectificatif: true, resultatGroupe: true, jours: 7 };
   var CHAMPS = [{ code: 'd', libelle: 'Données' }, { code: 'a', libelle: 'Actions' }, { code: 'r', libelle: 'Résultats' }];
-  var TYPES_LIEN = ['rx', 'prise', 'mesure'];
+  var TYPES_LIEN = ['rx', 'prise', 'mesure', 'evenement'];
 
   function objet(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
   function texte(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200); }
@@ -54,14 +61,16 @@
     return (Array.isArray(l) ? l : []).map(function (x) { return { code: texte(objet(x).code, 40).toUpperCase(), libelle: texte(objet(x).libelle, 120) }; })
       .filter(function (x) { var k = cleCible(x.libelle); if (!k || vus[k]) return false; vus[k] = 1; return true; }).slice(0, 300);
   }
-  /** { cibles, debuts, motifRectificatif, jours } : réglage du service, sinon de l'établissement, sinon proposé. */
+  /** { cibles, actions, debuts, motifRectificatif, resultatGroupe, jours } : réglage du service, sinon de l'établissement, sinon proposé. */
   function options(config, service) {
     var r = objet(config && config.transmissions), l = [objet(r[service]), objet(r['*'])], res = { debuts: {} };
     function premier(k, ok, defaut) { for (var i = 0; i < l.length; i++) if (ok(l[i][k])) return l[i][k]; return defaut; }
     res.cibles = lireCibles(premier('cibles', function (v) { return lireCibles(v).length > 0; }, CIBLES));
+    res.actions = lireCibles(premier('actions', function (v) { return lireCibles(v).length > 0; }, ACTIONS));
     var d = premier('debuts', function (v) { v = objet(v); return EQUIPES.every(function (e) { return MOTIF_H.test(v[e.code] || ''); }) && v.matin < v.apresmidi && v.apresmidi < v.nuit; }, DEFAUT.debuts);
     EQUIPES.forEach(function (e) { res.debuts[e.code] = d[e.code]; });
     res.motifRectificatif = premier('motifRectificatif', function (v) { return typeof v === 'boolean'; }, DEFAUT.motifRectificatif);
+    res.resultatGroupe = premier('resultatGroupe', function (v) { return typeof v === 'boolean'; }, DEFAUT.resultatGroupe);
     res.jours = premier('jours', function (v) { return v >= 1 && v <= 60 && v % 1 === 0; }, DEFAUT.jours);
     return res;
   }
@@ -89,8 +98,14 @@
     v = objet(v);
     return TYPES_LIEN.indexOf(v.type) >= 0 && texte(v.id, 80) ? { type: v.type, id: texte(v.id, 80), rx: texte(v.rx, 80), libelle: texte(v.libelle, 300) } : null;
   }
+  /** Actions en lignes : [{ code, libelle, precision }] ; sans code : texte libre. */
+  function lireActions(l) {
+    return (Array.isArray(l) ? l : []).map(function (x) { x = objet(x); return { code: texte(x.code, 40).toUpperCase(), libelle: texte(x.libelle, 200), precision: texte(x.precision, 300) }; }).filter(function (x) { return x.libelle; }).slice(0, 30);
+  }
+  function texteActions(l) { return l.map(function (x) { return x.libelle + (x.precision ? ' : ' + x.precision : ''); }).join('\n'); }
   function lire(d) {
-    return { heure: dateHeure(d.heure), cible: texte(d.cible, 120), codeCible: texte(d.codeCible, 40).toUpperCase(), lien: lireLien(d.lien), d: long(d.d), a: long(d.a), r: long(d.r), reeval: dateHeure(d.reeval), epingle: d.epingle === true, conf: lireConf(d.conf, ['d', 'a', 'r']) };
+    var actions = lireActions(d.actions);
+    return { heure: dateHeure(d.heure), cible: texte(d.cible, 120), codeCible: texte(d.codeCible, 40).toUpperCase(), lien: lireLien(d.lien), d: long(d.d), a: actions.length ? long(texteActions(actions)) : long(d.a), actions: actions, groupe: texte(d.groupe, 40), r: long(d.r), reeval: dateHeure(d.reeval), epingle: d.epingle === true, conf: lireConf(d.conf, ['d', 'a', 'r']) };
   }
 
   // ------------------------------------------------------------ Reconstitution de l'état
@@ -176,6 +191,8 @@
       if (!d.id || st.transmissions[d.id]) throw new Error('Transmission déjà enregistrée.');
       if (!x.cible || !cleCible(x.cible)) throw new Error('Choisissez la cible.');
       if (!x.d && !x.a && !x.r && !x.lien) throw new Error('Écrivez au moins une donnée, une action ou un résultat.');
+      if (x.groupe && (!x.lien || x.lien.type !== 'evenement')) throw new Error('Une transmission de groupe est reliée à un événement de l’agenda.');
+      if (x.groupe && options(cfg, d.service).resultatGroupe && !x.r) throw new Error('Écrivez le résultat observé pour chaque patient présent.');
       if (!x.heure) throw new Error('Indiquez la date et l’heure.');
       if (x.heure > now) throw new Error('L’heure de la transmission ne peut pas être à venir.');
       if (x.heure < local(t - 7 * JOUR)) throw new Error('La transmission remonte à plus de 7 jours : vérifiez la date.');
@@ -208,7 +225,12 @@
   // ------------------------------------------------------------ Fournitures
   /** Repères que ce module affiche lui-même dans le plan de soins (pas de fourniture : Prescriptions n'a pas à le lire, ce qui créerait une dépendance circulaire) : { id, patientId, lien, cible, heure, close }, sans le contenu. */
   function liens(st, o) {
-    return dePatient(st, (o && o.patients) || []).filter(function (t) { return t.lien && !t.ecartee; }).map(function (t) { return { id: t.id, patientId: t.patientId, lien: t.lien, cible: t.cible, heure: t.heure, close: !!cloture(st, t) }; });
+    return dePatient(st, (o && o.patients) || []).filter(function (t) { return t.lien && t.lien.type !== 'evenement' && !t.ecartee; }).map(function (t) { return { id: t.id, patientId: t.patientId, lien: t.lien, cible: t.cible, heure: t.heure, close: !!cloture(st, t) }; });
+  }
+  /** Transmissions reliées à un événement de l'agenda (`rx` du lien : la date), rangées par patient ; le contenu reste soumis à l'accès de chacun. */
+  function deEvenement(st, id, occurrence) {
+    return Object.keys((st && st.transmissions) || {}).map(function (k) { return st.transmissions[k]; }).filter(function (t) { return !t.ecartee && t.lien && t.lien.type === 'evenement' && t.lien.id === id && t.lien.rx === occurrence; })
+      .sort(function (a, b) { return a.patientId < b.patientId ? -1 : a.patientId > b.patientId ? 1 : a.heure < b.heure ? -1 : 1; });
   }
   /** Ce qui a été saisi pendant un incident (module Secours) : `o` = { service, debut (heure locale), fin (date ISO ou '') }. */
   function aReprendre(st, o) {
@@ -258,12 +280,14 @@
       ou: 'Administration → Transmissions ; Rôles et accès' }],
     migrations: [],
     formulaires: [{ nom: 'transmissions.nouvelle', version: 1, libelle: 'Transmission ciblée', niveau: 'clinique',
-      champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'type', libelle: 'Type de l’élément lié' }, { cle: 'element', libelle: 'Élément lié' }, { cle: 'rx', libelle: 'Prescription liée' }, { cle: 'libelle', libelle: 'Donnée liée' }] }],
+      champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'type', libelle: 'Type de l’élément lié' }, { cle: 'element', libelle: 'Élément lié' }, { cle: 'rx', libelle: 'Prescription liée' }, { cle: 'libelle', libelle: 'Donnée liée' }] },
+      { nom: 'transmissions.evenement', version: 1, libelle: 'Transmission de groupe depuis un événement', niveau: 'clinique',
+      champs: [{ cle: 'patients', libelle: 'Patients inscrits (identifiants)' }, { cle: 'evenement', libelle: 'Événement' }, { cle: 'occurrence', libelle: 'Date de l’événement' }, { cle: 'libelle', libelle: 'Intitulé, sans nom de patient' }, { cle: 'heure', libelle: 'Heure de fin' }] }],
     fournitures: [
       { nom: 'transmissions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Transmissions à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre }],
-    besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }, { fourniture: 'observations.deTransmission', version: 1, obligatoire: false }]
+    besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }, { fourniture: 'prescriptions.soinsPropres', version: 1, obligatoire: false }, { fourniture: 'observations.deTransmission', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, CIBLES: CIBLES, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,
-    equipe: equipe, depuisReleve: depuisReleve, reduire: reduire, dePatient: dePatient, cloture: cloture, reevaluation: reevaluation, cibles: cibles, masque: masque, confRectificatif: confRectificatif, version: version, nonLue: nonLue, liens: liens, aReprendre: aReprendre, controler: controler, local: local, texte: texte };
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, CIBLES: CIBLES, ACTIONS: ACTIONS, BON: BON, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,
+    equipe: equipe, depuisReleve: depuisReleve, reduire: reduire, dePatient: dePatient, cloture: cloture, reevaluation: reevaluation, cibles: cibles, masque: masque, confRectificatif: confRectificatif, version: version, nonLue: nonLue, liens: liens, deEvenement: deEvenement, lireActions: lireActions, texteActions: texteActions, aReprendre: aReprendre, controler: controler, local: local, texte: texte };
 });

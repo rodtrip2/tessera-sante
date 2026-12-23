@@ -123,7 +123,8 @@ with sync_playwright() as p:
         a.locator('dialog[open] .onglet-local', has_text='Isolement et contention').click(); time.sleep(0.5); analyser(a, 'Fiche, isolement et contention' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         # Transmissions ciblées (0.136.0) : patient, formulaire, rectificatif, relève
         a.evaluate("SIC.ui.ouvrirFenetre('transmissions', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8); analyser(a, 'Transmissions du patient' + t, releve)
-        a.get_by_role('button', name='Nouvelle transmission', exact=True).click(); time.sleep(0.6); a.locator('dialog[open] summary').click(); analyser(a, 'Nouvelle transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.get_by_role('button', name='Nouvelle transmission', exact=True).click(); time.sleep(0.6); a.locator('dialog[open] summary').click(); a.locator('dialog[open]').get_by_role('button', name='+ Ajouter une action').click(); a.locator('dialog[open]').get_by_label('Action 1', exact=True).select_option(label='Température'); analyser(a, 'Nouvelle transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.get_by_role('button', name=re.compile('^Voir l’événement')).first.click(); time.sleep(0.8); a.get_by_role('button', name='Transmission de groupe…').click(); time.sleep(0.6); analyser(a, 'Transmission de groupe' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4); a.keyboard.press('Escape'); time.sleep(0.4)
         a.get_by_role('button', name=re.compile('^Rectifier')).first.click(); time.sleep(0.6); analyser(a, 'Rectifier une transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         for o, l in (('service', 'Transmissions du service'), ('releve', 'Synthèse de relève')):
             a.evaluate("SIC.ui.ouvrirFenetre('transmissions', '" + o + "')"); time.sleep(0.8); analyser(a, l + t, releve)

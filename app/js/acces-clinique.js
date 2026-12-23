@@ -24,6 +24,8 @@
 
   var DEFAUT = { presents: [], bris: { roles: ['IDE', 'AS'], duree: 'poste' } };
   var MIN_JUSTIF = 10;
+  // Motifs proposés (0.141.0) ; « Autre » demande un texte
+  var MOTIFS_BRIS = ['Urgence pour le patient', 'Renfort ou remplacement dans le service du patient', 'Patient accueilli ou transféré', 'Appel du patient ou de son entourage', 'Activité commune à plusieurs services'];
 
   function V() { return typeof self !== 'undefined' && self.SIC && self.SIC.validations; }
   function liste(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string' && x; }) : null; }
@@ -104,6 +106,6 @@
   }
   /** Bris de glace pas encore relus (services du cadre ; null : tous). */
   function aRelire(bris, services) { return Object.keys(bris || {}).map(function (k) { return bris[k]; }).filter(function (b) { return !b.relu && (!services || services.indexOf(b.service) >= 0); }); }
-  return { DEFAUT: DEFAUT, MIN_JUSTIF: MIN_JUSTIF, options: options, brisActive: brisActive, rolesBris: rolesBris, peutBriser: peutBriser, fin: fin, brisEnCours: brisEnCours, acces: acces,
+  return { DEFAUT: DEFAUT, MIN_JUSTIF: MIN_JUSTIF, MOTIFS_BRIS: MOTIFS_BRIS, options: options, brisActive: brisActive, rolesBris: rolesBris, peutBriser: peutBriser, fin: fin, brisEnCours: brisEnCours, acces: acces,
     controlerBris: controlerBris, duMois: duMois, aRelire: aRelire };
 });

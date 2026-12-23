@@ -102,6 +102,18 @@
     var modifiable = peut('RDV') && (!x.externe || opts().modifAutresServices);
     modaleElement(x.rdv, null, !modifiable, x.externe ? x.patients : null, x.externe, x.occurrence);
   }
+  /** Ouvre un événement par son identifiant et sa date, avec les limites de l'agenda (services de l'agent). */
+  function ouvrirEvenement(id, occurrence) {
+    var j = A.depuisISO(occurrence), x = j === null ? null : A.elements(st(), fiches(), U.App.session.mesServices(), plusJours(j, -8), plusJours(j, 9), true).filter(function (y) { return y.rdv.id === id && y.occurrence === occurrence; })[0];
+    if (!x) { SIC.ui.alerte('Cet événement n’est plus à l’agenda, ou il relève d’un service qui n’est pas le vôtre.'); return; }
+    ouvrirElement(x);
+  }
+  /** Transmissions du module Transmissions reliées à cette date (0.141.0) ; l'intitulé donné ne porte aucun nom de patient. */
+  function transmissionsLiees(x, occurrence, externe) {
+    if (!U.transmissionsCiblees || !occurrence || x.annulee || !(x.patients || []).length) return null;
+    var debut = x.debut, fin = x.fin || x.debut;
+    return U.transmissionsCiblees.sectionEvenement({ id: x.id, occurrence: occurrence, patients: x.patients, commence: !externe && debut <= Date.now(), libelle: libelleElement(x) + ', ' + occurrence.split('-').reverse().join('/') + ' à ' + hm(debut), heure: jourISO(fin) + 'T' + hm(fin) });
+  }
   /** Bloc d'un élément dans la grille horaire. */
   function blocElement(x, jour) {
     occurrenceCourante = x.occurrence;
@@ -1275,6 +1287,7 @@
         })),
         parDate ? h('small', { class: 'muted', text: (x.annulee ? 'Date annulée' + (x.motifAnnulation ? ' : ' + x.motifAnnulation : '') + '. ' : '') + (propres.length ? 'Réglages propres à cette date : ' + propres.join(', ') + '. ' : '') + 'Patients, accompagnateurs, transports, validations, check-list, horaires et lieu se règlent pour cette date ; le type, le service et la répétition sont communs à toutes les dates.' }) :
           h('small', { class: 'muted', text: 'Les dates qui ont leurs propres réglages les gardent.' })) : null,
+      nouveau || (repete && !parDate) ? null : transmissionsLiees(x, occurrence, externe),
       h('div', { class: 'grille-2' }, h('label', {}, 'Type', nature), h('label', {}, partageVu || autresSv.length ? 'Service organisateur' : 'Service', sv)), zoneSv,
       zoneEnt, zoneExamen, zoneAudience,
       h('label', {}, 'Intitulé', titre),
@@ -1392,5 +1405,5 @@
     // Pastille de la barre des modules : informations reçues non vues
     pastille: function () { try { var m = mesReponses(); return mesAvis().length + m.repondre.length + m.confirmer.length; } catch (e) { return 0; } }
   });
-  U.agenda = { evenementSortie: evenementSortie, modaleElement: modaleElement, modaleAjout: modaleAjout, sectionPatient: sectionPatient, aVenirPour: aVenirPour, suivreVehicules: suivreVehicules };
+  U.agenda = { ouvrirEvenement: ouvrirEvenement, evenementSortie: evenementSortie, modaleElement: modaleElement, modaleAjout: modaleAjout, sectionPatient: sectionPatient, aVenirPour: aVenirPour, suivreVehicules: suivreVehicules };
 })();

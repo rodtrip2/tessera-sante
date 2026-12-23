@@ -49,7 +49,7 @@
   /** Date et heure en deux champs, avec « Maintenant » ; `lire()` rend « AAAA-MM-JJTHH:MM » ou ''. */
   function champDate(libelle, v, maintenant) {
     var d = h('input', { type: 'date', value: (v || '').slice(0, 10), 'aria-label': libelle + ' : date' }), t = h('input', { class: 'rx-heure', type: 'time', value: (v || '').slice(11, 16), 'aria-label': libelle + ' : heure' });
-    return { el: h('div', { role: 'group', 'aria-label': libelle }, h('b', { text: libelle }), h('div', { class: 'en-ligne' }, d, t, maintenant ? h('button', { class: 'btn petit', type: 'button', onclick: function () { var m = P.local(Date.now()); d.value = m.slice(0, 10); t.value = m.slice(11); } }, 'Maintenant') : null)),
+    return { el: h('div', { role: 'group', 'aria-label': libelle }, h('b', { text: libelle }), h('div', { class: 'en-ligne rx-quand' }, d, t, maintenant ? h('button', { class: 'btn petit', type: 'button', onclick: function () { var m = P.local(Date.now()); d.value = m.slice(0, 10); t.value = m.slice(11); } }, 'Maintenant') : null)),
       lire: function () { return d.value ? d.value + 'T' + (t.value || (maintenant ? '00:00' : '23:59')) : ''; } };
   }
   function champRythme(v, continu) {
@@ -163,9 +163,9 @@
     return { el: h('label', {}, 'Protocole appliqué' + (P.options(cfg()).obligatoires.protocole ? ' (obligatoire)' : ''), inp, h('datalist', { id: 'rx-protocoles' }, ps.map(function (p) { return h('option', { value: p.code + ' · ' + p.libelle }); }))), lire: function () { return inp.value; } };
   }
 
-  /** `depuis` : { transmission, cible } quand le soin est décidé dans une transmission ciblée. */
+  /** `depuis` : { transmission, cible, liste, element, consigne } quand le soin est décidé dans une transmission ciblée. */
   function modaleNouvelle(f, sj, depuis) {
-    var roles = rolesDans(f.service), medecin = P.peutMedecin(roles, cfg()), cat = depuis ? 'soin' : 'traitement', F = null, sel = null, origine = null, proto = null;
+    var roles = rolesDans(f.service), medecin = P.peutMedecin(roles, cfg()), cat = depuis ? 'soin' : 'traitement', F = null, sel = null, origine = null, proto = null, fait = null;
     var segments = h('div', { class: 'segment', role: 'group', 'aria-label': 'Catégorie' }), corps = h('div', { class: 'pile' });
     function categories() {
       return P.CATEGORIES.filter(function (c) { return medecin || c.listes.some(function (l) { return L.elements(st().listes, l, f.service).some(function (e) { return P.origines(roles, cfg(), l, e).length; }); }); });
@@ -197,20 +197,28 @@
       var os = P.origines(roles, cfg(), liste, e), zoneProto = h('div');
       origine = os[0];
       function majProto() { proto = origine === 'protocole' ? champProtocole(f.service, '') : null; zoneProto.replaceChildren(proto ? proto.el : ''); }
-      F = formulaire(cat, e, {}, f.service); majProto();
+      F = formulaire(cat, e, depuis && depuis.consigne ? { consigne: depuis.consigne } : {}, f.service); majProto();
+      fait = cat === 'soin' ? U.planSoins.champFait({ f: f, sj: sj, roles: roles, ecrit: true }, e) : null;
       poser(corps, h('div', { class: 'rx-choisi' }, h('b', { text: sel.libelle }), e ? null : h('span', { class: 'badge warn', text: 'hors liste' }), e && e.stupefiant ? h('span', { class: 'badge bad', text: 'stupéfiant' }) : null, h('button', { class: 'btn petit', type: 'button', onclick: function () { sel = null; F = null; choisir(); } }, 'Changer')),
         os.length > 1 ? h('label', {}, 'Prescription au titre de', h('select', { onchange: function (ev) { origine = ev.target.value; majProto(); } }, os.map(function (o) { return h('option', { value: o, text: P.ORIGINES[o] }); }))) : medecin ? null : h('p', { class: 'muted', text: P.ORIGINES[origine] }),
-        zoneProto, F.el);
+        zoneProto, F.el, fait ? fait.el : null);
     }
     var cs = categories();
     if (!cs.length) { U.alerte('Aucun élément des listes ne vous est ouvert pour ce service. Le cadre ou l’administrateur complète les listes.'); return; }
     if (depuis && !cs.some(function (c) { return c.code === 'soin'; })) { U.alerte('Aucun soin de la liste ne vous est ouvert pour ce service.'); return; }
     if (!cs.some(function (c) { return c.code === cat; })) cat = cs[0].code;
-    dessinerSegments(); choisir();
+    dessinerSegments();
+    // Soin déjà choisi dans la transmission : ses réglages s'ouvrent directement
+    var choisi = depuis && depuis.element ? L.elements(st().listes, depuis.liste, f.service).filter(function (e) { return e.code === depuis.element && P.origines(roles, cfg(), depuis.liste, e).length; })[0] : null;
+    if (choisi) retenir(depuis.liste, choisi); else choisir();
     return U.modale('Nouvelle prescription — ' + nomP(f), h('div', { class: 'pile' }, depuis ? h('p', { class: 'info', text: 'Soin décidé dans la transmission « ' + depuis.cible + ' ».' }) : segments, corps), [{ texte: 'Annuler' }, { texte: medecin ? 'Prescrire et signer' : 'Enregistrer et signer', classe: 'primaire', action: async function () {
       if (!sel || !F) throw new Error('Choisissez d’abord ce que vous prescrivez.');
-      await s().enregistrer('PRESCRIPTION', Object.assign({ id: 'RX-' + C.hex(C.aleatoire(8)), patientId: f.id, sejour: sj.id, service: f.service, nom: moi(), categorie: cat, liste: sel.liste, element: sel.e ? sel.e.code : '', libelle: sel.libelle, qui: (sel.e && sel.e.qui) || '', origine: origine, protocole: proto ? proto.lire() : '' }, depuis ? { transmission: depuis.transmission } : {}, F.lire()));
-      U.toast('Prescription enregistrée.');
+      var id = 'RX-' + C.hex(C.aleatoire(8)), regles = F.lire(), suite = fait ? fait.preparer() : null;
+      if (suite && (regles.debut > suite.heure || !regles.debut)) regles.debut = suite.heure;
+      await s().enregistrer('PRESCRIPTION', Object.assign({ id: id, patientId: f.id, sejour: sj.id, service: f.service, nom: moi(), categorie: cat, liste: sel.liste, element: sel.e ? sel.e.code : '', libelle: sel.libelle, qui: (sel.e && sel.e.qui) || '', origine: origine, protocole: proto ? proto.lire() : '' }, depuis ? { transmission: depuis.transmission } : {}, regles));
+      if (!suite) { U.toast('Prescription enregistrée.'); return; }
+      // Le soin est déjà au plan : un refus ici ne doit pas le faire prescrire deux fois
+      try { await suite.valider(id); U.toast('Prescrit, et validé comme fait.'); } catch (x) { setTimeout(function () { U.alerte('Le soin est au plan, mais il n’a pas pu être validé comme fait : ' + (x.message || x) + ' Validez-le depuis le plan de soins.'); }, 200); }
     } }], { large: true });
   }
   function modaleModifier(f, p) {
@@ -314,7 +322,7 @@
     formulaires: { 'prescriptions.soin': function (v) {
       var f = fiches()[v.patient], sj = f && sejourEnCours(f), a = f && acces(f);
       if (!f || !sj || !a.ok || a.raison === 'bris' || ouverture(f.service) !== 'ouvert' || s().apercu || !P.peutPrescrire(rolesDans(f.service), cfg())) throw new Error('Vous ne pouvez pas prescrire de soin pour ce patient.');
-      return modaleNouvelle(f, sj, { transmission: v.transmission || '', cible: v.cible || '' });
+      return modaleNouvelle(f, sj, { transmission: v.transmission || '', cible: v.cible || '', liste: v.liste || '', element: v.element || '', consigne: v.consigne || '' });
     } },
     // Export du droit d'accès : prescriptions du patient, versions et changements compris
     droitAcces: function (etat, pt) {

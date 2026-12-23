@@ -113,3 +113,37 @@ test('Secours : transmissions à reporter après un incident, module réservé a
   assert.match(l.filter((x) => x.id === 'tra:T1:0')[0].detail, /donnée de tiers/);
   assert.ok(S.MODULES.some((m) => m.id === 'transmissions' && m.defaut === 'incident'));
 });
+
+test('Actions en lignes : codes gardés, texte recomposé, ligne vide écartée, liste réglable', () => {
+  const st = T.reduire([tr('2026-12-22T08:00', { d: '', a: 'autre texte', actions: [{ code: 'act-med', libelle: 'Médecin prévenu', precision: 'à 9 h (fictif)' }, { code: 'X', libelle: ' ' }, { code: '', libelle: 'Marche dans le parc' }] })]), t = st.transmissions.T1;
+  assert.deepEqual(t.actions.map((x) => x.code), ['ACT-MED', '']);
+  assert.equal(t.a, 'Médecin prévenu : à 9 h (fictif)\nMarche dans le parc');
+  assert.equal(T.reduire([tr('2026-12-22T08:00', { a: 'Ancienne saisie' })]).transmissions.T1.a, 'Ancienne saisie');
+  essai([], '2026-12-22T10:05', 'TRANSMISSION', { id: 'T9', heure: '2026-12-22T10:00', cible: 'Douleur', actions: [{ libelle: 'Écoute' }] });
+  assert.equal(T.options({}, 'U1').actions.length, T.ACTIONS.length);
+  assert.deepEqual(T.options({ transmissions: { '*': { actions: [{ libelle: 'A' }] }, U1: { actions: [{ code: 'b', libelle: 'B' }] } } }, 'U1').actions, [{ code: 'B', libelle: 'B' }]);
+});
+
+test('Transmission de groupe : reliée à un événement, résultat par patient selon le réglage, retrouvée par événement et par date', () => {
+  const lien = { type: 'evenement', id: 'RD1', rx: '2026-12-22', libelle: 'Atelier (fictif)' }, d = { id: 'T9', heure: '2026-12-22T10:00', cible: 'Activité thérapeutique', groupe: 'TG1', d: 'Atelier (fictif)', lien }, t = '2026-12-22T10:05';
+  essai([], t, 'TRANSMISSION', Object.assign({}, d, { r: 'A participé (fictif)' }));
+  assert.throws(() => essai([], t, 'TRANSMISSION', d), /résultat/);
+  essai([], t, 'TRANSMISSION', d, ['IDE'], Object.assign({}, ACTIF, { transmissions: { U1: { resultatGroupe: false } } }));
+  assert.throws(() => essai([], t, 'TRANSMISSION', Object.assign({}, d, { r: 'x', lien: null })), /événement/);
+  const g = (id, p, o) => tr('2026-12-22T10:00', Object.assign({ id, patientId: p, groupe: 'TG1', lien, r: 'x' }, o));
+  const e = g('A3', 'P3'), st = T.reduire([g('A2', 'P2'), g('A1', 'P1'), g('A4', 'P1', { lien: Object.assign({}, lien, { rx: '2026-12-15' }) }), e, sur(e, '2026-12-22T11:00', 'TRANSMISSION_RECTIFICATIF', { motif: T.PATIENT, patientId: 'P3' })]);
+  assert.deepEqual(T.deEvenement(st, 'RD1', '2026-12-22').map((x) => x.id), ['A1', 'A2']);
+  assert.deepEqual(T.liens(st, { patients: ['P1'] }), []);   // pas de repère dans le plan de soins
+});
+
+test('Soins du rôle propre proposés comme actions ; soin fait dès sa prescription', () => {
+  const PS = require('../app/js/plan-soins.js'), el = (code, libelle, qui) => ({ code, libelle, qui });
+  const liste = ev('2026-12-22T07:00', 'adm', 'PRESCRIPTIONS_LISTE', { liste: 'soins', service: '*', elements: [el('S1', 'Pansement', 'ide'), el('S2', 'Pose de sonde', 'med'), el('S3', 'Aide à la toilette', 'as')] });
+  const rx = (id, rythme) => ev('2026-12-22T09:00', 'ide', 'PRESCRIPTION', { id, patientId: 'P1', sejour: 'S1', service: 'U1', categorie: 'soin', liste: 'soins', element: 'S1', libelle: 'Pansement', origine: 'propre', debut: '2026-12-22T09:00', rythme });
+  const st = P.reduire([liste, rx('R1', { type: 'une' }), rx('R2', { type: 'toutes', intervalle: 4 }), rx('R3', { type: 'heures', heures: ['20:00'] })]), now = '2026-12-22T09:02';
+  assert.deepEqual(P.contrat.fournitures.find((f) => f.nom === 'prescriptions.soinsPropres').lire(st, { service: 'U1' }).map((x) => x.code).sort(), ['S1', 'S3']);
+  assert.deepEqual(['R1', 'R2', 'R3'].map((k) => PS.prevuPour(st.prescriptions[k], [], now)), ['2026-12-22T09:00', '2026-12-22T09:00', '']);
+  const valider = (rxid, prevu) => P.controler('ADMINISTRATION', { patientId: 'P1', service: 'U1', prises: [{ id: 'A' + rxid, rx: rxid, saisie: st.prescriptions[rxid].saisie, prevu, heure: now, etat: 'fait' }] }, { compte: { id: 'x', roles: ['IDE'], services: ['U1'] }, etat: st, config: ACTIF, maintenant: ms(now) });
+  valider('R1', '2026-12-22T09:00'); valider('R2', '2026-12-22T09:00'); valider('R3', '');
+  assert.throws(() => valider('R1', ''), /heure prévue/);
+});

@@ -129,6 +129,12 @@
     return Object.keys(r).sort();
   }
 
+  /** Soin fait dès sa prescription (0.141.0) : heure prévue à laquelle le rattacher, '' s'il s'ajoute aux heures prévues. */
+  function prevuPour(p, prises, t) {
+    if (p.rythme && p.rythme.type === 'une') return p.debut;
+    return horaires(p, prises, local(ms(t) - H), local(ms(t) + MIN)).pop() || '';
+  }
+
   // ------------------------------------------------------------ Administrations : reconstitution
   function etatInitial() { return { prises: {}, parRx: {}, deplacements: {}, lectures: {} }; }
   /** État d'une prise, problèmes signalés compris. */
@@ -299,7 +305,7 @@
         } else {
           var v = x.heure && versionA(p, x.heure);
           if (x.heure && !v) throw new Error('« ' + p.libelle + ' » : la prescription ne s’applique pas à cette heure (à venir, suspendue ou arrêtée).');
-          if (v && ['besoin', 'continu'].indexOf(v.rythme.type) < 0) throw new Error('« ' + p.libelle + ' » : choisissez l’heure prévue.');
+          if (v && ['besoin', 'continu'].indexOf(v.rythme.type) < 0 && (p.categorie !== 'soin' || v.rythme.type === 'une')) throw new Error('« ' + p.libelle + ' » : choisissez l’heure prévue.');
           if (x.etat === 'nonfait') throw new Error('« ' + p.libelle + ' » : rien n’était prévu, il n’y a rien à déclarer non administré.');
         }
         if (c.o.lecture.bloquant && x.etat !== 'nonfait' && aLire(st, [p], c.agent, c.maintenant, c.o).length) throw new Error('« ' + p.libelle + ' » : la prescription a changé, confirmez d’abord votre lecture (« J’ai lu »).');
@@ -344,5 +350,5 @@
   }
 
   return { MIN: MIN, H: H, JOUR: JOUR, ETATS: ETATS, STATUTS: STATUTS, MOTIFS: MOTIFS, PROBLEMES: PROBLEMES, LECTURES: LECTURES, CHANGEMENTS: CHANGEMENTS, DEFAUT: DEFAUT, local: local, ms: ms, dateHeure: dateHeure, lib: lib, options: options, lireReglage: lireReglage, controlerReglage: controlerReglage,
-    periodes: periodes, versionA: versionA, suspendueA: suspendueA, dureePoche: dureePoche, horaires: horaires, etatInitial: etatInitial, etatDe: etatDe, appliquer: appliquer, plan: plan, attendues: attendues, blocage: blocage, dernierChangement: dernierChangement, aLire: aLire, controler: controler };
+    periodes: periodes, versionA: versionA, suspendueA: suspendueA, dureePoche: dureePoche, horaires: horaires, prevuPour: prevuPour, etatInitial: etatInitial, etatDe: etatDe, appliquer: appliquer, plan: plan, attendues: attendues, blocage: blocage, dernierChangement: dernierChangement, aLire: aLire, controler: controler };
 });
