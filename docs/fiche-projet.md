@@ -238,7 +238,7 @@ Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données 
 
 Le code est publié sous **licence publique de l'Union européenne (EUPL-1.2)** : chaque établissement peut l'utiliser, l'étudier, l'adapter et le redistribuer. Il est fourni sans garantie et sans support commercial. Un établissement peut déployer une version qu'il a lui-même vérifiée et figée.
 
-Le logiciel n'est pas conçu comme un dispositif médical : il n'émet aucune recommandation clinique et n'intervient pas dans la décision. Le module Prescriptions et surveillance affiche ce que le prescripteur a écrit, sans contrôler ni proposer de dose ; cette qualification est à confirmer par l'établissement avant son activation (direction juridique, pharmacien, commission médicale).
+Le logiciel n'est pas un dispositif médical : il n'émet aucune recommandation clinique et n'intervient pas dans la décision. Le module Prescriptions et surveillance n'en est pas un non plus : il enregistre et affiche ce que le prescripteur a écrit, et rappelle ses propres consignes (horaires, intervalle, maximum, seuils) ; il ne contrôle ni dose, ni interaction, ni allergie, et ne propose aucun traitement.
 
 ## 13. Décisions attendues
 

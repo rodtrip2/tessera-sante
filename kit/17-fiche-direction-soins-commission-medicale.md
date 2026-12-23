@@ -5,7 +5,7 @@
 | En bref | |
 | --- | --- |
 | **Finalité** | Outiller l'organisation d'un service de soins là où le dossier patient informatisé (DPI) ne le fait pas : suivi légal de l'isolement et de la contention, agenda et tâches du service, suivi médical, transmissions organisationnelles, contrôles. |
-| **Place du DPI** | Le DPI reste la référence clinique : prescription, observation, surveillance clinique. Tessera n'émet aucune recommandation clinique et n'est pas conçu comme un dispositif médical (point à confirmer avant d'activer les prescriptions, § 6). |
+| **Place du DPI** | Le DPI reste la référence clinique : prescription, observation, surveillance clinique. Tessera n'émet aucune recommandation clinique et n'est pas un dispositif médical, module Prescriptions et surveillance compris : il rappelle ce que le prescripteur a écrit, sans contrôler ni proposer de dose. |
 | **Données cliniques** | Développées (feuille de staff, notes, prescriptions et surveillance, transmissions, observations médicales, suivi social) mais **désactivées par défaut**, activables fonction par fonction et service par service, après les avis prévus. |
 | **Décisions attendues** | Poursuite du projet, périmètre du pilote, statut du registre, données cliniques, réglages par défaut (§ 6). |
 
@@ -73,7 +73,7 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 - [ ] Données cliniques du séjour, accès réglable aux données cliniques et bris de glace : activation ou non, services concernés (avec le délégué à la protection des données et le responsable de la sécurité informatique ; analyse d'impact).
 - [ ] Rôle « médecin » quand les médecins utiliseront Tessera ; droits par défaut du suivi médical (présences : secrétaire et cadre ; entretiens : IDE et cadre) ; délais d'alerte selon la durée d'hospitalisation.
 - [ ] **Secours du DPI** : place dans la procédure dégradée de l'établissement ; modules ouverts pendant une panne ; qui active, qui arrête, qui valide la reprise ; exercice annuel.
-- [ ] **Prescriptions et surveillance**, avec le pharmacien et la commission médicale : qui prescrit quoi (rôle propre, liste IDE, protocoles) ; listes à importer (livret de la pharmacie, dispositifs médicaux) ; soins ouverts aux aides-soignants ; fenêtre de validation et délai de retard (1 heure) ; règles bloquantes d'intervalle et de maximum ; conversions de débit ; unité de la glycémie ; lignes de la pancarte et correction de la température selon le lieu de prise (désactivée) ; qualification au regard de la réglementation des dispositifs médicaux.
+- [ ] **Prescriptions et surveillance**, avec le pharmacien et la commission médicale : qui prescrit quoi (rôle propre, liste IDE, protocoles) ; listes à importer (livret de la pharmacie, dispositifs médicaux) ; soins ouverts aux aides-soignants ; fenêtre de validation et délai de retard (1 heure) ; règles bloquantes d'intervalle et de maximum ; conversions de débit ; unité de la glycémie ; lignes de la pancarte et correction de la température selon le lieu de prise (désactivée).
 - [ ] **Transmissions, observations, suivi social** : listes (cibles, actions, natures, motifs, démarches), heures des équipes, circuit des bons somatiques avec le médecin de garde, partage des informations sociales avec l'équipe, double saisie avec le DPI.
 - [ ] **Bris de glace** : liste des motifs proposés.
 - [ ] **Unité**, avec le bureau des entrées : admission et sorties saisies dans Tessera, modes de sortie, traits d'identité obligatoires.
