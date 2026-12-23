@@ -127,6 +127,11 @@ with sync_playwright() as p:
         a.get_by_role('button', name=re.compile('^Rectifier')).first.click(); time.sleep(0.6); analyser(a, 'Rectifier une transmission' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         for o, l in (('service', 'Transmissions du service'), ('releve', 'Synthèse de relève')):
             a.evaluate("SIC.ui.ouvrirFenetre('transmissions', '" + o + "')"); time.sleep(0.8); analyser(a, l + t, releve)
+        # Observations médicales et bons somatiques (0.139.0)
+        for o, l in (('patient', 'Observations du patient'), ('somatique', 'Suivi somatique'), ('bons', 'Bons somatiques du service')):
+            a.evaluate("SIC.ui.ouvrirFenetre('observations', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
+        a.evaluate("SIC.ui.ouvrirFenetre('observations', 'somatique')"); time.sleep(0.8); a.get_by_role('button', name='Émettre un bon somatique').click(); time.sleep(0.6)
+        a.locator('dialog[open]').get_by_role('button', name=re.compile('^Urgent')).click(); analyser(a, 'Bon somatique' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
         a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)

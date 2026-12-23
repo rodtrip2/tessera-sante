@@ -48,7 +48,7 @@
   function colonnes(t) {
     return h('div', { class: 'tc-dar' }, T.CHAMPS.map(function (c) {
       return h('div', { class: 'tc-champ' }, h('b', { text: c.code.toUpperCase() + ' · ' + c.libelle }), t[c.code] ? contenu(t[c.code], t.conf[c.code], t) : h('span', { class: 'muted', text: '—' }), t[c.code] ? reserves(t.conf[c.code]) : null,
-        c.code === 'a' ? soinsDe(t).map(function (p) { return h('small', { text: '→ Au plan de soins : ' + p.libelle + ' (' + p.resume + '), ' + p.statut.toLowerCase() }); }) : null,
+        c.code === 'a' ? soinsDe(t).map(function (p) { return h('small', { text: '→ Au plan de soins : ' + p.libelle + ' (' + p.resume + '), ' + p.statut.toLowerCase() }); }).concat(bonsDe(t).map(function (b) { return h('small', { text: '→ Bon somatique : ' + b.motif + ' (' + b.delai.toLowerCase() + '), ' + b.statut.toLowerCase() }); })) : null,
         c.code === 'r' ? t.suites.map(function (x) { return h('div', { class: 'tc-suite' }, h('small', { class: 'muted', text: 'Complété le ' + lib(x.heure) + ' par ' + RX.auteur(x.par, x.nom) + (x.reevaluee ? ' (réévaluation)' : '') }), contenu(x.texte, x.conf, x), reserves(x.conf)); }) : null);
     }));
   }
@@ -81,11 +81,11 @@
     var d = zone('Données (D)', 'Ce qui est observé ou dit'), a = zone('Actions (A)', 'Ce qui est fait ou à faire, une action par ligne'), r = zone('Résultats (R)', 'Effet observé'), conf = {};
     T.CHAMPS.forEach(function (c) { conf[c.code] = champConf(c.libelle); });
     var re = h('select', { onchange: maj }, [['', 'Aucune'], ['0.5', 'dans 30 minutes'], ['1', 'dans 1 heure'], ['2', 'dans 2 heures'], ['4', 'dans 4 heures'], ['8', 'dans 8 heures'], ['24', 'dans 24 heures'], ['date', 'à une date choisie']].map(function (x) { return h('option', { value: x[0], text: x[1] }); })), rd = RX.champDate('Réévaluer le', '', false);
-    var ep = h('input', { type: 'checkbox' }), soin = h('input', { type: 'checkbox' }), peutSoin = peutProposerSoin(f);
+    var ep = h('input', { type: 'checkbox' }), soin = h('input', { type: 'checkbox' }), peutSoin = peutProposerSoin(f), bon = h('input', { type: 'checkbox' }), peutBon = peutDemanderBon(f);
     function maj() { rd.el.hidden = re.value !== 'date'; }
     maj();
     return U.modale('Transmission ciblée — ' + RX.nomP(f), h('div', { class: 'pile' }, cible.el, init.lien ? h('p', { class: 'info' }, h('b', { text: 'Donnée liée : ' }), init.lien.libelle) : null, d.el, a.el,
-      peutSoin ? h('label', { class: 'case' }, soin, h('span', { text: 'Ajouter ensuite un soin ou une surveillance au plan de soins' })) : null, r.el,
+      peutSoin ? h('label', { class: 'case' }, soin, h('span', { text: 'Ajouter ensuite un soin ou une surveillance au plan de soins' })) : null, peutBon ? h('label', { class: 'case' }, bon, h('span', { text: 'Demander ensuite un examen somatique (bon somatique)' })) : null, r.el,
       h('div', { class: 'grille-2' }, h('div', { class: 'pile serre' }, h('label', {}, 'Réévaluation programmée', re), rd.el), h('label', { class: 'case' }, ep, h('span', { text: 'Épingler pour la relève' }))), quand.el,
       h('details', {}, h('summary', { text: 'Confidentialité' }), h('div', { class: 'pile serre' }, T.CHAMPS.map(function (c) { return conf[c.code].el; }), noteConf()))),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
@@ -95,14 +95,22 @@
         await s().enregistrer('TRANSMISSION', Object.assign(signature(f), { id: id, heure: quand.lire(), cible: x ? x.libelle : lb, codeCible: x ? x.code : '', lien: init.lien || null, d: d.t.value, a: a.t.value, r: r.t.value, epingle: ep.checked, conf: c,
           reeval: re.value === 'date' ? rd.lire() : re.value ? T.local(Date.now() + +re.value * 36e5) : '' }));
         U.toast('Transmission enregistrée.');
-        if (soin.checked) setTimeout(function () { proposerSoin(f, { id: id, cible: x ? x.libelle : lb }); }, 0);
+        // Les deux demandés : le bon s'ouvre une fois le soin enregistré ou abandonné
+        var suite = { id: id, cible: x ? x.libelle : lb }, donnees = d.t.value, reserve = conf.d.lire(), versBon = function () { if (bon.checked) demanderBon(f, suite, reserve.pole || reserve.tiers ? '' : donnees); };
+        setTimeout(function () { if (soin.checked) Promise.resolve(proposerSoin(f, suite)).then(versBon); else versBon(); }, 0);
       } }], { large: true, focus: init.cible ? d.t : cible.sel });
   }
   function ouvert(id) { return s().ouvert(id); }
   function peutProposerSoin(f) {
     try { return SIC.modules.peutProposer('transmissions', 'prescriptions.soin', cfg(), ouvert) && SIC.prescriptions.fonctionActive(cfg()) && RX.ouverture(f.service) === 'ouvert' && SIC.prescriptions.peutPrescrire(RX.rolesDans(f.service), cfg()) && RX.acces(f).ok; } catch (e) { return false; }
   }
-  function proposerSoin(f, t) { try { SIC.modules.proposer('transmissions', 'prescriptions.soin', { patient: f.id, transmission: t.id, cible: t.cible }, cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
+  function proposerSoin(f, t) { try { return SIC.modules.proposer('transmissions', 'prescriptions.soin', { patient: f.id, transmission: t.id, cible: t.cible }, cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
+  function peutDemanderBon(f) { try { return SIC.modules.peutProposer('transmissions', 'observations.bon', cfg(), ouvert) && U.observations.peutEmettre(f); } catch (e) { return false; } }
+  function demanderBon(f, t, texte) { try { SIC.modules.proposer('transmissions', 'observations.bon', { patient: f.id, transmission: t.id, cible: t.cible, texte: texte || '' }, cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
+  /** Bons somatiques émis depuis la transmission, si l'agent les lit. */
+  function bonsDe(t) {
+    try { if (!SIC.modules.enService('observations', cfg()) || !SIC.observations.fonctionActive(cfg()) || !s().detientCle('observations') || !SIC.observations.droits.peut(RX.rolesDans(t.service), SIC.observations.LECTURE, cfg())) return []; return SIC.modules.lire('observations.deTransmission', s().etatModule('observations'), { transmissions: [t.id] }) || []; } catch (e) { return []; }
+  }
   function modaleSuite(f, t) {
     var r = zone('Résultat observé', '', 3), conf = champConf('Résultat'), quand = RX.champDate('Date et heure', T.local(Date.now()), true), re = T.reevaluation(st(), t, Date.now()), fait = h('input', { type: 'checkbox', checked: true });
     return U.modale('Compléter le résultat — ' + t.cible, h('div', { class: 'pile' }, r.el, quand.el, re ? h('label', { class: 'case' }, fait, h('span', { text: 'La réévaluation prévue le ' + lib(re.heure) + ' est faite' })) : null, h('details', {}, h('summary', { text: 'Confidentialité' }), conf.el, noteConf())),
@@ -131,6 +139,7 @@
       t.rectificatifs.map(function (x) { return h('div', { class: 'rx-attention' }, h('b', { text: 'Rectificatif' + (x.motif ? ' (' + x.motif + ')' : '') + ', ' + RX.auteur(x.par, x.nom) + ' le ' + RX.quand(x.le) + ' : ' }), contenu(x.texte, cr, x)); }),
       h('div', { class: 'rx-actions tc-actions' }, nl && !s().apercu && !o.fenetre ? b('Marquer comme lue', function () { marquerLues([t]); }) : null, o.ecrit ? [b('Compléter le résultat', function () { modaleSuite(f, t); }, re ? ' primaire' : ''),
         peutProposerSoin(f) ? b('Ajouter un soin au plan', function () { proposerSoin(f, t); }) : null,
+        peutDemanderBon(f) ? b('Demander un examen somatique', function () { demanderBon(f, t, t.conf.d ? '' : t.d); }) : null,
         b(t.epingle ? 'Retirer l’épingle' : 'Épingler', function () { changer('TRANSMISSION_EPINGLE', Object.assign(surTransmission(f, t), { epingle: !t.epingle })); }),
         b('Rectifier', function () { modaleRectifier(f, t); }),
         clos ? b('Rouvrir la cible', function () { changer('TRANSMISSION_CIBLE', Object.assign(surTransmission(f, t), { cible: t.cible, etat: 'ouverte' })); }) : b('Clore la cible', async function () { if (await U.confirmer('Clore la cible « ' + t.cible + ' » pour ce patient ? Toutes ses transmissions sur cette cible sont concernées ; elle se rouvre à tout moment.')) changer('TRANSMISSION_CIBLE', Object.assign(surTransmission(f, t), { cible: t.cible, etat: 'close' })); })] : null));
@@ -227,6 +236,12 @@
     return r;
   }
   function modaleLire(f, l) { return U.modale('Transmissions ciblées — ' + RX.nomP(f), h('ul', { class: 'tc-fil' }, l.map(function (x) { return carte(f, st().transmissions[x.id], { ecrit: false, fenetre: true }); })), [{ texte: 'Fermer' }], { large: true }); }
+  /** Transmission d'où vient un bon somatique (0.139.0), avec ses restrictions ; null si l'agent ne la lit pas. */
+  function origine(f, id) {
+    var t = lit(f) && st().transmissions[id];
+    if (!t || t.ecartee || RX.idsDe(f).indexOf(t.patientId) < 0) return null;
+    return h('details', { class: 'tc-origine' }, h('summary', { text: 'Transmission d’origine : ' + t.cible + ', ' + lib(t.heure) + ', ' + RX.auteur(t.par, t.nom) }), colonnes(t), t.rectificatifs.map(function (x) { return h('div', { class: 'rx-attention' }, h('b', { text: 'Rectificatif : ' }), contenu(x.texte, T.confRectificatif(t), x)); }));
+  }
   /** Boutons « Transmission : Douleur, 22/12 à 14:00 ». */
   function reperes(f, test, origine) {
     var l = liens(f, test, origine);
@@ -321,5 +336,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.transmissionsCiblees = { reperes: reperes, repere: repere, boutonLien: boutonLien };
+  U.transmissionsCiblees = { reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves };
 })();

@@ -387,6 +387,23 @@
       .map(function (p) { return { id: p.id, transmission: p.transmission, libelle: p.libelle, resume: resume(p), statut: STATUTS[statut(p, (o && o.maintenant) || Date.now())] }; });
   }
 
+  /**
+   * Changements des prescriptions médicales d'un patient (`o` : { patients, sejour }), lus par le module Observations
+   * médicales (0.139.0) : nouvelle, modifiée, suspendue, reprise, arrêtée, avec le médecin et l'heure.
+   */
+  function changements(st, o) {
+    var r = [];
+    dePatient(st, (o && o.patients) || [], o && o.sejour).filter(function (p) { return p.origine === 'medicale'; }).forEach(function (p) {
+      var libelle = [p.libelle, p.dosage].filter(Boolean).join(' '), etats = { suspendue: 'suspendue', reprise: 'reprise', arretee: 'arrêtée' };
+      function noter(x, quoi, detail) { r.push({ id: p.id, categorie: p.categorie, libelle: libelle, quoi: quoi, detail: detail, le: x.le, par: x.par, nom: x.nom }); }
+      // Chaque version gardée est suivie de celle qui l'a remplacée ; la dernière est la prescription elle-même
+      var v = p.versions.map(function (x) { return { le: x.le, par: x.par, nom: x.nom, resume: x.resume }; }).concat([{ le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom, resume: resume(p) }]);
+      v.forEach(function (x, i) { noter(x, i ? 'modifiée' : 'nouvelle', i ? 'avant : ' + v[i - 1].resume + ' ; après : ' + x.resume : x.resume); });
+      p.etats.forEach(function (x) { noter(x, etats[x.etat], x.motif ? 'motif : ' + x.motif : ''); });
+    });
+    return r;
+  }
+
   // ------------------------------------------------------------ Contrat
   var ACCES = [
     { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE, IMPRESSION] },
@@ -428,7 +445,8 @@
     migrations: [],
     fournitures: [{ nom: 'prescriptions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Saisies à reporter dans le DPI après un incident',
       champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre },
-      { nom: 'prescriptions.deTransmission', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Soins prescrits depuis une transmission ciblée', champs: ['id', 'transmission', 'libelle', 'resume', 'statut'], lire: deTransmission }],
+      { nom: 'prescriptions.deTransmission', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Soins prescrits depuis une transmission ciblée', champs: ['id', 'transmission', 'libelle', 'resume', 'statut'], lire: deTransmission },
+      { nom: 'prescriptions.changements', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Changements des prescriptions médicales d’un patient', champs: ['id', 'categorie', 'libelle', 'quoi', 'detail', 'le', 'par', 'nom'], lire: changements }],
     // Actions croisées (0.136.0) : soin du rôle propre décidé dans une transmission ; l'agent choisit, règle et signe
     formulaires: [{ nom: 'prescriptions.soin', version: 1, libelle: 'Soin ou surveillance au plan de soins', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }] }],
     besoins: []

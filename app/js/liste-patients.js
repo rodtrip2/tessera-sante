@@ -269,5 +269,5 @@
   return { PERIMETRES: PERIMETRES, REGROUPEMENTS: REGROUPEMENTS, COLORATIONS: COLORATIONS, COLONNES: COLONNES, TRIS: TRIS,
     COULEURS_MODES_DEFAUT: COULEURS_MODES_DEFAUT, REGLAGE_DEFAUT: REGLAGE_DEFAUT, VUES_FOURNIES: VUES_FOURNIES,
     ACTUELLES: ACTUELLES, sortis: sortis, trier: trier, joursDepuis: joursDepuis, controlerCadre: controlerCadre, noms: noms,
-    reglage: reglage, options: options, vuesPour: vuesPour, lignes: lignes, parChambre: parChambre, situation: situation, age: age, compNaturel: compNaturel };
+    reglage: reglage, options: options, vuesPour: vuesPour, lignes: lignes, parChambre: parChambre, situation: situation, modeActuel: modeActuel, age: age, compNaturel: compNaturel };
 });

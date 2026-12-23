@@ -261,7 +261,7 @@
       champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'type', libelle: 'Type de l’élément lié' }, { cle: 'element', libelle: 'Élément lié' }, { cle: 'rx', libelle: 'Prescription liée' }, { cle: 'libelle', libelle: 'Donnée liée' }] }],
     fournitures: [
       { nom: 'transmissions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Transmissions à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre }],
-    besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }]
+    besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }, { fourniture: 'observations.deTransmission', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, CIBLES: CIBLES, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,

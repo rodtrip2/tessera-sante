@@ -31,5 +31,7 @@
     var err = tr('P02', -12, 'Chute', { d: 'Chute dans le couloir (fictif).', a: 'Médecin prévenu.' }, c.U1, B);
     c.ajouter(t(-11), 'TRANSMISSION_RECTIFICATIF', Object.assign({}, err, { motif: T.PATIENT, texte: '', nom: B }), 'demo-c');
     tr('P04', -8, 'Sortie, permission', { d: 'Prépare sa permission du week-end (fictif).', a: 'Point sur le traitement à emporter.', r: 'Dit se sentir prêt (fictif).' }, c.U2);
+    // Origine d'un bon somatique (demo-observations.js) : TC-DEMO10
+    tr('P02', -5, 'Constipation', { d: 'Pas de selles depuis quatre jours, ventre ballonné (fictif).', a: 'Hydratation, marche. Bon somatique demandé.' }, c.U1, B);
   } });
 })(typeof self !== 'undefined' ? self : this);

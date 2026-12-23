@@ -2266,6 +2266,7 @@
     { code: 'prescriptions', libelle: 'Prescriptions et surveillance : champs obligatoires, plan de soins, pancarte', cles: ['prescriptions', 'planSoins', 'pancarte'] },
     { code: 'mouvements', libelle: 'Mouvements : motifs, modes de sortie, admission', cles: ['mouvements'] },
     { code: 'transmissions', libelle: 'Transmissions ciblées : cibles, équipes, lecture', cles: ['transmissions'] },
+    { code: 'observations', libelle: 'Observations médicales : natures, bons somatiques', cles: ['observations'] },
     { code: 'secours', libelle: 'Secours du DPI : modules ouverts pendant un incident, textes', cles: ['secours'] },
     { code: 'travaux', libelle: 'Demandes de travaux : types, lieux, gravités, urgences, délai d’affichage, numéro des services techniques', cles: ['travaux'] },
     { code: 'intervenants', libelle: 'Patients : types et champs des professionnels ou structures de la prise en charge', cles: ['intervenants'] },
