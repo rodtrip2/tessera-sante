@@ -41,6 +41,8 @@
     rdv({ nature: 'activite', titre: 'Atelier terre', debut: lundiDe(2, 10, 30), fin: lundiDe(2, 11, 30), lieu: 'Salle d’activités', service: U1, patients: ['P01', 'P02', 'P05'], professionnels: [profC], regularite: { type: 'semaine', jours: [3], intervalle: 2 } });
     // Activité sans patient inscrit pour l'instant (transparente, réglage de démonstration)
     rdv({ nature: 'activite', titre: 'Atelier cuisine', debut: jour(2, 15), fin: jour(2, 17), lieu: 'Cuisine thérapeutique', service: U1, patients: [], accompagnateurs: 1 });
+    // Activité d'hier avec un service invité : transmission de groupe (demo-transmissions.js, 0.141.0)
+    ajouter(avant, 'RDV', { id: 'RD-CUISINE', nature: 'activite', titre: 'Atelier cuisine du matin (fictif)', debut: jour(-1, 10), fin: jour(-1, 11, 30), lieu: 'Cuisine thérapeutique', service: U1, services: [U2], partage: 'invites', patients: ['P01', 'P02', 'P04', 'P05'], professionnels: [profA] });
     rdv({ nature: 'consultation-dentaire', examen: { type: 'Soins dentaires' }, titre: '', debut: jour(1, 14), fin: jour(1, 14, 45), lieu: 'Cabinet dentaire (fictif)', service: U1, patients: ['P05'], accompagnateurs: 1, transports: [{ id: 'tx', type: 'taxi', nombre: 1 }] });
     rdv({ nature: 'atelier-jardin', titre: '', debut: jour(3, 10), fin: jour(3, 11, 30), lieu: 'Jardin thérapeutique', service: U2, patients: [], accompagnateurs: 1 });
     // Entretiens : médical avec la famille (deux professionnels), infirmier individuel

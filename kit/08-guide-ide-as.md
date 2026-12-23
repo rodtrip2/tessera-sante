@@ -25,6 +25,8 @@ Le tableau de bord est la première page du module. Il résume ce qui demande vo
 *En haut : le module et le service affichés, votre nom, le bouton clair / sombre et « Verrouiller ».*
 
 
+> **Barre par groupes** : si votre établissement l'a activée, le module garde son propre bouton ; il figure aussi en partie dans le groupe *Unité*. Depuis la vue des **chambres**, déplacer un patient vers une chambre d'isolement propose de créer la mesure (guide utilisateur, document 06, § 3).
+
 ## 3. Créer une mesure
 
 Onglet **Mesures** → **+ Nouvelle mesure**, dès que le psychiatre a décidé la mesure.

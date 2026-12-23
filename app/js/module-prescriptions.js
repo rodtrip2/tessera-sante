@@ -380,6 +380,12 @@
     return r;
   }
 
+  /** Soins et surveillances du rôle propre d'un service, sans donnée de patient : actions proposées dans une transmission (0.141.0). */
+  function soinsPropres(st, o) {
+    var r = [];
+    ['soins', 'surveillances'].forEach(function (l) { L.elements((st && st.listes) || {}, l, (o && o.service) || '').forEach(function (e) { if (e.qui !== 'med') r.push({ liste: l, code: e.code, libelle: e.libelle, qui: e.qui }); }); });
+    return r;
+  }
   /** Soins prescrits depuis des transmissions ciblées (`o.transmissions` : identifiants), lus par le module Transmissions (0.136.0). */
   function deTransmission(st, o) {
     var l = (o && o.transmissions) || [];
@@ -446,9 +452,10 @@
     fournitures: [{ nom: 'prescriptions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Saisies à reporter dans le DPI après un incident',
       champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre },
       { nom: 'prescriptions.deTransmission', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Soins prescrits depuis une transmission ciblée', champs: ['id', 'transmission', 'libelle', 'resume', 'statut'], lire: deTransmission },
+      { nom: 'prescriptions.soinsPropres', version: 1, niveau: 'ordinaire', acces: [LECTURE], publication: false, libelle: 'Liste des soins et surveillances du rôle propre', champs: ['liste', 'code', 'libelle', 'qui'], lire: soinsPropres },
       { nom: 'prescriptions.changements', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Changements des prescriptions médicales d’un patient', champs: ['id', 'categorie', 'libelle', 'quoi', 'detail', 'le', 'par', 'nom'], lire: changements }],
     // Actions croisées (0.136.0) : soin du rôle propre décidé dans une transmission ; l'agent choisit, règle et signe
-    formulaires: [{ nom: 'prescriptions.soin', version: 1, libelle: 'Soin ou surveillance au plan de soins', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }] }],
+    formulaires: [{ nom: 'prescriptions.soin', version: 1, libelle: 'Soin ou surveillance au plan de soins', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'liste', libelle: 'Liste du soin' }, { cle: 'element', libelle: 'Code du soin' }, { cle: 'consigne', libelle: 'Précision' }] }],
     besoins: []
   };
   registre.declarer(contrat);

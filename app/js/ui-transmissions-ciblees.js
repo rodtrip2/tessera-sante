@@ -74,42 +74,135 @@
     return { el: h('div', { class: 'grille-2' }, h('label', {}, libelle + (oblig ? ' (obligatoire)' : ''), sel), la), sel: sel, lire: function () { return sel.value === '__autre' ? autre.value : sel.value; } };
   }
   function zone(libelle, aide, n) { var t = h('textarea', { rows: n || 2, maxlength: 4000, placeholder: aide }); return { t: t, el: h('label', {}, libelle, t) }; }
+  function peutOrigine(f, x) { return SIC.prescriptions.origines(RX.rolesDans(f.service), cfg(), x.liste, x).length > 0; }
+  /** Soins et surveillances du rôle propre que l'agent peut choisir comme action ; vide sans le module Prescriptions. */
+  function soinsPropres(service) {
+    try { return SIC.modules.enService('prescriptions', cfg()) && RX.ouverture(service) !== 'ferme' && SIC.prescriptions.fonctionActive(cfg()) && s().detientCle('prescriptions') ? SIC.modules.lire('prescriptions.soinsPropres', RX.etat(), { service: service }) || [] : []; } catch (e) { return []; }
+  }
+  /**
+   * Actions en lignes : chacune choisie dans une liste (actions du service, soins, surveillances) ou écrite. `f` : le patient,
+   * null pour une transmission de groupe (sans soin au plan ni bon). lire() : { actions, soins (à mettre au plan), bon }.
+   */
+  function champActions(service, f) {
+    var o = T.options(cfg(), service), propres = soinsPropres(service), auPlan = !!f && peutProposerSoin(f), avecBon = !!f && peutDemanderBon(f), lignes = [], zone = h('div', { class: 'pile serre' }), n = 0;
+    var groupes = [['Actions', o.actions.map(function (x) { return Object.assign({ type: 'action' }, x); })], ['Soins', propres.filter(function (x) { return x.liste === 'soins'; })], ['Surveillances', propres.filter(function (x) { return x.liste === 'surveillances'; })]].filter(function (g) { return g[1].length; });
+    var choix = []; groupes.forEach(function (g) { g.push(choix.length); choix = choix.concat(g[1]); });
+    function ajouter() {
+      var num = ++n, l = {}, nom = 'Action ' + num, sel = h('select', { 'aria-label': nom, onchange: maj }, [h('option', { value: '', text: 'Action : à choisir' })].concat(groupes.map(function (g) { return h('optgroup', { label: g[0] }, g[1].map(function (x, i) { return h('option', { value: String(g[2] + i), text: x.libelle }); })); }),
+        [h('optgroup', { label: 'Autre' }, avecBon ? h('option', { value: 'bon', text: 'Demander un examen somatique (bon somatique)' }) : null, h('option', { value: 'autre', text: 'Autre action, à écrire' }))]));
+      var prec = h('input', { type: 'text', maxlength: 300, 'aria-label': nom + ' : précision' }), cb = h('input', { type: 'checkbox' }), casePlan = h('label', { class: 'case' }, cb, h('span', { text: 'À mettre au plan de soins' }));
+      function maj() {
+        var x = choix[sel.value];
+        prec.hidden = !sel.value || sel.value === 'bon'; prec.placeholder = sel.value === 'autre' ? 'Action faite ou à faire (obligatoire)' : 'Précision (facultative)';
+        casePlan.hidden = !(auPlan && x && x.liste && peutOrigine(f, x)); if (casePlan.hidden) cb.checked = false;
+      }
+      maj();
+      l.lire = function () {
+        if (!sel.value) return null;
+        if (sel.value === 'bon') return { a: { code: T.BON.code, libelle: T.BON.libelle }, bon: true };
+        if (sel.value === 'autre') { if (!prec.value.trim()) throw new Error(nom + ' : écrivez l’action, ou retirez la ligne.'); return { a: { code: '', libelle: prec.value } }; }
+        var x = choix[sel.value];
+        return { a: { code: x.code, libelle: x.libelle, precision: prec.value }, soin: cb.checked ? { liste: x.liste, element: x.code, consigne: prec.value } : null };
+      };
+      l.el = h('div', { class: 'tc-ligne-action' }, sel, prec, casePlan, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer l’action ' + num, onclick: function () { lignes.splice(lignes.indexOf(l), 1); l.el.remove(); bouton.focus(); } }, 'Retirer'));
+      lignes.push(l); zone.appendChild(l.el); return sel;
+    }
+    var bouton = h('button', { class: 'btn', type: 'button', onclick: function () { ajouter().focus(); } }, '+ Ajouter une action');
+    return { el: h('fieldset', { class: 'tc-actions-saisie' }, h('legend', { text: 'Actions (A)' }), zone, bouton), lire: function () { var l = lignes.map(function (x) { return x.lire(); }).filter(Boolean); return { actions: l.map(function (x) { return x.a; }), soins: l.map(function (x) { return x.soin; }).filter(Boolean), bon: l.some(function (x) { return x.bon; }) }; } };
+  }
   function modaleNouvelle(f, init) {
     init = init || {};
     var o = T.options(cfg(), f.service), id = 'TC-' + C.hex(C.aleatoire(8)), quand = RX.champDate('Date et heure', T.local(Date.now()), true);
     var cible = champListe('Cible', o.cibles.map(function (c) { return c.libelle; }), init.cible || '', true);
-    var d = zone('Données (D)', 'Ce qui est observé ou dit'), a = zone('Actions (A)', 'Ce qui est fait ou à faire, une action par ligne'), r = zone('Résultats (R)', 'Effet observé'), conf = {};
+    var d = zone('Données (D)', 'Ce qui est observé ou dit'), a = champActions(f.service, f), r = zone('Résultats (R)', 'Effet observé'), conf = {};
     T.CHAMPS.forEach(function (c) { conf[c.code] = champConf(c.libelle); });
     var re = h('select', { onchange: maj }, [['', 'Aucune'], ['0.5', 'dans 30 minutes'], ['1', 'dans 1 heure'], ['2', 'dans 2 heures'], ['4', 'dans 4 heures'], ['8', 'dans 8 heures'], ['24', 'dans 24 heures'], ['date', 'à une date choisie']].map(function (x) { return h('option', { value: x[0], text: x[1] }); })), rd = RX.champDate('Réévaluer le', '', false);
-    var ep = h('input', { type: 'checkbox' }), soin = h('input', { type: 'checkbox' }), peutSoin = peutProposerSoin(f), bon = h('input', { type: 'checkbox' }), peutBon = peutDemanderBon(f);
+    var ep = h('input', { type: 'checkbox' });
     function maj() { rd.el.hidden = re.value !== 'date'; }
     maj();
-    return U.modale('Transmission ciblée — ' + RX.nomP(f), h('div', { class: 'pile' }, cible.el, init.lien ? h('p', { class: 'info' }, h('b', { text: 'Donnée liée : ' }), init.lien.libelle) : null, d.el, a.el,
-      peutSoin ? h('label', { class: 'case' }, soin, h('span', { text: 'Ajouter ensuite un soin ou une surveillance au plan de soins' })) : null, peutBon ? h('label', { class: 'case' }, bon, h('span', { text: 'Demander ensuite un examen somatique (bon somatique)' })) : null, r.el,
+    return U.modale('Transmission ciblée — ' + RX.nomP(f), h('div', { class: 'pile' }, cible.el, init.lien ? h('p', { class: 'info' }, h('b', { text: 'Donnée liée : ' }), init.lien.libelle) : null, d.el, a.el, r.el,
       h('div', { class: 'grille-2' }, h('div', { class: 'pile serre' }, h('label', {}, 'Réévaluation programmée', re), rd.el), h('label', { class: 'case' }, ep, h('span', { text: 'Épingler pour la relève' }))), quand.el,
       h('details', {}, h('summary', { text: 'Confidentialité' }), h('div', { class: 'pile serre' }, T.CHAMPS.map(function (c) { return conf[c.code].el; }), noteConf()))),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
-        var c = {}, lb = cible.lire(), x = o.cibles.filter(function (y) { return T.cleCible(y.libelle) === T.cleCible(lb); })[0];
+        var c = {}, act = a.lire(), lb = cible.lire(), x = o.cibles.filter(function (y) { return T.cleCible(y.libelle) === T.cleCible(lb); })[0];
         T.CHAMPS.forEach(function (k) { c[k.code] = conf[k.code].lire(); });
         if (re.value === 'date' && !rd.lire()) throw new Error('Indiquez la date de la réévaluation.');
-        await s().enregistrer('TRANSMISSION', Object.assign(signature(f), { id: id, heure: quand.lire(), cible: x ? x.libelle : lb, codeCible: x ? x.code : '', lien: init.lien || null, d: d.t.value, a: a.t.value, r: r.t.value, epingle: ep.checked, conf: c,
+        await s().enregistrer('TRANSMISSION', Object.assign(signature(f), { id: id, heure: quand.lire(), cible: x ? x.libelle : lb, codeCible: x ? x.code : '', lien: init.lien || null, d: d.t.value, actions: act.actions, a: T.texteActions(T.lireActions(act.actions)), r: r.t.value, epingle: ep.checked, conf: c,
           reeval: re.value === 'date' ? rd.lire() : re.value ? T.local(Date.now() + +re.value * 36e5) : '' }));
         U.toast('Transmission enregistrée.');
-        // Les deux demandés : le bon s'ouvre une fois le soin enregistré ou abandonné
-        var suite = { id: id, cible: x ? x.libelle : lb }, donnees = d.t.value, reserve = conf.d.lire(), versBon = function () { if (bon.checked) demanderBon(f, suite, reserve.pole || reserve.tiers ? '' : donnees); };
-        setTimeout(function () { if (soin.checked) Promise.resolve(proposerSoin(f, suite)).then(versBon); else versBon(); }, 0);
+        // Chaque soin à mettre au plan s'ouvre à son tour, réglé et signé par l'agent, une fois le précédent enregistré ou abandonné ; le bon en dernier
+        var suite = { id: id, cible: x ? x.libelle : lb }, donnees = d.t.value, reserve = conf.d.lire();
+        setTimeout(async function () { for (var i = 0; i < act.soins.length; i++) await proposerSoin(f, suite, act.soins[i]); if (act.bon) demanderBon(f, suite, reserve.pole || reserve.tiers ? '' : donnees); }, 0);
       } }], { large: true, focus: init.cible ? d.t : cible.sel });
   }
   function ouvert(id) { return s().ouvert(id); }
   function peutProposerSoin(f) {
     try { return SIC.modules.peutProposer('transmissions', 'prescriptions.soin', cfg(), ouvert) && SIC.prescriptions.fonctionActive(cfg()) && RX.ouverture(f.service) === 'ouvert' && SIC.prescriptions.peutPrescrire(RX.rolesDans(f.service), cfg()) && RX.acces(f).ok; } catch (e) { return false; }
   }
-  function proposerSoin(f, t) { try { return SIC.modules.proposer('transmissions', 'prescriptions.soin', { patient: f.id, transmission: t.id, cible: t.cible }, cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
+  function proposerSoin(f, t, x) { try { return SIC.modules.proposer('transmissions', 'prescriptions.soin', Object.assign({ patient: f.id, transmission: t.id, cible: t.cible }, x), cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
   function peutDemanderBon(f) { try { return SIC.modules.peutProposer('transmissions', 'observations.bon', cfg(), ouvert) && U.observations.peutEmettre(f); } catch (e) { return false; } }
   function demanderBon(f, t, texte) { try { SIC.modules.proposer('transmissions', 'observations.bon', { patient: f.id, transmission: t.id, cible: t.cible, texte: texte || '' }, cfg(), ouvert); } catch (e) { U.alerte(e.message); } }
   /** Bons somatiques émis depuis la transmission, si l'agent les lit. */
   function bonsDe(t) {
     try { if (!SIC.modules.enService('observations', cfg()) || !SIC.observations.fonctionActive(cfg()) || !s().detientCle('observations') || !SIC.observations.droits.peut(RX.rolesDans(t.service), SIC.observations.LECTURE, cfg())) return []; return SIC.modules.lire('observations.deTransmission', s().etatModule('observations'), { transmissions: [t.id] }) || []; } catch (e) { return []; }
+  }
+  // ------------------------------------------------------------ Événement de l'agenda (0.141.0)
+  /** Patient d'un service de l'agent : un événement partagé n'ouvre jamais le dossier d'un patient d'un autre service. */
+  function duMien(f) { return s().mesServices().indexOf(f.service) >= 0; }
+  function brisEnCours(f) { try { return SIC.accesClinique.brisEnCours((s().etatModule('patients') || {}).bris || {}, s().utilisateur.id, f.id, Date.now()); } catch (e) { return null; } }
+  /** Transmission de groupe : cible, données et actions communes ; donnée et résultat propres à chaque patient présent. `v` : { patients, evenement, occurrence, libelle, heure }. */
+  function modaleGroupe(v) {
+    var fs = String(v.patients || '').split(',').map(function (id) { return RX.fiches()[id]; }).filter(function (f) { return f && RX.sejourEnCours(f) && duMien(f) && ecrit(f); });
+    if (!fs.length) throw new Error('Aucun patient de cet événement pour qui vous pouvez écrire une transmission.');
+    var sv = fs[0].service, o = T.options(cfg(), sv), oblig = fs.some(function (f) { return T.options(cfg(), f.service).resultatGroupe; }), deja = T.deEvenement(st(), v.evenement, v.occurrence), seul = fs.length === 1;
+    var cible = champListe(seul ? 'Cible' : 'Cible commune', o.cibles.map(function (c) { return c.libelle; }), '', true), d = zone(seul ? 'Données (D)' : 'Données communes (D)', 'Déroulement de l’activité'), a = champActions(sv, null), quand = RX.champDate('Date et heure', v.heure && v.heure < T.local(Date.now()) ? v.heure : T.local(Date.now()), true);
+    var lignes = fs.map(function (f) {
+      var fait = deja.some(function (t) { return RX.idsDe(f).indexOf(t.patientId) >= 0; }), nom = RX.nomP(f), pres = h('input', { type: 'checkbox', checked: !fait }), dp = h('input', { type: 'text', maxlength: 1000, 'aria-label': 'Donnée propre à ' + nom, placeholder: 'Donnée propre à ce patient (facultatif)' }), r = h('textarea', { rows: 2, maxlength: 4000, 'aria-label': 'Résultat pour ' + nom }), tiers = h('input', { type: 'checkbox' }), pole = h('input', { type: 'checkbox' });
+      var detail = h('div', { class: 'pile serre' }, seul ? null : dp, h('label', {}, 'Résultat (R)' + (oblig ? ', obligatoire' : ''), r), h('div', { class: 'en-ligne' }, h('label', { class: 'case' }, tiers, h('span', { text: 'Donnée de tiers' })), h('label', { class: 'case' }, pole, h('span', { text: 'Réservée au pôle' }))));
+      function maj() { detail.hidden = !pres.checked; }
+      pres.addEventListener('change', maj); maj();
+      return { f: f, pres: pres, dp: dp, r: r, conf: function () { return { tiers: tiers.checked, pole: pole.checked }; }, el: h('li', { class: 'tc-carte tc-present' }, h('label', { class: 'case' }, pres, h('b', { text: nom + ' : présent' })), fait ? h('small', { class: 'muted', text: 'Une transmission est déjà reliée à cet événement pour ce patient.' }) : null, detail) };
+    });
+    return U.modale(seul ? 'Transmission — ' + v.libelle : 'Transmission de groupe — ' + v.libelle, h('div', { class: 'pile' }, seul ? null : h('p', { class: 'muted', text: 'Une transmission est enregistrée dans le dossier de chaque patient présent. N’écrivez aucun nom de patient dans les parties communes : elles sont copiées dans chaque dossier.' }),
+      cible.el, h('p', { class: 'info' }, h('b', { text: 'Événement lié : ' }), v.libelle), d.el, a.el, h('ul', { class: 'tc-fil' }, lignes.map(function (l) { return l.el; })), quand.el), [{ texte: 'Annuler' }, { texte: seul ? 'Enregistrer et signer' : 'Enregistrer pour chaque patient', classe: 'primaire', action: async function () {
+        var lb = cible.lire(), act = a.lire(), g = 'TG-' + C.hex(C.aleatoire(8)), l = lignes.filter(function (x) { return x.pres.checked; });
+        if (!l.length) throw new Error('Cochez au moins un patient présent.');
+        var envois = l.map(function (x) {
+          var y = T.options(cfg(), x.f.service).cibles.filter(function (z) { return T.cleCible(z.libelle) === T.cleCible(lb); })[0];
+          return Object.assign(signature(x.f), { id: 'TC-' + C.hex(C.aleatoire(8)), groupe: seul ? '' : g, heure: quand.lire(), cible: y ? y.libelle : lb, codeCible: y ? y.code : '', lien: { type: 'evenement', id: v.evenement, rx: v.occurrence, libelle: v.libelle }, d: [d.t.value.trim(), x.dp.value.trim()].filter(Boolean).join('\n'), actions: act.actions, a: T.texteActions(T.lireActions(act.actions)), r: x.r.value, conf: { r: x.conf() } });
+        });
+        // Tout est contrôlé avant la première écriture : pas de groupe enregistré à moitié
+        envois.forEach(function (e, i) { try { T.controler('TRANSMISSION', e, { compte: Object.assign({}, s().compteEffectif(), { id: s().utilisateur.id, roles: RX.rolesDans(e.service) }), etat: st(), config: cfg() }); } catch (x) { throw new Error(RX.nomP(l[i].f) + ' : ' + x.message); } });
+        for (var i = 0; i < envois.length; i++) await s().enregistrer('TRANSMISSION', envois[i]);
+        U.toast(envois.length > 1 ? envois.length + ' transmissions enregistrées, une par patient présent.' : 'Transmission enregistrée.');
+      } }], { large: true, focus: cible.sel });
+  }
+  /**
+   * Transmissions reliées à un événement, dans sa fenêtre : `ev` { id, occurrence, libelle, heure, patients, commence }.
+   * Le contenu d'un patient ne s'ouvre qu'avec l'accès à son dossier ; pour les autres, son nom et son service, et le bris de
+   * glace si l'établissement l'a ouvert (décision du porteur du 20 décembre 2026). null : rien à montrer à cet agent.
+   */
+  function sectionEvenement(ev) {
+    if (!MOD.active() || !s().detientCle('transmissions') || !SIC.modules.enService('transmissions', cfg()) || !MOD.lecteur((s().compteEffectif() || {}).roles || [])) return null;
+    var boite = h('div', { class: 'pile serre tc-evenement' });
+    function dessiner() {
+      var l = T.deEvenement(st(), ev.id, ev.occurrence), par = {}, ordre = [];
+      l.forEach(function (t) { var f = RX.fiches()[t.patientId]; if (!f || ouverture(f.service) === 'ferme') return; if (!par[f.id]) { par[f.id] = { f: f, l: [] }; ordre.push(par[f.id]); } par[f.id].l.push(t); });
+      var peut = ev.commence && ev.patients.some(function (id) { var f = RX.fiches()[id]; return f && RX.sejourEnCours(f) && duMien(f) && ecrit(f); });
+      U.vider(boite); boite.hidden = !ordre.length && !peut;
+      if (boite.hidden) return;
+      boite.append(h('b', { text: 'Transmissions de cet événement' }), ordre.length ? h('ul', { class: 'tc-ev-liste' }, ordre.map(function (x) {
+        var bris1 = !duMien(x.f);
+        if (lit(x.f) && (!bris1 || brisEnCours(x.f))) return h('li', {}, h('b', { text: RX.nomP(x.f) }), h('span', { text: x.l.map(function (t) { return t.cible + ', ' + lib(t.heure) + ', ' + RX.auteur(t.par, t.nom); }).join(' ; ') }), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Lire la transmission de ' + RX.nomP(x.f), onclick: function () { if (U.tracerConsultation) U.tracerConsultation(x.f, 'transmissions', bris1 || RX.acces(x.f, MOD).raison === 'bris' ? 'bris de glace' : ''); modaleLire(x.f, x.l); } }, 'Lire'));
+        var bris = SIC.accesClinique.peutBriser(cfg(), RX.rolesDans(x.f.service), x.f.service) && !s().apercu && U.accesClinique && U.accesClinique.modaleBris;
+        return h('li', {}, h('b', { text: RX.nomP(x.f) }), h('span', { text: U.libService(x.f.service) + ' : transmission et dossier non accessibles' }), bris ? h('button', { class: 'btn petit danger', type: 'button', 'aria-label': 'Bris de glace pour ' + RX.nomP(x.f), onclick: function () { U.accesClinique.modaleBris(x.f, dessiner); } }, 'Bris de glace…') : null);
+      })) : h('small', { class: 'muted', text: 'Aucune pour cette date.' }));
+      if (peut) boite.appendChild(h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () {
+        try { Promise.resolve(SIC.modules.proposer('agenda', 'transmissions.evenement', { patients: ev.patients.join(','), evenement: ev.id, occurrence: ev.occurrence, libelle: ev.libelle, heure: ev.heure }, cfg(), ouvert)).then(dessiner); } catch (e) { U.alerte(e.message); }
+      } }, ev.patients.length > 1 ? 'Transmission de groupe…' : 'Transmission…')));
+    }
+    dessiner();
+    return boite;
   }
   function modaleSuite(f, t) {
     var r = zone('Résultat observé', '', 3), conf = champConf('Résultat'), quand = RX.champDate('Date et heure', T.local(Date.now()), true), re = T.reevaluation(st(), t, Date.now()), fait = h('input', { type: 'checkbox', checked: true });
@@ -130,11 +223,11 @@
   function carte(f, t, o) {
     var e = st(), clos = T.cloture(e, t), re = T.reevaluation(e, t, Date.now()), nl = nonLue(t), nom = ' : ' + t.cible + ', ' + lib(t.heure), b = function (texte, fn, cl) { return h('button', { class: 'btn petit' + (cl || ''), type: 'button', 'aria-label': texte + nom, onclick: fn }, texte); };
     if (t.ecartee) return h('li', { class: 'tc-carte tc-ecartee', 'data-transmission': t.id }, h('b', { text: lib(t.heure) + ' · Transmission écartée' }), h('span', { text: 'Erreur de patient, signalée par ' + t.rectificatifs.filter(function (x) { return x.motif === T.PATIENT; }).map(function (x) { return RX.auteur(x.par, x.nom) + ' le ' + RX.quand(x.le); })[0] + '. Le contenu reste au journal.' }));
-    var lienPlan = !o.fenetre && t.lien && s().ouvert('prescriptions') && RX.ouverture(f.service) !== 'ferme', cr = T.confRectificatif(t);
+    var versEvenement = t.lien && t.lien.type === 'evenement', lienPlan = !o.fenetre && t.lien && !versEvenement && s().ouvert('prescriptions') && RX.ouverture(f.service) !== 'ferme', cr = T.confRectificatif(t);
     return h('li', { class: 'tc-carte' + (clos ? ' tc-close' : '') + (t.epingle ? ' tc-epinglee' : '') + (nl ? ' tc-nonlue' : ''), 'data-transmission': t.id },
       h('div', { class: 'rx-tete' }, h('b', { class: 'tc-cible', text: t.cible }), h('span', { text: lib(t.heure) + ' · ' + RX.auteur(t.par, t.nom) }), nl ? h('span', { class: 'badge iso', text: 'Non lue' }) : null, clos ? h('span', { class: 'badge', text: 'Cible close le ' + RX.quand(clos.le) }) : null, t.epingle ? h('span', { class: 'badge warn', text: 'Épinglée' }) : null,
         re ? h('span', { class: 'badge ' + (re.retard ? 'bad' : 'warn'), text: (re.retard ? 'Réévaluation en retard, prévue le ' : 'À réévaluer le ') + lib(re.heure) }) : null),
-      t.lien ? h('div', { class: 'tc-lien' }, h('b', { text: 'Donnée liée : ' }), t.lien.libelle + ' ', lienPlan ? b('Voir le plan de soins', function () { RX.choix.patient = f.id; U.ouvrirFenetre('prescriptions', 'plan'); }) : null) : null,
+      t.lien ? h('div', { class: 'tc-lien' }, h('b', { text: versEvenement ? 'Événement : ' : 'Donnée liée : ' }), t.lien.libelle + ' ', t.groupe ? h('span', { class: 'badge', text: 'Transmission de groupe' }) : null, versEvenement && !o.fenetre && s().ouvert('agenda') && U.agenda ? b('Voir l’événement', function () { U.agenda.ouvrirEvenement(t.lien.id, t.lien.rx); }) : null, lienPlan ? b('Voir le plan de soins', function () { RX.choix.patient = f.id; U.ouvrirFenetre('prescriptions', 'plan'); }) : null) : null,
       colonnes(t),
       t.rectificatifs.map(function (x) { return h('div', { class: 'rx-attention' }, h('b', { text: 'Rectificatif' + (x.motif ? ' (' + x.motif + ')' : '') + ', ' + RX.auteur(x.par, x.nom) + ' le ' + RX.quand(x.le) + ' : ' }), contenu(x.texte, cr, x)); }),
       h('div', { class: 'rx-actions tc-actions' }, nl && !s().apercu && !o.fenetre ? b('Marquer comme lue', function () { marquerLues([t]); }) : null, o.ecrit ? [b('Compléter le résultat', function () { modaleSuite(f, t); }, re ? ' primaire' : ''),
@@ -285,22 +378,25 @@
     var svs = (admin() ? ['*'] : []).concat(s().mesServices());
     if (svs.indexOf(portee) < 0) portee = svs[0];
     if (!portee) return h('section', { class: 'panneau' }, h('h2', { text: 'Transmissions' }), h('p', { class: 'muted', text: 'Aucun service.' }));
-    var brut = (cfg().transmissions || {})[portee], o = T.options(cfg(), portee), cibles = h('textarea', { rows: 12 }), debuts = {}, jours = h('input', { type: 'number', min: 1, max: 60, value: o.jours }), motif = h('input', { type: 'checkbox', checked: o.motifRectificatif });
-    cibles.value = o.cibles.map(function (c) { return (c.code ? c.code + ' ; ' : '') + c.libelle; }).join('\n');
+    var brut = (cfg().transmissions || {})[portee], o = T.options(cfg(), portee), cibles = h('textarea', { rows: 12 }), debuts = {}, jours = h('input', { type: 'number', min: 1, max: 60, value: o.jours }), motif = h('input', { type: 'checkbox', checked: o.motifRectificatif }), resG = h('input', { type: 'checkbox', checked: o.resultatGroupe }), actions = h('textarea', { rows: 10 });
+    function enLignes(l) { return l.map(function (c) { return (c.code ? c.code + ' ; ' : '') + c.libelle; }).join('\n'); }
+    function deLignes(v) { return T.lireCibles(v.split('\n').map(function (x) { var i = x.indexOf(';'); return i < 0 ? { libelle: x } : { code: x.slice(0, i), libelle: x.slice(i + 1) }; })); }
+    cibles.value = enLignes(o.cibles); actions.value = enLignes(o.actions);
     T.EQUIPES.forEach(function (e) { debuts[e.code] = h('input', { type: 'time', value: o.debuts[e.code] }); });
     async function ecrire(v) { var x = Object.assign({}, cfg().transmissions); if (v) x[portee] = v; else delete x[portee]; try { await U.enregistrerConfig([['transmissions', x]]); U.toast('Réglage enregistré.'); } catch (e) { U.alerte(e.message); } }
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Transmissions' }), h('label', { class: 'en-ligne' }, 'Portée', h('select', { onchange: function (e) { portee = e.target.value; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x, text: x === '*' ? 'Tout l’établissement' : U.libService(x), selected: x === portee }); }))),
       portee !== '*' ? h('p', { class: 'muted', text: brut ? 'Ce service a ses propres réglages.' : 'Ce service suit les réglages de l’établissement ; enregistrer lui en donne de propres.' }) : null,
       h('label', {}, 'Cibles proposées (une par ligne : « code ; libellé », code facultatif ; « Autre » est toujours ajouté)', cibles),
+      h('label', {}, 'Actions proposées (même présentation ; les soins et surveillances viennent des listes du module Prescriptions et surveillance)', actions),
       h('div', { class: 'grille-2' }, T.EQUIPES.map(function (e) { return h('label', {}, e.libelle + ' : début', debuts[e.code]); }), h('label', {}, 'Une transmission reste signalée « non lue » pendant (jours)', jours)),
-      h('label', { class: 'case' }, motif, h('span', { text: 'Motif obligatoire pour un rectificatif' })),
+      h('label', { class: 'case' }, motif, h('span', { text: 'Motif obligatoire pour un rectificatif' })), h('label', { class: 'case' }, resG, h('span', { text: 'Transmission de groupe : résultat obligatoire pour chaque patient présent' })),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
-        var l = T.lireCibles(cibles.value.split('\n').map(function (x) { var i = x.indexOf(';'); return i < 0 ? { libelle: x } : { code: x.slice(0, i), libelle: x.slice(i + 1) }; })), d = {};
+        var l = deLignes(cibles.value), la = deLignes(actions.value), d = {};
         T.EQUIPES.forEach(function (e) { d[e.code] = debuts[e.code].value; });
-        if (!l.length) { U.alerte('Indiquez au moins une cible.'); return; }
+        if (!l.length || !la.length) { U.alerte('Indiquez au moins une cible et une action.'); return; }
         if (!(d.matin && d.matin < d.apresmidi && d.apresmidi < d.nuit)) { U.alerte('Les débuts d’équipe se suivent : matin, après-midi, nuit.'); return; }
         if (!jours.checkValidity() || !jours.value) { U.alerte('Durée : de 1 à 60 jours.'); return; }
-        ecrire({ cibles: l, debuts: d, jours: +jours.value, motifRectificatif: motif.checked });
+        ecrire({ cibles: l, actions: la, debuts: d, jours: +jours.value, motifRectificatif: motif.checked, resultatGroupe: resG.checked });
       } }, 'Enregistrer'), brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, portee === '*' ? 'Reprendre les réglages proposés' : 'Revenir aux réglages de l’établissement') : null));
   }
 
@@ -324,7 +420,7 @@
       if (!f || !RX.sejourEnCours(f) || !ecrit(f)) throw new Error('Vous ne pouvez pas écrire de transmission pour ce patient.');
       modaleNouvelle(f, { cible: v.cible || '', lien: v.element ? { type: v.type, id: v.element, rx: v.rx || '', libelle: v.libelle || '' } : null });
       return true;
-    } },
+    }, 'transmissions.evenement': function (v) { return modaleGroupe(v); } },
     admin: { onglets: function () { return [['transmissions-reglages', 'Cibles et relève', [panneauReglages()]]]; }, cadre: function () { return [panneauReglages()]; } },
     droitAcces: droitAcces,
     journal: {
@@ -336,5 +432,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.transmissionsCiblees = { reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves };
+  U.transmissionsCiblees = { sectionEvenement: sectionEvenement, reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves };
 })();

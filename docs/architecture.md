@@ -81,11 +81,20 @@ Trois constats :
 | Formation | génération d'un jeu fictif (facultatif) | `demo.js` |
 | Fournitures | nom, version, champs renvoyés, accès requis | `isocont.echeancesJLD` v1 |
 | Besoins | fourniture attendue, facultative ou non | `patients` (obligatoire) |
+| Présentation (0.113.0) | `dessin` (icône), `theme`, `rangAdmin`, `epingle` (favoris proposés par rôle), `groupes` (places dans la barre par groupes, 0.130.0) | groupe « Isolement et contention », en partie dans « Unité » |
+| Clés propres (0.113.0, 0.123.0) | `cles` : préfixes, clés à créer et règle de remise ; forme sans code « une clé par service » | messagerie `m-`, documents `k-` |
+| Fonctions soumises à avis (0.113.0) | `avis` : code, libellé, interlocuteurs, catégorie, masquage du module | `prescriptions`, `transmissions`… |
+| Journal (0.112.2, 0.132.0) | `saisies.journalRestreint` (lecture réservée à un droit), `saisies.sansAnnulation`, `saisies.droitSaisie` (droit selon le contenu) | consultation tracée d'un message ; prescriptions |
+| Formulaires et actions (0.124.0) | `formulaires` acceptés, `dependances.actions` proposés (§ 6) | `isocont.mesure`, `travaux.demande` |
+| Encarts (0.125.0, 0.126.0) | `interface.encarts` : bloc dans « Aujourd'hui », onglet dans la fiche patient | — |
+| Permissions et dépendances (format 3, 0.120.0) | `identifiant`, `permissions`, `dependances` ; obligatoires pour un module d'un autre développeur | § 7 quaterdecies |
 | Conservation (0.105.0) | catégorie de durée, saisies datées regroupées en éléments, champ ou fonction qui donne l'élément, durée propre au module, option `parAnnee` | messagerie : messages, durée du module (12 mois par défaut) |
 
 Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des services, activation des modules, `INTEGRITE`) restent dans le journal du socle. Tant qu'un seul module est actif, l'écran d'accueil des modules est sauté.
 
-**Administration unique** : un onglet général pour les éléments communs (comptes, services, activation des modules, sécurité, sauvegardes) et un onglet par module, fourni par le module.
+**Administration unique** : un onglet général pour les éléments communs (comptes, services, activation des modules, sécurité, sauvegardes) et un onglet par module, fourni par le module. Avec la barre par groupes (0.131.0), la même fenêtre s'appelle « Paramètres » et range les mêmes rubriques par groupes, avec une recherche.
+
+**Chargement en trois temps** (`chargement.js`, 0.117.0 et 0.127.0) : le socle, la logique des modules et l'écran de connexion d'abord (`index.html`) ; les écrans des modules ensuite, pendant que l'agent se connecte (liste `SUITE`) ; le jeu de démonstration seulement s'il sert (`A_LA_DEMANDE`). Un nouvel écran s'ajoute à `SUITE`, pas à `index.html`. Guide complet pour écrire un module : `docs/modules.md`.
 
 ## 4. Comptes, droits et clés
 
@@ -134,6 +143,8 @@ Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des ser
   - désactivée après usage : plus de nouvelle paire, les existantes restent employées. Protection complète : agents équipés puis *Tout renouveler* (des générations remises avant en enveloppes classiques ont pu être copiées). Limites : signatures et attestation restent ECDSA (lot PQ-5 mis de côté) ; environ 2,1 ko de plus par enveloppe hybride ou clé de destinataire.
 - **Identifiants masqués** (0.104.0, constat S9) : à chaque écriture du coffre, l'identifiant de connexion des emballages par mot de passe est remplacé par une empreinte (`ident` = SHA-256 du sel propre au coffre `selIdentifiants` et de l'identifiant) ; la connexion retrouve l'emballage par ce calcul ; un ancien coffre est converti à sa prochaine écriture. **Essais limités** sur chaque poste : 5 essais libres, puis attente de 30 secondes doublée à chaque échec, 15 minutes au plus (stockage du navigateur ; frein aux essais à la main, la protection d'une copie du coffre reste PBKDF2).
 - **Courbe des nouvelles clés** (0.107.0 et 0.108.0, lot PQ-3, décisions du porteur du 13 décembre 2026) : réglage de l'administrateur, **P-256 par défaut** ou P-384 (signatures ECDSA SHA-384), inscrit dans l'état attesté (`etat.courbe`, absent en P-256). Une clé ne change de courbe qu'à sa recréation (mot de passe changé ou réinitialisé, nouveau compte, compte d'intervenant, nouveau code de secours) ; *Tout renouveler* passe tout en P-384, clé de signature du coffre comprise. **Témoin P-384** (`temoin384`) créé dès le passage en P-384 et gardé ensuite : les preuves de continuité et des clés de signature se calculent avec le témoin de la courbe de l'ancienne clé. La clé de signature des saisies suit la courbe de la clé personnelle. HKDF et HMAC restent en SHA-256 ; les paires de groupe (messagerie) restent en P-256 ; rien n'est rechiffré. Gain classique seulement (le quantique relève de PQ-4).
+- **Une clé par service** (0.123.0) : un module qui le déclare a une clé par service, remise aux agents affectés au service et aux rôles qui voient tous les services. Réservée aux données du service : une donnée qui suit le patient reste sous la clé du module, sinon le service suivant ne la lit pas (avertissement à l'approbation, 0.123.1). Les modules du dépôt gardent une clé par module.
+- **Saisies vérifiées gardées sur le poste** (0.119.0, `memoire-poste.js`) : fonction soumise à avis `memoire-poste`, **livrée désactivée** ; copie chiffrée par une clé tirée de la clé personnelle de l'agent, reprise seulement si la clé de signature de l'auteur est toujours valide.
 - **Limites assumées** : hors du contrôle à la lecture, les permissions « pour soi » qui dépendent de l'état du module, les données ajoutées et les contrôles fins de l'écriture (service visé, règles métier) ; un coffre d'avant 0.72.0 n'exige la signature qu'après décision de l'administrateur ; les enveloppes « m » révèlent quels comptes sont administrateurs ; les identifiants de connexion sont lisibles dans le coffre ; les octets des clés reçues restent en mémoire pendant la session.
 
 ## 5. Modules par service
@@ -157,6 +168,8 @@ Un agent voit un module dans un service si : le module est **activé pour ce ser
 - Exemple : `isocont.echeancesJLD` v1 (date et heure, nature : information, saisine, décision ; type de mesure ; service ; référence de la mesure ; statut), consommé par l'Agenda, facultatif pour lui. Les échéances restent calculées par le moteur légal (`M.suiviJLD`, `rules.echeances`) depuis le début de la mesure.
 - **Identité du patient dans l'agenda** : au choix de l'établissement, aucune, initiales, IPP ou nom complet (le plus exposant, à réserver aux services qui en ont besoin). Par défaut : la référence de la mesure ; un clic ouvre la mesure pour qui y a accès.
 - **Lecture seule** : un module n'écrit jamais dans un autre.
+- **Formulaire prérempli** (0.124.0) : un module peut proposer à un autre un de ses formulaires, prérempli (`SIC.modules.proposer`) ; l'agent le vérifie et l'enregistre avec ses propres droits, dans le module qui le possède. Exemples : demande de travaux depuis un contrôle ; soin au plan ou bon somatique depuis une transmission ; mesure d'isolement depuis la vue des chambres ; transmission de groupe depuis un événement de l'agenda.
+- **Encarts** (0.125.0) : un module peut afficher un bloc dans « Aujourd'hui » et un onglet dans la fiche patient ; il ne reçoit que l'identifiant du patient.
 - **Mise à jour** : le socle signale « module X a changé » (`Session.sur`), le consommateur se rafraîchit.
 - **Garde-fous** : interfaces numérotées, pas de dépendance circulaire, tests sous Node avec un faux fournisseur.
 
@@ -502,6 +515,53 @@ Demande du porteur (« Fais les points 2 et 3 », 14 décembre 2026) : tests d'a
 - **Test de charge** (0.111.0) : flux `charge.yml`, options `--p384` et `--consultations` de `scripts/charge.cjs` ; résultats dans `docs/test-de-charge.md` § 3 ter : P-384 multiplie par 6 à 7 la vérification des signatures (connexion de 1 à 5 minutes de calcul à 10 services sur 2 ans) ; traces des consultations + 43 Mo et + 11 000 fichiers par service et par an. Le panneau « Courbe des nouvelles clés » chiffre ce coût.
 - **Accessibilité** (0.112.0, constat J6) : flux `accessibilite.yml` (axe-core, WCAG 2.1 A et AA, 242 écrans en thèmes clair et sombre) ; corrections (noms des champs, groupes nommés pour la grille de l'Agenda et le tableau des Congés, nom lu = texte affiché, contrastes sans transparence) ; `docs/accessibilite.md` (méthode, audit manuel à faire, modèle de déclaration).
 
+## 7 quaterdecies. Ouverture plus rapide et modules d'autres développeurs (15 au 21 décembre 2026, versions 0.112.2 à 0.129.1)
+
+**Ouverture plus rapide** (0.116.0 à 0.119.0). Chronomètre dans *À propos* ; outil gardé hors réseau servi d'abord depuis le poste, chaque fichier restant contrôlé par son empreinte ; journaux lus par groupes de quatre ; écran de connexion affiché avant le reste ; **copies groupées des jours clos** (`instantanes/AAAA-MM-JJ.enc`, chiffrées par la clé du journal, reconstruites au besoin, jamais prises pour référence) ; saisies vérifiées gardées sur le poste (§ 4, livré désactivé). Le chargement limité aux années récentes est reporté (`docs/evolutions-futures.md` § R).
+
+**Modules d'autres développeurs** (0.113.0 à 0.129.0). Choix du porteur : contributions au dépôt **et** modules ajoutés par l'établissement.
+
+| Élément | Décision et fonctionnement |
+| --- | --- |
+| Contribution au dépôt | Contrat, charte et contrôle automatique (`scripts/verifier-module.mjs`), relecture, licence EUPL-1.2 ou compatible ; module exécuté dans la page |
+| Module de l'établissement | Fonction soumise à avis `modules-etablissement`, **livrée désactivée** ; approbation par l'administrateur (*Modules installés*) : fiche `module.json` lue sans exécuter le code, empreintes, permissions accordées une à une |
+| Permissions | Ordinaires, sensibles ou cliniques ; ce qu'aucune ne permet : réseau, clés, coffre, comptes, mots de passe, journal d'un autre module, stockage du poste ; permission obligatoire refusée : module suspendu, données gardées |
+| Cadre isolé | Par défaut pour tout module hors du dépôt : page séparée, sans accès à celle de Tessera, échanges par messages contrôlés ; tentative de connexion ou de sortie : incident au journal (`INCIDENT_MODULE`) et module suspendu pour tous jusqu'à la décision de l'administrateur |
+| Catalogue | Liste publiée par le projet, **modules gratuits seulement** ; Tessera ne s'y connecte jamais : l'administrateur compare avec un fichier téléchargé |
+| Reporté | Isoler les modules du dépôt ; signature des éditeurs |
+
+**Page « Aujourd'hui »** (0.126.0) : l'agent dispose les blocs ; ordre par défaut réglé par l'administrateur ou, pour ses services, par le cadre (réglage `aujourdhui`).
+
+**Continuité du projet** (0.129.1) : document 21 du kit, `CONTRIBUTING.md`, flux « Veille mensuelle » (`veille.yml`) qui rejoue les tests avec les versions récentes de Node et de Chromium.
+
+## 7 quindecies. Disposition par groupes (22 décembre 2026, versions 0.130.0 et 0.131.0)
+
+Disposition retenue par le porteur sur maquette. **Désactivée par défaut** : un établissement garde un bouton par module tant qu'il ne l'active pas ; les droits ne changent pas.
+
+- **Groupes de la barre** : Aujourd'hui, Agenda, Mes documents, Unité, Patient, Isolement et contention (bouton propre, aussi en partie dans Unité), Équipe, Logistique, Qualité, Paramètres. Les modules sont les onglets du groupe ; un module peut figurer dans plusieurs groupes ; un groupe vide pour l'agent n'apparaît pas. Messagerie en haut de l'écran ; « Secours du DPI », en rouge et en tête, seulement pendant un incident et sa reprise.
+- **Réglages** (`groupesBarre`) : activation et disposition par l'administrateur, disposition d'un service par son cadre, présentation et ordre propres à chaque agent.
+- **Paramètres** : groupes à gauche, recherche, page de détail ; « Mes réglages » pour tous les agents.
+
+## 7 sexdecies. Modules cliniques reportés de la maquette (22 et 23 décembre 2026, versions 0.132.0 à 0.141.0)
+
+Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **tous livrés désactivés**. Le DPI reste la référence. Usage prévu d'abord : prendre le relais pendant une panne du DPI (module Secours). Détail des saisies, réglages et fichiers : `docs/historique-decisions.md`.
+
+| Module (fonction) | Contenu | Règles du porteur |
+| --- | --- | --- |
+| **Prescriptions et surveillance** (`prescriptions`) | Six listes tenues par l'établissement (traitements, dispositifs médicaux, soins, surveillances, examens, protocoles) ; ordonnance ; plan de soins et tour du service ; pancarte | Prescription médicale par un médecin seul ; IDE : rôle propre, liste IDE, protocole avec sa référence ; traitements et dispositifs séparés ; jamais de validation en avance ; seul l'agent qui a validé corrige ; lecture des changements par chaque IDE, sans blocage par défaut |
+| **Transmissions** (`transmissions`) | Cible, données, actions, résultats ; relève du service ; transmission de groupe depuis un événement | Cibles et actions dans des listes ; jamais de modification, un rectificatif motivé ; clore une cible vaut pour toute la cible du patient ; lien vers le plan et l'agenda |
+| **Observations médicales** (`observations`) | Observations, repères et bons somatiques | Écrites par les médecins ; bon émis par un IDE, un médecin ou le cadre, conclu par un médecin |
+| **Suivi social** (`suivi-social`) | Situation, démarches, notes | Écrit par un rôle créé par l'établissement (« Assistant(e) de service social ») ; texte réservé masqué à tous les autres |
+| **Secours du DPI** (`secours-dpi`) | Mode secours, reprise dans le DPI, plan imprimé sur 24 heures | Chaque module clinique est ouvert « toujours » ou « seulement pendant un incident » ; la reprise reste affichée jusqu'à la validation du cadre ou de l'administrateur |
+
+**Limite tenue : pas de dispositif médical.** Tessera ne contrôle ni dose, ni interaction, ni allergie, et ne calcule jamais une dose d'après le patient. Il compare une mesure aux **seuils écrits par le prescripteur**, un horaire à l'**intervalle et au maximum prescrits**, et affiche les conversions de débit avec leur formule.
+
+**Données de tiers et texte réservé.** « Donnée de tiers » : exclue de l'export du droit d'accès. « Réservée au pôle » et « réservé au service social » : masqués à l'écran, **sans clé distincte**. Depuis un événement partagé entre services, le patient d'un autre service n'est montré que par son nom et son service ; ouvrir son dossier demande un bris de glace, dont le motif est choisi dans une liste.
+
+**Unité : chambres et mouvements** (0.137.0, 0.138.0 ; module Patients, sans fonction nouvelle soumise à avis). Déplacement d'un patient sur la vue des chambres (IDE, secrétaire, cadre ; pas les aides-soignants), patients « à installer », lit occupé (inverser ou mettre en attente), chambre gardée pendant une mesure d'isolement, permissions au retour validé à la main, occupation à une date passée, onglet *Mouvements*, bouton *Admission* (statut de l'identité seulement, matricule INS jamais conservé). Liste des patients : jours d'hospitalisation, affichages du service réglés par le cadre, patients sortis dans une fenêtre, motif lu dans la feuille de staff si les données cliniques sont activées.
+
+**À faire, avec l'accord du porteur pour chaque lot** : recueil pour l'information médicale (ATIH) ; travail à plusieurs postes sans réseau et agent local facultatif (maquette d'abord) ; import de la sauvegarde du DPI (structure d'exemple attendue).
+
 ## 8. Imports
 
 ### Liste des patients exportée du DPI (décisions des 4 au 7 novembre 2026)
@@ -753,5 +813,16 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Sortie du réseau | Formulation validée : aucune donnée saisie ne sort ; GitHub Pages voit l'adresse et l'heure pendant le pilote ; synchronisation de l'agenda si activée | 13 déc. 2026 |
 | Courbe des nouvelles clés | Réglage de l'administrateur, P-256 par défaut ; clés en P-384 à leur recréation ; *Tout renouveler* pour tout passer, attestation comprise ; HKDF et HMAC en SHA-256, signatures en SHA-384 ; rien n'est rechiffré | 13 déc. 2026 |
 | Points 2 et 3 de la liste restante | Documentation à jour ; tests d'attaque (marques d'effacement authentifiées), plusieurs clés de sécurité par agent (5 au plus), test de charge et relevé d'accessibilité faits sur GitHub ; P-256 reste le réglage recommandé | 14 déc. 2026 |
+| Vitesse d'ouverture | Écran de connexion d'abord, jours clos regroupés ; saisies vérifiées gardées sur le poste livré désactivé ; chargement par année reporté | 15 déc. 2026 |
+| Modules d'autres développeurs | Contributions au dépôt et modules de l'établissement ; permissions accordées par l'administrateur ; modules hors du dépôt isolés par défaut ; catalogue de modules gratuits seulement | 15 au 20 déc. 2026 |
+| Continuité du projet | Document 21 du kit, guide des contributeurs, veille mensuelle | 21 déc. 2026 |
+| Disposition par groupes | Barre et Paramètres par groupes, désactivés par défaut ; réglages établissement, service et agent | 22 déc. 2026 |
+| Modules cliniques | Prescriptions et surveillance, Transmissions, Observations médicales, Suivi social, Secours du DPI : livrés désactivés ; aucun contrôle de dose ni d'interaction ; tout texte qui peut avoir une liste en a une, avec « Autre » ; champ obligatoire désactivable s'il n'est pas exigé par la loi | 19 au 23 déc. 2026 |
+| Lecture des changements de traitement | Chaque IDE confirme, sans blocage ; réglable par le cadre ou l'administrateur | 22 déc. 2026 |
+| Fin d'un incident | Reprise affichée jusqu'à ce que tout soit ressaisi et validé par le cadre ou l'administrateur | 22 déc. 2026 |
+| Mouvements des patients | IDE, secrétaires et cadres, pas les aides-soignants ; matricule INS non conservé ; retour de permission validé à la main | 22 et 23 déc. 2026 |
+| Plan de soins et pancarte | Retard signalé à 1 heure par défaut, réglable ; unité de la glycémie réglable | 23 déc. 2026 |
+| Observations et bons somatiques | Cadre autorisé à émettre un bon ; AS en lecture ; seul l'auteur rectifie ; annulation par l'auteur ou un médecin, avec un motif | 23 déc. 2026 |
+| Suivi social | Écrit par un rôle créé par l'établissement ; cadre : lecture et suivi des démarches ; IDE et médecins : lecture ; AS et secrétaires : aucun accès par défaut ; texte réservé masqué à l'écran | 23 déc. 2026 |
 
 **Questions restantes** : ajout de l'IPP à l'export de Sillage (à demander à l'administrateur du DPI) ; devenir du dépôt `Suivi-mesures-isocont` une fois Tessera en service.

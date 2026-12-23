@@ -1,6 +1,6 @@
 # Fiche pour la direction juridique — Tessera Santé
 
-*Destinataire : direction des affaires juridiques de l'établissement. Objet : présenter les questions de droit soulevées par Tessera Santé (registre légal, droits des patients et des agents, preuve, conservation, licence, conditions de création), ce que l'outil change par rapport aux fichiers Word et Excel des services, et les points sur lesquels votre avis est attendu. Version du 16 novembre 2026 (Tessera 0.77).*
+*Destinataire : direction des affaires juridiques de l'établissement. Objet : présenter les questions de droit soulevées par Tessera Santé (registre légal, droits des patients et des agents, preuve, conservation, licence, conditions de création), ce que l'outil change par rapport aux fichiers Word et Excel des services, et les points sur lesquels votre avis est attendu. Version du 23 décembre 2026 (Tessera 0.141.0).*
 
 | En bref | |
 | --- | --- |
@@ -56,6 +56,9 @@ La traçabilité informatisée des tâches d'un service améliore la qualité de
 - [ ] Droit d'accès : exclusion des informations concernant un tiers ; données des modules arrêtés.
 - [ ] Licence EUPL-1.2 et conditions de création du logiciel (annexe à la fiche projet).
 - [ ] Liste des codes CIM : conditions d'utilisation du fichier officiel par l'établissement (licence CC BY-NC-ND 3.0 IGO indiquée par l'Agence du numérique en santé, droits de l'Organisation mondiale de la santé) ; Tessera ne la fournit pas, l'établissement l'importe.
+- [ ] Modules cliniques, dont les prescriptions pendant une panne du dossier patient informatisé (DPI) : valeur des saisies avant leur reprise dans le DPI, durée de conservation, communication au patient (données de tiers, textes réservés). Position de l'auteur : le module Prescriptions et surveillance **n'est pas un dispositif médical**. Il n'a pas de finalité médicale propre : ni contrôle de dose, d'interaction, d'allergie ou de contre-indication (fonctions visées par l'arrêt de la Cour de justice de l'Union européenne du 7 décembre 2017, affaire C-329/16), ni dose calculée d'après le patient, ni recommandation. Trois fonctions à connaître pour votre lecture, car elles comparent ou calculent : le rappel des seuils écrits par le prescripteur, le blocage d'une prise qui ne respecte pas l'intervalle ou le maximum qu'il a prescrits, la conversion d'un débit de perfusion avec sa formule affichée.
+- [ ] Suivi social : secret professionnel du service social et partage avec l'équipe de soins.
+- [ ] Continuité : clause sur la reprise du projet et niveau de service attendu (document 21).
 - [ ] Usage de GitHub Pages pendant le pilote (conditions d'utilisation du service ; seul le code y est servi).
 
 ## 7. Documents de référence

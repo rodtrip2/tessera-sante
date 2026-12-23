@@ -2,7 +2,7 @@
 
 *Tessera Santé — connexion, modules, fiche patient, agenda du service, journal. À lire en 15 minutes. Le module Isolement et contention a son propre guide (document 12) et un guide pratique illustré pour les IDE et AS (document 08).*
 
-Tessera ne remplace pas le dossier patient informatisé (DPI) : le dossier clinique y reste. **N'écrivez aucune donnée clinique dans Tessera**, sauf dans le module Données cliniques si votre établissement l'a activé (motif d'un accompagnement, symptôme, traitement) : seulement ce qui sert à organiser et à tracer.
+Tessera ne remplace pas le dossier patient informatisé (DPI) : le dossier clinique y reste. **N'écrivez aucune donnée clinique dans Tessera** (motif d'un accompagnement, symptôme, traitement), sauf dans les modules prévus pour cela si votre établissement les a activés (Données cliniques, Prescriptions et surveillance, Transmissions, Observations médicales, Suivi social) : seulement ce qui sert à organiser et à tracer.
 
 ## 1. Se connecter
 
@@ -24,6 +24,7 @@ Un bandeau signale si l'horloge de votre poste est décalée de plus de 5 minute
 - **Messages pour vous** (remplacement en cours, retour d'absence, fiches à confirmer) : en entier dans *Aujourd'hui* ; dans les autres fenêtres, repliés sur une ligne (« 3 messages pour vous ») que vous dépliez d'un clic.
 - **Confirmations et messages** : Tessera demande confirmation dans sa propre fenêtre (*Annuler* / *Confirmer*, bouton rouge pour une suppression ou un refus ; Échap = Annuler) ; ses messages d'information ou d'erreur s'affichent en bas à droite et se ferment d'un clic ou d'eux-mêmes.
 - **Barre des modules**, en bas de l'écran (comme la barre des tâches de Windows) ou à gauche, à votre choix : un bouton par module ouvert à vos rôles, avec son icône — *Patients*, *Isolement et contention*, *Agenda du service*, *Administration* (administrateur). Un clic ouvre la fenêtre du module ; l'onglet que vous y aviez laissé est retrouvé. Le menu **Modules** permet de chercher un module, de l'ouvrir et de l'**épingler** dans la barre ; un clic droit sur un module de la barre le désépingle. Dans ce menu (rubrique *Disposition de la barre*) ou dans *Plus › Affichage*, choisissez la barre **en bas** ou **à gauche**, et si elle se **rétracte** d'elle-même (languette en bas, colonne d'icônes à gauche, dépliées au survol) ; ce choix vous suit sur tous les postes.
+- **Barre par groupes** (si votre établissement l'a activée) : la barre montre des groupes — *Aujourd'hui*, *Agenda*, *Mes documents*, *Unité*, *Patient*, *Isolement et contention*, *Équipe*, *Logistique*, *Qualité*, *Paramètres* — et les modules sont les onglets du groupe, en haut de la fenêtre. La *Messagerie* est en haut de l'écran. Vos droits ne changent pas. *Plus ▾ → Disposer la barre…* : revenir à un bouton par module, changer l'ordre, masquer un groupe. L'Administration s'appelle alors **Paramètres** ; vous y trouvez *Mes réglages*.
 - **Fenêtre du module** : son nom et son icône, puis **ses propres onglets** — par exemple *Liste des patients* pour Patients ; *Agenda*, *Alertes*, *Mon agenda*, *Tâches récurrentes* pour l'Agenda ; *Patients* (statistiques par patient), *Tableau de bord*, *Mesures*, *Juge*… pour l'isolement et la contention. Le *Journal* est le dernier onglet de chaque fenêtre.
 - **Onglet Journal** : les saisies que votre rôle vous permet de voir (section 6).
 - **Largeur des colonnes** : dans un tableau, glissez le bord droit du titre d'une colonne pour l'élargir ou la rétrécir ; double-clic sur ce bord : largeur automatique. Dans la liste des patients, la largeur fait partie de l'affichage (*Enregistrer cet affichage…* pour la garder) ; dans *Isolement et contention*, elle est réglée par le cadre (pour ses services) ou l'administrateur (pour l'établissement) ; ailleurs, elle est gardée pour votre compte sur tous les postes. Les grilles (agenda, planning des véhicules, présences médicales) gardent leur largeur.
@@ -41,6 +42,9 @@ La fiche patient est partagée par tous les modules : une correction faite ici v
   - *Couleur selon le mode* : couleur de la ligne ou du texte selon le mode d'hospitalisation (couleurs réglées par l'établissement) ;
   - *Colonnes…* : colonnes affichées et leur ordre (IPP, âge, unité, chambre et lit, entrée, sortie, mode, médecins, référents, psychologue, suivi social, protection… et, si vous avez accès à l'isolement et la contention, mesures en cours, cumuls sur 15 jours et vigilance) ;
   - *Affichage* : affichages proposés par l'établissement pour votre service et votre métier (par exemple « Par chambre », « Isolement et contention ») et **vos affichages** (*Enregistrer cet affichage…*, gardés pour votre compte sur tous les postes).
+- **Liste du service** : affichage proposé par votre cadre (chambre, nom, entrée, jours d'hospitalisation, motif si les données cliniques sont activées, médecins, référents). La chambre gardée pendant une mesure d'isolement est en violet. *Patients sortis…* ouvre à part les patients sortis, sur la période de votre choix ; une date passée montre la liste telle qu'elle était, sur un fond différent.
+- **Chambres** (IDE, secrétaire, cadre pour les changements) : cliquez sur un patient puis *Placer ici*, ou faites-le glisser vers un lit. Lit occupé : annulez, inversez les deux patients ou mettez l'occupant en attente. Vers une chambre d'isolement, Tessera propose de créer la mesure. Un patient admis sans chambre apparaît « à installer ». Permission : départ et retour prévu ; le retour se valide toujours à la main (*Valider le retour…*). *+ Admission* : nouvelle fiche et entrée dans le service, statut de l'identité seulement (le matricule INS n'est pas conservé). Onglet *Mouvements* : ce qui a changé sur une période.
+- **Mesures d'isolement et de contention du patient** : onglet de sa fiche (mesures, bilan, graphique de l'heure à l'année), si vous avez accès à ce module.
 - **Statistiques d'isolement et de contention par patient** et *Fiches peut-être en double* : onglet *Patients* de la fenêtre *Isolement et contention* (inchangé) ; la fusion est réservée au cadre de santé (*Fusionner…*).
 - **Identité** (référentiel national d'identitovigilance, RNIV) : le champ *Prénom* est le **premier prénom de naissance**, tel qu'il figure sur la pièce d'identité ; le *Prénom utilisé* (celui par lequel le patient se fait appeler) se saisit à part. Le **statut de l'identité** (provisoire, récupérée, validée, qualifiée) est tenu par le bureau des entrées et repris du DPI : ne le changez pas sans pièce d'identité. Selon le réglage de l'établissement, le patient est affiché « NOM DE NAISSANCE Prénom, né(e) le…, sexe », puis son nom et prénom utilisés. Repères dans la liste : *identité douteuse*, *identité fictive*, *identité provisoire*, **homonyme** (un autre patient hospitalisé porte le même nom ou presque : vérifiez deux fois avant tout soin ou toute saisie). Le panneau *Doublons possibles (identité)* liste les fiches aux mêmes traits ; la fusion est réservée au cadre.
 - **+ Nouvelle fiche** (IDE, secrétaire, cadre par défaut ; l'AS consulte ; selon le réglage de l'établissement, l'IPP peut être exigé, ou la création réservée à l'import du DPI) : nom, premier prénom de naissance, prénom utilisé, nom de naissance, lieu de naissance (facultatif), statut de l'identité, sexe, date de naissance, identifiant permanent du patient (IPP), service ; selon le service, médecins de 1re et 2e ligne, référents soignants, **psychologue** (choisi dans la liste commune des psychologues), **suivi par l'assistant(e) social(e) du service** (oui ou non, nom facultatif), **données ajoutées** réglées par l'établissement ou le cadre pour le service (chacun saisit celles que son rôle permet ; notes et check-lists s'enregistrent aussitôt), protection juridique, et en psychiatrie le **mode d'hospitalisation** (avec sa date de début). Le mode fait partie de la fiche : il est lu par tous les modules.
@@ -146,7 +150,7 @@ Fenêtre *Vue d'ensemble* : un onglet par vue ouverte à votre rôle et à vos s
 
 ## 5 quater. Outils communs (versions 0.21 à 0.70)
 
-- **Aujourd'hui** : fenêtre ouverte à la connexion — mon agenda du jour, mes tâches, ce qui m'attend dans les modules, mes salles.
+- **Aujourd'hui** : fenêtre ouverte à la connexion — mon agenda du jour, mes tâches, ce qui m'attend dans les modules, mes salles. *Disposer la page…* : changez l'ordre des blocs ou masquez-en, pour vous seul ; l'ordre de départ est réglé par votre cadre.
 - **Rechercher** (bouton de l'en-tête ou Ctrl + K) : patients, événements, salles, documents, messages, agents… seulement ce que vous pouvez déjà consulter.
 - **Mes tâches** (fenêtre Agenda) : votre liste personnelle, lue par vous seul ; « + Ma liste » depuis un message, un document, un événement, une demande de travaux, une fiche patient. Une tâche peut porter plusieurs éléments liés et être **partagée** avec un ou plusieurs collègues (chiffrée pour les participants seuls ; faite pour tous, avec le nom de qui l'a cochée ; *Quitter* pour en sortir). Synchronisation avec la messagerie et le téléphone : voir *Mon agenda*.
 - **Annuler** : juste après une saisie, le message de confirmation propose « Annuler » ; vous pouvez annuler votre propre saisie dans les deux minutes.
@@ -173,9 +177,45 @@ Fenêtre *Vue d'ensemble* : un onglet par vue ouverte à votre rôle et à vos s
 | **Audits internes** | Pour le cadre et les agents qu'il désigne auditeurs : *Réaliser un audit* sur une grille (conforme, non conforme ou non concerné pour chaque critère, commentaire), taux de conformité aussitôt calculé, écarts ajoutés à *Mes tâches* si vous le souhaitez ; onglets *Résultats* (*Évolution sur l'année* : graphique de la conformité mois par mois et un graphique par critère, impression et export en PDF ; *Tableaux par période*) et *Registre*. Le cadre peut **importer un tableau d'audit** déjà tenu par le service (*Importer un tableau d'audit…* : classeur Excel avec les mois en première colonne et un critère par colonne ; choisir pour chaque colonne ce qu'elle contient, *Vérifier avant d'importer*) : un audit par mois, daté du 1er ; le fichier est lu sur le poste et n'est pas copié. Aucun nom de patient. |
 | **Formations** | S'inscrire, suivre sa demande (validée, liste d'attente, refusée), se désister. |
 | **Heures supplémentaires** | Déclarer l'horaire prévu (boutons des postes, ou « Repos » pour un rappel) puis l'horaire effectué : Tessera calcule les heures en plus ou en moins ; motif de la liste ou écrit ; récupérations ; soldes h+, h−, différence sur le temps de travail annuel (remise à zéro en fin d'année), h+ payées à part. |
-| **Données cliniques** (si l'établissement les active) | *Feuille de staff clinique* : codes CIM (un par ligne ; si l'établissement a importé la liste des codes, Tessera propose codes et libellés au fil de la saisie — tapez « F20 » ou des mots du libellé —, remplit le libellé et signale un code absent de la liste ; ou *Saisir plusieurs codes à la fois* : « F20.0 Schizophrénie ; F10.2 ; Z59.0 », séparés en lignes par *Séparer en codes*, à vérifier avant d'enregistrer), motif, projet thérapeutique, dépendance (6 variables AVQ, de 1 à 4) ; fenêtre du séjour avec le rappel du séjour précédent et les notes cliniques. Sans accès (rôle ou patient non présent) : « accès restreint » et, si votre rôle le permet, **bris de glace** justifié, tracé et relu par le cadre. Le DPI reste la référence. |
+| **Données cliniques** (si l'établissement les active) | *Feuille de staff clinique* : codes CIM (un par ligne ; si l'établissement a importé la liste des codes, Tessera propose codes et libellés au fil de la saisie — tapez « F20 » ou des mots du libellé —, remplit le libellé et signale un code absent de la liste ; ou *Saisir plusieurs codes à la fois* : « F20.0 Schizophrénie ; F10.2 ; Z59.0 », séparés en lignes par *Séparer en codes*, à vérifier avant d'enregistrer), motif, projet thérapeutique, dépendance (6 variables AVQ, de 1 à 4) ; fenêtre du séjour avec le rappel du séjour précédent et les notes cliniques. Sans accès (rôle ou patient non présent) : « accès restreint » et, si votre rôle le permet, **bris de glace** : motif choisi dans une liste (précisions obligatoires pour « Autre »), tracé et relu par le cadre. Le DPI reste la référence. |
 
-Certaines fonctions (formations, heures supplémentaires, entretiens, données cliniques, bris de glace, fichiers joints, synchronisation avec la messagerie) n'apparaissent que si l'établissement les a activées après les avis prévus.
+Certaines fonctions (formations, heures supplémentaires, entretiens, données cliniques, modules du § 5 sexies, bris de glace, fichiers joints, synchronisation avec la messagerie) n'apparaissent que si l'établissement les a activées après les avis prévus.
+
+## 5 sexies. Prescriptions, transmissions, observations, suivi social, panne du DPI
+
+*Ces modules sont livrés désactivés. Votre établissement peut les ouvrir en permanence, ou seulement pendant une panne du dossier patient informatisé (DPI), qui reste la référence.*
+
+### Prescriptions et surveillance
+
+- **Prescriptions** : l'ordonnance du patient. Le médecin choisit dans les listes de l'établissement ; l'IDE ajoute un soin de son rôle propre, un produit de la liste IDE ou l'application d'un protocole (référence demandée). Une prescription se modifie, se suspend ou s'arrête, sans jamais disparaître. **Tessera ne vérifie ni les doses, ni les interactions, ni les allergies.**
+- **Plan de soins** : une ligne par prescription, une case par heure prévue. Cliquez sur la case pour valider ; plusieurs prises de la même heure se valident ensemble (tout est coché : décochez ce qui n'a pas été donné et choisissez le motif). Pas de validation en avance (1 heure au plus, réglable). Une prise peut être déplacée, avec un motif. *Donner si besoin* : à l'heure réelle, dans les limites écrites par le prescripteur.
+- **Se corriger** : seul l'agent qui a validé peut corriger ; la première saisie reste visible. *Signaler un problème* (vomissement, prise recrachée ou partielle) : tout agent qui administre.
+- **« Fait maintenant »** : en ajoutant un soin, cochez la case pour l'enregistrer tout de suite comme fait, avec ses mesures.
+- **Pancarte** : en tête du plan ; *+ Mesure* ou clic sur une case vide. Une valeur hors des seuils écrits par le prescripteur est signalée : prévenez le médecin. Clic sur le nom d'une mesure : historique.
+- **Changements de traitement à lire** : chaque IDE clique sur *J'ai lu*.
+- **Tour du service** : ce qui est à faire ou en retard, patient par patient.
+
+### Transmissions
+
+- *Nouvelle transmission* : choisissez la **cible**, écrivez les **données**, ajoutez les **actions** avec *+ Ajouter une action* (un soin, à cocher « au plan » s'il doit être prescrit ; ou une autre action de la liste), puis les **résultats**, tout de suite ou plus tard.
+- **Transmission de groupe** : ouvrez l'activité dans l'Agenda, *Transmission de groupe…*. Cible et données sont communes ; cochez les présents et écrivez le résultat de chacun. Chaque patient présent a sa propre transmission, qui ne nomme pas les autres. Pour un patient d'un autre service, vous ne voyez que son nom et son service.
+- **Relève** (groupe Unité) : transmissions non lues du service, *Depuis la dernière relève*, *Tout marquer comme lu*, *Synthèse de relève* à imprimer. Votre lecture n'est visible que de vous.
+- Une transmission ne se modifie pas : complétez le résultat, ou rectifiez avec un motif. Cochez « donnée de tiers » si l'information vient d'une autre personne : elle ne sera pas communiquée au patient.
+
+### Observations médicales et bons somatiques
+
+- Les médecins écrivent leurs observations ; l'équipe les lit selon ses droits.
+- *Demander un examen somatique* (IDE, médecin, cadre) : motif et délai ; le bon peut partir d'une transmission. Le médecin le prend en charge puis le conclut ; la réponse se lit depuis le bon. **Urgence : appelez le médecin, le bon ne remplace pas l'appel.**
+
+### Suivi social
+
+- Situation, démarches (échéance signalée 7 jours avant par défaut) et notes écrites par le service social. Le cadre suit les démarches ; IDE et médecins lisent. Un texte « réservé au service social » n'est lu que par lui.
+
+### Panne du DPI : mode secours
+
+1. *Plus ▾ → Mode secours…* (IDE, cadre, administrateur par défaut) : lisez la page, puis *Activer le mode secours*. Le bouton rouge *Secours du DPI* apparaît.
+2. Imprimez le plan de soins sur 24 heures par précaution ; recopiez les allergies du dossier.
+3. Au retour du DPI : *Arrêter le mode secours…*, puis, dans *Reprise dans le DPI*, marquez chaque ligne *Ressaisi* ou *Rien à ressaisir…*. Le cadre ou l'administrateur valide la fin.
 
 ## 6. Isolement et contention
 
@@ -232,12 +272,20 @@ Sur l'écran de connexion, choisissez **Mode formation** au lieu de *Données r�
 - **Liste des codes CIM** (*Administration → Données cliniques*, administrateur) : Tessera ne fournit pas la liste ; l'établissement télécharge le fichier officiel (nomenclature de l'ATIH, Agence technique de l'information sur l'hospitalisation, ou terminologie CIM-10 du serveur multi-terminologies de l'Agence du numérique en santé, au format RDF ou JSON), sous les conditions de licence de son éditeur, puis l'importe : aperçu, version, mise en service ; remplacement chaque année ; *Retirer la liste* rend la saisie libre.
 - **Onglets de l'administration** rangés par thème : Général, Patients et soins, Organisation, Équipe.
 - **Mise en marche et arrêt des modules** (accueil de l'administration, bouton ⏻) : rien n'est effacé ; Patients et Équipe ne s'arrêtent pas.
+- **Barre par groupes** (*Réglages généraux → Disposition et affichage*) : activée par l'administrateur, avec l'ordre et le contenu des groupes ; le cadre dispose la barre et la page « Aujourd'hui » de ses services (onglet *Page « Aujourd'hui » et barre*). Chaque agent garde ses propres choix.
+- **Listes de prescription** (*Prescriptions et surveillance → Listes*) : l'administrateur importe les listes de l'établissement (Excel ou CSV), traitements et dispositifs médicaux dans deux fichiers distincts ; le cadre les complète pour son service. Vérifiez ce que les listes de départ ouvrent aux aides-soignants.
+- **Réglages des modules cliniques** : champs obligatoires (désactivables), délais, motifs, cibles et actions des transmissions, unité de la glycémie, lecture des changements de traitement ; pour chaque module, ouvert « toujours » ou « seulement pendant un incident » (administrateur).
+- **Suivi social** : créez d'abord le rôle « Assistant(e) de service social » et donnez-lui les accès du module ; aucun rôle fourni n'écrit les notes. Un rôle créé par l'établissement voit aussi *Isolement et contention* en lecture : à régler dans *Rôles et accès* si vous ne le souhaitez pas.
+- **Affichages de la liste des patients** : le cadre enregistre ceux de son service, avec les titres de colonnes de son choix.
+- **Modules installés** (administrateur) : modules livrés, et modules ajoutés par l'établissement si la fonction est activée : permissions à accorder, essai dans un cadre isolé, *Comparer au catalogue…*, module suspendu après un incident.
+- **Vitesse d'ouverture** : *À propos* affiche les durées mesurées sur le poste (*Copier les mesures*).
 - **Rôles par service** : depuis la fiche du compte (administrateur) ou l'annuaire de l'Équipe (cadre, pour ses agents : IDE, aide-soignant, secrétaire, intervenant) ; chaque saisie suit les droits du service concerné.
 - **Données cliniques** (*Administration → Patients → Données cliniques*) : rôles limités aux patients présents, rôles et durée du bris de glace ; relecture mensuelle des bris de glace dans la fenêtre Patients, onglet *Bris de glace* (export pour le délégué à la protection des données).
 - **Réglages par service ouverts au cadre** : organisation de l'agenda, demandes de travaux, messagerie, salles, chambres et plan du service, tableau de transmissions, formalités, contrôles (dont les contrôles périodiques : modèles, rythme, contrôle après utilisation, seuils, alerte avant péremption), grilles d'audit et auditeurs désignés, délais du Suivi médical (aussi pour les médecins chefs).
 
 ## 10. En cas de problème
 
+- *Dossier patient informatisé en panne*, Tessera disponible : mode secours, si l'établissement l'a activé (§ 5 sexies).
 - *Dossier inaccessible* ou application indisponible : procédure dégradée papier (document 04), puis ressaisie avec les heures réelles.
 - *Mot de passe oublié* : demandez une réinitialisation à l'administrateur ; il vous remettra un mot de passe provisoire.
 - *Erreur de saisie* : prévenez votre cadre, qui corrige avec un motif tracé.

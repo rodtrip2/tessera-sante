@@ -57,15 +57,17 @@
       peut ? h('button', { class: 'btn petit danger', type: 'button', onclick: function () { modaleBris(f, apres); } }, 'Bris de glace…') : null);
   }
   function modaleBris(f, apres) {
-    var o = AC.options(cfg(), f.service), just = h('textarea', { rows: 3, maxlength: 500, 'aria-label': 'Justification' });
+    var o = AC.options(cfg(), f.service), just = h('textarea', { rows: 2, maxlength: 400 }), motif = h('select', {}, [h('option', { value: '', text: 'À choisir' })].concat(AC.MOTIFS_BRIS.map(function (m) { return h('option', { value: m, text: m }); }), [h('option', { value: '*', text: 'Autre' })]));
     var postes = SIC.model.periodesDe(cfg(), f.service), debut = Date.now(), fin = AC.fin(debut, o.bris.duree, postes);
     U.modale('Bris de glace — ' + [f.nom, f.prenom].filter(Boolean).join(' '), h('div', { class: 'pile' },
       h('p', { text: 'Vous allez lire les données cliniques de ce patient sans y avoir accès habituellement, jusqu’à ' + heure(new Date(fin).toISOString()) + (o.bris.duree === 'poste' ? ' (fin du poste)' : '') + '.' }),
       h('p', { class: 'hs-paie', text: 'Ce bris de glace est tracé au journal. Le cadre du service du patient et l’administrateur de garde en sont informés ; le cadre relit chaque mois la liste des bris de glace, qui peut être remise au délégué à la protection des données.' }),
-      h('label', {}, 'Justification (obligatoire : situation, urgence)', just)),
+      h('label', {}, 'Motif (obligatoire)', motif), h('label', {}, 'Précisions (obligatoires si « Autre »)', just)),
       [{ texte: 'Annuler' }, { texte: 'Confirmer le bris de glace', classe: 'danger', action: async function () {
+        if (!motif.value) throw new Error('Choisissez le motif du bris de glace.');
+        if (motif.value === '*' && !just.value.trim()) throw new Error('Autre motif : précisez-le.');
         var c = s().compteEffectif() || {};
-        await s().enregistrer('BRIS_GLACE', { id: 'BG-' + C.hex(C.aleatoire(6)), patientId: f.id, service: f.service || '', justification: just.value.trim(), debut: new Date(debut).toISOString(), fin: new Date(fin).toISOString(), nom: c.nom || '', roles: rolesDans(f.service) });
+        await s().enregistrer('BRIS_GLACE', { id: 'BG-' + C.hex(C.aleatoire(6)), patientId: f.id, service: f.service || '', justification: (motif.value === '*' ? [] : [motif.value]).concat(just.value.trim() || []).join(' : '), debut: new Date(debut).toISOString(), fin: new Date(fin).toISOString(), nom: c.nom || '', roles: rolesDans(f.service) });
         U.toast('Bris de glace enregistré : données cliniques lisibles jusqu’à ' + heure(new Date(fin).toISOString()) + '.');
         if (apres) apres();
       } }]);

@@ -31,6 +31,12 @@
     var err = tr('P02', -12, 'Chute', { d: 'Chute dans le couloir (fictif).', a: 'Médecin prévenu.' }, c.U1, B);
     c.ajouter(t(-11), 'TRANSMISSION_RECTIFICATIF', Object.assign({}, err, { motif: T.PATIENT, texte: '', nom: B }), 'demo-c');
     tr('P04', -8, 'Sortie, permission', { d: 'Prépare sa permission du week-end (fictif).', a: 'Point sur le traitement à emporter.', r: 'Dit se sentir prêt (fictif).' }, c.U2);
+    // Transmission de groupe d'après l'atelier de la veille (demo-agenda.js) : un patient d'un service invité, un patient sans transmission
+    var j1 = c.jour(-1, 11, 45), occ = T.local(j1).slice(0, 10);
+    [['P01', c.U1, 'A cuisiné avec plaisir, a échangé avec les autres (fictif).'], ['P02', c.U1, 'Est restée une demi-heure, fatigable (fictif).'], ['P04', c.U2, 'A aidé au rangement, souhaite revenir (fictif).']].forEach(function (x, i) {
+      c.ajouter(j1, 'TRANSMISSION', Object.assign(base(x[0], x[1]), { id: 'TC-DEMOG' + (i + 1), groupe: 'TG-DEMO', nom: A, heure: T.local(j1), cible: 'Activité thérapeutique', codeCible: 'CIB-ACT', lien: { type: 'evenement', id: 'RD-CUISINE', rx: occ, libelle: 'Atelier cuisine du matin (fictif), ' + occ.split('-').reverse().join('/') + ' à 10:00' },
+        d: 'Préparation d’un gâteau en petit groupe (fictif).', actions: [{ code: 'ACT-ANI', libelle: 'Animation de l’activité' }, { code: '', libelle: 'Aide à la lecture de la recette' }], r: x[2] }), 'demo-a');
+    });
     // Origine d'un bon somatique (demo-observations.js) : TC-DEMO10
     tr('P02', -5, 'Constipation', { d: 'Pas de selles depuis quatre jours, ventre ballonné (fictif).', a: 'Hydratation, marche. Bon somatique demandé.' }, c.U1, B);
   } });

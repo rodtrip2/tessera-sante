@@ -12,6 +12,8 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 
 **Gardé pour plus tard** (à développer sur demande du porteur) : reliquats des lots C, D, E et F ; module Signalement et export du droit d'accès des agents (F) ; colonnes cliniques de la Vue d'ensemble (G) ; lot H hors canaux ; effets personnels, tabac et argent de poche (K) ; étudiants, intégration, tableau de bord (L) ; formulaires sur mesure, indicateur d'activité (M) ; écran du poste de soins, accessibilité, modèles partagés (N) ; import automatique de la liste des patients (O) ; plans d'action (P) ; montée en charge (R).
 
+**État au 23 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, travail à plusieurs postes sans réseau et agent local facultatif, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
+
 **Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q) ; échéances des certificats légaux (fin du document). Elles restent décrites ci-dessous.
 
 | Lot | Reste à faire | Avis préalable | Ampleur |
@@ -21,7 +23,7 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 | **E. Rôles et droits, suite** | Droits par domaine des référents (si un établissement le demande) ; administrateur de garde limité à ses périodes de garde | Responsable de la sécurité informatique pour ce qui change la remise des clés | Petite à moyenne |
 | **F. Données du personnel et conformité** | Notes libres du cadre sur un agent (si le porteur le souhaite) ; export du droit d'accès des agents ; module Signalement (lanceur d'alerte) | Délégué à la protection des données ; direction des ressources humaines ; direction juridique (signalement) | Moyenne à grande |
 | **G. Données cliniques** | Colonnes cliniques dans la Vue d'ensemble ; import depuis l'export du DPI plutôt qu'une saisie en double | Ceux de la fonction « données cliniques » (délégué, responsable de la sécurité informatique, direction des soins, commission médicale) | Petite à moyenne |
-| **H. Socle, déploiement et liens avec le système d'information** | Connexion rapide (plusieurs clés par agent, carte CPS, badge FIDO2, code PIN sur poste personnel) ; protection du dossier de données contre les modifications et suppressions accidentelles ; connexion avec la session Windows ; stockage sur un partage autre que SMB ; lecture et envoi des courriels de Zimbra depuis Tessera, synchronisation avec Exchange ou Microsoft 365 | Service informatique (DSI ou direction du numérique, selon l'établissement), responsable de la sécurité informatique (RSSI) ; Zimbra et Exchange : délégué à la protection des données | Moyenne à grande |
+| **H. Socle, déploiement et liens avec le système d'information** | Connexion rapide (carte CPS, badge FIDO2, code PIN sur poste personnel) ; protection du dossier de données contre les modifications et suppressions accidentelles ; connexion avec la session Windows ; stockage sur un partage autre que SMB ; lecture et envoi des courriels de Zimbra depuis Tessera, synchronisation avec Exchange ou Microsoft 365 | Service informatique (DSI ou direction du numérique, selon l'établissement), responsable de la sécurité informatique (RSSI) ; Zimbra et Exchange : délégué à la protection des données | Moyenne à grande |
 | **J. Planning du personnel et remplacements** *(écarté pour le moment)* | Trame et roulement des agents par cycle, effectif minimum par poste et alerte de sous-effectif ; postes à pourvoir après une absence, appel aux volontaires, suivi des remplacements | Délégué à la protection des données ; direction des ressources humaines | Grande |
 | **K. Effets personnels** | Inventaire des effets personnels des patients (dépôt, retrait, restitution, à deux agents) ; tabac et argent de poche gérés par le service (distributions, solde) | Délégué à la protection des données (données liées au patient, non cliniques) | Moyenne |
 | **L. Encadrement, réunions et pilotage** | Stages des étudiants et parcours d'intégration des nouveaux arrivants ; tableau de bord du cadre et rapport d'activité annuel ; *écartés pour le moment* : réunions, questionnaire de sortie anonyme | Étudiants et nouveaux arrivants : délégué à la protection des données ; tableau de bord : aucun s'il ne montre que des chiffres agrégés | Petite à moyenne |
@@ -345,6 +347,8 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 
 ### Vérification des signatures gardée sur le poste
 
+*Réalisé le 15 décembre 2026 (0.119.0), livré désactivé : fonction `memoire-poste`, à activer après l'avis du responsable de la sécurité informatique et du délégué à la protection des données.*
+
 - **Fait en 0.119.0** (fonction soumise à avis « memoire-poste », livrée désactivée) : le poste garde une copie chiffrée par la clé personnelle de l'agent des saisies déjà lues et vérifiées (voir `docs/a-documenter.md`).
 
 ### Quotas des documents et des pièces jointes
@@ -379,6 +383,16 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 
 - **Fonctionnement envisagé** : les fichiers des mois clos rangés dans une archive unique, pour diviser le nombre de fichiers (sauvegarde, antivirus, copie de secours) et la place perdue en blocs de 4 Ko (place occupée 4 fois le contenu).
 - **À trancher** : touche au principe « fichiers jamais modifiés » ; décision à prendre avec le service informatique et le responsable de la sécurité informatique.
+
+### Secours du DPI, suite
+
+- **Import de la sauvegarde du DPI** : reprendre dans Tessera, au début d'une panne, le plan de soins et les prescriptions de la sauvegarde. Fichier lu dans le navigateur, structure à étudier sur un exemple sans donnée réelle.
+- **Plusieurs postes sans réseau** : échange entre postes par clé USB dédiée ou dossier relais ; règle « un patient = un poste » pour les traitements. Maquette d'abord.
+- **Agent local facultatif** : sauvegardes et alertes d'intégrité sans session ouverte ; Tessera reste utilisable sans lui.
+
+### Recueil pour l'information médicale
+
+Préparer, à partir des séjours et des soins saisis, un fichier destiné au département d'information médicale, selon les règles de l'Agence technique de l'information sur l'hospitalisation (ATIH). Tessera ne transmettrait rien lui-même.
 
 ### Lien avec le logiciel d'admission de l'établissement
 

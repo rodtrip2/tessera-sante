@@ -22,6 +22,11 @@ Plateforme de suivi et d'organisation d'un service de soins : un socle commun (c
 | Formations | Demandes et suivi des formations des agents. |
 | Heures supplémentaires | Suivi et validation des heures. |
 | Données cliniques | Feuille de staff et notes du séjour ; **désactivées par défaut**, activées par l'établissement selon ses choix et ses avis. |
+| Prescriptions et surveillance | Listes de l'établissement, ordonnance, plan de soins, pancarte ; **désactivé par défaut**. Aucun contrôle de dose ni d'interaction. |
+| Transmissions | Transmissions ciblées (données, actions, résultats), relève, transmission de groupe ; **désactivé par défaut**. |
+| Observations médicales | Observations des médecins, demandes d'examen somatique ; **désactivé par défaut**. |
+| Suivi social | Situation, démarches et notes du service social ; **désactivé par défaut**. |
+| Secours du DPI | Mode secours pendant une panne du dossier patient informatisé (DPI), reprise des saisies, plan de soins imprimé ; **désactivé par défaut**. |
 | Retours sur Tessera | Remarques et suggestions des agents sur l'outil. |
 
 Au socle : administration unique, rôles selon le service, champs ajoutés, réglages des données, onglet « Validations » (fonctions soumises à l'avis du délégué à la protection des données, du responsable de la sécurité informatique ou d'autres interlocuteurs, livrées désactivées), traçabilité des consultations, conservation et effacement des données échues.
@@ -33,7 +38,7 @@ Projet en cours de présentation :
 
 Pour déployer : [kit de déploiement](kit/README.md) (guide d'installation, procédures de secours, éléments RGPD, guides utilisateur, imports ; PDF dans `kit/pdf/`). Démonstration (données fictives) : https://rodtrip2.github.io/tessera-sante/.
 
-Pour le développement : [architecture](docs/architecture.md) ([PDF](docs/architecture.pdf)) et consignes du projet (`CLAUDE.md`).
+Pour le développement : [architecture](docs/architecture.md) ([PDF](docs/architecture.pdf)) et consignes du projet (`CLAUDE.md`). Pour écrire un module : [guide du développeur](docs/modules.md) et [catalogue des modules gratuits](https://rodtrip2.github.io/tessera-sante/catalogue/).
 
 Pour contribuer ou reprendre le projet : [guide des contributeurs](CONTRIBUTING.md). Continuité du projet et reprise des données par un établissement : [document 21 du kit](kit/21-continuite-reversibilite.md).
 

@@ -1,5 +1,141 @@
 # Journal des modifications — Tessera Santé
 
+## 0.141.0 — 23 décembre 2026
+
+**Fin des transmissions ciblées ; documentation à jour.** Actions saisies en lignes, choisies dans une liste (soins du rôle propre, cochés « au plan », ou autres actions) ; **transmission de groupe** depuis un événement de l'agenda, avec un résultat pour chaque patient présent ; soin prescrit « **fait maintenant** », avec ses mesures ; motif du bris de glace choisi dans une liste. Documents, kit et guides mis à jour pour les versions 0.112.2 à 0.141.0 ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`.
+
+## 0.140.0 — 23 décembre 2026
+
+**Suivi social** (nouveau module, fonction soumise à avis `suivi-social`, **livrée désactivée**) : situation, démarches avec échéance et notes, écrites par le service social ; texte « réservé au service social » masqué aux autres agents ; vue des démarches du service.
+
+## 0.139.0 — 23 décembre 2026
+
+**Observations médicales, suivi et bons somatiques** (nouveau module, fonction soumise à avis `observations`, **livrée désactivée**) : observations écrites par les médecins, demandes d'examen somatique émises depuis le service ou une transmission, prises en charge puis conclues par un médecin.
+
+## 0.138.0 — 23 décembre 2026
+
+**Liste des patients** : jours d'hospitalisation, motif (si les données cliniques sont activées), titres modifiables, affichages réglés par le cadre pour son service ; patients sortis dans une fenêtre ; liste à une date passée ; onglet Isolement et contention de la fiche.
+
+## 0.137.0 — 23 décembre 2026
+
+**Chambres, mouvements et admission** : déplacement d'un patient sur la vue des chambres, patients à installer, chambre gardée pendant une mesure, permissions, occupation à une date passée, onglet *Mouvements*, bouton *Admission*. Unité de la glycémie réglable.
+
+## 0.136.0 — 22 décembre 2026
+
+**Transmissions ciblées** (nouveau module, fonction soumise à avis `transmissions`, **livrée désactivée**) : cible, données, actions, résultats ; vue de relève du service, synthèse imprimable ; liens avec le plan de soins.
+
+## 0.135.0 — 22 décembre 2026
+
+**Secours du DPI** (nouveau module, fonction soumise à avis `secours-dpi`, **livrée désactivée**) : mode secours pendant une panne du dossier patient informatisé, reprise des saisies dans le DPI, plan de soins imprimé sur 24 heures.
+
+## 0.134.0 — 22 décembre 2026
+
+**Pancarte** du plan de soins : mesures, courbes, seuils d'appel écrits par le prescripteur, historique, bandeau du patient.
+
+## 0.133.0 — 22 décembre 2026
+
+**Plan de soins et tour du service** : validation des prises à l'heure prévue, non-administration motivée, si besoin, intervalle minimum et maximum sur 24 heures écrits par le prescripteur, lecture des changements de traitement par chaque IDE.
+
+## 0.132.0 — 22 décembre 2026
+
+**Prescriptions et surveillance** (nouveau module, fonction soumise à avis `prescriptions`, **livrée désactivée**) : listes des traitements, dispositifs médicaux, soins, surveillances, examens et protocoles ; ordonnance par patient. Aucun contrôle de dose, d'interaction ni d'allergie. Correction d'une **fausse alerte d'intégrité** (saisies comptées deux fois en mémoire lors de lectures simultanées).
+
+## 0.131.0 — 22 décembre 2026
+
+**Paramètres par groupes** : avec la barre par groupes, la fenêtre Administration devient « Paramètres » (groupes à gauche, recherche, *Mes réglages*) ; mêmes rubriques, mêmes droits. Rubrique « Disposition et affichage ».
+
+## 0.130.0 — 22 décembre 2026
+
+**Barre par groupes** (désactivée par défaut) : Aujourd'hui, Agenda, Mes documents, Unité, Patient, Équipe, Logistique, Qualité ; les modules sont les onglets du groupe ; réglable par l'administrateur, le cadre et chaque agent.
+
+## 0.129.1 — 21 décembre 2026
+
+**Continuité du projet** : document 21 du kit, `CONTRIBUTING.md`, flux « Veille mensuelle » (tests avec les versions récentes de Node et de Chromium).
+
+## 0.129.0 — 20 décembre 2026
+
+**Catalogue des modules gratuits** publié par le projet ; comparaison des modules installés à ce catalogue, sans connexion.
+
+## 0.128.0 — 20 décembre 2026
+
+Jeu de démonstration découpé : un fichier par module.
+
+## 0.127.0 — 20 décembre 2026
+
+Jeu de démonstration chargé seulement quand il sert.
+
+## 0.126.0 — 20 décembre 2026
+
+**Page « Aujourd'hui » réglable** : ordre et masquage des blocs par l'agent, par défaut selon le service ; un onglet par module dans la fiche patient.
+
+## 0.125.0 — 20 décembre 2026
+
+**Encarts des modules** dans « Aujourd'hui » et dans la fiche patient.
+
+## 0.124.0 — 20 décembre 2026
+
+**Actions croisées** : un module propose à un autre un formulaire prérempli, que l'agent valide (premier cas : demande de travaux depuis un contrôle).
+
+## 0.123.1 — 19 décembre 2026
+
+Avertissement à l'approbation d'un module qui range des données de patients sous une clé par service.
+
+## 0.123.0 — 19 décembre 2026
+
+**Une clé par service** pour un module isolé, déclarée sans code et remise par le socle.
+
+## 0.122.0 — 19 décembre 2026
+
+Modules isolés complétés : données fournies, droit d'accès, onglet d'administration, jeu de formation.
+
+## 0.121.0 — 19 décembre 2026
+
+**Cadre isolé** pour les modules hors du dépôt : exécution séparée, permissions imposées, incidents inscrits au journal, module suspendu après un incident grave.
+
+## 0.120.0 — 19 décembre 2026
+
+**Permissions et dépendances des modules** déclarées et accordées par l'administrateur ; fiche `module.json` lue sans exécuter le code.
+
+## 0.119.1 — 16 décembre 2026
+
+Piste « chargement par année » décrite dans les évolutions futures.
+
+## 0.119.0 — 15 décembre 2026
+
+**Saisies vérifiées gardées sur le poste** (fonction soumise à avis `memoire-poste`, **livrée désactivée**) : connexion plus rapide, copie chiffrée lisible par le seul agent.
+
+## 0.118.0 — 15 décembre 2026
+
+Copies groupées des jours clos : moins de fichiers lus à la connexion.
+
+## 0.117.0 — 15 décembre 2026
+
+Écran de connexion affiché avant le chargement du reste de l'outil.
+
+## 0.116.0 — 15 décembre 2026
+
+**Ouverture plus rapide** : chronomètre dans *À propos*, outil gardé sur le poste servi d'abord, journaux lus en même temps.
+
+## 0.115.0 — 15 décembre 2026
+
+**Modules ajoutés par l'établissement** (fonction soumise à avis `modules-etablissement`, **livrée désactivée**) : approbation par empreinte, écran *Modules installés*.
+
+## 0.114.1 — 15 décembre 2026
+
+Le directeur des soins lit toujours la trace d'une consultation de message.
+
+## 0.114.0 — 15 décembre 2026
+
+Guide du développeur (`docs/modules.md`), module d'exemple, contrôle automatique d'un module.
+
+## 0.113.0 — 15 décembre 2026
+
+Contrat de module enrichi : un module s'ajoute par sa seule déclaration.
+
+## 0.112.2 — 15 décembre 2026
+
+Trace des consultations de messages lisible seulement par l'auteur, l'administrateur et les rôles habilités ; aperçu d'un rôle sans les saisies de l'administrateur ; boutons de repli des véhicules.
+
 ## 0.112.1 — 14 décembre 2026
 
 **Documentation à jour** des versions 0.109.0 à 0.112.0 : architecture (§ 4, nouveau § 7 terdecies, § 12), fiche technique (§ 4, § 6, § 13), inventaire cryptographique (coût de P-384), guide utilisateur (clés de rechange), fiches du responsable de la sécurité informatique et des représentants du personnel, reprise, évolutions futures, points à valider ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`.

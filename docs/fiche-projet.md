@@ -2,16 +2,16 @@
 
 *Plateforme de suivi et d'organisation d'un service de soins : patients, mesures d'isolement et de contention, agenda du service. Logiciel libre (licence EUPL-1.2), gratuit. Document présenté au cadre supérieur de santé et au directeur des soins.*
 
-*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 16 novembre 2026.*
+*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 23 décembre 2026.*
 
 | En bref | |
 | --- | --- |
 | **Objet** | Réunir dans un seul outil, avec **une seule connexion**, ce dont un service a besoin au quotidien et que le dossier patient informatisé (DPI) ne couvre pas : le suivi légal des mesures d'isolement et de contention et l'agenda du service. Ces modules s'appuient sur une **fiche patient commune** : la liste des patients du service est disponible dans le DPI, mais Tessera en a besoin pour relier ses modules entre eux. |
-| **Modules** | **Patients** (fiche commune), **Isolement et contention** (Isocont), **Agenda du service**, **Véhicules**, **Suivi médical**, **Vue d'ensemble** ; pour l'organisation : **Demandes de travaux**, **Messagerie**, **Salles et bureaux**, **Informations du service**, **Équipe**, **Documents**, **Congés**, **Contrôles** des chambres de soins intensifs et contrôles périodiques, **Audits internes**, **Formations**, **Heures supplémentaires**, **Retours sur Tessera** ; **Données cliniques** du séjour (désactivées par défaut). L'établissement choisit ce qu'il ouvre, service par service. |
+| **Modules** | **Patients** (fiche commune), **Isolement et contention** (Isocont), **Agenda du service**, **Véhicules**, **Suivi médical**, **Vue d'ensemble** ; pour l'organisation : **Demandes de travaux**, **Messagerie**, **Salles et bureaux**, **Informations du service**, **Équipe**, **Documents**, **Congés**, **Contrôles** des chambres de soins intensifs et contrôles périodiques, **Audits internes**, **Formations**, **Heures supplémentaires**, **Retours sur Tessera** ; **Données cliniques** du séjour (désactivées par défaut) ; pour prendre le relais pendant une panne du DPI, et désactivés eux aussi par défaut : **Prescriptions et surveillance**, **Transmissions**, **Observations médicales**, **Suivi social** et **Secours du DPI**. L'établissement choisit ce qu'il ouvre, service par service. |
 | **Pour qui** | Infirmiers, aides-soignants, secrétariat médical, cadres de santé ; direction des soins pour le pilotage et le rapport annuel. |
 | **Coût** | Aucun coût de licence. Développement réalisé par le porteur sur son temps personnel. Mise en place : quelques heures du service informatique (DSI ou direction du numérique, selon l'établissement), une formation courte des équipes. |
 | **Où sont les données** | Dans un dossier du réseau de l'établissement, chiffrées. Rien n'est envoyé à l'extérieur. |
-| **Ce que l'outil ne fait pas** | Il ne remplace ni le DPI, ni la prescription médicale, ni la surveillance clinique, ni les transmissions. Les données cliniques (feuille de staff, notes) ne sont activées que si l'établissement le décide, fonction par fonction, après les avis prévus ; le DPI reste la référence clinique. |
+| **Ce que l'outil ne fait pas** | Il ne remplace pas le DPI, qui reste la référence pour la prescription, la surveillance et les transmissions. Les modules cliniques (prescriptions, transmissions, observations, suivi social, feuille de staff) ne sont activés que si l'établissement le décide, fonction par fonction, après les avis prévus, au besoin **seulement pendant une panne du DPI**. Tessera ne contrôle ni les doses, ni les interactions. |
 
 ## 1. Contexte
 
@@ -141,6 +141,20 @@ Pour tous : page « Aujourd'hui », recherche générale, Mes tâches, barre des
 
 **Fonctions soumises à avis** : une fonction qui demande l'avis du délégué à la protection des données, du responsable de la sécurité informatique, des ressources humaines, de la direction des soins ou des représentants du personnel est développée mais livrée désactivée ; l'onglet « Validations » de l'administration les range par interlocuteur, avec trois états (désactivé, accord hiérarchique pour le pilote, après avis). Pendant le pilote, les données cliniques et du personnel demandent au moins d'avoir informé le délégué à la protection des données.
 
+## 5 septies. Panne du DPI et modules cliniques (décembre 2026)
+
+Quand le dossier patient informatisé est indisponible, les équipes travaillent sur papier, à partir d'une sauvegarde imprimée. Tessera peut prendre le relais, si l'établissement le décide : tous ces modules sont **livrés désactivés** et soumis à avis.
+
+| Module | Pour les équipes |
+| --- | --- |
+| Secours du DPI | Un agent habilité active le mode secours ; les modules prévus s'ouvrent ; au retour du DPI, la liste de ce qui reste à ressaisir est suivie jusqu'à la validation du cadre ou de l'administrateur. **Plan de soins imprimé sur 24 heures**, avec des lignes vierges. |
+| Prescriptions et surveillance | Ordonnance écrite par le médecin à partir des listes de l'établissement (livret de la pharmacie à importer), plan de soins heure par heure, pancarte des mesures avec les seuils d'appel écrits par le prescripteur. |
+| Transmissions | Transmissions ciblées (données, actions, résultats), relève du service, transmission de groupe après une activité. |
+| Observations médicales | Observations des médecins, demandes d'examen somatique et leur réponse. |
+| Suivi social | Situation, démarches et échéances, écrites par le service social. |
+
+Dans les services qui le souhaitent, la page des **chambres** permet de déplacer un patient, de noter une permission et d'enregistrer une admission ; la **barre par groupes** range les modules par usage (Unité, Patient, Équipe, Logistique, Qualité).
+
 ## 5 ter. Groupes d'agents
 
 En plus de leur affectation aux services, les agents peuvent être réunis par le cadre en groupes (équipe de jour, équipe de nuit, groupe de travail), y compris avec des agents d'autres services, dont le cadre est alors informé ; une tâche ou une alerte de l'agenda peut être adressée à un groupe.
@@ -191,7 +205,7 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 
 ## 9. État d'avancement
 
-- **Socle commun et les dix-huit modules** : développés et vérifiés par près de 600 tests automatiques et un parcours complet des écrans (version stable 0.95.1 du 26 novembre 2026, ergonomie revue), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour.
+- **Socle commun et vingt-quatre modules** : développés et vérifiés par plus de 850 tests automatiques et un parcours complet des écrans (version 0.141.0 du 23 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour.
 - **Documents pour chaque décideur** : délégué à la protection des données, responsable de la sécurité informatique, service informatique, ressources humaines, direction des soins et commission médicale, direction juridique, représentants du personnel (`kit/`).
 - **Kit de déploiement** : guide d'installation, procédures de secours, éléments RGPD (un traitement par module), guides utilisateur et guide pratique illustré, imports (dossier `kit/` du dépôt).
 
@@ -212,7 +226,7 @@ Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données 
 
 | Risque | Parade |
 | --- | --- |
-| Maintenance dépendante d'une seule personne | Logiciel libre, documenté et testé, repris par toute équipe ou tout autre établissement. |
+| Maintenance dépendante d'une seule personne | Logiciel libre, documenté et testé, repris par toute équipe ou tout autre établissement ; guide des contributeurs ; tests rejoués chaque mois ; ce que l'établissement garde pour rester autonome est décrit dans le document 21 du kit. |
 | Extension sans limite du périmètre | Chaque nouveau module validé avant développement ; fonctions sensibles livrées désactivées et soumises à avis (onglet « Validations »). |
 | Confusion avec le DPI | Périmètre écrit et rappelé : le DPI reste la référence clinique. |
 | Charge de saisie | Import de la liste des patients du DPI ; saisie limitée à ce que le DPI ne fournit pas. |
@@ -224,7 +238,7 @@ Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données 
 
 Le code est publié sous **licence publique de l'Union européenne (EUPL-1.2)** : chaque établissement peut l'utiliser, l'étudier, l'adapter et le redistribuer. Il est fourni sans garantie et sans support commercial. Un établissement peut déployer une version qu'il a lui-même vérifiée et figée.
 
-Le logiciel n'est pas un dispositif médical : il n'émet aucune recommandation clinique et n'intervient pas dans la décision.
+Le logiciel n'est pas un dispositif médical : il n'émet aucune recommandation clinique et n'intervient pas dans la décision. Le module Prescriptions et surveillance n'en est pas un non plus : il enregistre et affiche ce que le prescripteur a écrit, et rappelle ses propres consignes (horaires, intervalle, maximum, seuils) ; il ne contrôle ni dose, ni interaction, ni allergie, et ne propose aucun traitement.
 
 ## 13. Décisions attendues
 

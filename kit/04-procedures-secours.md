@@ -73,6 +73,8 @@ Si l'établissement a mis en place un **dossier de secours** (*Administration �
 2. Les échéances du juge (magistrat du siège du tribunal judiciaire, anciennement juge des libertés et de la détention, JLD) se calculent à la main à partir du début de la mesure : information à 48 h (isolement) ou 24 h (contention) de cumul sur 15 jours, saisine à 72 h ou 48 h, décision à 96 h ou 72 h. **Isolement, après deux décisions de maintien** : délai de sept jours compté aussi depuis l'heure de la précédente décision du juge (saisine au plus tard 144 h après cette décision) ; retenir l'échéance la plus proche. En cas de doute, informer le juge sans attendre.
 3. Au retour du service, ressaisir chaque élément avec sa **date et son heure réelles** (les écrans acceptent une saisie rétroactive). Le journal garde la date de saisie.
 
+> **Panne du dossier patient informatisé (DPI) seul**, Tessera restant disponible : si l'établissement a activé le module Secours du DPI, suivre le document 10, § 5 bis.
+
 ### Fiche de traçabilité dégradée
 
 | Champ | Valeur |

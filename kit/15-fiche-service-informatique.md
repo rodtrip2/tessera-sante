@@ -1,6 +1,6 @@
 # Fiche pour le service informatique — Tessera Santé
 
-*Destinataire : service informatique (DSI ou direction du numérique, selon l'établissement). Objet : ce que Tessera Santé demande à l'infrastructure, ce qu'il change par rapport aux fichiers Word et Excel des partages, et ce qu'il faut préparer. Détail : fiche technique (`docs/fiche-technique.md`) et guide d'installation (document 03). Version du 26 novembre 2026 (Tessera 0.95.1).*
+*Destinataire : service informatique (DSI ou direction du numérique, selon l'établissement). Objet : ce que Tessera Santé demande à l'infrastructure, ce qu'il change par rapport aux fichiers Word et Excel des partages, et ce qu'il faut préparer. Détail : fiche technique (`docs/fiche-technique.md`) et guide d'installation (document 03). Version du 23 décembre 2026 (Tessera 0.141.0).*
 
 | En bref | |
 | --- | --- |
@@ -48,9 +48,13 @@ Pour les services de soins, Tessera rend visibles les tâches à faire et garde 
 8. **Phase pilote** : `https://rodtrip2.github.io` autorisé par le proxy pour les postes concernés.
 9. **Sans serveur web, application sur le partage** (guide d'installation, § 3 bis à 3 quater) : installation et mises à jour par le seul fichier `mettre-a-jour-tessera.cmd` (il télécharge le script, contrôle chaque fichier, met aussi à jour les outils) ; dossier de l'application séparé du dossier des données, **Lecture et exécution** pour les agents, **Modifier** pour un petit groupe de mise à jour (compte dédié, jamais le compte habituel d'un agent) ; contrôle quotidien des empreintes par une tâche planifiée (`verifier-outil.ps1`, journal *Application* de Windows) ; audit Windows des écritures sur ce dossier. Facultatif : **dossier des données fixé** (`-Donnees`) pour que cette copie n'ouvre que les données de l'établissement.
 10. **Synchronisation avec l'agenda de la messagerie** (facultatif, fonction soumise à avis, guide d'installation § 3 ter) : adresse du serveur CalDAV ajoutée à cette copie par `-Zimbra` ; serveur de messagerie réglé pour accepter les échanges avec Tessera (en-têtes CORS sur `/dav/`, réponses aux requêtes `OPTIONS`) ; copie servie par l'intranet conseillée (origine `null` d'une copie ouverte depuis le partage).
+11. **Modules ajoutés par l'établissement** (facultatif, fonction soumise à avis, livrée désactivée) : un module isolé ne demande **aucun fichier à déposer** ; un module non isolé se range dans `modules-etablissement\<identifiant>\<version>\`, à côté de `app`, et le script de mise à jour le recopie. Prévenez l'administrateur quand une nouvelle version est déposée : Tessera ne la détecte pas seul.
+12. **Panne du DPI** (facultatif, module Secours du DPI, livré désactivé) : place de Tessera dans la procédure dégradée, imprimante accessible sans le DPI, postes désignés avec copie locale si le réseau tombe aussi (document 10).
 
 ## 5. Mises à jour
 
+- **Archivage** : garder l'archive ZIP de chaque version installée et ses empreintes, pour rester autonome (document 21) ; elle se réinstalle avec l'option `-Archive` du script de mise à jour.
+- Postes hors réseau : la nouvelle version est chargée en arrière-plan et utilisée à l'ouverture suivante.
 - Pendant le pilote : versions publiées par le porteur sur GitHub Pages ; une version stable ou bêta n'est publiée que si les tests passent, si son commit porte une signature vérifiée et après son approbation.
 - En production : télécharger la version, vérifier les empreintes (`Get-FileHash -Algorithm SHA256`), remplacer le dossier `app`. Les données ne sont pas touchées ; le format est versionné et lu par les versions suivantes.
 - Application sur le partage : `outils/mettre-a-jour-tessera.cmd` déposé **seul** dans le dossier (il télécharge et contrôle le script, vérifie la version, fait confirmer, installe ou met à jour l'application et les outils), ou script `outils/mettre-a-jour-outil.ps1` en ligne de commande (téléchargement ou archive, contrôle de chaque fichier, refus d'une version plus ancienne, échange instantané des dossiers, ancienne version gardée, retour arrière `-Revenir`, journal des mises à jour). Au moindre écart, rien n'est remplacé. Adaptations propres à l'établissement (`-Zimbra`, `-Donnees`) reprises à chaque mise à jour et contrôlées chaque jour.
@@ -66,6 +70,8 @@ Pour les services de soins, Tessera rend visibles les tâches à faire et garde 
 - [ ] Application sur le partage (si retenue) : dossier et groupe de mise à jour, compte dédié, tâche planifiée du contrôle quotidien, audit des écritures ; dossier des données fixé ou non.
 - [ ] Synchronisation avec l'agenda de la messagerie (si retenue) : adresse du serveur, réglage CORS, prise en charge des agendas et des tâches (CalDAV, VTODO) par la version de la messagerie, fréquence acceptable par le serveur.
 - [ ] Qualification de l'hébergement (pas de prestataire, donc a priori pas de certification d'hébergeur de données de santé, HDS), avec le délégué à la protection des données.
+- [ ] Temps d'ouverture mesuré sur un poste courant (chronomètre de *À propos*, bouton *Copier les mesures*).
+- [ ] Secours du DPI et modules de l'établissement (si retenus) : § 4, points 11 et 12.
 - [ ] Recette technique (fiche technique, § 14).
 
 ## 7. Documents de référence

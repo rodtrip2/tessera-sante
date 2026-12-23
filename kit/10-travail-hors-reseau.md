@@ -88,6 +88,18 @@ Sur un poste désigné, un bandeau orange apparaît en haut de l'outil, pour tou
 3. Ressaisir dans l'outil ce qui a été tracé sur papier par les autres postes.
 4. L'administrateur vérifie dans *Administration → Sauvegardes et exports* la date de la dernière copie de chaque poste.
 
+## 5 bis. Panne du dossier patient informatisé : le mode secours
+
+Module **Secours du DPI**, fonction soumise à avis, **livrée désactivée**. Il sert quand le DPI est arrêté et que Tessera fonctionne encore (avec le réseau, ou sur un poste désigné avec sa copie locale).
+
+1. **Activer** : *Plus ▾ → Mode secours…* (IDE, cadre ou administrateur par défaut). Lire la page, indiquer le motif et l'heure de début. « Secours du DPI » s'affiche en rouge en tête de la barre, et les modules prévus s'ouvrent.
+2. **Imprimer le plan de soins sur 24 heures**, pour un patient ou tout le service, avec des lignes vierges : il sert si Tessera ou le réseau s'arrêtent aussi. Les allergies ne sont pas dans Tessera : les recopier du dossier. Ranger puis détruire ces feuilles, qui sont nominatives.
+3. **Saisir** prescriptions, administrations, mesures et transmissions aux heures réelles.
+4. **Arrêter le mode secours** au retour du DPI. L'onglet *Reprise dans le DPI* liste, patient par patient, ce qui a été saisi : marquer « Ressaisi » ou « Rien à ressaisir » avec un motif. Les prescriptions médicales sont marquées par un médecin.
+5. **Valider la fin de la reprise** (cadre ou administrateur), quand tout est traité. Une saisie qui arrive ensuite d'un autre poste rouvre la reprise.
+
+**Limite** : sans réseau, deux postes ne voient pas leurs saisies respectives avant la synchronisation. Pour les traitements, réserver chaque patient à **un seul poste**. L'échange entre postes sans réseau et l'import de la sauvegarde du DPI restent à construire.
+
 ## 6. Vérifications
 
 - **Chaque mois** : journal de la tâche planifiée de chaque poste désigné (`%ProgramData%\TesseraSante\miroir-robocopy.log`) ; liste des copies locales et date de leur dernière mise à jour (*Administration → Sauvegardes et exports*) ; postes désignés toujours en service.

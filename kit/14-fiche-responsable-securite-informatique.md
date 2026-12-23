@@ -1,6 +1,6 @@
 # Fiche pour le responsable de la sécurité informatique — Tessera Santé
 
-*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 13 décembre 2026 (Tessera 0.100.0).*
+*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 23 décembre 2026 (Tessera 0.141.0).*
 
 | En bref | |
 | --- | --- |
@@ -83,11 +83,27 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 | **Plusieurs clés de sécurité par agent** | Jusqu'à 5 clés associées au mot de passe (clé de rechange), chacune avec sa copie de l'enveloppe ; ajout soumis à une clé déjà associée et au mot de passe actuel ; retrait d'une clé perdue avec renouvellement de la clé personnelle (la clé perdue n'ouvre plus rien, même avec l'historique du coffre) | 0.110 |
 | **Test de charge** | Refait sur GitHub : coût de P-384 (§ 4 bis) et place des traces des consultations (+ 43 Mo et 11 000 fichiers par service et par an, sans effet sur les temps de réponse) | 0.111 |
 
+## 4 quater. Mécanismes ajoutés du 15 au 23 décembre 2026 (versions 0.112.2 à 0.141.0)
+
+| Mécanisme | Ce qu'il apporte, ce qu'il change | Version |
+| --- | --- | --- |
+| **Modules ajoutés par l'établissement** (fonction `modules-etablissement`, **livrée désactivée**) | L'administrateur approuve un code précis (empreintes SHA-256) et des permissions, après lecture d'une fiche sans exécuter le code ; un fichier modifié n'est pas chargé | 0.115, 0.120 |
+| **Cadre isolé** (par défaut pour tout module hors du dépôt) | Le module s'exécute dans une page séparée, d'origine distincte, sans connexion possible ni accès aux clés, au coffre, au journal des autres modules ou au stockage du poste ; messages contrôlés et bornés ; tentative de connexion ou de sortie : incident au journal, module suspendu pour tous | 0.121, 0.122 |
+| **Clé par service** d'un module | Déclarée par le module, créée et remise par le socle ; le module ne voit jamais une clé | 0.123 |
+| **Catalogue des modules gratuits** | Aucune connexion : l'administrateur compare les empreintes avec une liste téléchargée ; la signature des éditeurs n'est pas vérifiée | 0.129 |
+| **Saisies vérifiées gardées sur le poste** (fonction `memoire-poste`, **livrée désactivée**) | Connexion plus rapide ; copie locale chiffrée par une clé tirée de la clé personnelle de l'agent, reprise seulement si la clé de signature de l'auteur est toujours valide | 0.119 |
+| **Chargement en deux temps, outil servi d'abord depuis le poste** | Les fichiers restent contrôlés (liste fermée, empreintes, Trusted Types) ; sur un poste hors réseau, une nouvelle version n'est utilisée qu'à l'ouverture suivante | 0.116, 0.117 |
+| **Modules cliniques et secours du DPI** (cinq fonctions, **livrées désactivées**) | Une clé par module ; droit contrôlé à l'écriture et à la lecture selon le contenu de la saisie ; pas d'annulation depuis le journal | 0.132 à 0.141 |
+| **Motif du bris de glace** choisi dans une liste, précisions obligatoires pour « Autre » | Relecture mensuelle plus facile | 0.141 |
+
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
 - **Hors du contrôle des droits à la lecture** : permissions qui dépendent de l'état du module, données ajoutées, contrôles fins (service visé, règles métier) ; ces saisies restent signées et nominatives.
 - **Bris de glace, limite « patients présents », lecture tracée d'un message chiffré** : garantis par l'application et la traçabilité, pas par la cryptographie.
+- **Textes réservés** (« réservée au pôle », « réservé au service social ») : masqués par l'application, sans clé distincte.
+- **Mode secours** : l'état « seulement pendant un incident » règle l'affichage ; les droits et les clés ne changent pas, un agent habilité détient déjà la clé du module.
+- **Module de l'établissement exécuté dans la page** (si l'administrateur renonce au cadre isolé) : l'approbation fixe son code, elle ne remplace pas sa relecture ; Tessera ne peut pas savoir si le navigateur place le cadre isolé dans un processus séparé.
 - **Métadonnées en clair** : auteur et dates des entretiens chiffrés, liste des détenteurs des clés maîtresses, participants des tâches et rendez-vous partagés.
 - **Dossier des données fixé** (`-Donnees`) : seule la copie installée par le script est concernée ; le navigateur n'ouvrant pas un chemin de lui-même, chaque agent désigne le dossier une fois par poste ; les droits Windows du partage restent la barrière.
 - **Essais de mot de passe** : limités sur chaque poste depuis 0.104.0, mais contournables (autre poste, navigateur vidé) ; face à une copie du coffre, PBKDF2-SHA-256 600 000 itérations, règle renforcée et second facteur y répondent.
@@ -117,7 +133,9 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Courbe des nouvelles clés : P-256 (défaut) ou P-384, et migration par « Tout renouveler ».
 - [ ] En-tête `Content-Security-Policy` servi par l'intranet, complété par `require-trusted-types-for 'script'; trusted-types tessera` (fiche technique, § 4).
 - [ ] Nombre maximal de clés de sécurité par agent (5 proposé).
-- [ ] Vérifications de signatures gardées sur le poste entre deux connexions (réduirait la durée de connexion, surtout en P-384).
+- [ ] Saisies vérifiées gardées sur le poste (fonction `memoire-poste`, livrée désactivée) : chiffrement du disque, profils Windows partagés.
+- [ ] Modules ajoutés par l'établissement : activation, qui relit le code, cadre isolé obligatoire ou non, permissions sensibles et cliniques ; clés par service remises aussi aux rôles qui voient tous les services.
+- [ ] Modules cliniques : activation permanente ou seulement pendant une panne ; textes réservés sans clé distincte ; rôles qui activent et arrêtent le mode secours.
 - [ ] Suites proposées : relecture extérieure du socle (tests d'attaque complémentaires et test de charge faits le 14 décembre 2026).
 
 ## 7. Documents de référence
