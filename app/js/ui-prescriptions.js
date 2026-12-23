@@ -314,8 +314,7 @@
     formulaires: { 'prescriptions.soin': function (v) {
       var f = fiches()[v.patient], sj = f && sejourEnCours(f), a = f && acces(f);
       if (!f || !sj || !a.ok || a.raison === 'bris' || ouverture(f.service) !== 'ouvert' || s().apercu || !P.peutPrescrire(rolesDans(f.service), cfg())) throw new Error('Vous ne pouvez pas prescrire de soin pour ce patient.');
-      modaleNouvelle(f, sj, { transmission: v.transmission || '', cible: v.cible || '' });
-      return true;
+      return modaleNouvelle(f, sj, { transmission: v.transmission || '', cible: v.cible || '' });
     } },
     // Export du droit d'accès : prescriptions du patient, versions et changements compris
     droitAcces: function (etat, pt) {

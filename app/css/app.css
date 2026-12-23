@@ -2062,6 +2062,20 @@ progress { width: 100%; accent-color: var(--accent); }
 .tc-conf { min-width: 84px; }
 .tc-repere { min-width: 24px; min-height: 24px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .tc-repere:focus-visible, .tc-choix:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Observations médicales et bons somatiques (0.139.0) */
+.ob-traitement { border-left-color: var(--done); }
+.ob-bon.ob-emis { border-left-color: var(--warn); }
+.ob-bon.ob-urgent { border-left-color: var(--bad); }
+.ob-bon.ob-conclu, .ob-bon-conclu { border-left-color: var(--ok); }
+.ob-bon.ob-annule { border-left-color: var(--line-strong); }
+.ob-reperes { display: grid; margin: 8px 0; }
+.ob-repere { display: grid; grid-template-columns: minmax(150px, 230px) minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ob-repere dt { font-weight: 600; }
+.ob-repere dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .ob-repere { grid-template-columns: minmax(0, 1fr); } }
+.tc-origine { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.tc-origine summary { cursor: pointer; }
+.tc-origine[open] summary { margin-bottom: 8px; }
 @media (max-width: 760px) { .tc-dossier { grid-template-columns: minmax(0, 1fr); } .tc-cibles ul { grid-auto-flow: column; grid-auto-columns: minmax(150px, max-content); overflow-x: auto; padding-bottom: 4px; } }
 @media print { .tc-actions, .tc-synthese .btn { display: none !important; } .tc-fil { display: block; } .tc-carte { break-inside: avoid; margin-bottom: 6px; } .tc-synthese { display: block; } .tc-synthese .rx-tete { break-after: avoid; } }
 
