@@ -13,7 +13,7 @@
   var J = 24 * 3600 * 1000;
 
   /** Durées de conservation proposées pour les exports (jours ; 0 = aucune purge). */
-  var CONSERVATION_EXPORTS = [0, 31, 92, 183, 366, 731, 1096, 1827];
+  var CONSERVATION_EXPORTS = [0, 1, 7, 14, 31, 92, 183, 366, 731, 1096, 1827];
   /** Réglages des exports, validés : { dossier, conservationJours }. */
   function optionsExports(config) {
     var v = (config && config.exports) || {}, j = Math.round(+v.conservationJours);

@@ -381,7 +381,15 @@
     var fixe = SIC.Dossier.donneesFixees();
     if (fixe) {
       zoneChoix.appendChild(h('div', { class: 'info', text: 'Données de l’établissement fixées par le service informatique' + (fixe.chemin ? ' : « ' + fixe.chemin + ' »' : '') + '. Désignez ce dossier une fois sur ce poste : Tessera s’en souvient ensuite.' }));
-      zoneChoix.appendChild(h('button', { class: 'btn primaire', disabled: !reseauOk, onclick: function () { ouvrir(SIC.Dossier.choisirReseau); } }, 'Ouvrir le dossier des données…'));
+      // Le navigateur n'ouvre pas un chemin de lui-même : l'agent le colle dans la fenêtre de choix (0.142.0)
+      if (fixe.chemin) {
+        zoneChoix.appendChild(h('button', { class: 'btn', type: 'button', onclick: async function () {
+          try { await navigator.clipboard.writeText(fixe.chemin); toast('Chemin copié : collez-le dans la fenêtre de choix du dossier.'); }
+          catch (e) { await SIC.ui.demander('Copiez ce chemin :', fixe.chemin); }
+        } }, '1. Copier le chemin'));
+        zoneChoix.appendChild(h('small', { text: 'Dans la fenêtre qui s’ouvre ensuite, collez le chemin dans le champ « Dossier », puis validez.' }));
+      }
+      zoneChoix.appendChild(h('button', { class: 'btn primaire', disabled: !reseauOk, onclick: function () { ouvrir(SIC.Dossier.choisirReseau); } }, (fixe.chemin ? '2. ' : '') + 'Ouvrir le dossier des données…'));
       zoneChoix.appendChild(h('button', { class: 'btn', disabled: !reseauOk, title: 'Dossier de secours, nouvel emplacement après un déplacement : les mêmes données seulement', onclick: function () { ouvrir(SIC.ui.verrou.ouvrirMemesDonnees); } }, 'Ouvrir une autre copie de ces données…'));
       if (!reseauOk) zoneChoix.appendChild(h('small', { text: 'L’ouverture d’un dossier réseau nécessite Edge ou Chrome à jour.' }));
     }
@@ -1967,7 +1975,7 @@
     var tExports = h('input', { type: 'text', maxlength: 120, value: X.dossierExports(cfg), placeholder: 'exports' });
     var oExp = X.optionsExports(cfg);
     var tReseau = h('input', { type: 'text', maxlength: 200, value: oExp.cheminReseau, placeholder: '\\\\serveur\\partage\\TesseraSante' });
-    function libConservation(j) { return !j ? 'Aucune purge automatique' : j < 365 ? Math.round(j / 30.5) + ' mois' : Math.round(j / 365.25) + ' an' + (Math.round(j / 365.25) > 1 ? 's' : ''); }
+    function libConservation(j) { return !j ? 'Aucune purge automatique' : j < 31 ? j + (j > 1 ? ' jours' : ' jour') : j < 365 ? Math.round(j / 30.5) + ' mois' : Math.round(j / 365.25) + ' an' + (Math.round(j / 365.25) > 1 ? 's' : ''); }
     var selConservation = h('select', {}, X.CONSERVATION_EXPORTS.map(function (j) { return h('option', { value: j, text: libConservation(j), selected: j === oExp.conservationJours }); }));
     var apercuPurge = h('small', { class: 'muted' });
     function majApercuPurge() {

@@ -39,6 +39,10 @@ test('J1 — désignation du juge : « juge » par défaut, sigle conservé sur 
 test('S4 — exports purgés après 31 jours par défaut ; « aucune purge » reste possible', () => {
   assert.equal(X.optionsExports(M.reduire([]).config).conservationJours, 31);
   assert.equal(X.optionsExports({ exports: { conservationJours: 0 } }).conservationJours, 0);
+  // Durées courtes (0.142.0)
+  [1, 7, 14].forEach((j) => { assert.ok(X.CONSERVATION_EXPORTS.includes(j)); assert.equal(X.optionsExports({ exports: { conservationJours: j } }).conservationJours, j); });
+  const J = 24 * 3600 * 1000, f = [{ chemin: 'a', modifieLe: 0 }, { chemin: 'b', modifieLe: 1.5 * J }];
+  assert.deepEqual(X.exportsAPurger(f, 1, 2 * J).map((x) => x.chemin), ['a']);
 });
 
 test('S10 — identifiants réservés (« __proto__ »…) : saisie écartée, prototype intact', () => {
