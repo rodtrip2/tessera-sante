@@ -22,4 +22,8 @@
     // Deux postes préparés dans l'Unité 1 (0.144.0) : la règle « un patient, un poste » ne s'applique qu'une fois un incident en cours
     ['Poste de soins (fictif)', 'Bureau infirmier (fictif)'].forEach(function (l, i) { c.ajouter(t(-24 * 20 + i), 'SECOURS_POSTE', { service: c.U1, poste: 'demo-poste-' + (i + 1), etat: 'ajoute', libelle: l, nom: 'Cadre Démo (fictif)' }); });
   } });
+  // Compte provisoire d'un médecin remplaçant (0.147.0), à valider ou refuser dans Administration → Comptes (fictif)
+  (SIC.demoSession = SIC.demoSession || []).push({ id: 'compte-provisoire', module: 'secours', rang: 70, moment: 'cles', generer: async function (session) {
+    if (session.creerCompteProvisoire) await session.creerCompteProvisoire({ nom: 'Docteur Remplaçant (fictif)', login: 'dr.remplacant', fonction: 'medecin', services: ['U1'] }, { demonstration: true });
+  } });
 })(typeof self !== 'undefined' ? self : this);
