@@ -430,6 +430,12 @@ with sync_playwright() as p:
     verifier(dp.locator('fieldset input:checked').count() == 2, 'copies locales : raccourci « Tout le pôle »')
     dp.locator('fieldset input[type=checkbox]').first.uncheck(); capture(a, 'copies-locales-services'); dp.get_by_role('button', name='Enregistrer').click(); time.sleep(1.5)
     verifier(dp.count() == 0 and 'Unité 2' in lig.filter(has_text='Salle de soins').inner_text() and 'Unité 1' not in lig.filter(has_text='Salle de soins').inner_text(), 'copies locales : choix enregistré et affiché')
+    # Gardien des postes (0.151.0) : réglages communs, contrôle du chemin, aucun fichier écrit en démonstration
+    gar = a.locator('[data-gardien]'); verifier('Aucun' not in gar.locator('[data-gardien-depot]').inner_text() and gar.get_by_label('Dossier de secours').input_value().startswith('\\\\serveur-b'), 'gardien : réglages communs affichés')
+    gar.get_by_label('Dossier de secours').fill('secours'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
+    verifier(a.get_by_text('écrivez le chemin complet').count() == 1, 'gardien : chemin incomplet refusé')
+    gar.get_by_label('Dossier de secours').fill('\\\\serveur-b\\secours\\Tessera'); gar.get_by_label('Contrôle d’intégrité').select_option('120'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(1.5)
+    verifier(a.evaluate("SIC.ui.config().gardien.frequences.integrite") == 120, 'gardien : réglages enregistrés'); gar.scroll_into_view_if_needed(); capture(a, 'gardien-reglages')
     # Restaurer depuis le dossier de secours (0.150.0) : secours fictif, trois saisies fictives abîmées
     verifier(a.get_by_label('Restauration depuis un dossier de secours : cause obligatoire').is_checked(), 'restauration : cause obligatoire par défaut, réglable')
     a.get_by_role('button', name='Restaurer depuis un dossier de secours…').click()

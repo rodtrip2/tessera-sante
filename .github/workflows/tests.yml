@@ -52,6 +52,13 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\miroir-windows.ps1
           exit $LASTEXITCODE
+      - name: Gardien d’un poste
+        if: ${{ always() }}
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\gardien-windows.ps1
+          exit $LASTEXITCODE
       - name: Installation d’un poste
         if: ${{ always() }}
         timeout-minutes: 12
