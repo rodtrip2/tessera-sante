@@ -1005,14 +1005,30 @@
     try { return o ? JSON.parse(new TextDecoder().decode(o)) : null; } catch (e) { return { vers: '?', le: null }; }
   };
 
+  /** Chemins des saisies laissées volontairement hors de cette copie (`copie-partielle.json`) ; null si elle est complète. */
+  Dossier.prototype.lireCopiePartielle = async function () {
+    var o = await this.lireFichier(this.handle, 'copie-partielle.json');
+    try { var x = o && JSON.parse(new TextDecoder().decode(o)); return x && Array.isArray(x.absents) ? x.absents.filter(function (c) { return typeof c === 'string'; }) : null; } catch (e) { return null; }
+  };
+  Dossier.prototype.ecrireCopiePartielle = async function (absents, avant) {
+    if (!absents.length) { try { await this.handle.removeEntry('copie-partielle.json'); } catch (e) { /* déjà absent */ } return; }
+    var l = absents.slice().sort();
+    if (avant && avant.length === l.length && l.every(function (c, i) { return c === avant[i]; })) return;
+    await this.ecrireFichier(this.handle, 'copie-partielle.json', new TextEncoder().encode(JSON.stringify({ v: 1, absents: l })));
+  };
+
   /**
    * Synchronise ce dossier (principal) avec `autre` (secours), dans les deux sens.
-   * Retourne { versAutre, depuisAutre, octets, coffre: 'egal'|'vers'|'depuis'|'conflit'|null }.
+   * `options.trier` (0.146.0) : chemin → faux si la saisie n'a pas sa place dans `autre` (copie locale limitée à des
+   * services), null si on ne sait pas (la situation d'avant est gardée). Ce qui est retiré de la copie l'est seulement si
+   * le même fichier est dans ce dossier-ci, qui n'est jamais réduit ; la liste en est gardée dans la copie.
+   * Retourne { versAutre, depuisAutre, retires, octets, coffre: 'egal'|'vers'|'depuis'|'conflit'|null }.
    */
   Dossier.prototype.synchroniserAvec = async function (autre, options) {
     options = options || {};
     var a = await inventaire(this.handle, EXCLUS_MIROIR, FICHIERS_RACINE), b = await inventaire(autre.handle, EXCLUS_MIROIR, FICHIERS_RACINE);
-    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null, effaces: 0, marquesRefusees: [] };
+    var res = { versAutre: 0, depuisAutre: 0, octets: 0, coffre: null, effaces: 0, marquesRefusees: [], retires: 0 };
+    var avant = await autre.lireCopiePartielle(), dejaAbsents = new Set(avant || []), absents = [], retraits = [], journauxReduits = {};
     var chemins = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !a[k]; }));
     // Saisies effacées (ANS-5, 0.103.0) : marques des deux dossiers réunies ; les fichiers listés sont supprimés des deux
     // côtés et jamais recopiés
@@ -1037,6 +1053,18 @@
         res.effaces++;
         continue;
       }
+      if (x && options.trier && /(^|\/)evenements\//.test(c)) {
+        var place = options.trier(c);
+        if (place === null) place = !dejaAbsents.has(c) || !!y;
+        if (!place) {
+          if (y) {
+            if ((await x.fichier.getFile()).size !== (await y.fichier.getFile()).size) continue;   // fichiers différents : rien n'est retiré
+            retraits.push(y); journauxReduits[c.split('/evenements/')[0]] = 1;
+          }
+          absents.push(c);
+          continue;
+        }
+      }
       if (x && !y) { res.octets += await copier(x, autre.handle, c); res.versAutre++; continue; }
       if (y && !x) { res.octets += await copier(y, this.handle, c); res.depuisAutre++; continue; }
       if (/(^|\/)evenements\//.test(c)) continue;                  // saisies : jamais modifiées
@@ -1045,6 +1073,11 @@
       if (fx.lastModified >= fy.lastModified) { res.octets += await copier(x, autre.handle, c); res.versAutre++; }
       else { res.octets += await copier(y, this.handle, c); res.depuisAutre++; }
     }
+    // La liste d'abord, les retraits ensuite : une mise à jour interrompue ne fait pas croire à des saisies disparues
+    if (absents.length || avant) await autre.ecrireCopiePartielle(absents, avant);
+    for (var ir = 0; ir < retraits.length; ir++) { await retraits[ir].parent.removeEntry(retraits[ir].nom); res.retires++; }
+    // Relevés mensuels de la copie : ils reprennent les saisies retirées ; refaits à la prochaine ouverture
+    for (var jr in journauxReduits) { try { await (await autre.sousDossier(jr.split('/'), false)).removeEntry('instantanes', { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }
     // Coffre : la plus haute révision l'emporte ; la version remplacée est gardée dans l'historique.
     var ca = await this.lireCoffre(), cb = await autre.lireCoffre();
     if (ca && !cb && !autre.coffreIllisible) { await autre.ecrireFichier(autre.handle, 'coffre.json', new TextEncoder().encode(JSON.stringify(ca, null, 1))); res.coffre = 'vers'; }
@@ -1064,9 +1097,9 @@
     // chacun porte un identifiant, et le dossier principal garde l'état de chacun.
     var ea = await autre.lireEtatMiroir(), id = (ea && ea.id) || ('m' + C.hex(C.aleatoire(6)));
     var type = options.type || (ea && ea.type) || 'serveur';
-    await autre.ecrireEtatMiroir(Object.assign({ role: 'secours', id: id, type: type, autre: this.nom }, etat));
+    await autre.ecrireEtatMiroir(Object.assign({ role: 'secours', id: id, type: type, autre: this.nom }, options.services ? { services: options.services } : {}, etat));
     var ep = (await this.lireEtatMiroir()) || {}, miroirs = (ep.miroirs && typeof ep.miroirs === 'object') ? ep.miroirs : {};
-    miroirs[id] = { nom: autre.nom, type: type, derniere: maintenant, poste: options.poste || '', outil: 'outil' };
+    miroirs[id] = { nom: autre.nom, type: type, derniere: maintenant, poste: options.poste || '', outil: 'outil', absents: absents.length };
     await this.ecrireEtatMiroir(Object.assign({ role: 'principal', autre: autre.nom, miroirs: miroirs }, etat));
     return res;
   };
@@ -1240,6 +1273,8 @@
       if (options.progres) options.progres(n, chemins.length);
     }
     await cible.ecrireEtatMiroir({ role: 'secours', type: 'local', id: options.id, autre: this.nom, poste: options.poste || '', derniere: new Date().toISOString() });
+    var partielle = await this.lireCopiePartielle();
+    if (partielle) await cible.ecrireCopiePartielle(partielle, null);
     // Coffre en dernier : une copie interrompue n'en a pas et ne s'ouvre pas
     await ecrire('coffre.json', new TextEncoder().encode(JSON.stringify(coffre, null, 1)));
     return n + 1;
