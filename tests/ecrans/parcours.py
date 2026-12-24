@@ -2014,6 +2014,8 @@ with sync_playwright() as p:
     dp.locator('select').first.select_option('demo-poste-2'); dp.get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
     verifier('Bureau infirmier' in a.locator('[data-patient=P01]').inner_text() and a.locator('[data-bandeau=postes]', has_text='à attribuer').count() == 1, 'postes du service : patient attribué, bandeau des patients à attribuer')
     a.locator('.se-chambres select').first.select_option('demo-poste-1'); a.get_by_role('button', name='Enregistrer la répartition').click(); time.sleep(1); capture(a, 'postes-service')
+    a.get_by_role('button', name='Préparer un nouveau poste…').first.click(); time.sleep(0.4); dp.get_by_label('Nom du nouveau poste').fill('Poste de secours 3 (fictif)'); dp.get_by_role('button', name='Choisir la clé et copier…').click(); time.sleep(0.3)
+    verifier(dp.count() == 1 and 'est sain' in dp.inner_text() and a.locator('dialog[open] .erreur').count() == 1, 'nouveau poste : confirmation du service informatique demandée avant la copie'); capture(a, 'postes-nouveau'); dp.get_by_role('button', name='Annuler').click(); time.sleep(0.4)
     a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
     verifier(a.locator('[data-poste=autre]', has_text='Bureau infirmier').count() == 1 and a.locator('tbody[data-categorie=traitement] .ps-plus').count() == 0, 'plan de soins : traitements bloqués, patient suivi sur un autre poste'); capture(a, 'plan-autre-poste')
     a.get_by_role('button', name='Reprendre sur ce poste…').click(); time.sleep(0.4); dp.get_by_role('button', name='Enregistrer').click(); time.sleep(0.4)

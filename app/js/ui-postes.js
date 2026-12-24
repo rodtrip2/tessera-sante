@@ -9,7 +9,7 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h, S = SIC.secours, PO = SIC.postesService, RX = U.prescriptions;
   var INTERVALLE = 60000, POSTE_DEMO = 'demo-poste-1';
-  var ech = { minuteur: null, relais: null, autorise: false, enCours: false, vus: new Set(), dernier: null, erreur: '', refusees: [], differentes: [], nouvelles: null, montre: '' };
+  var ech = { minuteur: null, relais: null, autorise: false, enCours: false, vus: new Set(), dernier: null, erreur: '', refusees: [], differentes: [], nouvelles: null, publie: '', double: '', montre: '' };
 
   function s() { return U.App.session; }
   function cfg() { return U.config(); }
@@ -65,6 +65,24 @@
     return U.modale('Déclarer ce poste — ' + U.libService(sv), h('div', { class: 'pile' }, h('p', { text: 'Sans réseau, des patients du service pourront être suivis sur ce poste. Les autres postes le verront après un échange.' }), h('label', {}, 'Nom du poste', nom)),
       [{ texte: 'Annuler' }, { texte: 'Déclarer', classe: 'primaire', action: async function () { await enregistrer('SECOURS_POSTE', { service: sv, poste: id, etat: 'ajoute', libelle: nom.value, nom: RX.moi() }); U.toast('Poste déclaré.'); } }]);
   }
+  /** Nouveau poste pendant un incident : copie des données préparée ici, sur une clé ou un dossier vide, avec son propre identifiant. */
+  function dialogueNouveau(sv) {
+    var nom = h('input', { type: 'text', maxlength: 40, placeholder: 'Ex. Poste de secours 3' }), sain = h('input', { type: 'checkbox' }), av = h('p', { class: 'info', hidden: true, role: 'status' });
+    return U.modale('Préparer un nouveau poste — ' + U.libService(sv), h('div', { class: 'pile' },
+      h('ol', { class: 'se-detail' }, ['Branchez une clé USB vide et saine, différente de la clé navette.', 'Nommez le poste, puis choisissez la clé : Tessera y copie les données chiffrées, vérifiées fichier par fichier. Gardez Tessera ouvert jusqu’à la fin.', 'Sur le nouvel ordinateur, installez Tessera, copiez le contenu de la clé dans un dossier vide du disque, puis ouvrez ce dossier dans Tessera avec votre compte habituel.', 'Faites un échange sur chaque poste (dossier relais ou clé navette) avant d’attribuer des patients au nouveau.', 'Effacez ensuite la clé, ou gardez-la sous clé : elle porte toutes les données, chiffrées.'].map(function (x) { return h('li', { text: x }); })),
+      h('label', {}, 'Nom du nouveau poste', nom), h('label', { class: 'case' }, sain, h('span', { text: 'Le service informatique a confirmé que l’ordinateur est sain et peut servir' })), av),
+      [{ texte: 'Annuler' }, { texte: 'Choisir la clé et copier…', classe: 'primaire', action: async function () {
+        if (!nom.value.trim()) throw new Error('Donnez un nom au poste.');
+        if (!sain.checked) throw new Error('Faites d’abord confirmer par le service informatique que l’ordinateur est sain, puis cochez la case.');
+        if (demo()) throw new Error('Démonstration : la copie demande un vrai dossier de données.');
+        var d;
+        try { d = await SIC.Dossier.choisirAutre('sic-nouveau-poste'); } catch (e) { throw e.name === 'AbortError' ? new Error('Aucun dossier choisi.') : e; }
+        av.hidden = false; av.textContent = 'Copie en cours…';
+        try { var n = await s().preparerPoste(d, { service: sv, libelle: nom.value.trim(), nom: RX.moi() }, function (i, t) { if (i % 20 === 0 || i === t) av.textContent = 'Copie en cours : ' + i + ' sur ' + t + ' fichiers. Ne retirez pas la clé.'; }); } catch (e) { av.hidden = true; throw e; }
+        s().derniereSaisie = null;
+        U.toast('Nouveau poste prêt : ' + pluriel(n, 'fichier copié', 'fichiers copiés') + '. Éjectez la clé.');
+      } }]);
+  }
   function dialogueRetirer(sv, p) {
     var suivis = patientsDe(sv).filter(function (f) { var a = PO.attribution(st(), sv, f.id); return a && a.poste === p.id; }).length, motif = autreMotif(['Poste en panne', 'Poste suspect', 'Poste déplacé dans un autre service'], false);
     return U.modale('Retirer ' + p.libelle, h('div', { class: 'pile' }, h('p', { text: (suivis ? pluriel(suivis, 'patient suivi sur ce poste sera', 'patients suivis sur ce poste seront') + ' à attribuer de nouveau. ' : '') + 'Le poste retiré ne le sait qu’au prochain échange : prévenez l’équipe qui s’en sert de ne plus y valider de traitement. Ses saisies restent au journal.' }), motif.el),
@@ -114,15 +132,19 @@
     if (!ech.nouvelles) { try { ech.nouvelles = PO.reunirNouvelles(JSON.parse(localStorage.getItem('sic-nouvelles-postes') || '{}'), {}, Date.now()); } catch (e) { ech.nouvelles = {}; } }
     return ech.nouvelles;
   }
+  /** Nom de ce poste : celui de sa déclaration, sinon celui de sa copie locale. */
+  function nomDe(id) { var e = st(), l = e ? U.secours.mesServices().map(function (sv) { return PO.poste(e, sv, id); }).filter(Boolean) : []; return l.length ? l[0].libelle : U.miroir.nomPoste(); }
   /** Échange avec un dossier déjà autorisé. `cle` : clé navette (contrôlée en entier à chaque fois, inscrite au journal). */
   async function echanger(d, cle) {
     if (ech.enCours) throw new Error('Un échange est déjà en cours : recommencez dans un instant.');
     ech.enCours = true;
     try {
       var id = idPoste(), t = Date.now(), moi = {};
-      if (id) moi[id] = { libelle: U.miroir.nomPoste(), le: new Date(t).toISOString() };
-      var r = await s().echangerSaisies(d, { nouvelles: PO.reunirNouvelles(nouvelles(), moi, t), reunir: function (a, b) { return PO.reunirNouvelles(a, b, Date.now()); }, vus: cle ? new Set() : ech.vus, libelle: cle ? 'Clé navette' : 'Dossier relais', tracer: !!cle });
-      ech.nouvelles = r.nouvelles;
+      if (id) moi[id] = { libelle: nomDe(id), le: new Date(t).toISOString() };
+      // Un autre ordinateur publie sous l'identifiant de ce poste : dossier de données recopié à la main
+      function reunir(a, b) { var x = id && b[id]; if (x && ech.publie && String(x.le) > ech.publie && x.libelle !== moi[id].libelle) ech.double = String(x.libelle).slice(0, 40); return PO.reunirNouvelles(a, b, Date.now()); }
+      var r = await s().echangerSaisies(d, { nouvelles: PO.reunirNouvelles(nouvelles(), moi, t), reunir: reunir, vus: cle ? new Set() : ech.vus, libelle: cle ? 'Clé navette' : 'Dossier relais', tracer: !!cle });
+      ech.nouvelles = r.nouvelles; if (id) ech.publie = moi[id].le;
       try { localStorage.setItem('sic-nouvelles-postes', JSON.stringify(r.nouvelles)); } catch (e) { /* sans effet */ }
       ['refusees', 'differentes'].forEach(function (k) { r[k].forEach(function (c) { if (ech[k].indexOf(c) < 0) ech[k].push(c); }); });
       return r;
@@ -139,12 +161,12 @@
   function utile() { var e = st(); return services().some(function (sv) { return local() || (e && S.enCours(e, sv)); }); }
   function redessiner() {
     // Écran redessiné seulement si ce qu'il montre a changé, pour ne pas gêner une saisie
-    var k = [ech.erreur, ech.autorise, ech.refusees.length, ech.differentes.length].join('|');
+    var k = [ech.erreur, ech.autorise, ech.refusees.length, ech.differentes.length, ech.double].join('|');
     if (k !== ech.montre) { ech.montre = k; U.redessinerSiLibre(); }
   }
   function demarrer() {
     arreter();
-    ech.vus = new Set(); ech.dernier = null; ech.erreur = ''; ech.refusees = []; ech.differentes = []; ech.relais = null; ech.autorise = false;
+    ech.vus = new Set(); ech.dernier = null; ech.erreur = ''; ech.refusees = []; ech.differentes = []; ech.publie = ''; ech.double = ''; ech.relais = null; ech.autorise = false;
     if (demo() || !U.App.dossier) return;
     SIC.Dossier.miroirPoste('relais').then(async function (d) { ech.relais = d; ech.autorise = d ? await d.autorise(false) : false; }).catch(function () {});
     ech.minuteur = setInterval(function () { if (ech.relais && !ech.enCours && utile()) echangerRelais(false).then(redessiner).catch(function () {}); }, INTERVALLE);
@@ -194,7 +216,7 @@
     fs.forEach(function (f) { var a = PO.attribution(e, sv, f.id); if (a && a.valable) compte[a.poste] = (compte[a.poste] || 0) + 1; else { aFaire++; if (!a && PO.propose(e, sv, RX.sejourEnCours(f).chambre)) proposes++; } });
     return h('div', { class: 'pile', 'data-service': sv }, U.App.service === '*' ? h('h2', { text: U.libService(sv) }) : null,
       h('p', { class: 'se-etat ' + (regle ? 'se-ambre' : 'info'), text: o.regle === 'aucune' ? 'La règle « un patient, un poste » est désactivée par l’établissement : vérifiez avant chaque traitement qu’il n’a pas été donné depuis un autre poste.' : regle ? 'Un patient, un poste : ' + PO.REGLES[o.regle].toLowerCase() + ' d’un patient se valident seulement sur le poste qui le suit, pour ne pas être donnés deux fois. Le reste se saisit partout.' : 'La règle « un patient, un poste » ne s’applique pas en ce moment : elle s’applique sans réseau, ou pendant un incident dès que des patients sont répartis entre les postes.' }),
-      h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Postes déclarés' }), decl && (!moi || moi.retire) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Déclarer ce poste…') : null),
+      h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Postes déclarés' }), decl && (!moi || moi.retire) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Déclarer ce poste…') : null, decl && o.nouveau && (ctx.local || ctx.incident) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueNouveau(sv); } }, 'Préparer un nouveau poste…') : null),
         l.length ? h('ul', { class: 'rx-lignes' }, l.map(function (p) { return h('li', { class: 'se-ligne', 'data-poste': p.id }, h('div', { class: 'se-corps' }, h('b', { text: p.libelle }), h('span', { text: pluriel(compte[p.id] || 0, 'patient suivi', 'patients suivis') }), etatPoste(p, sv)), h('div', { class: 'en-ligne se-actions' },
           decl && p.id === ctx.poste ? h('button', { class: 'btn petit', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Renommer…') : null, decl ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer ' + p.libelle, onclick: function () { dialogueRetirer(sv, p); } }, 'Retirer…') : null)); })) : h('p', { class: 'muted', text: 'Aucun poste déclaré. Déclarez, sur chacun d’eux, les postes qui travailleront sans réseau.' })),
       l.length ? h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Patients' + (aFaire ? ' : ' + aFaire + ' à attribuer' : '') }), attr && proposes ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { attribuerSelonChambres(sv); } }, 'Attribuer selon les chambres (' + proposes + ')') : null),
@@ -228,6 +250,7 @@
     var e = st(), l = [], relancer = false; if (!e) return null;
     if (ech.relais && !ech.autorise) { l.push('échanges entre postes arrêtés, accès au dossier relais à autoriser'); relancer = true; } else if (ech.erreur) l.push('échanges entre postes arrêtés : ' + ech.erreur);
     if (ech.refusees.length + ech.differentes.length) l.push('fichiers laissés de côté lors d’un échange');
+    if (ech.double) l.push('un autre ordinateur (« ' + ech.double + ' ») se présente comme ce poste, son dossier de données a été recopié : n’y validez plus de traitement et préparez-le de nouveau par « Préparer un nouveau poste »');
     services().forEach(function (sv) {
       if (!PO.applicable(e, cfg(), contexte(sv))) return;
       var n = patientsDe(sv).filter(function (f) { var a = PO.attribution(e, sv, f.id); return !a || !a.valable; }).length, muets = PO.postes(e, sv).filter(function (p) { return p.id !== idPoste() && PO.fraicheur((nouvelles()[p.id] || {}).le, Date.now(), PO.options(cfg(), sv).alerte).retard; });
@@ -246,16 +269,16 @@
       var x = o[k]; return h('select', {}, [h('option', { value: '', text: sv === '*' ? defaut + ' (par défaut)' : 'Comme l’établissement' }), h('option', { value: 'oui', text: 'Oui', selected: x === true }), h('option', { value: 'non', text: 'Non', selected: x === false })]);
     };
     var corps = ['*'].concat((cfg().services || []).map(function (x) { return x.code; })).map(function (sv) {
-      var o = v[sv] || {}, c = { sv: sv, actif: ouiNon(o, 'actif', sv, 'Non'), motif: ouiNon(o, 'motif', sv, 'Oui'), verification: ouiNon(o, 'verification', sv, 'Oui'), alerte: h('input', { type: 'number', min: 5, max: 240, value: o.alerte || '', placeholder: sv === '*' ? '30' : 'Comme l’établissement' }),
+      var o = v[sv] || {}, c = { sv: sv, actif: ouiNon(o, 'actif', sv, 'Non'), motif: ouiNon(o, 'motif', sv, 'Oui'), verification: ouiNon(o, 'verification', sv, 'Oui'), nouveau: ouiNon(o, 'nouveau', sv, 'Oui'), alerte: h('input', { type: 'number', min: 5, max: 240, value: o.alerte || '', placeholder: sv === '*' ? '30' : 'Comme l’établissement' }),
         regle: h('select', {}, [h('option', { value: '', text: sv === '*' ? PO.REGLES.traitements + ' (par défaut)' : 'Comme l’établissement' })].concat(Object.keys(PO.REGLES).map(function (k) { return h('option', { value: k, text: PO.REGLES[k], selected: o.regle === k }); }))) };
       lignes.push(c);
       return h('details', { open: sv === '*' || Object.keys(o).length > 0 }, h('summary', { text: sv === '*' ? 'Tout l’établissement' : U.libService(sv) }), h('div', { class: 'grille-2' }, h('label', {}, 'Travail à plusieurs postes sans réseau', c.actif), h('label', {}, 'Se valide seulement sur le poste qui suit le patient', c.regle),
-        h('label', {}, 'Signaler un poste sans nouvelles après (minutes)', c.alerte), h('label', {}, 'Reprendre un patient à un autre poste : motif obligatoire', c.motif), h('label', {}, 'Reprendre un patient à un autre poste : vérification obligatoire', c.verification)));
+        h('label', {}, 'Signaler un poste sans nouvelles après (minutes)', c.alerte), h('label', {}, 'Reprendre un patient à un autre poste : motif obligatoire', c.motif), h('label', {}, 'Reprendre un patient à un autre poste : vérification obligatoire', c.verification), h('label', {}, 'Préparer un nouveau poste pendant un incident', c.nouveau)));
     });
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Travail à plusieurs postes sans réseau' }), h('p', { class: 'muted', text: 'Pour un service qui garde plusieurs postes pendant une panne du réseau. Chaque poste a sa copie locale des données (Sauvegardes et exports) ; les saisies passent de l’un à l’autre par un dossier relais ou une clé USB réservée à cet usage. Les postes et les patients se répartissent dans Secours du DPI → Postes du service. À accorder avec le service informatique : dossier relais, clés USB autorisées.' }), corps,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: async function () {
         var r = {};
-        lignes.forEach(function (c) { var x = {}, n = Math.round(+c.alerte.value); ['actif', 'motif', 'verification'].forEach(function (k) { if (c[k].value) x[k] = c[k].value === 'oui'; }); if (c.regle.value) x.regle = c.regle.value; if (c.alerte.value) { if (!(n >= 5 && n <= 240)) { r = null; return; } x.alerte = n; } if (r && Object.keys(x).length) r[c.sv] = x; });
+        lignes.forEach(function (c) { var x = {}, n = Math.round(+c.alerte.value); ['actif', 'motif', 'verification', 'nouveau'].forEach(function (k) { if (c[k].value) x[k] = c[k].value === 'oui'; }); if (c.regle.value) x.regle = c.regle.value; if (c.alerte.value) { if (!(n >= 5 && n <= 240)) { r = null; return; } x.alerte = n; } if (r && Object.keys(x).length) r[c.sv] = x; });
         if (!r) { U.alerte('Délai sans nouvelles : de 5 à 240 minutes.'); return; }
         await U.secours.ecrire({ postes: r });
       } }, 'Enregistrer')));

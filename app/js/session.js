@@ -3701,6 +3701,26 @@
     if (options.tracer || r.refusees.length || r.differentes.length) { try { await s.tracer('ECHANGE_POSTES', { libelle: (options.libelle || 'Dossier relais') + ' : ' + r.envoyees + ' saisie(s) envoyée(s), ' + r.recues + ' reçue(s)' + (r.refusees.length ? ', ' + r.refusees.length + ' refusée(s)' : '') + (r.differentes.length ? ', ' + r.differentes.length + ' différente(s) de celle de ce poste, laissée(s) de côté' : '') }); } catch (e) { /* trace facultative */ } }
     return r;
   };
+  /**
+   * Prépare un nouveau poste pendant un incident (0.145.0) : il est déclaré ici, puis les données (déclaration comprise)
+   * sont copiées dans `cible` (vide). `d` : { service, libelle, nom }. Retourne le nombre de fichiers copiés.
+   */
+  Session.prototype.preparerPoste = async function (cible, d, progres) {
+    if (!this.cle || !this.coffre) throw new Error('Session fermée.');
+    if (this.formation) throw new Error('Possible seulement sur les données réelles (quittez le mode formation).');
+    if (await this.dossier.memeQue(cible)) throw new Error('C’est le dossier des données lui-même : choisissez un dossier vide.');
+    if (!(await cible.estVide())) throw new Error('Ce dossier n’est pas vide : choisissez un dossier vide. Rien n’y a été écrit.');
+    var id = 'm' + C.hex(C.aleatoire(6));
+    await this.enregistrer('SECOURS_POSTE', { service: d.service, poste: id, etat: 'ajoute', libelle: d.libelle, nom: d.nom });
+    try {
+      var n = await this.dossier.preparerPoste(cible, { id: id, poste: d.libelle, filtreEffacements: await filtreEffacements(this), progres: progres });
+      try { await this.tracer('POSTE_PREPARE', { libelle: 'Copie des données préparée pour le poste « ' + d.libelle + ' » : ' + n + ' fichier(s)' }); } catch (e) { /* trace facultative */ }
+      return n;
+    } catch (e) {
+      try { await this.enregistrer('SECOURS_POSTE', { service: d.service, poste: id, etat: 'retire', libelle: d.libelle, motif: 'Copie interrompue', nom: d.nom }); } catch (x) { /* le poste reste à retirer à la main */ }
+      throw e;
+    }
+  };
   /** Déplace toutes les données vers `cible` (vide) ; ce dossier est ensuite marqué « déplacé » et ne s'ouvre plus. */
   Session.prototype.deplacerDonnees = async function (cible, progres) {
     if (!this.peut('CONFIG')) throw new Error('Réservé à l’administrateur.');

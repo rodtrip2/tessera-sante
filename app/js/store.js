@@ -1218,6 +1218,35 @@
     return res;
   };
 
+  /**
+   * Prépare dans `cible` (vide) la copie des données d'un nouveau poste (0.145.0) : coffre et saisies, sans exports, avec
+   * son propre identifiant `id` : deux postes ne se confondent jamais, ce qui arriverait en recopiant le dossier à la main.
+   * Chaque fichier est relu après l'écriture. Retourne le nombre de fichiers copiés.
+   */
+  Dossier.prototype.preparerPoste = async function (cible, options) {
+    if (!/^[\w-]{4,60}$/.test(options.id || '')) throw new Error('Identifiant de poste invalide.');
+    var src = await inventaire(this.handle, EXCLUS_MIROIR, []), effaces = await this.nomsEffaces(options.filtreEffacements), n = 0;
+    var chemins = Object.keys(src).filter(function (c) { return !(/(^|\/)evenements\//.test(c) && effaces.has(c.split('/').pop())); });
+    var coffre = await this.lireCoffre();
+    if (!coffre) throw new Error('Coffre illisible : le nouveau poste ne peut pas être préparé depuis celui-ci.');
+    async function ecrire(chemin, octets) {
+      var dir = await dossierDe(cible.handle, chemin), nom = chemin.split('/').pop(), w = await (await dir.getFileHandle(nom, { create: true })).createWritable();
+      await w.write(octets); await w.close();
+      if (!memesOctets(octets, new Uint8Array(await (await (await dir.getFileHandle(nom)).getFile()).arrayBuffer()))) throw new Error('Copie non vérifiée : ' + chemin + '. Videz le support et recommencez, ou changez de support.');
+    }
+    for (var i = 0; i < chemins.length; i++) {
+      await ecrire(chemins[i], new Uint8Array(await (await src[chemins[i]].fichier.getFile()).arrayBuffer()));
+      n++;
+      if (options.progres) options.progres(n, chemins.length);
+    }
+    await cible.ecrireEtatMiroir({ role: 'secours', type: 'local', id: options.id, autre: this.nom, poste: options.poste || '', derniere: new Date().toISOString() });
+    // Coffre en dernier : une copie interrompue n'en a pas et ne s'ouvre pas
+    await ecrire('coffre.json', new TextEncoder().encode(JSON.stringify(coffre, null, 1)));
+    return n + 1;
+  };
+  /** Ce dossier est-il vide (dossiers que Windows crée sur une clé mis à part) ? */
+  Dossier.prototype.estVide = async function () { for await (var k of this.handle.keys()) if (SYSTEME.indexOf(k) < 0) return false; return true; };
+
   /** Dossier choisi par l'utilisateur, sans le retenir comme dossier de travail (secours, nouveau dossier). */
   Dossier.choisirAutre = async function (id) {
     if (!window.showDirectoryPicker) throw new Error("Ce navigateur ne permet pas d'ouvrir un dossier réseau. Utilisez Edge ou Chrome à jour.");
