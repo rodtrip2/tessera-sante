@@ -230,6 +230,8 @@
     dessin: ['M12 3l9.5 17h-19z', 'M12 10v4', 'M12 17v.5'], theme: 'soins',
     groupes: [{ groupe: 'secours', rang: 1 }],
     icone: 'SD',
+    // Incidents, lus par le socle pour les comptes provisoires (0.147.0) ; `clos` : heure d'arrêt en ms, null s'il est en cours
+    incidents: { enCours: enCours, clos: function (st, id, service) { var i = trouver(st, id); return i && i.service === service ? (i.arret ? new Date(i.arret.le).getTime() : null) : undefined; } },
     acces: ACCES,
     droits: D,
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: TYPES, droitSaisie: droitSaisie },

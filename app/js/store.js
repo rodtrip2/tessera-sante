@@ -158,6 +158,22 @@
 
   Dossier.oublier = async function () { await memoriser('mode', null); await memoriser('dossier', null); };
 
+  // Comptes provisoires (0.147.0) : un fichier par compte, écrit une seule fois (comptes-provisoires.js)
+  var NOM_PROVISOIRE = /^(u[0-9a-f]{8})\.json$/, PROVISOIRE_MAX = 4 * 1048576;
+  /** Identifiants des comptes provisoires présents dans ce dossier. */
+  Dossier.prototype.nomsProvisoires = async function () {
+    var r = [], d, m;
+    try { d = await this.sousDossier(['comptes-provisoires'], false); for await (var x of d.values()) if (x.kind === 'file' && (m = NOM_PROVISOIRE.exec(x.name))) r.push(m[1]); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    return r.sort();
+  };
+  Dossier.prototype.lireProvisoire = async function (id) {
+    try { return await lireObjet(await (await this.sousDossier(['comptes-provisoires'], false)).getFileHandle(id + '.json'), PROVISOIRE_MAX); } catch (e) { return null; }
+  };
+  Dossier.prototype.ecrireProvisoire = async function (o) {
+    if (!NOM_PROVISOIRE.test(o.id + '.json') || (await this.nomsProvisoires()).indexOf(o.id) >= 0) throw new Error('Compte provisoire déjà écrit.');
+    await this.ecrireFichier(await this.sousDossier(['comptes-provisoires'], true), o.id + '.json', new TextEncoder().encode(JSON.stringify(o)));
+  };
+
   Dossier.prototype.sousDossier = async function (chemin, creer) {
     var h = this.handle;
     for (var i = 0; i < chemin.length; i++) h = await h.getDirectoryHandle(chemin[i], { create: !!creer });
@@ -337,7 +353,10 @@
     var docs = [], marques = [];
     try { await fichiers(await this.sousDossier(['documents-cles'], false), '', docs); } catch (e) { /* aucun document */ }
     try { await fichiers(await this.sousDossier(['effacements'], false), '', marques); } catch (e) { /* aucun effacement */ }
-    return { format: 'SIC-sauvegarde', version: 1, creeLe: new Date().toISOString(), coffre: coffre,
+    // Comptes provisoires : sans leurs fichiers, leurs saisies ne seraient plus vérifiables après une restauration
+    var prov = [], idsP = await this.nomsProvisoires();
+    for (var p0 = 0; p0 < idsP.length; p0++) { var op = await this.lireProvisoire(idsP[p0]); if (op) prov.push(op); }
+    return { format: 'SIC-sauvegarde', version: 1, comptesProvisoires: prov.length ? prov : undefined, creeLe: new Date().toISOString(), coffre: coffre,
       effacements: marques.filter(function (f) { return /^EF[0-9a-f]{8,32}\.json$/.test(f.chemin); }).map(function (f) { return { nom: f.chemin, contenu: C.b64(f.octets) }; }),
       fichiers: liste.map(function (f) { return { chemin: f.chemin, contenu: C.b64(f.octets) }; }),
       documents: docs.filter(function (f) { return NOM_CLES_DOC.test(f.chemin); }).map(function (f) { return { nom: f.chemin, contenu: C.b64(f.octets) }; }) };
@@ -359,6 +378,7 @@
         try { (JSON.parse(new TextDecoder().decode(o0)).noms || []).forEach(function (n) { effaces.add(n); }); } catch (err) { /* marque illisible */ }
       }
     }
+    for (var p1 = 0; p1 < (copie.comptesProvisoires || []).length; p1++) if (copie.comptesProvisoires[p1]) await this.ecrireProvisoire(copie.comptesProvisoires[p1]);
     for (var i = 0; i < copie.fichiers.length; i++) {
       var f = copie.fichiers[i], c = cheminSur(f.chemin);
       if (!c) continue;
@@ -543,7 +563,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -1163,7 +1183,7 @@
   }
   /** Contenu d'un dossier d'échange, entièrement contrôlé : { repere, vide, saisies, postes, intrus }. */
   async function lireEchange(racine, depuis) {
-    var r = { repere: null, vide: true, saisies: {}, postes: {}, intrus: [] }, x, y;
+    var r = { repere: null, vide: true, saisies: {}, postes: {}, comptes: {}, intrus: [] }, x, y;
     for await (x of racine.values()) {
       if (x.kind === 'directory' && SYSTEME.indexOf(x.name) >= 0) continue;
       if (x.name === REPERE_ECHANGE + '.crswap') continue;
@@ -1179,6 +1199,11 @@
         for await (y of x.values()) {
           var m = y.kind === 'file' && NOM_POSTE.exec(y.name);
           if (m) r.postes[m[1]] = y; else if (!/\.json\.crswap$/.test(y.name)) r.intrus.push('postes/' + y.name);
+        }
+      } else if (x.name === 'comptes-provisoires') {
+        for await (y of x.values()) {
+          var mc = y.kind === 'file' && NOM_PROVISOIRE.exec(y.name);
+          if (mc) r.comptes[mc[1]] = y; else if (!/\.json\.crswap$/.test(y.name)) r.intrus.push('comptes-provisoires/' + y.name);
         }
       } else r.intrus.push(x.name + '/');
     }
@@ -1208,10 +1233,23 @@
     try { modules = await this.sousDossier(['modules'], false); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
     if (modules) for await (var m of modules.values()) if (m.kind === 'directory' && NOM_MODULE.test(m.name)) await saisiesDe(m, 'modules/' + m.name + '/', depuis, ici, null);
 
-    var res = { envoyees: 0, recues: 0, refusees: [], differentes: [], nouvelles: {} }, effaces = await this.nomsEffaces(o.filtreEffacements), nom;
+    var res = { envoyees: 0, recues: 0, comptes: 0, refusees: [], differentes: [], nouvelles: {} }, effaces = await this.nomsEffaces(o.filtreEffacements), nom;
     async function poser(racine, chemin, contenu) {
       var d = await dossierDe(racine, chemin), w = await (await d.getFileHandle(chemin.split('/').pop(), { create: true })).createWritable();
       await w.write(contenu); await w.close();
+    }
+    // Comptes provisoires (fonction activée) : avant les saisies qu'ils ont signées
+    if (o.comptes) {
+      var miens = await this.nomsProvisoires(), leurs = Object.keys(la.comptes);
+      for (i = 0; i < leurs.length; i++) {
+        c = leurs[i];
+        if (miens.indexOf(c) >= 0 || vus.has('compte ' + c)) continue;
+        f = await lireObjet(la.comptes[c], PROVISOIRE_MAX);
+        if (!f) continue;                                            // écriture en cours : au prochain échange
+        if (f.id !== c || !(await o.verifierCompte(f))) { res.refusees.push('comptes-provisoires/' + c + '.json'); vus.add('compte ' + c); continue; }
+        await this.ecrireProvisoire(f); res.comptes++;
+      }
+      for (i = 0; i < miens.length; i++) if (!la.comptes[miens[i]]) { f = await this.lireProvisoire(miens[i]); if (f) await autre.ecrireProvisoire(f); }
     }
     var recus = Object.keys(la.saisies).sort();
     for (i = 0; i < recus.length; i++) {

@@ -14,6 +14,8 @@
   var Droits = socle('droits', './droits.js'), N = socle('noyauJournal', './noyau-journal.js'), X = socle('exportsRangement', './exports-rangement.js');
   var T = socle('trousseau', './trousseau.js'), A = socle('attestation', './attestation.js');
   function SG() { return socle('signatures', './signatures.js'); }
+  /** Comptes provisoires créés par le cadre pendant un incident (0.147.0) : comptes-provisoires.js. */
+  function CP() { return socle('comptesProvisoires', './comptes-provisoires.js'); }
   /** Traçabilité des consultations des dossiers patients (lot ANS-3, 0.101.0) : consultations.js. */
   function CS() { return socle('consultations', './consultations.js'); }
   /** Conservation et effacement des données échues (lot ANS-5, 0.103.0) : conservation.js. */
@@ -97,7 +99,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1, INCIDENT_MODULE: 1 };   // INCIDENT_MODULE : cadre isolé d'un module (0.121.0)
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { copieLocale: 1, mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { comptesProvisoires: 1, comptesProvisoiresDecisions: 1, copieLocale: 1, mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -357,7 +359,7 @@
     s.controle = await controler(s, s.coffre);
     poserGraine(s, p.kem || null);
     var kem = paireKEMSession(s);
-    try { installerTrousseau(s, await T.ouvrir(s.coffre, pour, await C.importerPrivee(p.prive8), s.controle.etat, kem), p.prive8); }
+    try { installerTrousseau(s, await T.ouvrir(vueCoffre(s, s.coffre), pour, await C.importerPrivee(p.prive8), s.controle.etat, kem), p.prive8); }
     finally { if (kem) kem.prive.fill(0); }
     await ouvrirAttestation(s, s.coffre);
   }
@@ -482,8 +484,14 @@
   }
   /** Contexte de vérification des saisies lues (gardé tant que le coffre et son état attesté ne changent pas). */
   async function contexteSignatures(s) {
-    var etat = s.controle && s.controle.etat, cle = (s.coffre && s.coffre.rev) + '|' + (etat ? etat.n + '|' + (s.coffre.attestation || {}).signature : '-');
-    if (!s.ctxSignatures || s.ctxSignatures.cle !== cle) s.ctxSignatures = { cle: cle, ctx: await SG().contexte(s.coffre, etat) };
+    var etat = s.controle && s.controle.etat, cle = (s.coffre && s.coffre.rev) + '|' + (etat ? etat.n + '|' + (s.coffre.attestation || {}).signature : '-'), pv = s.provisoires || {}, idsPv = Object.keys(pv).sort();
+    if (idsPv.length) cle += '|' + idsPv.join();
+    if (!s.ctxSignatures || s.ctxSignatures.cle !== cle) {
+      var ctx = await SG().contexte(s.coffre, etat);
+      // Comptes provisoires (0.147.0) : clé de signature garantie par la signature du cadre, tant que le coffre ne l'atteste pas
+      idsPv.forEach(function (id) { if (!(ctx.cles[id] && ctx.cles[id].cles.length)) ctx.cles[id] = { cles: [pv[id].signature], enAttente: [] }; });
+      s.ctxSignatures = { cle: cle, ctx: ctx };
+    }
     return s.ctxSignatures;
   }
   /**
@@ -617,7 +625,7 @@
   async function apresOuverture(s, emb, secret) {
     if (!v2(s) || s.formation) return;
     if (attestateur(s)) {
-      s.controle = await anomaliesAdmin(s, s.coffre, s.comptes, true);
+      s.controle = await anomaliesAdmin(s, s.coffre, horsProvisoires(s.comptes), true);
       if (!s.coffre.attestation && !bloquantes(s.controle).length) { await s.modifierCoffre(async function () {}); await s.tracer('ATTESTATION', { libelle: 'attestation du coffre établie' }); }
     } else {
       var b = bloquantes(s.controle);
@@ -761,6 +769,204 @@
   };
   /** Crée les clés manquantes (modules déclarés, clés propres des données) : connexion d'un administrateur, démonstration. */
   Session.prototype.creerClesManquantes = function () { return apresSynchro(this); };
+  // --- Comptes provisoires (0.147.0) : créés par le cadre pendant un incident, voir comptes-provisoires.js ---
+  function provisoiresActifs(s) { var V = socle('validations', './validations.js'); return !!CP() && !!V && V.actif(config(s), CP().FONCTION); }
+  /** Coffre tel que le voit la session : pour un compte provisoire, avec la clé et les enveloppes de son fichier. */
+  function vueCoffre(s, coffre) {
+    var o = s.fichierProvisoire;
+    if (!o || !coffre || (coffre.agents && coffre.agents[o.id])) return coffre;
+    var ag = {}; ag[o.id] = { publique: o.agent.publique, kem: o.agent.kem || undefined };
+    return Object.assign({}, coffre, { agents: Object.assign({}, coffre.agents, ag), enveloppes: (coffre.enveloppes || []).concat(o.enveloppes) });
+  }
+  /**
+   * Vérifie un fichier de compte : forme, données de ce coffre, signature d'un agent dont la clé est attestée, contenu.
+   * Retourne { fichier, compte, signature } ou null. Le rôle de l'auteur est contrôlé ensuite (`joindreProvisoires`).
+   */
+  async function verifierProvisoire(s, o, ctx) {
+    if (!CP().forme(o) || o.donnees !== s.coffre.creeLe || !s.cle) return null;
+    var cles = (ctx.cles[o.par] || {}).cles || [], t = CP().texteSigne(o), ok = false;
+    for (var i = 0; i < cles.length && !ok; i++) ok = await C.verifierSignatureRapide(cles[i], t, o.signature);
+    if (!ok) return null;
+    try { var c = CP().compte(await C.dechiffrerJSON(s.cle, C.deb64(o.compte), 'compte-provisoire:' + o.id), o); return c ? { fichier: o, compte: c, signature: o.agent.signature } : null; } catch (e) { return null; }
+  }
+  /** Lit les fichiers de comptes arrivés depuis la dernière lecture. Vrai si l'un d'eux est nouveau. */
+  async function lireProvisoires(s) {
+    if (!v2(s) || s.formation || !SG() || !CP() || !s.dossier.nomsProvisoires) return false;
+    var ids = await s.dossier.nomsProvisoires(), change = false, ctx = null, rev = s.coffre.rev;
+    s.provisoires = s.provisoires || {}; s.provisoiresEcartes = s.provisoiresEcartes || {};
+    for (var i = 0; i < ids.length; i++) {
+      // Fichier écarté : revu seulement quand le coffre change (clé de signature du cadre reçue depuis)
+      if (s.provisoires[ids[i]] || s.provisoiresEcartes[ids[i]] === rev) continue;
+      ctx = ctx || await SG().contexte(s.coffre, s.controle && s.controle.etat);
+      var o = await s.dossier.lireProvisoire(ids[i]), x = o && o.id === ids[i] ? await verifierProvisoire(s, o, ctx) : null;
+      if (!s.cle) return false;
+      if (x) { s.provisoires[ids[i]] = x; delete s.provisoiresEcartes[ids[i]]; change = true; } else s.provisoiresEcartes[ids[i]] = rev;
+    }
+    if (change) joindreProvisoires(s);
+    return change;
+  }
+  function horsProvisoires(comptes) { return (comptes || []).filter(function (c) { return !c.provisoire; }); }
+  function decisionsProvisoires(s) { return CP() && s.etat ? CP().decisions(s.etat.histoConfig) : {}; }
+  /** Fin de l'incident d'un compte : ms, null s'il est en cours, undefined si la session ne peut pas le savoir. */
+  function closIncident(s, inc) {
+    var m = SIC.modules && SIC.modules.liste ? SIC.modules.liste().filter(function (x) { return x.incidents; })[0] : null, e = m && etatDe(s, m);
+    return e ? m.incidents.clos(e, inc.id, inc.service) : undefined;
+  }
+  /**
+   * Ajoute aux comptes lus dans le coffre les comptes provisoires reconnus : signés par un cadre des services visés (à la
+   * date du fichier). Jamais écrits dans le coffre (`lireComptes` les écarte) ; un compte validé vient du coffre.
+   */
+  function joindreProvisoires(s) {
+    if (!s.provisoires || !s.comptes) return;
+    var du = s.comptes.filter(function (c) { return !c.provisoire; }), dec = decisionsProvisoires(s), delai = CP().jours(config(s)), now = Date.now();
+    s.comptes = du;
+    var plus = Object.keys(s.provisoires).sort().map(function (id) {
+      var x = s.provisoires[id], par = du.filter(function (c) { return c.id === x.fichier.par; })[0];
+      if (du.some(function (c) { return c.id === id; }) || !par || !CP().auteurPermis(compteA(s, par, x.fichier.le), x.compte.services)) return null;
+      var st = CP().statut(x.fichier.le, dec[id], closIncident(s, x.compte.incident), delai, now);
+      return Object.assign({}, x.compte, { nom: x.compte.nom + ' (compte provisoire)', actif: CP().ouvert(st) && provisoiresActifs(s), formation: false,
+        provisoire: { nom: x.compte.nom, par: x.fichier.par, le: x.fichier.le, etat: st.etat, fin: st.fin, motif: (dec[id] || {}).motif || '' } });
+    }).filter(Boolean);
+    if (plus.length) s.comptes = du.concat(plus);
+    var moi = s.utilisateur && s.fichierProvisoire && s.comptes.filter(function (c) { return c.id === s.utilisateur.id; })[0];
+    if (moi) s.utilisateur = moi;
+  }
+  /** Session d'un compte provisoire refusé, fermé ou suspendu depuis : verrouillée, avec l'explication. */
+  function motifClos(s) {
+    var u = s.utilisateur;
+    if (!u || !u.provisoire || u.actif) return '';
+    return provisoiresActifs(s) ? CP().refus(u.provisoire) : 'Les comptes provisoires ont été désactivés par l’établissement.';
+  }
+  function fermerSiProvisoireClos(s) {
+    var m = s.connexionEnCours ? '' : motifClos(s);
+    if (!m) return false;
+    s.verrouiller(); s.notifier({ source: 'verrou', message: m });
+    return true;
+  }
+  /** Connexion d'un compte provisoire ; faux si l'identifiant et le mot de passe n'en ouvrent aucun. */
+  async function connexionProvisoire(s, login, motDePasse) {
+    if (!v2(s) || !CP() || !SG() || !s.dossier.nomsProvisoires) return false;
+    var ids = await s.dossier.nomsProvisoires(), ident = ids.length ? await C.identifiantMasque(s.coffre.selIdentifiants, login) : '', o = null, secret = null;
+    for (var i = 0; i < ids.length && !secret; i++) {
+      o = await s.dossier.lireProvisoire(ids[i]);
+      if (!CP().forme(o, ids[i]) || o.ident !== ident || (s.coffre.agents && s.coffre.agents[o.id])) continue;
+      try { secret = await C.deballerMotDePasse(o.emb, motDePasse, true); } catch (e) { secret = null; }
+    }
+    if (!secret) return false;
+    Session.essais.reussite();
+    s.fichierProvisoire = o; s.connexionEnCours = true;
+    try {
+      await ouvrirAvecPrivee(s, o.id, secret);
+      if (!s.ancre || !s.controle.etat || bloquantes(s.controle).length) throw new Error('Le coffre de ce poste n’a pas pu être vérifié : connexion impossible avec un compte provisoire. Prévenez l’administrateur.');
+      try { await lireComptes(s); } catch (e) { throw new Error('Ce compte provisoire ne s’ouvre plus : il a été refusé par l’administrateur, ou les clés ont changé depuis sa création. Adressez-vous au cadre ou à l’administrateur.'); }
+      await lireProvisoires(s);
+      s.utilisateur = s.comptes.filter(function (c) { return c.id === o.id && c.provisoire; })[0] || null;
+      if (!s.utilisateur) throw new Error('Ce compte provisoire n’est pas reconnu sur ce poste : adressez-vous au cadre qui l’a créé.');
+      retenirN(s, s.coffre, s.controle.etat.n);
+      await s.synchroniser();
+      var m = motifClos(s);
+      if (m) throw new Error(m);
+    } catch (e) { s.verrouiller(); throw e; } finally { s.connexionEnCours = false; }
+    if (s.chronoEnCours) chronoPret(s);
+    return true;
+  }
+  /**
+   * Crée un compte provisoire. `d` : { nom, login, fonction, services, incidentService }. Retourne { id, login, motDePasse
+   * (montré une fois, écrit nulle part), manquantes : libellés des clés que le cadre ne détient pas }.
+   */
+  Session.prototype.creerCompteProvisoire = async function (d, options) {
+    var s = this, moi = this.utilisateur, clos = null;
+    if (!v2(this) || this.formation || !SG()) throw new Error('Possible seulement sur les données réelles.');
+    if (!provisoiresActifs(this)) throw new Error('Comptes provisoires : fonction désactivée par l’établissement (onglet « Validations »).');
+    var m = SIC.modules.liste().filter(function (x) { return x.incidents; })[0], e = m && etatDe(this, m);
+    d = Object.assign({}, d, { nom: String(d.nom || '').trim(), login: String(d.login || '').trim().toLowerCase() });
+    var inc = options && options.demonstration && this.dossier.mode === 'demo' ? { id: 'demonstration' } : e && (d.services || []).indexOf(d.incidentService) >= 0 ? m.incidents.enCours(e, d.incidentService) : null;
+    CP().controler(d, moi, { comptes: this.comptes, incident: inc });
+    var ancre = await ancreSession(this), k = await cleSignature(this);
+    if (!ancre || !k || !this.controle || !this.controle.etat || bloquantes(this.controle).length) throw new Error('Coffre non vérifié : aucun compte ne peut être créé depuis ce poste. Prévenez l’administrateur.');
+    var id = 'u' + id8(), f = CP().fonction(d.fonction), mdp = C.nouveauMotDePasseProvisoire(), nk = await T.nouvelleCle(pq(this), courbeAgent(this)), sig = await SG().publiqueAgent(nk.p8);
+    var emb = await C.emballerMotDePasse(C.paquet(nk.p8, ancre, nk.graine), mdp);
+    nk.p8.fill(0); if (nk.graine) nk.graine.fill(0);
+    var compte = { id: id, login: d.login, nom: d.nom, fonction: f.code, services: d.services, incident: { id: inc.id, service: d.incidentService || d.services[0] } };
+    // Clés de la fonction, parmi celles que le cadre détient en entier : il ne peut pas remettre ce qu'il n'a pas
+    var regle = aDroitPour(this), vu = { id: id, roles: [f.role], services: d.services, actif: true }, noms = [], manquantes = [];
+    for (var nom in this.coffre.cles) {
+      if (nom !== T.PLATEFORME && !regle(nom, vu)) continue;
+      var tenue = !!this.trousseau[nom];
+      for (var g = 1; tenue && g <= this.coffre.cles[nom].courante; g++) tenue = T.perdue(this.coffre.cles[nom], g) || !!(await this.trousseau[nom].octetsDe(g));
+      if (tenue) noms.push(nom); else manquantes.push(libelleCle(this, nom));
+    }
+    var o = { format: CP().FORMAT, v: 1, id: id, donnees: this.coffre.creeLe, ident: await C.identifiantMasque(this.coffre.selIdentifiants, d.login), emb: emb, agent: { publique: nk.publique, signature: sig },
+      enveloppes: await T.enveloppesPour(this.trousseau, this.coffre, id, { ecdh: nk.paire.publicKey, kem: nk.kem }, { cles: noms, maitresses: false }),
+      compte: C.b64(await C.chiffrerJSON(this.cle, compte, 'compte-provisoire:' + id)), par: moi.id, le: new Date().toISOString() };
+    if (nk.kem) o.agent.kem = nk.kem;
+    o.signature = await C.signer(k.prive8, CP().texteSigne(o));
+    await this.dossier.ecrireProvisoire(o);
+    await lireProvisoires(this);
+    await this.tracer('PROVISOIRE_CREE', { login: d.login, services: d.services, libelle: f.libelle + ', ' + d.services.join(', ') });
+    return { id: id, login: d.login, motDePasse: mdp, manquantes: manquantes };
+  };
+  /** Comptes provisoires que la session peut suivre : tous pour l'administrateur, sinon ceux de ses services. */
+  Session.prototype.comptesProvisoires = function () {
+    var moi = this.utilisateur, admin = moi && moi.id === 'secours';
+    return (this.comptes || []).filter(function (c) { return c.provisoire && (admin || c.services.some(function (sv) { return CP().auteurPermis(moi, [sv]); })); }).sort(function (a, b) { return a.provisoire.le < b.provisoire.le ? 1 : -1; });
+  };
+  /** Comptes qui attendent la décision de l'administrateur (vide pour un autre agent, ou sur une copie locale). */
+  Session.prototype.provisoiresAValider = function () { return gardien(this) ? this.comptesProvisoires().filter(function (c) { return c.provisoire.etat !== 'refuse'; }) : []; };
+  function provisoireDe(s, id) { var c = (s.comptes || []).filter(function (x) { return x.id === id && x.provisoire; })[0]; if (!c) throw new Error('Compte provisoire introuvable.'); return c; }
+  async function surDossierPrincipal(s) { var em = await s.dossier.lireEtatMiroir(); if (em && em.role === 'secours') throw new Error('Décision à prendre dans le dossier habituel : ce poste travaille sur une copie.'); }
+  function deciderProvisoire(s, id, etat, motif) {
+    var l = Object.assign({}, (config(s).comptesProvisoiresDecisions || {}).liste);
+    l[id] = { etat: etat, le: new Date().toISOString(), par: s.utilisateur.id, motif: String(motif || '').trim().slice(0, 200) };
+    return s.enregistrer('CONFIG', { cle: 'comptesProvisoiresDecisions', valeur: { liste: l } });
+  }
+  /** Le cadre ferme un compte de ses services (erreur, départ) : il ne s'ouvre plus là où la fermeture est connue. */
+  Session.prototype.fermerCompteProvisoire = async function (id, motif) {
+    var c = provisoireDe(this, id);
+    if (!CP().auteurPermis(this.utilisateur, c.services)) throw new Error('Un compte provisoire se ferme par le cadre de ses services.');
+    if (!CP().ouvert(c.provisoire)) throw new Error('Ce compte est déjà fermé ou suspendu.');
+    if (!String(motif || '').trim()) throw new Error('Indiquez le motif.');
+    await deciderProvisoire(this, id, 'ferme', motif);
+    await this.tracer('PROVISOIRE_FERME', { login: c.login, libelle: 'motif : ' + String(motif).trim().slice(0, 200) });
+  };
+  /**
+   * L'administrateur valide : le compte entre au coffre avec le même identifiant interne (ses saisies restent les siennes)
+   * et le même mot de passe, à changer à la connexion suivante. `o` : { login, finValidite }.
+   */
+  Session.prototype.validerCompteProvisoire = async function (id, o) {
+    if (!gardien(this)) throw new Error('Réservé à un administrateur, sur les données réelles.');
+    await surDossierPrincipal(this);
+    var s = this, c = provisoireDe(this, id), x = this.provisoires[id].fichier, login = String((o && o.login) || c.login).trim().toLowerCase(), fin = (o && o.finValidite) || '';
+    if (c.provisoire.etat === 'refuse') throw new Error('Ce compte a déjà été refusé.');
+    if (!MOTIF_LOGIN.test(login)) throw new Error('Identifiant : lettres minuscules, chiffres, point, tiret (2 à 40 caractères).');
+    var compte = { id: id, login: login, nom: c.provisoire.nom, roles: c.roles, services: c.services, actif: true, mdpProvisoire: true, formation: false, finValidite: fin };
+    var cle = await C.importerPublique(x.agent.publique);
+    await this.modifierCoffre(async function (coffre, comptes) {
+      if (comptes.some(function (y) { return y.login === login; })) throw new Error('L’identifiant « ' + login + ' » existe déjà : donnez-en un autre.');
+      comptes.push(compte); coffre.emballages.push(Object.assign({}, x.emb, { id: nouvelId(), userId: id, login: login }));
+      coffre.agents[id] = { publique: x.agent.publique, sig: [{ p: x.agent.signature }] };
+      if (x.agent.kem) coffre.agents[id].kem = x.agent.kem;
+      retenirSignature(s, id, x.agent.signature);
+      coffre.enveloppes = coffre.enveloppes.concat(await T.enveloppesPour(s.trousseau, coffre, id, { ecdh: cle, kem: x.agent.kem || null }, T.droitsDe(coffre, compte, aDroitPour(s))));
+    });
+    await clesMessagerieAJour(this);
+    await this.tracer('CREATION', { login: login, roles: c.roles, services: c.services, finValidite: fin || undefined, libelle: 'compte provisoire validé, créé pendant un incident par ' + this.nomAuteur(c.provisoire.par) });
+    this.recalculer();
+  };
+  /** L'administrateur refuse : le compte ne s'ouvre plus, et les clés qu'il avait reçues sont remplacées pour la suite. */
+  Session.prototype.refuserCompteProvisoire = async function (id, motif) {
+    if (!gardien(this)) throw new Error('Réservé à un administrateur, sur les données réelles.');
+    await surDossierPrincipal(this);
+    var s = this, c = provisoireDe(this, id), x = this.provisoires[id].fichier;
+    if (!String(motif || '').trim()) throw new Error('Indiquez le motif : il est montré au cadre.');
+    await this.modifierCoffre(async function (coffre, comptes) {
+      // Ses enveloppes, présentées un instant comme celles d'un compte retiré : chaque clé reçue change de génération
+      coffre.enveloppes = coffre.enveloppes.concat(x.enveloppes.filter(function (e) { return coffre.cles[e.cle]; }));
+      await T.appliquerDroits(travail(s), coffre, comptesPourClesAvec(comptes, config(s)), aDroitPour(s), { approuve: approbation(s) });
+    });
+    await deciderProvisoire(this, id, 'refuse', motif);
+    await this.tracer('PROVISOIRE_REFUSE', { login: c.login, libelle: 'motif : ' + String(motif).trim().slice(0, 200) });
+  };
   function nouvelId() { return 'k' + id8(); }
   /** Première génération produite par la clé maîtresse en vigueur, pour chaque clé de droit (copie sous scellé). */
   function basesDe(coffre) {
@@ -932,7 +1138,7 @@
     if (!coffre || !s.coffre || !s.trousseau || !s.privee8) return true;
     if (coffre.version !== 2) return true;
     var pour = s.utilisateur && s.utilisateur.id === 'secours' ? T.SECOURS : s.utilisateur && s.utilisateur.id;
-    var a = coffre.agents && coffre.agents[pour], b = s.coffre.agents && s.coffre.agents[pour];
+    var vue = vueCoffre(s, coffre), vueAvant = vueCoffre(s, s.coffre), a = vue.agents && vue.agents[pour], b = vueAvant.agents && vueAvant.agents[pour];
     if (!a || (b && a.publique !== b.publique)) {
       s.verrouiller();
       s.notifier({ source: 'verrou', message: !a ? 'Votre accès a été retiré : reconnectez-vous ou adressez-vous à l’administrateur.' : 'Vos clés ont été renouvelées : reconnectez-vous.' });
@@ -954,7 +1160,7 @@
     var identique = (coffre.attestation || {}).signature === (s.coffre.attestation || {}).signature && JSON.stringify(coffre.cles) === JSON.stringify(s.coffre.cles) && JSON.stringify((coffre.enveloppes || []).filter(function (e) { return e.pour === pour; }).map(function (e) { return e.cle + e.g; })) === JSON.stringify((s.coffre.enveloppes || []).filter(function (e) { return e.pour === pour; }).map(function (e) { return e.cle + e.g; }));
     if (identique) return true;
     var kemC = paireKEMSession(s), t;
-    try { t = await T.ouvrir(coffre, pour, await C.importerPrivee(s.privee8), controle.etat, kemC); } finally { if (kemC) kemC.prive.fill(0); }
+    try { t = await T.ouvrir(vue, pour, await C.importerPrivee(s.privee8), controle.etat, kemC); } finally { if (kemC) kemC.prive.fill(0); }
     if (!(await t[T.PLATEFORME].cle(t[T.PLATEFORME].courante))) {
       T.effacer(t); s.verrouiller();
       s.notifier({ source: 'verrou', message: 'Votre accès a été retiré ou vos clés ne sont plus à jour : reconnectez-vous ou adressez-vous à l’administrateur.' });
@@ -1078,6 +1284,7 @@
     if (reste > 0) throw new Error('Trop d’essais incorrects sur ce poste : réessayez dans ' + (reste < 60000 ? Math.ceil(reste / 1000) + ' secondes' : Math.ceil(reste / 60000) + ' minutes') + '.');
     var embs = await emballagesMdp(this.coffre, login);
     var o = embs.length ? await ouvrirParMotDePasse(this, embs, motDePasse, v2(this)) : null;
+    if (!o && await connexionProvisoire(this, login, motDePasse)) return;
     if (!o) { Session.essais.echec(); throw new Error('Identifiant ou mot de passe incorrect.'); }
     Session.essais.reussite();
     var secret = o.secret, trouve = o.emb;
@@ -1165,7 +1372,7 @@
     A.effacerCles(this.attest); this.attest = null; this.ancre = null; this.controle = null;
     this.cle = null; this.utilisateur = null; this.comptes = []; this.connexionDouble = false;
     this.donnees = null; this.cleDonnees = null; this.formation = false; oublierJournaux(this); this.preferences = null;
-    this.apercu = null;
+    this.apercu = null; this.provisoires = null; this.fichierProvisoire = null; this.provisoiresEcartes = null;
   };
 
   /**
@@ -1174,6 +1381,7 @@
    * signé. `options.reparation` : codes d'anomalies que l'opération répare (elle est alors permise malgré elles).
    */
   Session.prototype.modifierCoffre = async function (modif, options) {
+    if (this.utilisateur && this.utilisateur.provisoire) throw new Error('Impossible avec un compte provisoire : il faut d’abord que l’administrateur le valide.');
     var coffre = await this.dossier.lireCoffre();
     if (!(await confronterTrousseau(this, coffre))) throw new Error('Session verrouillée : vos clés ont changé.');
     var avant = this.coffre, s = this, permis = (options && options.reparation) || [];
@@ -1201,6 +1409,7 @@
       if (this.graineEnAttente) this.graineEnAttente.fill(0);
       A.effacerCles(this.attestEnAttente);
       this.trousseauEnAttente = null; this.priveeEnAttente = null; this.graineEnAttente = null; this.attestEnAttente = null; this.ancreEnAttente = null; this.coffre = avant;
+      joindreProvisoires(this);
       throw e;
     }
     if (this.trousseauEnAttente) { installerJeux(this, this.trousseauEnAttente); this.trousseauEnAttente = null; }
@@ -1208,6 +1417,7 @@
     if (this.attestEnAttente) { if (this.attest !== this.attestEnAttente) A.effacerCles(this.attest); this.attest = this.attestEnAttente; this.attestEnAttente = null; }
     if (this.ancreEnAttente) { this.ancre = this.ancreEnAttente; this.ancreEnAttente = null; }
     if (signe) { this.controle = { etat: signe, anomalies: [] }; retenirN(this, this.coffre, signe.n); }
+    joindreProvisoires(this);
     var moi = this.utilisateur && this.comptes.filter(function (x) { return x.id === this.utilisateur.id; }, this)[0];
     if (moi) this.utilisateur = moi;
     this.notifier();
@@ -1495,7 +1705,8 @@
       Object.keys(j.octets).forEach(function (g) { o[g] = j.octets[g].slice(); });   // vraie copie : la copie est effacée ensuite
       jeuxCopie[n] = T.nouveauJeu(n, j.courante, o, j.maitresse && j.maitresse.slice(), j.base);
     });
-    var blanc = await T.appliquerDroits(jeuxCopie, essai, comptesPourClesAvec(this.comptes, config(this)), aDroit, { approuve: approuve });
+    var bruts = this.comptes; joindreProvisoires(this);
+    var blanc = await T.appliquerDroits(jeuxCopie, essai, comptesPourClesAvec(bruts, config(this)), aDroit, { approuve: approuve });
     T.effacer(jeuxCopie);
     if (!blanc.change) { res.enAttente = blanc.enAttente; return res; }
     await this.modifierCoffre(async function (cf, comptes) { res = await T.appliquerDroits(travail(s), cf, comptesPourClesAvec(comptes, config(s)), aDroit, { approuve: approuve }); });
@@ -1725,7 +1936,7 @@
   Session.prototype.trousseauxIncomplets = function () {
     if (!v2(this) || this.formation || !this.etat) return [];
     var s = this;
-    return T.incomplets(this.coffre, comptesPourClesAvec(this.comptes, config(this)), aDroitPour(this)).map(function (x) { var c = s.comptes.filter(function (y) { return y.id === x.id; })[0]; return { id: x.id, nom: c ? c.nom : x.id, cles: x.cles }; });
+    return T.incomplets(this.coffre, comptesPourClesAvec(horsProvisoires(this.comptes), config(this)), aDroitPour(this)).map(function (x) { var c = s.comptes.filter(function (y) { return y.id === x.id; })[0]; return { id: x.id, nom: c ? c.nom : x.id, cles: x.cles }; });
   };
 
   /** Vrai si le coffre est encore en version 1 (clé de données unique) : migration vers le trousseau à proposer. */
@@ -1863,7 +2074,7 @@
     if (!v2(this)) return null;
     var coffre = await this.dossier.lireCoffre();
     if (attestateur(this)) {
-      var cps = this.comptes;
+      var cps = horsProvisoires(this.comptes);
       try { cps = (await C.dechiffrerJSON(this.cle, C.deb64(coffre.comptes), 'comptes')).comptes; } catch (e) { /* comptes en mémoire */ }
       this.controle = await anomaliesAdmin(this, coffre, cps, true);
     } else this.controle = await controler(this, coffre);
@@ -1946,7 +2157,7 @@
     // Courbe des nouvelles clés (lot PQ-3) : tout renouveler est le passage complet en P-384 (clé d'attestation comprise)
     var cbe = courbe(this), cles = await A.creerCles(cbe), ancre = await C.ancreDe(cles.publique), code = C.nouveauCodeSecours();
     var h = await historiqueAttestations(this, await this.dossier.lireCoffre());
-    var actifs = comptesPourClesAvec(this.comptes, config(this)).filter(function (c) { return c.actif; }), nouvelles = {}, provisoires = [];
+    var actifs = comptesPourClesAvec(horsProvisoires(this.comptes), config(this)).filter(function (c) { return c.actif; }), nouvelles = {}, provisoires = [];
     for (var k = 0; k < actifs.length; k++) {
       var c = actifs[k], lui = c.id === moi, mdp = lui ? motDePasse : C.nouveauMotDePasseProvisoire();
       var nk = await T.nouvelleCle(pq(this), cbe), p8 = nk.p8;
@@ -2105,6 +2316,8 @@
       var DL2 = socle('delegations', './delegations.js');
       return !!DL2 && DL2.controlerDemandes(cfg.comptesDemandes, data.valeur, auteur, comptes, maintenant, lecture);
     }
+    // Comptes provisoires (0.147.0) : le cadre ferme ceux de ses services
+    if (data.cle === 'comptesProvisoiresDecisions') return !!CP() && CP().controlerDecisions(cfg.comptesProvisoiresDecisions, data.valeur, auteur, comptes);
     // Liste commune des médecins (décision du 8 novembre 2026) : gérée aussi par les rôles désignés (cadre et secrétaire
     // par défaut) ; l'ancienne liste `psychiatres` est tenue à jour avec elle
     if ((data.cle === 'medecins' || data.cle === 'psychiatres')) {
@@ -3232,6 +3445,9 @@
    * départ). Sans trace antérieure : le compte tel qu'il est.
    */
   function compteA(s, cpt, at) {
+    // Compte provisoire : ses saisies restent valables jusqu'au refus de l'administrateur. Une fermeture par le cadre peut ne
+    // pas être encore connue du poste où il travaille : ce qui y a été donné ou prescrit ne doit pas disparaître
+    if (cpt && cpt.provisoire) { var dp = decisionsProvisoires(s)[cpt.id]; return Object.assign({}, cpt, { actif: !(dp && dp.etat === 'refuse' && Date.parse(at) > Date.parse(dp.le)) }); }
     if (!s.histoComptes) {
       var h = {}, etat = s.controle && s.controle.etat, admins = etat && Array.isArray(etat.admins) ? etat.admins : null;
       var parLogin = {}; (s.comptes || []).forEach(function (c) { parLogin[c.login] = c.id; });
@@ -3322,6 +3538,8 @@
     var index = function () { if (!idx) { idx = {}; s.evts.forEach(function (x) { idx[x.id] = x; }); } return idx; };
     compteA(s, {}, '');   // historique des comptes prêt
     ep += '|' + Object.keys(s.histoComptes).reduce(function (n, k) { return n + s.histoComptes[k].length; }, 0);
+    var refusP = decisionsProvisoires(s);
+    ep += '|' + (s.comptes || []).filter(function (c) { return c.provisoire; }).map(function (c) { return c.id + ((refusP[c.id] || {}).etat || ''); }).join();
     for (var i = 0; i < s.evts.length; i++) {
       var e = s.evts[i];
       if (!e.sig || e.type === 'CONFIG' || e.type === 'COMPTE' || e.type === 'VALEUR') continue;
@@ -3339,6 +3557,7 @@
   Session.prototype.recalculer = function (info) {
     var s0 = this;
     this.histoComptes = null;
+    joindreProvisoires(this);
     var Mo = SIC.model && SIC.model.definirControleConfig ? SIC.model : null;
     if (Mo) Mo.definirControleConfig(function (st, e) { return autoriseConfigLue(s0, st, e); });
     try {
@@ -3352,6 +3571,7 @@
         this.exclus = neuf;
       }
     } finally { if (Mo) Mo.definirControleConfig(null); }
+    joindreProvisoires(this);   // état de chaque compte d'après les décisions et les incidents lus
     this.notifier(info);
   };
   /**
@@ -3540,7 +3760,7 @@
         }
         if (coffre && this.coffre && coffre.rev !== this.coffre.rev) {
           var jeuChange = this.formation && JSON.stringify(coffre.formation || null) !== JSON.stringify(this.coffre.formation || null);
-          this.coffre = coffre; await lireComptes(this);
+          this.coffre = coffre; await lireComptes(this); joindreProvisoires(this);
           var moi = this.utilisateur && this.comptes.filter(function (c) { return c.id === this.utilisateur.id; }, this)[0];
           if (moi) this.utilisateur = moi;
           if (this.formation && !this.accesFormation()) { await this.fermerFormation(); return 0; }
@@ -3551,6 +3771,9 @@
         }
       } catch (e) { /* coffre momentanément illisible : nouvelle tentative plus tard */ }
     }
+    // Comptes provisoires arrivés depuis (0.147.0) : avant les saisies, dont ils portent les clés de signature
+    var arrives = await lireProvisoires(this);
+    if (!this.cle) return 0;
     var js = journaux(this), nouveaux = [], epoque = this.epoque || 0, interruption = null, s = this;
     var parJournal = new Array(js.length), t0 = horloge();
     // Journaux lus par groupes en parallèle (0.116.0) ; résultats repris ensuite dans l'ordre des journaux
@@ -3592,7 +3815,9 @@
       var tc = horloge();
       this.recalculer({ source: 'synchro', nouveaux: nouveaux.length });
       chronoAjouter(this, 'calcul', horloge() - tc);
-    } else this.notifier({ source: 'synchro', nouveaux: 0 });
+    } else if (arrives) this.recalculer({ source: 'synchro', nouveaux: 0 });
+    else { joindreProvisoires(this); this.notifier({ source: 'synchro', nouveaux: 0 }); }
+    if (fermerSiProvisoireClos(this)) return 0;
     majMemoire(this);
     return nouveaux.length;
   };
@@ -3695,7 +3920,7 @@
     if (r.marquesRefusees.length) { try { await this.tracer('MIROIR', { libelle: r.marquesRefusees.length + ' marque(s) d’effacement non authentique(s) ignorée(s) (dossier « ' + miroir.nom + ' ») : aucune saisie supprimée' }); } catch (e) { /* trace facultative */ } }
     if (r.depuisAutre) {
       try { await this.tracer('MIROIR_REPRISE', { libelle: r.depuisAutre + ' fichier(s) repris du dossier de secours « ' + miroir.nom + ' »' }); } catch (e) { /* trace facultative */ }
-      if (r.coffre === 'depuis') { this.coffre = await this.dossier.lireCoffre(); await lireComptes(this); }
+      if (r.coffre === 'depuis') { this.coffre = await this.dossier.lireCoffre(); await lireComptes(this); joindreProvisoires(this); }
       await this.synchroniser();
     }
     if (options.tracer || r.coffre === 'conflit') { try { await this.tracer('MIROIR', { libelle: 'Synchronisation avec « ' + miroir.nom + ' » : ' + r.versAutre + ' fichier(s) copié(s)' + (r.coffre === 'conflit' ? ' ; coffres différents de même révision, celui du dossier principal retenu' : '') }); } catch (e) { /* trace facultative */ } }
@@ -3712,12 +3937,12 @@
     if (!v2(this)) throw new Error('Échange impossible avec un ancien coffre : l’administrateur doit d’abord le mettre à niveau.');
     var js = {}, s = this;
     journaux(this).forEach(function (j) { js[SIC.Dossier.cheminJournal(j.nom).join('/')] = j.cle; });
-    var r = await this.dossier.echangerAvec(autre, Object.assign({}, options, { donnees: this.coffre.creeLe, filtreEffacements: await filtreEffacements(this), verifier: async function (chemin, nom, octets) {
+    var r = await this.dossier.echangerAvec(autre, Object.assign({}, options, { donnees: this.coffre.creeLe, filtreEffacements: await filtreEffacements(this), comptes: provisoiresActifs(this), verifierCompte: async function (o) { return !!(await verifierProvisoire(s, o, await SG().contexte(s.coffre, s.controle && s.controle.etat))); }, verifier: async function (chemin, nom, octets) {
       var p = chemin.split('/evenements/'), cle = js[p[0]];
       if (!cle) return true;
       try { var e = await C.dechiffrerJSON(cle, octets, 'evt:' + nom); return !!e && e.id + '.enc' === nom && String(e.at).slice(0, 10).replace(/-/g, '/') === p[1].split('/').slice(0, 3).join('/'); } catch (err) { return false; }
     } }));
-    if (r.recues) await this.synchroniser();
+    if (r.recues || r.comptes) await this.synchroniser();
     if (options.tracer || r.refusees.length || r.differentes.length) { try { await s.tracer('ECHANGE_POSTES', { libelle: (options.libelle || 'Dossier relais') + ' : ' + r.envoyees + ' saisie(s) envoyée(s), ' + r.recues + ' reçue(s)' + (r.refusees.length ? ', ' + r.refusees.length + ' refusée(s)' : '') + (r.differentes.length ? ', ' + r.differentes.length + ' différente(s) de celle de ce poste, laissée(s) de côté' : '') }); } catch (e) { /* trace facultative */ } }
     return r;
   };
@@ -3821,7 +4046,7 @@
 
   // Actes de l'administrateur (correctif du 15 novembre 2026) : les remises de clés qu'ils font naître sont approuvées ;
   // celles qui attendaient déjà, ou qu'une lecture du dossier amène pendant l'acte, restent à confirmer.
-  ['modifierRoles', 'creerComptes'].forEach(function (n) {
+  ['modifierRoles', 'creerComptes', 'validerCompteProvisoire'].forEach(function (n) {
     var f = Session.prototype[n];
     Session.prototype[n] = function () { var s = this, args = arguments; return acte(s, function () { return f.apply(s, args); }); };
   });

@@ -148,6 +148,7 @@
           h('div', { class: 'en-ligne' }, U.impressionSoins.bouton(U.prescriptions.patients().filter(function (f) { return f.service === i.service; }), 'Imprimer les plans sur 24 h'), peutArreter(i) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueArreter(i); } }, 'Arrêter le mode secours…') : null));
       }),
       enC.length ? null : h('p', { class: 'info', text: 'Le mode secours n’est pas activé.' }), svs.length > enC.length ? h('div', { class: 'en-ligne' }, boutonActiver(enC.length > 0)) : null,
+      U.comptesProvisoires.panneauCadre(enC),
       h('section', { class: 'panneau' }, textes()),
       passes.length ? h('section', { class: 'panneau' }, h('h2', { text: 'Incidents passés' }), h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, ['Service', 'Début', 'Retour du DPI', 'Motif', 'Activé par', 'Reprise'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
         h('tbody', {}, passes.map(function (i) { return h('tr', {}, [U.libService(i.service), lib(i.debut), lib(i.arret.heure), i.motif, auteur(i), enReprise(i) ? texteReprise(i) : 'validée par ' + auteur(i.fin) + ', le ' + quand(i.fin.le)].map(function (x) { return h('td', { text: x }); })); }))))) : null);
