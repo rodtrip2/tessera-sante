@@ -39,6 +39,14 @@
 # -SansOutils : ne pas les mettre à jour. Le fichier mettre-a-jour-tessera.cmd suffit à installer Tessera : il
 # télécharge ce script, le contrôle, puis le lance.
 #
+# Installation du dossier réseau (24 décembre 2026) : -Installer, passé par « installer-tessera.cmd ». Posé seul dans le
+# dossier « Tessera » du réseau, ce fichier installe « app » et les outils, puis :
+#   - crée le dossier « data » à côté de « app » s'il manque (jamais touché s'il existe, jamais créé si le dossier des
+#     données est déjà fixé ailleurs) ;
+#   - fige de lui-même ce dossier dès que les données y ont été créées dans Tessera (même effet que -Donnees) ;
+#   - indique qui peut modifier « app » et « data », sans changer aucun droit, et la prochaine étape.
+# Si « data » contient un jour d'autres données que celles fixées, il le signale et ne change rien : -Donnees pour changer.
+#
 # Retour à la version précédente : -Revenir (échange « app » et « app.ancien »).
 # Essai sans rien remplacer : -Simulation.
 #
@@ -78,7 +86,11 @@ param(
   # Ne pas mettre à jour les outils du partage (kit/outils)
   [switch]$SansOutils,
   # Première installation déjà confirmée (fichier mettre-a-jour-tessera.cmd)
-  [switch]$SansConfirmation
+  [switch]$SansConfirmation,
+  # Installation du dossier réseau : « data » créé puis figé, droits indiqués (fichier installer-tessera.cmd)
+  [switch]$Installer,
+  # Fichier .cmd en cours d'exécution : il se remplace lui-même à la fin
+  [string]$Lanceur = 'mettre-a-jour-tessera.cmd'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -98,6 +110,7 @@ if (-not $Reference) { $Reference = Join-Path $parent 'reference-empreintes' }
 if (-not $Journal) { $Journal = Join-Path $parent 'journal-mises-a-jour.log' }
 $ancien = $Destination + '.ancien'
 $nouveau = $Destination + '.nouveau'
+$dossierData = Join-Path $parent 'data'
 $NOM_EMPREINTES = 'EMPREINTES-SHA256.txt'
 $NOM_ADAPTATION = 'ADAPTATION-LOCALE.txt'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
@@ -170,7 +183,17 @@ function Appliquer-Adaptation([string]$dossier, [string[]]$origines, [string]$do
   [System.IO.File]::WriteAllText($f, $t, $UTF8)
 }
 function Echapper-Html([string]$t) { return $t.Replace('&', '&amp;').Replace('"', '&quot;').Replace('<', '&lt;').Replace('>', '&gt;') }
-function Donnees-De([string]$dossier) {
+function Chemin-Reseau([string]$chemin) {
+  # Lecteur réseau (Z:\Tessera) → \\serveur\partage\Tessera : la lettre peut changer d'un poste à l'autre
+  if ($env:OS -ne 'Windows_NT' -or $chemin -notmatch '^([A-Za-z]):(.*)$') { return $chemin }
+  $lettre = $Matches[1]; $reste = $Matches[2]
+  try {
+    $d = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='" + $lettre + ":'")
+    if ($d -and $d.DriveType -eq 4 -and $d.ProviderName) { return $d.ProviderName.TrimEnd('\') + $reste }
+  } catch { }
+  return $chemin
+}
+function Donnees-De([string]$dossier, [string]$affiche = '') {
   # « <date de création du coffre>|<chemin> » (échappé pour la page), lu dans coffre.json du dossier des données
   $fc = Join-Path $dossier 'coffre.json'
   if (-not (Test-Path -LiteralPath $fc)) { throw ('coffre.json introuvable dans ' + $dossier + ' : indiquer le dossier des données de Tessera (celui qui contient coffre.json).') }
@@ -178,7 +201,8 @@ function Donnees-De([string]$dossier) {
   if ($t -notmatch '"format"\s*:\s*"SIC-coffre"') { throw ('coffre.json de ' + $dossier + ' n''est pas un coffre de Tessera.') }
   $m = [regex]::Match($t, '"creeLe"\s*:\s*"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)"')
   if (-not $m.Success) { throw ('date de création du coffre illisible dans ' + $fc + '.') }
-  return (Echapper-Html ($m.Groups[1].Value + '|' + $dossier.TrimEnd('\', '/')))
+  if (-not $affiche) { $affiche = $dossier }
+  return (Echapper-Html ($m.Groups[1].Value + '|' + $affiche.TrimEnd('\', '/')))
 }
 function Lire-Donnees {
   $f = Join-Path $Reference $NOM_ADAPTATION
@@ -299,7 +323,16 @@ if ($ORIGINES.Count -gt 3) { Ecrire-Journal 'ARRÊT : trois adresses au plus pou
 try {
   if ($SansDonnees) { $DONNEES = '' }
   elseif ($Donnees) { $DONNEES = Donnees-De $Donnees }
-  else { $DONNEES = Lire-Donnees }
+  else {
+    $DONNEES = Lire-Donnees
+    if ($Installer -and (Test-Path -LiteralPath (Join-Path $dossierData 'coffre.json'))) {
+      $ici = Donnees-De $dossierData (Chemin-Reseau $dossierData)
+      if (-not $DONNEES) { $DONNEES = $ici }
+      elseif (($DONNEES -split '\|', 2)[0] -ne ($ici -split '\|', 2)[0]) {
+        Ecrire-Journal ('ATTENTION : « ' + $dossierData + ' » contient d''autres données que celles fixées pour cette copie de Tessera. Rien n''est changé. Pour ouvrir ces nouvelles données : -Donnees suivi du chemin du dossier.')
+      }
+    }
+  }
 } catch { Ecrire-Journal ('ARRÊT : ' + $_.Exception.Message); exit 2 }
 $TEXTE_ORIGINES = $(if ($ORIGINES.Count) { 'connexion autorisée vers ' + ($ORIGINES -join ', ') } else { 'aucune connexion autorisée' }) + $(if ($DONNEES) { ', dossier des données fixé (' + ($DONNEES -replace '&quot;', '"' -replace '&lt;', '<' -replace '&gt;', '>' -replace '&amp;', '&') + ')' } else { ', dossier des données au choix des agents' })
 
@@ -350,8 +383,8 @@ function Mettre-A-Jour-Outils([string]$dossierSource, [string]$baseWeb, [string]
     if ($Simulation) { Ecrire-Journal ('Simulation : ' + $changes.Count + ' outil(s) à remplacer (' + (($changes | ForEach-Object { $_.Nom }) -join ', ') + ').'); return }
     foreach ($o in $changes) {
       $de = Join-Path $src $o.Nom
-      # Le fichier .cmd est peut-être en cours d'exécution : déposé à côté, il se remplace lui-même à la fin
-      if ($o.Nom -like '*.cmd' -and (Test-Path -LiteralPath (Join-Path $parent $o.Nom))) { Copy-Item -LiteralPath $de -Destination (Join-Path $parent ($o.Nom + '.nouveau')) -Force }
+      # Le fichier .cmd qui a lancé ce script est en cours d'exécution : déposé à côté, il se remplace lui-même à la fin
+      if ($o.Nom -eq $Lanceur -and (Test-Path -LiteralPath (Join-Path $parent $o.Nom))) { Copy-Item -LiteralPath $de -Destination (Join-Path $parent ($o.Nom + '.nouveau')) -Force }
       else { Copy-Item -LiteralPath $de -Destination (Join-Path $parent $o.Nom) -Force }
     }
     Copy-Item -LiteralPath (Join-Path $src $NOM_OUTILS) -Destination (Join-Path $parent $NOM_OUTILS) -Force
@@ -480,4 +513,53 @@ function Executer {
   }
 }
 
-exit (Executer)
+# ------------------------------------------------------------------ Installation du dossier réseau
+function Comptes-Qui-Modifient([string]$dossier) {
+  # Comptes et groupes qui peuvent écrire dans le dossier ; Large = groupe ouvert à tout l'établissement
+  $ecrire = 0x2 -bor 0x4 -bor 0x40 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x10000000 -bor 0x40000000
+  $l = @()
+  foreach ($r in (Get-Acl -LiteralPath $dossier).GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
+    if ($r.AccessControlType -ne 'Allow' -or -not ([int]$r.FileSystemRights -band $ecrire)) { continue }
+    $sid = $r.IdentityReference.Value
+    # Système, administrateurs du serveur ou du domaine, créateur propriétaire : attendus
+    if ($sid -match '^S-1-5-18$|^S-1-5-32-544$|^S-1-3-|^S-1-5-21-.*-(500|512|519)$') { continue }
+    $nom = $sid
+    try { $nom = $r.IdentityReference.Translate([System.Security.Principal.NTAccount]).Value } catch { }
+    $l += [pscustomobject]@{ Nom = $nom; Large = ($sid -match '^S-1-1-0$|^S-1-5-11$|^S-1-5-4$|^S-1-5-32-545$|^S-1-5-21-.*-(513|515)$') }
+  }
+  return ,@($l | Sort-Object Nom -Unique)
+}
+function Indiquer-Droits([string]$dossier, [string]$attendu) {
+  if ($env:OS -ne 'Windows_NT' -or -not (Test-Path -LiteralPath $dossier)) { return }
+  try {
+    $l = Comptes-Qui-Modifient $dossier
+    Write-Host ('  ' + (Split-Path -Leaf $dossier) + ' : ' + $(if ($l.Count) { ($l | ForEach-Object { $_.Nom }) -join ', ' } else { 'administrateurs seulement' }) + '. Attendu : ' + $attendu + '.')
+    $larges = @($l | Where-Object { $_.Large })
+    if ($larges.Count) { Ecrire-Journal ('ATTENTION : « ' + $dossier + ' » est modifiable par un groupe très large (' + (($larges | ForEach-Object { $_.Nom }) -join ', ') + '). Droits à corriger. Attendu : ' + $attendu + '.') }
+  } catch { Write-Host ('  ' + $dossier + ' : droits illisibles (' + $_.Exception.Message + ').') }
+}
+function Terminer-Installation {
+  if (-not $DONNEES -and -not (Test-Path -LiteralPath $dossierData)) {
+    if ($Simulation) { Write-Host ('Le dossier des données sera créé : ' + $dossierData) }
+    else { New-Item -ItemType Directory -Path $dossierData | Out-Null; Ecrire-Journal ('Dossier des données créé : ' + $dossierData) }
+  }
+  if ($Simulation) { return }
+  Write-Host ''
+  Write-Host 'Comptes qui peuvent modifier les dossiers (droits Windows ; ceux du partage lui-même sont à vérifier à part) :'
+  Indiquer-Droits $parent 'le compte de mise à jour seul'
+  Indiquer-Droits $Destination 'le compte de mise à jour seul'
+  Indiquer-Droits $dossierData 'les agents habilités, et eux seuls'
+  Write-Host ''
+  if ($DONNEES) { Write-Host 'Installation complète : le dossier des données est fixé pour tous les agents. Relancer ce fichier pour chaque mise à jour.' }
+  else {
+    Write-Host 'Prochaines étapes :'
+    Write-Host ('  1. Ouvrir ' + (Join-Path $Destination 'index.html') + ' avec Edge ou Chrome, puis choisir le dossier ' + (Chemin-Reseau $dossierData) + ' et initialiser les données.')
+    Write-Host '  2. Relancer ce fichier : il fixera ce dossier pour tous les agents.'
+  }
+}
+
+$code = Executer
+if ($Installer -and $code -eq 0) {
+  try { Terminer-Installation } catch { Ecrire-Journal ('ERREUR : ' + $_.Exception.Message + ' L''application est installée ; le dossier des données reste à créer.'); $code = 2 }
+}
+exit $code

@@ -116,3 +116,17 @@ test('Installation en un fichier : le .cmd télécharge et contrôle le script ;
   assert.deepEqual(liste.map((l) => l.slice(66)), noms);
   liste.forEach((l) => assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, l.slice(66)))).digest('hex').toUpperCase(), l.slice(0, 64), l.slice(66)));
 });
+
+test('Installation du dossier réseau (0.142.0) : installer-tessera.cmd, « data » créé, figé seulement s’il n’est pas déjà fixé, droits indiqués sans être changés', () => {
+  const cmd = lire('installer-tessera.cmd'), maj = lire('mettre-a-jour-outil.ps1');
+  assert.ok(!/[^\r]\n/.test(cmd), 'fins de ligne CRLF');
+  assert.equal(cmd.split('-Installer -Lanceur installer-tessera.cmd').length, 3, 'vérification puis installation');
+  assert.match(cmd, /installer-tessera\.cmd\.nouveau" \(move \/y/);
+  // Même amorce contrôlée par empreinte que le fichier de mise à jour
+  const amorce = (t) => t.split('\n').find((l) => l.includes('-Command'));
+  assert.equal(amorce(cmd), amorce(lire('mettre-a-jour-tessera.cmd')));
+  assert.match(maj, /\$DONNEES = Lire-Donnees\s+if \(\$Installer -and/, 'le réglage noté passe avant la détection');
+  assert.match(maj, /if \(-not \$DONNEES\) \{ \$DONNEES = \$ici \}/);
+  assert.match(maj, /\$o\.Nom -eq \$Lanceur -and/);
+  assert.equal((maj.match(/Set-Acl/g) || []).length, 1, 'seuls les droits de l’ancien « app » sont repris');
+});

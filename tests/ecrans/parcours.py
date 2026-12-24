@@ -2169,6 +2169,19 @@ with sync_playwright() as p:
     r11 = a.evaluate("""(async () => { const s = SIC.ui.App.session; await s.reglerCourbe('p384'); const e = s.courbeNouvellesCles();
       return { courbe: e.courbe, temoin: (s.controle.etat.temoin384 || '').slice(0, 5), bloquantes: s.etatAttestation().anomalies.filter(x => x.bloquante).length }; })()""")
     verifier(r11['courbe'] == 'p384' and r11['temoin'] == 'p384:' and r11['bloquantes'] == 0, 'courbe des nouvelles clés : P-384 inscrite dans l’état attesté, témoin P-384 créé (' + str(r11) + ')')
+    # Dossier des données fixé par le script (0.142.0) : chemin à copier avant de choisir le dossier
+    cf = nav.new_context(viewport={'width': 1400, 'height': 1000}, locale='fr-FR', service_workers='block')
+    if ARGS.url.startswith('http'): cf.grant_permissions(['clipboard-read', 'clipboard-write'], origin='/'.join(ARGS.url.split('/')[:3]))
+    f = cf.new_page(); f.on('pageerror', lambda e: erreurs.append(str(e)))
+    chemin = '\\\\serveur\\partage\\Tessera\\data'
+    def page_fixee(route):
+        r = route.fetch(); route.fulfill(response=r, body=r.text().replace('name="tessera-donnees" content=""', 'name="tessera-donnees" content="2026-12-24T01:00:00.000Z|' + chemin + '"'))
+    f.route(ARGS.url, page_fixee)
+    f.goto(ARGS.url); time.sleep(3)
+    f.get_by_role('button', name='1. Copier le chemin').click(); time.sleep(0.5)
+    verifier(f.evaluate('navigator.clipboard.readText()') == chemin, 'dossier fixé : chemin copié à la première ouverture')
+    verifier(f.get_by_role('button', name='2. Ouvrir le dossier des données…').count() == 1 and f.locator('button', has_text='Mode démonstration').count() == 0, 'dossier fixé : seul ce dossier est proposé')
+    capture(f, 'dossier-fixe')
     nav.close()
 
 if erreurs: print('\nErreurs du navigateur :'); [print('  ' + e) for e in erreurs[:20]]
