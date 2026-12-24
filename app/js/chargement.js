@@ -80,7 +80,7 @@
     'ui-qualite',
     'ui-methode',
     'ui-accueil-admin',
-    'essais', 'ui-essais', 'ui-apropos', 'ui-nouveautes',
+    'pilote', 'ui-pilote', 'essais', 'ui-essais', 'ui-apropos', 'ui-nouveautes',
     'ui-import',
     'ui-comptes',
     'ui-roles',

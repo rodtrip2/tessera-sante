@@ -69,11 +69,11 @@
     var l = S.MODULES.filter(function (m) { var c = SIC.modules.obtenir(m.id); return SIC.modules.enService(m.id, cfg()) && c.droits.serviceActif(cfg(), sv); });
     return l.length ? 'Dans ce service : ' + l.map(function (m) { return m.libelle + (S.reglageModule(cfg(), m.id, sv) === 'incident' ? ' s’ouvrira' : ' est déjà ouvert'); }).join(' ; ') + '.' : 'Aucun module de secours n’est prévu pour ce service : demandez à l’administrateur de les activer.';
   }
-  function dialogueActiver(sv0) {
+  function dialogueActiver(sv0, motif0) {
     var svs = servicesActivables().filter(function (x) { return !S.enCours(st(), x); });
     if (!svs.length) { U.alerte('Le mode secours est déjà activé dans vos services, ou votre rôle ne permet pas de l’activer.'); return; }
     var sv = h('select', { onchange: maj }, (svs.length > 1 ? [h('option', { value: '', text: 'À choisir' })] : []).concat(svs.map(function (x) { return h('option', { value: x, text: U.libService(x), selected: x === sv0 }); })));
-    var motif = h('select', { onchange: maj }, [h('option', { value: '', text: 'À choisir' })].concat(S.MOTIFS.map(function (m) { return h('option', { value: m, text: m }); }), [h('option', { value: 'autre', text: 'Autre' })]));
+    var motif = h('select', { onchange: maj }, [h('option', { value: '', text: 'À choisir' })].concat(S.MOTIFS.map(function (m) { return h('option', { value: m, text: m, selected: m === motif0 }); }), [h('option', { value: 'autre', text: 'Autre' })]));
     var prec = h('input', { type: 'text', maxlength: 200 }), lPrec = h('label', {}, 'Préciser le motif', prec), debut = U.prescriptions.champDate('Début de l’incident', S.local(Date.now()), true), lu = h('input', { type: 'checkbox' }), ouvre = h('p', { class: 'info', 'aria-live': 'polite' });
     function maj() { lPrec.hidden = motif.value !== 'autre'; ouvre.hidden = !sv.value; ouvre.textContent = sv.value ? modulesOuverts(sv.value) : ''; }
     maj();
@@ -130,10 +130,65 @@
     }, 0);
   }
   function informations() {
-    return suivis(mesServices()).map(function (i) {
+    return infosExercice().concat(suivis(mesServices()).map(function (i) {
       return i.arret ? { id: 'se-r-' + i.id + '-' + resteDe(i), niveau: 'warn', titre: 'Reprise dans le DPI, ' + U.libService(i.service), detail: texteReprise(i), ouvrir: function () { U.ouvrirFenetre('secours', 'reprise'); } }
         : { id: 'se-i-' + i.id, niveau: 'bad', titre: 'Mode secours, ' + U.libService(i.service), detail: phrase(i), ouvrir: function () { U.ouvrirFenetre('secours', 'incident'); } };
+    }));
+  }
+
+  // ------------------------------------------------------------ Exercice de panne (0.157.0) : rappel et bilan
+  function duree(min) { return min === null ? '' : min < 60 ? min + ' min' : Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + String(min % 60).padStart(2, '0') : ''); }
+  function peutBilan(sv) { return !!s() && !s().apercu && S.droits.peut(rolesDans(sv), 'SECOURS_BILAN', cfg()); }
+  function servicesBilan() { return actif() && st() ? mesServices().filter(peutBilan) : []; }
+  function etatExercice(sv) { return S.exercices(st(), cfg(), sv, Date.now()); }
+  function jour(iso) { return U.date(new Date(iso).getTime()).slice(0, 10); }
+  function infosExercice() {
+    var r = [];
+    servicesBilan().forEach(function (sv) {
+      var x = etatExercice(sv), ouvrir = function () { dialogueExercices(); };
+      if (x.bilan) r.push({ id: 'se-b-' + x.bilan.id, niveau: 'warn', titre: 'Bilan de l’exercice de panne à faire, ' + U.libService(sv), detail: 'exercice du ' + lib(x.bilan.debut), ouvrir: ouvrir });
+      if (x.aRefaire) r.push({ id: 'se-e-' + sv + '-' + (x.dernier ? x.dernier.id : 'jamais'), niveau: 'warn', titre: 'Exercice de panne à prévoir, ' + U.libService(sv), detail: x.dernier ? 'le dernier est du ' + jour(x.dernier.fin.le) : 'aucun exercice fait dans ce service', ouvrir: ouvrir });
     });
+    return r;
+  }
+  function resumeBilan(i) {
+    if (!i.bilan) return 'à faire';
+    return (i.bilan.difficultes.length ? 'difficultés : ' + i.bilan.difficultes.join(', ') : 'aucune difficulté') + (i.bilan.suites ? ' ; suites : ' + i.bilan.suites : '') + ' (' + auteur(i.bilan) + ', le ' + jour(i.bilan.le) + ')';
+  }
+  function texteMesures(i) { var m = S.mesures(i); return 'Durée : ' + duree(m.duree) + '. Saisies reprises dans le DPI : ' + m.reprises + (m.sansReprise ? ', sans reprise nécessaire : ' + m.sansReprise : '') + '.'; }
+  function dialogueBilan(i) {
+    var b = i.bilan || { difficultes: [], suites: '' }, propose = S.options(cfg()).exercice.difficultes;
+    var cases = propose.map(function (d) { return { d: d, cb: h('input', { type: 'checkbox', checked: b.difficultes.indexOf(d) >= 0 }) }; });
+    var autre = h('input', { type: 'text', maxlength: 200, value: b.difficultes.filter(function (d) { return propose.indexOf(d) < 0; }).join(', ') }), suites = h('textarea', { rows: 3, maxlength: 1000 }); suites.value = b.suites;
+    return U.modale('Bilan ' + (exercice(i) ? 'de l’exercice' : 'de l’incident') + ' : ' + U.libService(i.service) + ', ' + lib(i.debut), h('div', { class: 'pile' }, h('p', { class: 'info', text: texteMesures(i) }),
+      h('fieldset', {}, h('legend', { text: 'Difficultés rencontrées' }), h('div', { class: 'grille-2' }, cases.map(function (c) { return h('label', { class: 'case' }, c.cb, h('span', { text: c.d })); })), h('label', {}, 'Autre', autre)),
+      h('label', {}, 'Suites à donner (facultatif)', suites), h('small', { class: 'muted', text: 'Aucune donnée clinique ni nom de patient. Rien de coché : aucune difficulté.' })),
+    [{ texte: i.bilan ? 'Annuler' : 'Plus tard' }, { texte: 'Enregistrer le bilan', classe: 'primaire', action: async function () {
+      await s().enregistrer('SECOURS_BILAN', { incident: i.id, saisie: i.saisie, service: i.service, difficultes: cases.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.d; }).concat(autre.value.trim() ? [autre.value.trim()] : []), suites: suites.value.trim(), nom: moi() });
+      U.toast('Bilan enregistré.'); U.rendreContenu();
+    } }]);
+  }
+  /** Tableau des exercices par service : dernier exercice, bilan, prochain à prévoir. `fermer` : ferme la fenêtre avant d'en ouvrir une autre. */
+  function tableauExercices(svs, avant) {
+    function vers(f) { return function () { if (avant) avant(); setTimeout(f, 0); }; }
+    return h('div', { class: 'defile' }, h('table', { class: 'table-exercices' }, h('thead', {}, h('tr', {}, ['Service', 'Dernier exercice', 'Durée', 'Bilan', ''].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+      h('tbody', {}, svs.map(function (sv) {
+        var x = etatExercice(sv), d = x.dernier;
+        return h('tr', { 'data-service': sv }, h('td', { text: U.libService(sv) }), h('td', { text: (d ? jour(d.fin.le) : 'jamais fait') + (x.aRefaire ? ' : à prévoir' : '') }), h('td', { text: d ? duree(S.mesures(d).duree) : '' }), h('td', { text: d ? resumeBilan(d) : '' }),
+          h('td', {}, h('div', { class: 'en-ligne' }, d && peutBilan(sv) ? h('button', { class: 'btn petit', type: 'button', onclick: vers(function () { dialogueBilan(d); }) }, d.bilan ? 'Modifier le bilan…' : 'Faire le bilan…') : null,
+            !S.enCours(st(), sv) && servicesActivables().indexOf(sv) >= 0 ? h('button', { class: 'btn petit', type: 'button', onclick: vers(function () { dialogueActiver(sv, S.EXERCICE); }) }, 'Commencer un exercice…') : null)));
+      }))));
+  }
+  function dialogueExercices() {
+    return U.modale('Exercices de panne', h('div', { class: 'pile' }, h('p', { text: 'Un exercice active le mode secours avec le motif « Exercice » : l’équipe s’entraîne à soigner sans le DPI, puis à reprendre les saisies. Prévenez l’équipe et choisissez un moment calme.' }), tableauExercices(servicesBilan(), function () { var b = document.querySelector('dialog[open] .tete button'); if (b) b.click(); })), [{ texte: 'Fermer', classe: 'primaire' }], { large: true });
+  }
+  function panneauExercice() {
+    var o = S.options(cfg()).exercice, choix = S.RAPPELS.indexOf(o.rappel) < 0 ? S.RAPPELS.concat([o.rappel]).sort(function (a, b) { return a - b; }) : S.RAPPELS, z = h('textarea', { rows: 6 }); z.value = o.difficultes.join('\n');
+    var sel = h('select', {}, choix.map(function (j) { return h('option', { value: j, text: j ? 'tous les ' + j + ' jours' : 'aucun rappel', selected: j === o.rappel }); }));
+    return h('section', { class: 'panneau' }, h('h2', { text: 'Exercice de panne' }), h('p', { class: 'muted', text: 'Le rappel s’affiche dans « Ce qui vous attend » (Aujourd’hui) pour ceux qui valident la reprise (cadre, administrateur), service par service. Le bilan est proposé quand un exercice est clos.' }),
+      actif() && st() ? tableauExercices((cfg().services || []).map(function (x) { return x.code; }).filter(function (sv) { return S.droits.serviceActif(cfg(), sv); })) : null,
+      h('label', {}, 'Rappel de l’exercice', sel), h('label', {}, 'Difficultés proposées dans le bilan (une par ligne ; « Autre » est toujours ajouté)', z),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { ecrire({ exercice: { rappel: +sel.value, difficultes: z.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) } }); } }, 'Enregistrer')));
   }
 
   // ------------------------------------------------------------ Écrans
@@ -150,8 +205,8 @@
       enC.length ? null : h('p', { class: 'info', text: 'Le mode secours n’est pas activé.' }), svs.length > enC.length ? h('div', { class: 'en-ligne' }, boutonActiver(enC.length > 0)) : null,
       U.comptesProvisoires.panneauCadre(enC),
       h('section', { class: 'panneau' }, textes()),
-      passes.length ? h('section', { class: 'panneau' }, h('h2', { text: 'Incidents passés' }), h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, ['Service', 'Début', 'Retour du DPI', 'Motif', 'Activé par', 'Reprise'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
-        h('tbody', {}, passes.map(function (i) { return h('tr', {}, [U.libService(i.service), lib(i.debut), lib(i.arret.heure), i.motif, auteur(i), enReprise(i) ? texteReprise(i) : 'validée par ' + auteur(i.fin) + ', le ' + quand(i.fin.le)].map(function (x) { return h('td', { text: x }); })); }))))) : null);
+      passes.length ? h('section', { class: 'panneau' }, h('h2', { text: 'Incidents passés' }), h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, ['Service', 'Début', 'Retour du DPI', 'Motif', 'Activé par', 'Reprise', 'Bilan'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+        h('tbody', {}, passes.map(function (i) { return h('tr', {}, [U.libService(i.service), lib(i.debut), lib(i.arret.heure), i.motif, auteur(i), enReprise(i) ? texteReprise(i) : 'validée par ' + auteur(i.fin) + ', le ' + quand(i.fin.le)].map(function (x) { return h('td', { text: x }); }), h('td', {}, i.bilan ? h('span', { text: resumeBilan(i) }) : null, i.fin && peutBilan(i.service) ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Bilan de l’incident du ' + lib(i.debut), onclick: function () { dialogueBilan(i); } }, i.bilan ? 'Modifier…' : 'Faire le bilan…') : null)); }))))) : null);
   }
 
   async function marquer(i, x, etat, motif) {
@@ -183,7 +238,7 @@
     var e = elements(i);
     if (!e) return h('section', { class: 'panneau' }, titre, h('p', { class: 'muted', text: 'La clé de l’un des modules à reprendre ne vous est pas encore remise : la liste serait incomplète.' }));
     var r = S.reprise(i, e), roles = rolesDans(i.service), chef = !s().apercu && voitTout(i) && S.droits.peut(roles, 'SECOURS_FIN', cfg()), fait = r.total - r.reste;
-    async function valider() { try { await s().enregistrer('SECOURS_FIN', { incident: i.id, saisie: i.saisie, service: i.service, total: r.total, nom: moi() }); U.toast('Reprise dans le DPI terminée.'); U.rendreContenu(); } catch (x) { U.alerte(x.message); } }
+    async function valider() { try { await s().enregistrer('SECOURS_FIN', { incident: i.id, saisie: i.saisie, service: i.service, total: r.total, nom: moi() }); U.toast('Reprise dans le DPI terminée.'); U.rendreContenu(); var x0 = S.incidents(st(), [i.service]).filter(function (x) { return x.id === i.id; })[0]; if (x0 && exercice(x0) && !x0.bilan && peutBilan(i.service)) dialogueBilan(x0); } catch (x) { U.alerte(x.message); } }
     return h('section', { class: 'panneau pile', 'data-reprise': i.id }, titre,
       !i.arret ? h('p', { class: 'se-etat se-rouge', text: 'Le mode secours est encore activé : la liste se remplit au fil des saisies. La ressaisie commence quand il est arrêté.' }) : h('p', { class: 'muted', text: 'DPI de retour le ' + lib(i.arret.heure) + ', mode secours arrêté par ' + auteur(i.arret) + '.' + (i.fin ? ' Reprise validée par ' + auteur(i.fin) + ', puis rouverte : des saisies d’un autre poste sont arrivées ensuite.' : '') }),
       i.arret && r.total ? h('div', { class: 'pile serre' }, h('b', { text: r.reste ? pluriel(r.reste, 'ligne', 'lignes') + ' à ressaisir sur ' + r.total : 'Tout est repris (' + pluriel(r.total, 'ligne', 'lignes') + ')' }), h('progress', { max: r.total, value: fait, 'aria-label': 'Avancement de la reprise' })) : null,
@@ -221,17 +276,18 @@
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { ecrire({ textes: { pourquoi: lire(p), effets: lire(f) } }); } }, 'Enregistrer'), o.textesPropres ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire({ textes: null }); } }, 'Reprendre les textes proposés') : null));
   }
 
-  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste' };
+  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_BILAN: 'Bilan de l’incident ou de l’exercice', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste' };
   SIC.modules.completerInterface('secours', {
     vues: { incident: vueIncident, reprise: vueReprise, postes: function () { return U.postes.vue(); }, sauvegarde: function () { return U.sauvegardeDpi.vue(); } },
     pastille: pastille, informations: informations,
-    admin: { onglets: function () { return [['secours-modules', 'Modules ouverts pendant un incident', [panneauModules()]], ['secours-sauvegarde', 'Lecture de la sauvegarde du DPI', [U.sauvegardeDpi.panneauLecture()]], ['secours-postes', 'Travail à plusieurs postes sans réseau', [U.postes.panneauReglages()]], ['secours-textes', 'Textes du mode secours', [panneauTextes()]]]; } },
+    admin: { onglets: function () { return [['secours-modules', 'Modules ouverts pendant un incident', [panneauModules()]], ['secours-exercice', 'Exercice de panne', [panneauExercice()]], ['secours-sauvegarde', 'Lecture de la sauvegarde du DPI', [U.sauvegardeDpi.panneauLecture()]], ['secours-postes', 'Travail à plusieurs postes sans réseau', [U.postes.panneauReglages()]], ['secours-textes', 'Textes du mode secours', [panneauTextes()]]]; } },
     journal: {
       resume: function (e) {
         var d = e.data || {}, sv = U.libService(d.service);
         if (SIC.postesService.TYPES.indexOf(e.type) >= 0) return U.postes.resume(e);
         if (e.type === 'SECOURS_ACTIVATION') return sv + ' — ' + d.motif + ', depuis le ' + lib(String(d.debut));
         if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — document de la sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : ', affiché');
+        if (e.type === 'SECOURS_BILAN') return sv + ' — ' + ((d.difficultes || []).length ? 'difficultés : ' + d.difficultes.join(', ') : 'aucune difficulté') + (d.suites ? ' ; suites : ' + d.suites : '');
         if (e.type === 'SECOURS_ARRET') return sv + ' — DPI de retour le ' + lib(String(d.heure));
         if (e.type === 'SECOURS_REPRISE') return sv + ' — ' + pluriel((d.ids || []).length, 'saisie', 'saisies') + ' : ' + ({ ressaisi: 'ressaisi dans le DPI', rien: 'rien à ressaisir', remis: 'à ressaisir de nouveau' }[d.etat] || d.etat) + (d.motif ? ' (' + d.motif + ')' : '');
         return sv + ' — ' + pluriel(+d.total || 0, 'ligne', 'lignes');
@@ -239,5 +295,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.secours = { actif: actif, mesServices: mesServices, ecrire: ecrire, ouverture: ouverture, moduleAffiche: moduleAffiche, servicesActivables: servicesActivables, modale: modale, boutonActiver: boutonActiver, bandeau: bandeau };
+  U.secours = { actif: actif, mesServices: mesServices, ecrire: ecrire, ouverture: ouverture, moduleAffiche: moduleAffiche, servicesActivables: servicesActivables, modale: modale, boutonActiver: boutonActiver, bandeau: bandeau, exercices: dialogueExercices, servicesBilan: servicesBilan, etatExercice: etatExercice };
 })();

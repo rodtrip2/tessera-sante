@@ -4,6 +4,29 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.157.0 — « Prêt pour le pilote » ; rappel et bilan de l'exercice de panne (25 décembre 2026)
+
+### « Prêt pour le pilote »
+
+- **Décision du porteur** (24 décembre 2026) : une page qui dit ce qui reste à faire avant les premiers vrais patients, cochée toute seule quand Tessera le sait, avec un document pour la direction.
+- **Où** : Paramètres → « Prêt pour le pilote » (administrateur). Rien n'est bloqué.
+- **Fichiers** : `app/js/pilote.js` (points et règles), `ui-pilote.js`, `tests/pilote.test.js`, `ecrans/parties/09_…`.
+- **Points vérifiés par Tessera** (jamais cochés à la main) : avis des fonctions activées, intégrité, copie complète de moins de 30 jours, copie de secours vérifiée, coffre sous scellé, deux administrateurs, comptes activés, exercice de panne clos avec un bilan dans au moins un service.
+- **Points notés** (date, référence, nom) : accords et avis, code de secours sous scellé, essais des postes, saisie vue d'un autre poste, version choisie, poste débranché, information et formation de l'équipe, personne à appeler. Chaque point peut être « sans objet », avec un motif.
+- **Réglage** `pilote.points`, exclu de l'export des réglages (état propre à l'établissement).
+- **À valider** : liste des points (choix de Claude), à rapprocher du kit 20.
+- **Kit** : guide de l'administrateur, documents 14 et 20.
+
+### Exercice de panne
+
+- **Décision du porteur** (24 décembre 2026) : rappel réglable au cadre, date du dernier exercice gardée, court bilan (durée, saisies reprises, difficultés).
+- **Rappel** : « Ce qui vous attend » du cadre et de l'administrateur, service par service ; aucun, 90, 180 (par défaut) ou 365 jours. Une vraie panne ne remplace pas un exercice.
+- **Bilan** : proposé quand l'exercice est clos, demandé pendant 30 jours, modifiable ; possible aussi pour une vraie panne. Durée et nombre de saisies reprises calculés par Tessera ; difficultés à cocher (liste réglable, « Autre ») ; suites à donner facultatives.
+- **Où** : menu des Paramètres → « Exercices de panne » (cadre) ; Paramètres → Secours du DPI → « Exercice de panne » (administrateur) ; « Incidents passés ».
+- **Saisie nouvelle** `SECOURS_BILAN` (service, incident, difficultés, suites, nom), avec le droit « Valider la fin de la reprise ». **Réglage** `secours.exercice` : `rappel`, `difficultes`.
+- **À valider** : délai de 180 jours, liste des difficultés.
+- **Guides** : cadre ; kit : procédure dégradée.
+
 ## 0.156.0 — Options pour les développeurs ; essais de Tessera et d'un poste (25 décembre 2026)
 
 - **Décisions du porteur** (24 décembre 2026) : une batterie d'essais exhaustive, pour trouver plus vite l'origine d'une erreur ; elle porte sur Tessera dans son ensemble et pas seulement sur le gardien, dans des « Options pour les développeurs ».

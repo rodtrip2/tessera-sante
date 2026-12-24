@@ -22,6 +22,7 @@
     { code: 'donnees', libelle: 'Données et conservation', section: 'tessera' },
     { code: 'affichage', libelle: 'Disposition et affichage', section: 'tessera' },
     { code: 'validations', libelle: 'Validations', section: 'tessera' },
+    { code: 'pilote', libelle: 'Prêt pour le pilote', section: 'tessera' },
     { code: 'installes', libelle: 'Modules installés', section: 'tessera' },
     { code: 'apropos', libelle: 'À propos', section: 'tessera' },
     { code: 'developpeurs', libelle: 'Options pour les développeurs', section: 'tessera' }
@@ -37,7 +38,7 @@
     'admin-secours': 'secours',
     validations: 'validations', usage: 'validations',
     'admin-installes': 'installes',
-    'admin|apropos': 'apropos', 'admin|developpeurs': 'developpeurs'
+    'admin|apropos': 'apropos', 'admin|developpeurs': 'developpeurs', 'admin|pilote': 'pilote'
   };
   // Titre précisé quand la rubrique n'est plus sous le nom de son module (« Données cliniques » de Patients : qui y a accès)
   var TITRES = { 'admin-patients|acces-clinique': 'Accès aux données cliniques', 'admin-patients|patients-champs': 'Données ajoutées aux fiches' };

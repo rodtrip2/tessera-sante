@@ -353,9 +353,12 @@ Essai 'F02' 'Règles de l''établissement' {
 function Ouvrir-A-Blanc([string]$index) {
   # Page ouverte sans fenêtre, avec un profil de navigateur neuf et provisoire
   $nav = $(if ($edge) { $edge } else { $chrome }); Exiger $nav 'aucun navigateur'
-  $r = Lancer $nav @('--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--virtual-time-budget=30000', ('--user-data-dir=' + (Join-Path $script:temp ('nav-' + [guid]::NewGuid().ToString('N').Substring(0, 6)))), '--dump-dom', ($(if ($index -like '\\*') { 'file:' } else { 'file:///' }) + ($index -replace '\\', '/' -replace ' ', '%20'))) 60
-  if (-not $r.fini) { throw 'le navigateur n''a pas répondu en 60 secondes' }
-  if ($r.texte -match 'Les données restent dans un dossier|Ouvrir le dossier réseau|Se connecter') { return 'écran d''accueil affiché' }
+  # Horloge accélérée du navigateur : la lecture des fichiers n'est pas toujours attendue, d'où des budgets croissants
+  foreach ($budget in 20000000, 200000000, 2000000000) {
+    $r = Lancer $nav @('--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', ('--virtual-time-budget=' + $budget), ('--user-data-dir=' + (Join-Path $script:temp ('nav-' + [guid]::NewGuid().ToString('N').Substring(0, 6)))), '--dump-dom', ($(if ($index -like '\\*') { 'file:' } else { 'file:///' }) + ($index -replace '\\', '/' -replace ' ', '%20'))) 60
+    if (-not $r.fini) { throw 'le navigateur n''a pas répondu en 60 secondes' }
+    if ($r.texte -match 'Les données restent dans un dossier|Ouvrir le dossier réseau|Se connecter') { return 'écran d''accueil affiché' }
+  }
   if ($r.texte -match '(?s)<body[^>]*>(.*)</body>') { throw ('écran d''accueil absent : ' + (Fin-De ($Matches[1] -replace '<[^>]+>', ' ') 200)) }
   throw ('page non rendue (code ' + $r.code + ') : ' + (Fin-De $r.texte 200))
 }

@@ -948,6 +948,11 @@ html.taille-tres-grande body { zoom: 1.3; }
 .carte-module-tete .pastille { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--bad-ink); font-size: .8rem; font-weight: 700; line-height: 18px; text-align: center; }
 .carte-module-etat { font-size: .88rem; }
 .carte-module-etat.ok { color: var(--ok, var(--accent)); }
+.liste-pilote { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pilote-point { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 10px; align-items: center; }
+.pilote-point small { display: block; }
+.pilote-point .badge { justify-self: start; }
+@media (max-width: 640px) { .pilote-point { grid-template-columns: 1fr auto; } .pilote-point > div { grid-column: 1 / -1; grid-row: 2; } }
 .etat-plateforme { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .etat-plateforme li { display: flex; align-items: center; gap: 8px; }
 .etat-plateforme li .btn { margin-left: auto; }

@@ -21,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, PO) {
   'use strict';
 
-  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_SAUVEGARDE'].concat(PO.TYPES);
+  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN', 'SECOURS_SAUVEGARDE'].concat(PO.TYPES);
   // Repères de droits (jamais écrits)
   var LECTURE = 'SECOURS_LECTURE', MEDECIN = 'SECOURS_MEDECIN';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
@@ -30,6 +30,9 @@
   var EXERCICE = 'Exercice';
   var MOTIFS = ['Panne du DPI', 'Panne du réseau', 'Cyberattaque suspectée', 'Maintenance imprévue du DPI', EXERCICE];
   var MOTIFS_RIEN = ['Déjà saisi dans le DPI', 'Doublon d’une autre ligne', 'Saisie déclarée en erreur'];
+  // Exercice de panne (0.157.0, accord du porteur du 24 décembre 2026) : rappel au cadre, en jours (0 : aucun), et bilan
+  var RAPPELS = [0, 90, 180, 365], RAPPEL_DEFAUT = 180, BILAN_JOURS = 30;
+  var DIFFICULTES = ['Équipe pas assez informée', 'Compte ou mot de passe', 'Poste ou réseau', 'Impression des plans', 'Prescription par le médecin', 'Reprise dans le DPI trop longue'];
   /** Modules qui peuvent n'être ouverts que pendant un incident, avec leur état par défaut (décision du 19 décembre 2026). */
   var MODULES = [{ id: 'prescriptions', libelle: 'Prescriptions et surveillance', defaut: 'incident' }, { id: 'transmissions', libelle: 'Transmissions', defaut: 'incident' }, { id: 'observations', libelle: 'Observations médicales', defaut: 'incident' }, { id: 'social', libelle: 'Suivi social', defaut: 'incident' }];
   var ETATS_MODULE = { toujours: 'Toujours ouvert', incident: 'Seulement pendant un incident' };
@@ -60,7 +63,11 @@
       MODULES.forEach(function (d) { if (ETATS_MODULE[objet(m[sv])[d.id]]) x[d.id] = m[sv][d.id]; });
       if (Object.keys(x).length) r[sv] = x;
     });
-    return { modules: r, textes: { pourquoi: lignesTexte(t.pourquoi, TEXTES.pourquoi), effets: lignesTexte(t.effets, TEXTES.effets) }, textesPropres: !!(t.pourquoi || t.effets), sauvegarde: v.sauvegarde === 'toujours' ? 'toujours' : 'incident' };
+    return { modules: r, textes: { pourquoi: lignesTexte(t.pourquoi, TEXTES.pourquoi), effets: lignesTexte(t.effets, TEXTES.effets) }, textesPropres: !!(t.pourquoi || t.effets), exercice: optionsExercice(v.exercice), sauvegarde: v.sauvegarde === 'toujours' ? 'toujours' : 'incident' };
+  }
+  function optionsExercice(v) {
+    v = objet(v); var r = v.rappel;
+    return { rappel: typeof r === 'number' && r >= 0 && r <= 730 ? Math.round(r) : RAPPEL_DEFAUT, difficultes: lignesTexte(v.difficultes, DIFFICULTES) };
   }
   function SIC_validations() { return (typeof self !== 'undefined' && self.SIC && self.SIC.validations) || null; }
   function fonctionActive(config) { var V = SIC_validations(); return !V || !config || V.actif(config, FONCTION); }
@@ -82,7 +89,7 @@
       // Activé sur deux postes à la fois : un seul incident, le premier ; le second y est rattaché
       var actif = enCours(st, d.service);
       if (actif) { st.alias[d.id] = actif.id; actif.doubles.push({ par: e.by, nom: nom, le: e.at, motif: texte(d.motif) }); if (dateHeure(d.debut) && d.debut < actif.debut) actif.debut = d.debut; return; }
-      st.incidents[d.id] = { id: d.id, saisie: e.id, service: d.service, motif: texte(d.motif), debut: dateHeure(d.debut) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom, arret: null, fin: null, marques: {}, doubles: [] };
+      st.incidents[d.id] = { id: d.id, saisie: e.id, service: d.service, motif: texte(d.motif), debut: dateHeure(d.debut) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom, arret: null, fin: null, bilan: null, marques: {}, doubles: [] };
       return;
     }
     i = trouver(st, d.incident);
@@ -96,6 +103,8 @@
       });
     }
     if (e.type === 'SECOURS_FIN' && i.arret) i.fin = { le: e.at, par: e.by, nom: nom, total: +d.total || 0 };
+    // Bilan : le dernier enregistré remplace le précédent, qui reste au journal
+    if (e.type === 'SECOURS_BILAN' && i.fin) i.bilan = { le: e.at, par: e.by, nom: nom, difficultes: (Array.isArray(d.difficultes) ? d.difficultes : []).map(function (x) { return texte(x); }).filter(Boolean).slice(0, 20), suites: texte(d.suites, 1000) };
   }
   function reduire(evts) { return N.reduire(evts, { cle: 'secours', etat: function () { return Object.assign({ incidents: {}, alias: {} }, PO.etatInitial()); }, appliquer: appliquer }); }
 
@@ -105,6 +114,23 @@
   }
   /** Incident en cours dans un service (mode secours activé), ou null. */
   function enCours(st, service) { return incidents(st, [service]).filter(function (i) { return !i.arret; })[0] || null; }
+
+  // ------------------------------------------------------------ Exercice de panne (0.157.0)
+  /** Durée d'un incident arrêté, en minutes ; saisies marquées pendant la reprise. */
+  function mesures(i) {
+    var m = Object.keys(i.marques).map(function (k) { return i.marques[k].etat; });
+    return { duree: i.arret ? Math.max(0, Math.round((new Date(i.arret.heure) - new Date(i.debut)) / 60000)) : null, reprises: m.filter(function (x) { return x === 'ressaisi'; }).length, sansReprise: m.filter(function (x) { return x === 'rien'; }).length };
+  }
+  /**
+   * Exercices d'un service : { dernier (exercice clos le plus récent, ou null), aRefaire (délai du rappel dépassé, ou jamais
+   * fait), bilan (exercice clos depuis moins de 30 jours et sans bilan, ou null) }. Une vraie panne ne remplace pas un exercice.
+   */
+  function exercices(st, config, service, maintenant) {
+    var l = incidents(st, [service]).filter(function (i) { return i.motif === EXERCICE; }), dernier = l.filter(function (i) { return i.fin; })[0] || null, n = options(config).exercice.rappel;
+    var enCoursOuReprise = l.some(function (i) { return !i.fin; });
+    return { dernier: dernier, aRefaire: n > 0 && !enCoursOuReprise && !enCours(st, service) && (!dernier || maintenant - new Date(dernier.fin.le).getTime() > n * JOUR),
+      bilan: dernier && !dernier.bilan && maintenant - new Date(dernier.fin.le).getTime() < BILAN_JOURS * JOUR ? dernier : null };
+  }
 
   // ------------------------------------------------------------ Reprise dans le DPI
   /**
@@ -212,6 +238,11 @@
       if (d.etat === 'rien' && !texte(d.motif)) throw new Error('Indiquez pourquoi il n’y a rien à ressaisir.');
     }
     if (type === 'SECOURS_FIN' && !D.peut(roles, type, cfg)) throw new Error('La fin de la reprise est validée par le cadre ou l’administrateur.');
+    if (type === 'SECOURS_BILAN') {
+      if (!D.peut(roles, type, cfg)) throw new Error('Le bilan est fait par le cadre ou l’administrateur.');
+      if (!i.fin) throw new Error('Le bilan se fait une fois la reprise validée ou l’exercice clos.');
+      if (!Array.isArray(d.difficultes)) throw new Error('Difficultés illisibles.');
+    }
   }
 
   // ------------------------------------------------------------ Contrat
@@ -220,7 +251,7 @@
     { code: 'secours.activer', libelle: 'Activer et arrêter le mode secours dans son service', types: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET'] },
     { code: 'secours.ressaisir', libelle: 'Marquer ce qui a été ressaisi dans le DPI (administrations, mesures, soins)', types: [LECTURE, 'SECOURS_REPRISE'] },
     { code: 'secours.medecin', libelle: 'Marquer les prescriptions médicales ressaisies (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, 'SECOURS_REPRISE', MEDECIN] },
-    { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN'] },
+    { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI, faire le bilan ; rappel de l’exercice de panne', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN'] },
     { code: 'secours.sauvegarde', libelle: 'Lire la copie de la sauvegarde du DPI pendant un incident (données cliniques du service)', types: [LECTURE, 'SECOURS_SAUVEGARDE'] },
     { code: 'secours.postes', libelle: 'Travail à plusieurs postes : déclarer un poste, attribuer les patients', types: [LECTURE, 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'] },
     { code: 'secours.repartir', libelle: 'Travail à plusieurs postes : régler la répartition par chambre', types: [LECTURE, 'SECOURS_REPARTITION'] }
@@ -256,7 +287,7 @@
     besoins: [{ fourniture: 'prescriptions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'transmissions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'observations.aReprendre', version: 1, obligatoire: false }, { fourniture: 'social.aReprendre', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, EXERCICE: EXERCICE, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, EXERCICE: EXERCICE, RAPPELS: RAPPELS, mesures: mesures, exercices: exercices, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
     local: local, options: options, fonctionActive: fonctionActive, reglageModule: reglageModule, reduire: reduire, incidents: incidents, enCours: enCours, reprise: reprise, aReprendre: aReprendre, acces: acces,
     peutMedecin: peutMedecin, peutMarquer: peutMarquer, peutLireSauvegarde: peutLireSauvegarde, droitSaisie: droitSaisie, controler: controler };
 });

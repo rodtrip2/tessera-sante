@@ -2071,6 +2071,7 @@
           ['affichage', 'Disposition et affichage', [SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].filter(Boolean)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), SIC.ui.gardien ? SIC.ui.gardien.panneau() : null, pExports].filter(Boolean).concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), SIC.ui.nouveautes.panneau(), demo]],
+          ['pilote', 'Prêt pour le pilote', SIC.ui.pilote.panneaux()],
           ['developpeurs', 'Options pour les développeurs', SIC.ui.essais.panneaux()]],
       isocont: pModule.onglets,
       patients: [['fiche', 'Fiche patient par service', [pFiche]]].concat(ongletsDe('patients'))
