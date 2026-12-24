@@ -47,6 +47,7 @@
       cfg('services', [{ code: 'U1', libelle: 'Unité 1 (fictive)' }, { code: 'U2', libelle: 'Unité 2 (fictive)' }]);
       cfg('etablissement', 'Établissement fictif de démonstration');
       cfg('poles', [{ code: 'PSM', libelle: 'Pôle santé mentale (fictif)', services: ['U1', 'U2'] }]);   // 0.27.2
+      cfg('copieLocale', { 'demo-copie-2': { nom: 'Bureau infirmier (fictif)', services: ['U1'], jours: 7, personnel: true } });
       cfg('modulesServices', { controles: { tous: false, services: ['U1'] }, audits: { tous: false, services: ['U1', 'U2'] } });   // modules Contrôles et Audits (désactivés par défaut) activés pour la démonstration
       // Chambres et lits (0.29.0) : Unité 1 (chambres doubles et simples, deux CSI, pièces dont un espace d'apaisement
       // utilisé par les patients), Unité 2 (chambres simples, une CSI) ; plan du service en grille

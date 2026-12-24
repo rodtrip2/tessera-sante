@@ -303,7 +303,7 @@
     if (!App.dossier) return racine.appendChild(ecranAccueil());
     if (App.deplacement) return racine.appendChild(SIC.ui.miroir.ecranDeplace(App.deplacement));
     if (App.secours) racine.appendChild(h('div', { class: 'bandeau-secours', role: 'alert', text: App.secours === 'local'
-      ? 'Hors réseau — copie locale de ce poste. Au retour du réseau : Verrouiller, Changer de dossier, puis « Reprendre » le dossier habituel ; les saisies faites ici seront reprises.'
+      ? 'Hors réseau — copie locale de ce poste' + (App.copieServices ? ', limitée à ' + App.copieServices + (App.copieServices > 1 ? ' services' : ' service') : '') + '. Au retour du réseau : Verrouiller, Changer de dossier, puis « Reprendre » le dossier habituel ; les saisies faites ici seront reprises.'
       : 'Dossier de secours — à n’utiliser que si le dossier principal est inaccessible. Au retour du dossier principal, l’administrateur l’ouvre et synchronise.' }));
     if (!App.session.coffre) return racine.appendChild(App.anomalie ? ecranAnomalie() : ecranInitialisation());
     if (!App.session.cle) return racine.appendChild(ecranConnexion());
@@ -422,7 +422,7 @@
         App.dossier.lireDeplacement().catch(function () { return null; }),   // lecture impossible
         App.dossier.lireEtatMiroir().catch(function () { return null; })]);
       App.deplacement = lu[0] || null;
-      var em = lu[1]; App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false;
+      var em = lu[1]; App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false; App.copieServices = em && Array.isArray(em.services) ? em.services.length : 0;
     }
     rendre();
   }
@@ -1520,7 +1520,7 @@
           h('div', {}, h('b', { text: 'Concurrente : ' }), journalDe(b).resume(b), ' — ', App.session.nomAuteur(b.by), ' ', choix(b, a)));
       })) : null;
     var complet = niveau === 'complet';
-    var manquants = complet && etat.manquants.length ? h('div', { class: 'erreur', text: etat.manquants.length + ' saisie(s) manquante(s) dans le dossier (fichier supprimé ou non encore synchronisé) : ' + etat.manquants.map(function (x) { return x.manque; }).join(', ') + '. Détail, réparation depuis une copie ou prise d’acte : Administration → Sauvegardes et exports.' }) : null;
+    var manquants = complet && App.session.manquantsReels().length ? h('div', { class: 'erreur', text: App.session.manquantsReels().length + ' saisie(s) manquante(s) dans le dossier (fichier supprimé ou non encore synchronisé) : ' + etat.manquants.map(function (x) { return x.manque; }).join(', ') + '. Détail, réparation depuis une copie ou prise d’acte : Administration → Sauvegardes et exports.' }) : null;
     var rejetes = complet && App.session.rejetes.length ? h('div', { class: 'erreur', text: App.session.rejetes.length + ' fichier(s) illisible(s) ou altéré(s) ignoré(s) : ' + App.session.rejetes.map(function (r) { return r.nom; }).join(', ') }) : null;
 
     var lignes = visibles.slice().reverse().slice(0, 400);

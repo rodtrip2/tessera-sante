@@ -28,6 +28,10 @@
   async function lireEtats() {
     var s = U.App.session;
     try { etat.principal = await s.dossier.lireEtatMiroir(); } catch (e) { etat.principal = null; }
+    // Démonstration : deux copies locales fictives, dont une limitée à un service (demo.js)
+    if (s.dossier.mode === 'demo' && !etat.principal) etat.principal = { miroirs: {
+      'demo-copie-1': { nom: 'data', type: 'local', poste: 'Salle de soins (fictif)', derniere: new Date(Date.now() - 6e5).toISOString() },
+      'demo-copie-2': { nom: 'data', type: 'local', poste: 'Bureau infirmier (fictif)', derniere: new Date(Date.now() - 12e5).toISOString() } } };
     etat.poste = await SIC.Dossier.miroirPoste('serveur');
     etat.autorise = etat.poste ? await etat.poste.autorise(false) : false;
     etat.local = await SIC.Dossier.miroirPoste('local');
@@ -175,6 +179,27 @@
     if (r) U.toast('Copie locale à jour : ' + r.versAutre + ' fichier(s) copié(s).');
   }
 
+  function cfg() { return U.App.session.etat.config; }
+  function contenuCopie(x) { var sel = SIC.copieLocale.selection(cfg(), x.id); return sel ? sel.services.map(U.libService).join(', ') + (sel.personnel ? '' : ', sans les données des agents') : 'tous les services'; }
+  /** Services copiés sur un poste (0.146.0) : cases à cocher, raccourcis « Tous les services » et par pôle. */
+  function dialogueServices(x) {
+    var sel = SIC.copieLocale.selection(cfg(), x.id), svs = cfg().services || [], jours = h('input', { type: 'number', min: 0, max: 365, value: sel ? sel.jours : SIC.copieLocale.JOURS }), pers = h('input', { type: 'checkbox', checked: !sel || sel.personnel });
+    var cases = svs.map(function (v) { return { code: v.code, cb: h('input', { type: 'checkbox', checked: !sel || sel.services.indexOf(v.code) >= 0 }) }; });
+    function cocher(l) { return function () { cases.forEach(function (c) { c.cb.checked = !l || l.indexOf(c.code) >= 0; }); }; }
+    return U.modale('Services copiés sur ' + (x.poste || x.nom), h('div', { class: 'pile' },
+      h('p', { text: 'La copie de ce poste ne garde que les patients et les outils de ces services. Le dossier d’un patient est copié en entier. Le dossier habituel n’est jamais réduit.' }),
+      h('div', { class: 'en-ligne' }, h('button', { class: 'btn petit', type: 'button', onclick: cocher(null) }, 'Tous les services'), SIC.model.poles(cfg()).map(function (p) { return h('button', { class: 'btn petit', type: 'button', onclick: cocher(p.services) }, 'Tout le pôle ' + p.libelle.replace(/^pôle\s+/i, '')); })),
+      h('fieldset', {}, h('legend', { text: 'Services' }), cases.map(function (c) { return h('label', { class: 'case' }, c.cb, h('span', { text: U.libService(c.code) })); })),
+      h('label', {}, 'Garder un patient sorti pendant (jours)', jours), h('label', { class: 'case' }, pers, h('span', { text: 'Copier aussi les données des agents : congés, formations, heures, équipe' })),
+      h('p', { class: 'muted', text: 'Appliqué à la prochaine mise à jour de la copie, faite par ce poste. Restent copiés dans tous les cas : comptes, réglages, messagerie, documents, et toute saisie dont le service n’est pas connu. Une copie faite par robocopy contient toujours tout.' })),
+    [{ texte: 'Annuler' }, { texte: 'Enregistrer', classe: 'primaire', action: async function () {
+      var l = cases.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.code; }), j = Math.round(+jours.value), v = Object.assign({}, cfg().copieLocale);
+      if (!l.length) throw new Error('Choisissez au moins un service.');
+      if (jours.value === '' || !(j >= 0 && j <= 365)) throw new Error('Nombre de jours : de 0 à 365.');
+      if (l.length === svs.length && pers.checked && j === SIC.copieLocale.JOURS) delete v[x.id]; else v[x.id] = { nom: x.poste || x.nom, services: l, jours: j, personnel: pers.checked };
+      await U.enregistrerConfig([['copieLocale', v]]); U.toast('Choix enregistré.');
+    } }]);
+  }
   function choisir(id) { return SIC.Dossier.choisirAutre(id); }
 
   function panneau() {
@@ -201,12 +226,13 @@
         h('tbody', {}, connus.map(function (x) {
           var vieux = !x.derniere || Date.now() - dateEtat(x.derniere) > ALERTE_HEURES * 3600000;
           return h('tr', {}, h('td', { text: x.nom || '—' }),
-            h('td', { text: x.type === 'local' ? 'copie locale d’un poste' : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
+            h('td', { text: x.type === 'local' ? 'copie locale d’un poste, ' + contenuCopie(x) : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
             h('td', { text: x.poste || '—' }),
             h('td', { class: vieux ? 'texte-bad nowrap' : 'nowrap', text: x.derniere ? U.date(dateEtat(x.derniere)) : 'jamais' }),
-            h('td', {}, x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {
+            h('td', {}, x.id && x.type === 'local' && x.outil !== 'robocopy' && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Services copiés sur ' + (x.poste || x.nom), onclick: function () { action(function () { return dialogueServices(x); }); } }, 'Services…') : null, ' ', x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {
               if (!await SIC.ui.confirmer('Retirer « ' + (x.nom || x.id) + ' » de la liste ?')) return;
               await s.dossier.oublierMiroir(x.id);
+              if (cfg().copieLocale && cfg().copieLocale[x.id]) { var reste = Object.assign({}, cfg().copieLocale); delete reste[x.id]; await U.enregistrerConfig([['copieLocale', reste]]); }
             }); } }, 'Retirer de la liste') : null));
         })))));
       var actions = h('div', { class: 'actions gauche' });

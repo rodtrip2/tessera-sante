@@ -97,7 +97,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1, INCIDENT_MODULE: 1 };   // INCIDENT_MODULE : cadre isolé d'un module (0.121.0)
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { copieLocale: 1, mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -2833,12 +2833,12 @@
    * listeManquants: [], acquis }.
    */
   Session.prototype.verifierIntegrite = async function () {
-    var s = this, js = journaux(this), etat = this.etat || { manquants: [], manquantsAcquis: [] };
+    var s = this, js = journaux(this), etat = this.etat || { manquants: [], manquantsAcquis: [] }, voulues = await absencesVoulues(this);
     var journalDe = {};
     js.forEach(function (j) { j.evts.forEach(function (e) { journalDe[e.id] = j.nom; }); });
     var res = { verifieLe: Date.now(), reperes: [], disparus: [],
       fichiersIllisibles: this.rejetes.map(function (r) { return { nom: r.nom, journal: r.journal, chemin: prefixeJournal(s, r.journal) + (r.chemin || N.cheminEvenement(r.nom)), raison: r.raison || '', taille: r.taille }; }),
-      listeManquants: etat.manquants.map(function (x) { return { id: x.manque, chemin: prefixeJournal(s, journalDe[x.evt]) + N.cheminEvenement(x.manque + '.enc'), by: x.by, suivant: x.evt }; }),
+      listeManquants: this.manquantsReels().map(function (x) { return { id: x.manque, chemin: prefixeJournal(s, journalDe[x.evt]) + N.cheminEvenement(x.manque + '.enc'), by: x.by, suivant: x.evt }; }),
       manquantsAcquis: (etat.manquantsAcquis || []).length };
     res.manquants = res.listeManquants.length;
     // Contrôle journal par journal : repères des agents et fichiers chargés encore présents sur le partage
@@ -2851,11 +2851,12 @@
         var cle = js.length > 1 ? j.nom : undefined;
         if (r.illisible) { res.reperes.push({ journal: cle, agent: r.agent, illisible: true }); return; }
         j.reperesLus[r.agent] = Math.max(j.reperesLus[r.agent] || 0, r.n || 0);
-        var n = j.evts.filter(function (e) { return e.by === r.agent; }).length;
-        if (!ids[r.dernier] || n < r.n) res.reperes.push({ journal: cle, agent: r.agent, attendu: r.n, present: n, dernier: r.dernier, dernierManquant: !ids[r.dernier], dernierLe: r.at });
+        var n = j.evts.filter(function (e) { return e.by === r.agent; }).length, hors = voulues && voulues.ids.has(r.dernier);
+        if (voulues) n += voulues.parAgent[j.nom + '|' + r.agent] || 0;
+        if ((!ids[r.dernier] && !hors) || n < r.n) res.reperes.push({ journal: cle, agent: r.agent, attendu: r.n, present: n, dernier: r.dernier, dernierManquant: !ids[r.dernier], dernierLe: r.at });
       });
       var surPartage = await d.nomsEvenements();
-      j.connus.forEach(function (nom) { if (!surPartage.has(nom)) res.disparus.push(nom); });
+      j.connus.forEach(function (nom) { if (!surPartage.has(nom) && !(voulues && voulues.ids.has(nom.replace(/\.enc$/, '')))) res.disparus.push(nom); });
     }
     res = N.filtrerIntegrite(res, etat.integrite);
     this.integrite = res;
@@ -3666,12 +3667,31 @@
     for await (var k of autre.handle.keys()) { if (k !== 'miroir-etat.json') throw new Error('Ce dossier n’est pas vide : choisissez un dossier vide (ou un dossier de secours de ces mêmes données).'); }
     return 'vide';
   };
+  /** Tri d'une copie locale limitée à des services (copie-locale.js) ; null si elle est complète. */
+  async function triCopie(s, miroir) {
+    var CL = SIC.copieLocale, em = CL && s.etat ? await miroir.lireEtatMiroir() : null, sel = em && CL.selection(config(s), em.id);
+    if (!sel) return null;
+    var index = {};
+    s.evts.forEach(function (e) { index[e.id] = e; });
+    return { services: sel.services, trier: CL.trieur(sel, { etat: s.etat, maintenant: Date.now(), evenement: function (id) { return index[id] || null; }, services: function (e) {
+      var m = moduleDe(e.type), f = m && m.saisies && (m.saisies.services || m.saisies.cibles);
+      try { return f ? f(etatDe(s, m) || {}, e) : null; } catch (x) { return null; }
+    } }) };
+  }
+  /** Saisies laissées volontairement hors de la copie ouverte (0.146.0) : elles ne comptent pas comme des anomalies. */
+  async function absencesVoulues(s) {
+    var l = !s.formation && SIC.copieLocale ? await s.dossier.lireCopiePartielle() : null;
+    return (s.absencesVoulues = l && l.length ? SIC.copieLocale.absences(l) : null);
+  }
+  /** Maillons manquants du chaînage, sans ceux laissés volontairement hors de cette copie. */
+  Session.prototype.manquantsReels = function () { var a = this.absencesVoulues, l = (this.etat && this.etat.manquants) || []; return a ? l.filter(function (x) { return !a.ids.has(x.manque); }) : l; };
   /** Synchronise le dossier des données et le dossier de secours ; relit les saisies venues du secours. */
   Session.prototype.synchroniserMiroir = async function (miroir, options) {
     options = options || {};
     if (!this.cle || !this.coffre) throw new Error('Session fermée.');
     await this.controlerMiroir(miroir);
-    var r = await this.dossier.synchroniserAvec(miroir, { type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '', filtreEffacements: await filtreEffacements(this), documentEfface: documentEfface(this) });
+    var tri = options.type === 'local' ? await triCopie(this, miroir) : null;
+    var r = await this.dossier.synchroniserAvec(miroir, { trier: tri && tri.trier, services: tri && tri.services, type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '', filtreEffacements: await filtreEffacements(this), documentEfface: documentEfface(this) });
     if (r.marquesRefusees.length) { try { await this.tracer('MIROIR', { libelle: r.marquesRefusees.length + ' marque(s) d’effacement non authentique(s) ignorée(s) (dossier « ' + miroir.nom + ' ») : aucune saisie supprimée' }); } catch (e) { /* trace facultative */ } }
     if (r.depuisAutre) {
       try { await this.tracer('MIROIR_REPRISE', { libelle: r.depuisAutre + ' fichier(s) repris du dossier de secours « ' + miroir.nom + ' »' }); } catch (e) { /* trace facultative */ }
