@@ -60,7 +60,7 @@ function Essai([string]$code, [string]$titre, [scriptblock]$bloc, [string]$conse
     } catch {
       $e = $_; $x.etat = 'ÉCHEC'; $x.conseil = $conseil
       $x.detail = "$($e.Exception.Message)" -replace '[\r\n]+', ' '
-      try { $x.detail += ' [' + $e.FullyQualifiedErrorId + ', ligne ' + $e.InvocationInfo.ScriptLineNumber + $(if ($e.Exception.HResult) { ', ' + ('0x{0:X8}' -f $e.Exception.HResult) } else { '' }) + ']' } catch { }
+      try { $x.detail += ' [' + $(if ($e.FullyQualifiedErrorId -ne $e.Exception.Message) { "$($e.FullyQualifiedErrorId), " } else { '' }) + 'ligne ' + $e.InvocationInfo.ScriptLineNumber + $(if ($e.Exception.HResult) { ', ' + ('0x{0:X8}' -f $e.Exception.HResult) } else { '' }) + ']' } catch { }
     }
   }
   $x.duree = Duree $t; $x.detail = Masquer $x.detail; $script:etats[$code] = $x.etat; $script:lignes += $x
@@ -87,6 +87,7 @@ function Dossier-Windows([string]$nom) {
   $d = @{ Desktop = 'Desktop'; MyDocuments = 'Documents' }[$nom]; if ($d) { return (Join-Path $env:USERPROFILE $d) }; return ''
 }
 function Lire-Json([string]$fichier) { if (-not (Test-Path -LiteralPath $fichier)) { return $null }; return (Get-Content -LiteralPath $fichier -Raw -Encoding UTF8 | ConvertFrom-Json) }
+function Arrondi($x, [int]$n = 0) { return [decimal](('{0:F' + $n + '}') -f [double]$x -replace ',', '.') }
 function Registre([string]$cle, [string]$nom) { try { return (Get-ItemProperty -LiteralPath $cle -Name $nom -ErrorAction Stop).$nom } catch { return $null } }
 function Lancer([string]$programme, [string[]]$arguments, [int]$secondes = 90) {
   # Programme lancé à part, avec une durée maximale ; rend le code de sortie et ce qu'il a affiché
@@ -95,7 +96,7 @@ function Lancer([string]$programme, [string[]]$arguments, [int]$secondes = 90) {
   try { $null = $p.Handle } catch { }
   $p | Wait-Process -Timeout $secondes -ErrorAction SilentlyContinue
   $fini = $p.HasExited; if (-not $fini) { $p | Stop-Process -Force -ErrorAction SilentlyContinue }
-  $t = ''; foreach ($f in @($s, $e)) { if (Test-Path -LiteralPath $f) { $t += "$(Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue)" } }
+  $t = ''; foreach ($f in @($s, $e)) { if (Test-Path -LiteralPath $f) { $t += "$(Get-Content -LiteralPath $f -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)" } }
   return @{ code = $(if ($fini) { $p.ExitCode } else { -999 }); texte = $t.Trim(); fini = $fini }
 }
 function Lancer-Script([string]$script, [string[]]$parametres, [int]$secondes = 90) { return (Lancer $POWERSHELL (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script) + $parametres) $secondes) }
@@ -148,7 +149,7 @@ $scripts = $(if ($ici -and (Test-Path -LiteralPath (Join-Path $ici 'miroir-roboc
 
 # ------------------------------------------------------------------ A. Windows et PowerShell
 Famille 'A. Windows et PowerShell'
-Essai 'A01' 'Windows' { $o = Get-CimInstance Win32_OperatingSystem; "$($o.Caption) $($o.Version), $($o.OSArchitecture), $([math]::Round($o.TotalVisibleMemorySize / 1MB, 1)) Go de mémoire, dont $([math]::Round($o.FreePhysicalMemory / 1MB, 1)) libres" }
+Essai 'A01' 'Windows' { $o = Get-CimInstance Win32_OperatingSystem; "$($o.Caption) $($o.Version), $($o.OSArchitecture), $((Arrondi ($o.TotalVisibleMemorySize / 1MB) 1)) Go de mémoire, dont $((Arrondi ($o.FreePhysicalMemory / 1MB) 1)) libres" }
 Essai 'A02' 'PowerShell' { $t = "$($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition)), processus $(if ([IntPtr]::Size -eq 8) { '64' } else { '32' }) bits"; if ($PSVersionTable.PSVersion.Major -lt 5) { Note 'ÉCHEC' $t 'Version 5.1 nécessaire.' } else { $t } }
 Essai 'A03' 'Mode de PowerShell' { if ($LIMITE) { Note 'ÉCHEC' "$($ExecutionContext.SessionState.LanguageMode)" 'PowerShell est restreint par l''établissement (AppLocker ou WDAC) : le gardien et l''installation ne fonctionneront pas. Demander l''autorisation des scripts de Tessera.' } else { 'complet' } }
 Essai 'A04' 'Règles d''exécution des scripts' {
@@ -184,9 +185,9 @@ Essai 'A11' 'Profil et bureau' {
 }
 Essai 'A12' 'Heure et fuseau horaire' { $z = Get-TimeZone; $t = "$($z.Id), $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')"; $s = Get-Service w32time -ErrorAction SilentlyContinue; if ($s) { $t += ', mise à l''heure ' + $(if ("$($s.Status)" -eq 'Running') { 'active' } else { 'arrêtée' }) }; if ($z.Id -ne 'Romance Standard Time') { Note 'ATTENTION' $t 'Fuseau différent de celui de Paris.' } else { $t } }
 Essai 'A13' 'Disque du poste' {
-  $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"; $l = [math]::Round($d.FreeSpace / 1GB, 1); $bl = 'inconnu'
+  $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"; $l = (Arrondi ($d.FreeSpace / 1GB) 1); $bl = 'inconnu'
   try { $v = (New-Object -ComObject Shell.Application).Namespace($env:SystemDrive).Self.ExtendedProperty('System.Volume.BitLockerProtection'); if (@(1, 3, 5) -contains $v) { $bl = 'oui' } elseif ($null -ne $v) { $bl = 'non' } } catch { }
-  $t = "$l Go libres sur $([math]::Round($d.Size / 1GB)), $($d.FileSystem), chiffré par BitLocker : $bl"; if ($l -lt 5) { Note 'ATTENTION' $t 'Moins de 5 Go libres.' } else { $t }
+  $t = "$l Go libres sur $((Arrondi ($d.Size / 1GB) 0)), $($d.FileSystem), chiffré par BitLocker : $bl"; if ($l -lt 5) { Note 'ATTENTION' $t 'Moins de 5 Go libres.' } else { $t }
 }
 Essai 'A14' 'Antivirus et protections' {
   $l = @(); $att = $false
@@ -204,7 +205,7 @@ $data = $(if ($Reseau) { Join-Path $Reseau 'data' } else { '' })
 Essai 'B01' 'Accès' {
   if (-not $Reseau) { return (Note 'NON ESSAYÉ' 'dossier réseau non indiqué') }
   $t = Get-Date; Exiger (Test-Path -LiteralPath (Join-Path $app 'index.html')) 'application introuvable dans ce dossier'
-  $q = Get-Date; 1..20 | ForEach-Object { $null = Test-Path -LiteralPath (Join-Path $app 'index.html') }; $l = [math]::Round((Millisecondes $q) / 20, 1)
+  $q = Get-Date; 1..20 | ForEach-Object { $null = Test-Path -LiteralPath (Join-Path $app 'index.html') }; $l = (Arrondi ((Millisecondes $q) / 20) 1)
   $txt = $(if ($Reseau -like '\\*') { 'chemin réseau' } elseif ((Get-PSDrive -Name $Reseau.Substring(0, 1) -ErrorAction SilentlyContinue).DisplayRoot) { 'lecteur réseau' } else { 'dossier du poste' }) + ", ouvert en $(Duree $t), $l ms par question"
   if ($l -gt 80) { Note 'ATTENTION' $txt 'Réseau lent.' } else { $txt }
 } 'Vérifier le chemin, le réseau et les droits de lecture.'
@@ -225,7 +226,7 @@ Essai 'B05' 'Réglages communs du gardien' {
   $o = Lire-Json $f; Exiger ($o.format -eq 'tessera-gardien') 'fichier d''un autre format'; Set-Variable -Name communs -Value $o -Scope Script
   $p = Peut-Modifier $f; $t = 'actif : ' + $(if ($o.actif -eq $true) { 'oui' } else { 'non' }) + ", enregistrés le $("$($o.enregistreLe)")"; if ($p) { Note 'ATTENTION' ($t + ', modifiables par cette session') 'Normal pour l''administrateur ; sinon, mettre le dossier « gardien » en lecture seule.' } else { $t }
 } 'Enregistrer de nouveau les réglages depuis Tessera.' 'B01'
-Essai 'B06' 'Dossier des données' { Exiger (Test-Path -LiteralPath $data) 'dossier des données introuvable'; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Note 'ATTENTION' 'dossier présent, sans coffre' 'Données pas encore créées, ou mauvais dossier.') }; $c = Get-Content -LiteralPath (Join-Path $data 'coffre.json') -Raw -Encoding UTF8; Exiger ($c -match '"format"\s*:\s*"SIC-coffre"') 'coffre illisible'; "coffre présent ($([math]::Round($c.Length / 1KB)) Ko), chemin de $($data.Length) caractères" + $(if ($data.Length -gt 120) { ', long' } else { '' }) } '' 'B01'
+Essai 'B06' 'Dossier des données' { Exiger (Test-Path -LiteralPath $data) 'dossier des données introuvable'; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Note 'ATTENTION' 'dossier présent, sans coffre' 'Données pas encore créées, ou mauvais dossier.') }; $c = Get-Content -LiteralPath (Join-Path $data 'coffre.json') -Raw -Encoding UTF8; Exiger ($c -match '"format"\s*:\s*"SIC-coffre"') 'coffre illisible'; "coffre présent ($((Arrondi ($c.Length / 1KB) 0)) Ko), chemin de $($data.Length) caractères" + $(if ($data.Length -gt 120) { ', long' } else { '' }) } '' 'B01'
 $script:essaiReseau = ''
 Essai 'B07' 'Écrire dans les données' { $p = Join-Path $data 'tri-copies'; if (-not (Test-Path -LiteralPath $p)) { New-Item -ItemType Directory -Path $p | Out-Null }; $script:essaiReseau = Essayer-Dossier $p; 'créer, relire, remplacer, renommer et effacer : possibles' } 'Droit « Modifier » nécessaire sur le dossier « data » pour cette session Windows.' 'B06'
 Essai 'B08' 'Vitesse d''écriture' {
@@ -238,8 +239,8 @@ Essai 'B09' 'Verrou entre postes' {
   try { try { $w = [System.IO.File]::Open($f, 'Open', 'ReadWrite', 'None'); $w.Close() } catch { $refus = $true } } finally { $v.Dispose() }
   Exiger $refus 'verrou non respecté par le serveur'; Exiger (-not (Test-Path -LiteralPath $f)) 'verrou non retiré à la fermeture'; 'respecté, puis retiré seul'
 } 'Deux postes pourraient faire la copie de secours en même temps.' 'B07'
-Essai 'B10' 'Heure du serveur' { $f = Join-Path $script:essaiReseau 'heure.txt'; Set-Content -LiteralPath $f -Value 'fictif'; $e = [int]((Get-Item -LiteralPath $f).LastWriteTime - (Get-Date)).TotalSeconds; if ([math]::Abs($e) -gt 120) { Note 'ATTENTION' "$e secondes d'écart avec ce poste" 'Mettre à l''heure le poste ou le serveur.' } else { "$e seconde(s) d'écart" } } '' 'B07'
-Essai 'B11' 'Place sur le serveur' { $d = (New-Object -ComObject Scripting.FileSystemObject).GetDrive((New-Object -ComObject Scripting.FileSystemObject).GetDriveName($data)); $l = [math]::Round($d.AvailableSpace / 1GB, 1); if ($l -lt 5) { Note 'ATTENTION' "$l Go disponibles" 'Moins de 5 Go : prévenir le service informatique.' } else { "$l Go disponibles" } } '' 'B06'
+Essai 'B10' 'Heure du serveur' { $f = Join-Path $script:essaiReseau 'heure.txt'; Set-Content -LiteralPath $f -Value 'fictif'; $e = [int]((Get-Item -LiteralPath $f).LastWriteTime - (Get-Date)).TotalSeconds; if ($e -gt 120 -or $e -lt -120) { Note 'ATTENTION' "$e secondes d'écart avec ce poste" 'Mettre à l''heure le poste ou le serveur.' } else { "$e seconde(s) d'écart" } } '' 'B07'
+Essai 'B11' 'Place sur le serveur' { $d = (New-Object -ComObject Scripting.FileSystemObject).GetDrive((New-Object -ComObject Scripting.FileSystemObject).GetDriveName($data)); $l = (Arrondi ($d.AvailableSpace / 1GB) 1); if ($l -lt 5) { Note 'ATTENTION' "$l Go disponibles" 'Moins de 5 Go : prévenir le service informatique.' } else { "$l Go disponibles" } } '' 'B06'
 Essai 'B12' 'Robocopy vers le poste' { $r = Lancer 'robocopy.exe' @($script:essaiReseau, (Join-Path $script:temp 'robocopie'), '*.enc', '/R:1', '/W:1', '/NP', '/NFL', '/NDL') 60; Exiger ($r.code -ge 0 -and $r.code -lt 8) ("code $($r.code) : " + (Fin-De $r.texte)); "$(@(Get-ChildItem -LiteralPath (Join-Path $script:temp 'robocopie') -File).Count) fichiers copiés (code $($r.code))" } '' 'B08'
 Essai 'B13' 'Dossier de secours' { $c = "$($communs.secours.chemin)"; if (-not $c) { return (Note 'INFO' 'aucun dans les réglages communs') }; Exiger (Test-Path -LiteralPath $c) 'dossier de secours injoignable'; $e = Lire-Json (Join-Path $c 'miroir-etat.json'); $null = Essayer-Dossier $c; 'accessible et modifiable ; dernière copie : ' + $(if ($e) { "$($e.derniere)" } else { 'aucune' }) } 'Vérifier le chemin et les droits du dossier de secours.' 'B05'
 Essai 'B14' 'Fichiers hors connexion de Windows' { $s = Get-Service CscService -ErrorAction SilentlyContinue; if ($s -and "$($s.Status)" -eq 'Running') { Note 'ATTENTION' 'service actif' 'S''il s''applique au dossier des données, Windows peut montrer d''anciennes versions : le faire exclure.' } else { 'inactif' } }
@@ -330,8 +331,8 @@ Essai 'E01' 'Règles de l''établissement' { $l = @(); if ((Registre 'HKLM:\SYST
 Essai 'E02' 'Clés branchées' {
   $d = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2' | Where-Object { $_.Size }); if (-not $d.Count) { return (Note 'NON ESSAYÉ' 'aucune clé branchée : relancer avec une clé vide pour l''essayer') }; $l = @()
   foreach ($k in $d) {
-    $r = $k.DeviceID + '\'; $contenu = @(Get-ChildItem -LiteralPath $r -Force | Where-Object { $_.Name -ne 'System Volume Information' }); $prete = @($contenu | Where-Object { $_.Name -like 'tessera*' }).Count; $t = "$([math]::Round($k.Size / 1GB)) Go, $($k.FileSystem), " + $(if (-not $contenu.Count) { 'vide' } elseif ($prete) { 'préparée pour Tessera' } else { 'contient d''autres fichiers : non essayée' })
-    if (-not $contenu.Count -or $prete) { $e = Nouveau-Dossier $r; $q = Get-Date; Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'explorer.exe') -Destination (Join-Path $e 'essai.bin'); $t += ", $([math]::Round((Get-Item -LiteralPath (Join-Path $e 'essai.bin')).Length / 1MB, 1)) Mo écrits en $(Duree $q)" }
+    $r = $k.DeviceID + '\'; $contenu = @(Get-ChildItem -LiteralPath $r -Force | Where-Object { $_.Name -ne 'System Volume Information' }); $prete = @($contenu | Where-Object { $_.Name -like 'tessera*' }).Count; $t = "$((Arrondi ($k.Size / 1GB) 0)) Go, $($k.FileSystem), " + $(if (-not $contenu.Count) { 'vide' } elseif ($prete) { 'préparée pour Tessera' } else { 'contient d''autres fichiers : non essayée' })
+    if (-not $contenu.Count -or $prete) { $e = Nouveau-Dossier $r; $q = Get-Date; Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'explorer.exe') -Destination (Join-Path $e 'essai.bin'); $t += ", $((Arrondi ((Get-Item -LiteralPath (Join-Path $e 'essai.bin')).Length / 1MB) 1)) Mo écrits en $(Duree $q)" }
     $l += $t
   }
   $l -join ' ; '
@@ -352,9 +353,9 @@ Essai 'F02' 'Règles de l''établissement' {
 function Ouvrir-A-Blanc([string]$index) {
   # Page ouverte sans fenêtre, avec un profil de navigateur neuf et provisoire
   $nav = $(if ($edge) { $edge } else { $chrome }); Exiger $nav 'aucun navigateur'
-  $r = Lancer $nav @('--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--virtual-time-budget=8000', ('--user-data-dir=' + (Join-Path $script:temp ('nav-' + [guid]::NewGuid().ToString('N').Substring(0, 6)))), '--dump-dom', ($(if ($index -like '\\*') { 'file:' } else { 'file:///' }) + ($index -replace '\\', '/' -replace ' ', '%20'))) 60
+  $r = Lancer $nav @('--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--virtual-time-budget=30000', ('--user-data-dir=' + (Join-Path $script:temp ('nav-' + [guid]::NewGuid().ToString('N').Substring(0, 6)))), '--dump-dom', ($(if ($index -like '\\*') { 'file:' } else { 'file:///' }) + ($index -replace '\\', '/' -replace ' ', '%20'))) 60
   if (-not $r.fini) { throw 'le navigateur n''a pas répondu en 60 secondes' }
-  if ($r.texte -match 'Mode démonstration|Ouvrir le dossier|Choix du dossier|dossier des données') { return 'écran d''accueil affiché' }
+  if ($r.texte -match 'Les données restent dans un dossier|Ouvrir le dossier réseau|Se connecter') { return 'écran d''accueil affiché' }
   if ($r.texte -match '(?s)<body[^>]*>(.*)</body>') { throw ('écran d''accueil absent : ' + (Fin-De ($Matches[1] -replace '<[^>]+>', ' ') 200)) }
   throw ('page non rendue (code ' + $r.code + ') : ' + (Fin-De $r.texte 200))
 }
@@ -371,11 +372,11 @@ foreach ($dpiIci in $dossiersDpi) {
   $k++
   Essai ('G0' + $k) 'Structure de la sauvegarde' {
     Exiger (Test-Path -LiteralPath $dpiIci) 'dossier introuvable'; $f = @(Get-ChildItem -LiteralPath $dpiIci -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 20000); if (-not $f.Count) { return (Note 'ATTENTION' 'dossier vide' 'Aucune sauvegarde reçue, ou droit de lecture absent.') }
-    $ext = ($f | Group-Object { "$($_.Extension)".ToLower() } | Sort-Object Count -Descending | Select-Object -First 12 | ForEach-Object { "$(if ($_.Name) { $_.Name } else { 'sans extension' }) : $($_.Count), $([math]::Round(($_.Group | Measure-Object Length -Sum).Sum / 1MB, 1)) Mo" }) -join ' ; '
+    $ext = ($f | Group-Object { "$($_.Extension)".ToLower() } | Sort-Object Count -Descending | Select-Object -First 12 | ForEach-Object { "$(if ($_.Name) { $_.Name } else { 'sans extension' }) : $($_.Count), $((Arrondi (($_.Group | Measure-Object Length -Sum).Sum / 1MB) 1)) Mo" }) -join ' ; '
     $niveaux = ($f | Group-Object { ($_.FullName.Substring($dpiIci.TrimEnd('\').Length).TrimStart('\') -split '\\').Count - 1 } | Sort-Object Name | ForEach-Object { "$($_.Count) à $($_.Name) sous-dossier(s)" }) -join ', '
     $formes = ($f | Group-Object { $n = $_.FullName.Substring($dpiIci.TrimEnd('\').Length).TrimStart('\'); $e = "$($_.Extension)"; (Forme $n.Substring(0, $n.Length - $e.Length)) + $e.ToLower() } | Sort-Object Count -Descending | Select-Object -First 15 | ForEach-Object { "$($_.Count) × $($_.Name)" }) -join "`r`n    "
     $r = $f | Sort-Object LastWriteTime; $illisibles = 0; foreach ($y in ($f | Select-Object -First 5)) { if ($LIMITE) { break }; try { $s = [System.IO.File]::Open($y.FullName, 'Open', 'Read', 'ReadWrite'); $s.Close() } catch { $illisibles++ } }
-    $t = "$($f.Count) fichiers ; $ext`r`n    $niveaux ; du $($r[0].LastWriteTime.ToString('dd/MM/yyyy HH:mm')) au $($r[-1].LastWriteTime.ToString('dd/MM/yyyy HH:mm')) ; plus gros : $([math]::Round(($f | Measure-Object Length -Maximum).Maximum / 1MB, 1)) Mo`r`n    Formes (A : lettres, 9 : chiffres) :`r`n    $formes"
+    $t = "$($f.Count) fichiers ; $ext`r`n    $niveaux ; du $($r[0].LastWriteTime.ToString('dd/MM/yyyy HH:mm')) au $($r[-1].LastWriteTime.ToString('dd/MM/yyyy HH:mm')) ; plus gros : $((Arrondi (($f | Measure-Object Length -Maximum).Maximum / 1MB) 1)) Mo`r`n    Formes (A : lettres, 9 : chiffres) :`r`n    $formes"
     if ($illisibles) { Note 'ÉCHEC' ("$illisibles fichier(s) sur 5 refusés à la lecture ; " + $t) 'Le gardien ne pourra pas les copier : droit de lecture à donner.' } elseif (((Get-Date) - $r[-1].LastWriteTime).TotalHours -gt 36) { Note 'ATTENTION' $t 'Aucun fichier de moins de 36 heures.' } else { $t }
   }
 }

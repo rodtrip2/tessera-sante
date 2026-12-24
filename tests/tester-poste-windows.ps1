@@ -26,7 +26,7 @@ function Etat($r, [string]$code) { return [regex]::Match($r.Texte, '(?m)^\[([^\]
 
 $avant = Empreintes; $r = Rapporter @('-DossierDpi', $dpi); Write-Host $r.Texte
 Verifier ($r.Texte -match '^\uFEFF?Tessera Sant. : essais d') 'rapport écrit'
-foreach ($c in 'A02', 'A03', 'A05', 'A06', 'A07', 'A08', 'B01', 'B02', 'B04', 'B06', 'B07', 'B08', 'B09', 'B12', 'C08', 'C09', 'D04', 'D05', 'F01', 'F04', 'Z01') { Verifier (@('OK', 'ATTENTION') -contains (Etat $r $c)) ('essai ' + $c + ' réussi (' + (Etat $r $c) + ')') }
+foreach ($c in 'A02', 'A03', 'A05', 'A06', 'A07', 'A08', 'B01', 'B02', 'B04', 'B06', 'B07', 'B08', 'B09', 'B12', 'C08', 'C09', 'D04', 'D05', 'F01', 'F03', 'F04', 'Z01') { Verifier (@('OK', 'ATTENTION') -contains (Etat $r $c)) ('essai ' + $c + ' réussi (' + (Etat $r $c) + ')') }
 Verifier ($r.Texte -match '1 × A 9\\A_A_9{8}\.pdf|2 × A 9\\A_A_9{8}\.pdf') 'sauvegarde du DPI : forme des noms seulement'
 Verifier ($r.Texte -notmatch 'MARTINFICTIF|DURANDFICTIF' -and $r.Texte -notmatch [regex]::Escape($env:COMPUTERNAME) -and $r.Texte -notmatch 'serveur a') 'rapport : ni nom de patient, ni nom de poste, ni dossier réseau'
 Verifier ((Empreintes) -eq $avant) 'dossier réseau et sauvegarde inchangés'
