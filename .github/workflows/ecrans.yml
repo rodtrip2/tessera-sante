@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 # Parcours des écrans (12 décembre 2026, demande du porteur : tests faits au maximum sur GitHub) : navigateur
 # Chromium piloté par Playwright, mode démonstration et données fictives, sur chaque demande de fusion (et à la
-# demande sur une branche) ; captures des écrans vérifiés jointes au résultat (artefact « captures-ecrans »).
+# demande sur une branche) ; captures des écrans vérifiés jointes au résultat (artefacts « captures-ecrans-N »).
 # Flux à part, sans déclenchement à l'envoi d'une branche : la tâche « ecrans », exigée par la règle « Branches
 # publiées » pour fusionner dans main, ne vient que d'un vrai parcours (une tâche sautée compterait comme réussie).
 name: Parcours des écrans
@@ -13,13 +13,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ecrans-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ecrans:
+  # Parcours découpé (24 décembre 2026) : une tâche par fichier de tests/ecrans/parties/, toutes en même temps, chacune avec
+  # sa démonstration neuve (tests/parcours-ecrans.test.js vérifie qu'aucune partie n'est oubliée ici)
+  partie:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    concurrency:
-      group: ecrans-${{ github.ref }}
-      cancel-in-progress: true
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -37,12 +44,26 @@ jobs:
         run: |
           python -m http.server 8765 >/dev/null 2>&1 &
           sleep 2
-          python -u tests/ecrans/parcours.py --captures captures-ecrans
+          python -u tests/ecrans/parcours.py --partie ${{ matrix.partie }} --captures captures-ecrans
       - name: Joindre les captures
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
-          name: captures-ecrans
+          name: captures-ecrans-${{ matrix.partie }}
           path: captures-ecrans
           retention-days: 14
           if-no-files-found: ignore
+
+  # Tâche exigée pour fusionner : verte seulement si toutes les parties ont réussi (une partie sautée ou arrêtée est un échec)
+  ecrans:
+    needs: partie
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Bilan des parties
+        env:
+          RESULTAT: ${{ needs.partie.result }}
+        run: |
+          echo "Parties du parcours : $RESULTAT"
+          test "$RESULTAT" = success

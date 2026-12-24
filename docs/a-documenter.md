@@ -14,6 +14,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : Tessera doit être ouvert sur chaque poste pour déposer ses saisies et reprendre celles des autres ; une saisie met jusqu'à deux échanges à arriver ; le numéro d'une clé peut être imité (il écarte une erreur, pas une attaque) ; `data/echange-gardien` n'est jamais vidé par le gardien. Détection d'une vraie clé USB non essayée sur GitHub (essai avec un dossier).
 - **À valider** : responsable de la sécurité informatique (dossier relais partagé, clés USB, scripts dans le profil) ; essai sur deux vrais postes avec une clé.
 
+### Parcours des écrans en parallèle (demande du porteur du 24 décembre 2026)
+
+- **Fichiers** : `tests/ecrans/commun.py` (navigateur, démonstration neuve, connexion, bilan), `tests/ecrans/parties/01_…` à `10_…` (mêmes vérifications qu'avant), `tests/ecrans/parcours.py` (lance les parties : `--partie N`, `--ensemble N`, deux à la fois par défaut), `.github/workflows/ecrans.yml` (une tâche par partie, puis la tâche exigée « ecrans » qui n'est verte que si toutes ont réussi), `tests/parcours-ecrans.test.js` (aucune partie oubliée).
+- **Raison** : 32 minutes à la suite dans un seul navigateur, dont 14 d'attentes fixes. Chaque partie dure 5 minutes au plus et ne compte pas sur une autre.
+- **Nouvel écran** : l'ajouter à la partie qui lui correspond ; nouvelle partie quand l'une dépasse 5 minutes (numéro à ajouter dans `ecrans.yml`, le test le rappelle).
+- **À reporter** : `CONTRIBUTING.md` (options), `docs/reprise.md`.
+
 ## 0.151.0 — Gardien des postes, premier lot (décisions du porteur du 24 décembre 2026)
 
 - **Fichiers** : `kit/outils/gardien.ps1` (nouveau), `app/js/gardien.js` et `app/js/ui-gardien.js` (réglages communs), `app/img/gardien.ico` (icône de Tessera en bleu), `installer-poste.ps1` (ouverture avec la session), `mettre-a-jour-outil.ps1` (dossier `gardien` créé à côté de `app` et `data`), `tests/gardien.test.js`, `tests/gardien-windows.ps1` (essai réel sous Windows PowerShell 5.1, tâche « outils-windows »).
