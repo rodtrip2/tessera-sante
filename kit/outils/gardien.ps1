@@ -419,18 +419,22 @@ function Preparer-Usb($communs, [string]$nom) {
   Ecrire-Repere-Cle $support $nom $creation ''
   return (Resultat 0 ('Clé ' + $nom + ' préparée (numéro ' + (Numero-Cle $Cle) + '). La première copie commence.'))
 }
-function Relire-Cle([string]$data, [string]$cible, [datetime]$depuis) {
+function Fichiers-Cle([string]$cible) {
+  $l = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($d in (Dossiers-Saisies $cible)) { foreach ($f in [System.IO.Directory]::EnumerateFiles((Join-Path $cible $d), '*.enc', [System.IO.SearchOption]::AllDirectories)) { [void]$l.Add($f) } }
+  return ,$l
+}
+function Relire-Cle([string]$data, [string]$cible, $avant) {
   # Saisies écrites pendant ce passage, relues et comparées ; une copie abîmée est retirée de la clé et refaite au passage suivant
   $x = @{ relues = 0; abimees = 0 }
-  foreach ($d in (Dossiers-Saisies $cible)) {
-    foreach ($f in (New-Object System.IO.DirectoryInfo (Join-Path $cible $d)).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) {
-      if ($f.CreationTimeUtc -lt $depuis) { continue }
-      $source = $data.TrimEnd('\') + $f.FullName.Substring($cible.Length)
-      if (-not [System.IO.File]::Exists($source)) { continue }
-      $x.relues++; $bon = $false
-      try { $bon = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash } catch { }
-      if (-not $bon) { $x.abimees++; try { [System.IO.File]::Delete($f.FullName) } catch { } }
-    }
+  # (robocopy garde les dates d'origine : les nouvelles sont celles absentes de la liste faite avant la copie)
+  foreach ($f in (Fichiers-Cle $cible)) {
+    if ($avant.Contains($f)) { continue }
+    $source = $data.TrimEnd('\') + $f.Substring($cible.Length)
+    if (-not [System.IO.File]::Exists($source)) { continue }
+    $x.relues++; $bon = $false
+    try { $bon = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash } catch { }
+    if (-not $bon) { $x.abimees++; try { [System.IO.File]::Delete($f) } catch { } }
   }
   return $x
 }
@@ -443,8 +447,8 @@ function Faire-Usb($communs) {
   if (-not (Reseau-Present) -or -not $creation) { return (Resultat 1 ($nom + ' : dossier principal injoignable, copie au retour du réseau.')) }
   # ConvertFrom-Json peut rendre une date : le repère est comparé comme un texte
   if ([regex]::Match([System.IO.File]::ReadAllText((Join-Path $support $REPERE_CLE), $UTF8), '"donnees"\s*:\s*"([^"]+)"').Groups[1].Value -cne $creation) { return (Resultat 3 ($nom + ' sert à d''autres données : rien n''a été copié.') @($nom + ' : autres données.')) }
-  $la = Join-Path $support 'Tessera'; $cible = Join-Path $la 'data'; $debut = (Get-Date).ToUniversalTime().AddSeconds(-5)
-  [void][System.IO.Directory]::CreateDirectory($cible)
+  $la = Join-Path $support 'Tessera'; $cible = Join-Path $la 'data'
+  [void][System.IO.Directory]::CreateDirectory($cible); $avant = Fichiers-Cle $cible
   # Application contrôlée fichier par fichier ; la version précédente reste dans « app.ancien »
   & (Join-Path $PSScriptRoot 'copie-locale-outil.ps1') -Source (Join-Path $Reseau 'app') -Local (Join-Path $la 'app') -Raccourci '' -Journal (Join-Path $DOSSIER 'copie-cle.log') | Out-Null
   $app = $LASTEXITCODE
@@ -456,7 +460,7 @@ function Faire-Usb($communs) {
   $libre = ''; try { $libre = ' ; ' + [Math]::Round((New-Object System.IO.DriveInfo $support).AvailableFreeSpace / 1GB, 1).ToString([Globalization.CultureInfo]::GetCultureInfo('fr-FR')) + ' Go libres' } catch { }
   if ($r.Code -eq 3) { return (Resultat 3 ($nom + ' : copie suspendue, trop de saisies existantes ont changé dans le dossier principal. La clé garde les bonnes versions : la retirer et la mettre à l''abri.') @('Copie sur clé USB suspendue : des saisies existantes ont changé dans le dossier principal.')) }
   if ($r.Code -ne 0 -or $app -ne 0) { return (Resultat 2 ($nom + ' : copie incomplète (clé pleine, abîmée ou retirée ?)' + $libre + '. Détail dans copie-cle.log.') @($nom + ' : copie incomplète.')) }
-  $relu = Relire-Cle $data $cible $debut
+  $relu = Relire-Cle $data $cible $avant
   if ($relu.abimees) { return (Resultat 3 ($nom + ' : ' + $relu.abimees + ' saisie(s) mal écrite(s) sur la clé, à refaire. Si cela se répète, changer de clé.') @($nom + ' : saisies mal écrites, clé peut-être abîmée.')) }
   $n = (Lister-Saisies $cible $null).Count; $le = Get-Date
   [System.IO.File]::WriteAllText((Join-Path $support $LISEZMOI), ("TESSERA SANTÉ : CLÉ DE RECONSTITUTION " + $x.nom + "`r`n`r`nCopie complète du " + $le.ToString('dd/MM/yyyy HH:mm') + ", version " + (Version-App (Join-Path $la 'app')) + ". Données chiffrées : illisibles sans le mot de passe d'un agent.`r`n`r`nÀ n'utiliser que si le dossier réseau et le dossier de secours sont perdus :`r`n1. Vérifier avec le service informatique que le poste ou le serveur est sain. Ne jamais brancher la clé sur un poste suspect.`r`n2. Copier le dossier « Tessera » de la clé à son nouvel emplacement. Ne pas travailler sur la clé.`r`n3. Ouvrir app\index.html avec Edge ou Chrome, puis choisir le dossier « data » copié. Tessera le présente comme un dossier de secours : suivre le document 04 du kit.`r`n4. Garder la clé intacte, et l'autre clé à l'abri, jusqu'à la fin de la vérification.`r`n"), (New-Object System.Text.UTF8Encoding($true)))
