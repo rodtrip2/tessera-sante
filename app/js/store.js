@@ -1211,6 +1211,41 @@
     return res;
   };
   /**
+   * Relit en entier la copie de secours `autre` (0.155.0) : chaque saisie et chaque fichier joint doit s'ouvrir. N'écrit rien.
+   * `options` : verifier et filtreEffacements (voir comparerSecours), progres, copieLe (date de la dernière copie, en ms),
+   * marge (1 h : saisie écrite pendant la copie), partielle (copie limitée à des services : les absences ne comptent pas).
+   * Retourne { lus, abimes, abimesPartout, manquants, enAttente, sansCle, differentsSansCle } : abimes, abimesPartout (abîmés
+   * des deux côtés), manquants et differentsSansCle sont des listes de chemins, les autres des nombres.
+   */
+  Dossier.prototype.verifierSecours = async function (autre, options) {
+    var a = await inventaire(this.handle, HORS_RESTAURATION, []), b = await inventaire(autre.handle, HORS_RESTAURATION, []), effaces = new Set();
+    var res = { lus: 0, abimes: [], abimesPartout: [], manquants: [], enAttente: 0, sansCle: 0, differentsSansCle: [] };
+    [await this.nomsEffaces(options.filtreEffacements), await autre.nomsEffaces(options.filtreEffacements)].forEach(function (s) { s.forEach(function (n) { effaces.add(n); }); });
+    function utile(c) { var m = IMMUABLE.exec(c); return m && !effaces.has(m[3]); }
+    var chemins = Object.keys(b).filter(utile).sort(), absents = options.partielle ? [] : Object.keys(a).filter(function (c) { return utile(c) && !b[c]; }).sort();
+    // Sans date de copie connue, une saisie de moins d'un jour peut ne pas encore avoir été copiée
+    var limite = options.copieLe ? options.copieLe - (options.marge === undefined ? 3600000 : options.marge) : Date.now() - 86400000;
+    async function relire(c) {
+      var m = IMMUABLE.exec(c), journal = (m[1] || '').replace(/\/$/, ''), la = null, bon = false;
+      try { la = await octetsDe(b[c]); } catch (e) { /* fichier illisible sur le disque : compté comme abîmé */ }
+      if (la) bon = await options.verifier(journal, m[2], m[3], la);
+      res.lus++;
+      if (bon === true) return;
+      var ici = a[c] ? await octetsDe(a[c]) : null;
+      if (bon === null) { res.sansCle++; if (ici && !memesOctets(ici, la)) res.differentsSansCle.push(c); return; }
+      if (ici && (await options.verifier(journal, m[2], m[3], ici)) === false) res.abimesPartout.push(c); else res.abimes.push(c);
+    }
+    for (var i = 0; i < chemins.length; i += 8) {
+      await Promise.all(chemins.slice(i, i + 8).map(relire));
+      if (options.progres) options.progres(Math.min(i + 8, chemins.length), chemins.length);
+    }
+    for (var k = 0; k < absents.length; k++) {
+      if ((await a[absents[k]].fichier.getFile()).lastModified <= limite) res.manquants.push(absents[k]); else res.enAttente++;
+    }
+    ['abimes', 'abimesPartout', 'differentsSansCle'].forEach(function (x) { res[x].sort(); });
+    return res;
+  };
+  /**
    * Remet depuis le dossier de secours les fichiers `chemins`, un par un : la version du secours est revérifiée, le fichier
    * d'ici est copié et relu dans `<journal>/quarantaine/restauration-<date>/`, puis la bonne version est écrite et relue.
    * Retourne { remis, misDeCote, refuses: [{ chemin, raison }], dossier }.
@@ -1244,15 +1279,24 @@
     }
     return res;
   };
-  /** Démonstration : secours fictif dans le stockage du navigateur, puis `n` saisies du dossier de démonstration abîmées. */
-  Dossier.prototype.secoursDemo = async function (n) {
+  /**
+   * Démonstration : secours fictif dans le stockage du navigateur, puis `n` saisies du dossier de démonstration abîmées.
+   * `aVerifier` : copie avec les fichiers joints, dont une saisie est abîmée et une autre absente (vérification du secours).
+   */
+  Dossier.prototype.secoursDemo = async function (n, aVerifier) {
     if (this.mode !== 'demo') throw new Error('Réservé à la démonstration.');
     var racine = await navigator.storage.getDirectory(), nom = 'SuiviIsoCont-demo-secours' + suffixe();
     try { await racine.removeEntry(nom, { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
     var autre = new Dossier(await racine.getDirectoryHandle(nom, { create: true }), 'demo'), src = await inventaire(this.handle, HORS_RESTAURATION, FICHIERS_RACINE), l = [];
-    for (var c in src) { var m = IMMUABLE.exec(c); if (c !== 'coffre.json' && !(m && m[2] === 'evenements')) continue; await copier(src[c], autre.handle, c); if (m) l.push(c); }
+    for (var c in src) { var m = IMMUABLE.exec(c); if (c !== 'coffre.json' && !(m && (aVerifier || m[2] === 'evenements'))) continue; await copier(src[c], autre.handle, c); if (m) l.push(c); }
     l.sort();
     for (var i = 0; i < Math.min(n, l.length); i++) await this.ecrireFichier(src[l[i]].parent, src[l[i]].nom, new TextEncoder().encode('fichier abîmé (fictif)'));
+    if (aVerifier && l.length > 1) {
+      var copies = await inventaire(autre.handle, HORS_RESTAURATION, []);
+      await this.ecrireFichier(copies[l[0]].parent, copies[l[0]].nom, new TextEncoder().encode('fichier abîmé (fictif)'));
+      await copies[l[1]].parent.removeEntry(copies[l[1]].nom);
+      await autre.ecrireEtatMiroir({ role: 'secours', derniere: new Date().toISOString() });
+    }
     autre.nom = 'Tessera-secours (fictif)';
     return autre;
   };

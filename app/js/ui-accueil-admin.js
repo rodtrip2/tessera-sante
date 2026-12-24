@@ -123,6 +123,9 @@
       res.push({ niveau: der && Date.now() - der < 30 * J ? 'ok' : 'warn', texte: 'Copie de sauvegarde complète : ' + (der ? 'la dernière le ' + U.date(der).slice(0, 10) : 'aucune téléchargée') + (demo ? ' (démonstration)' : ''), voir: 'sauvegardes' });
     } catch (e) { /* sans copie */ }
     try {
+      if (U.restauration && x.peut('INTEGRITE')) res.push(Object.assign({ voir: 'sauvegardes' }, U.restauration.etatVerification()));
+    } catch (e) { /* sans vérification */ }
+    try {
       var sc = x.etatScelle && x.etatScelle();
       res.push({ niveau: sc && sc.aJour ? 'ok' : 'warn', texte: 'Copie du coffre sous scellé : ' + (!sc ? 'jamais faite' : sc.aJour ? 'à jour (' + U.date(Date.parse(sc.creeLe)).slice(0, 10) + ')' : 'à refaire, le code de secours ou une clé maîtresse a changé'), voir: 'sauvegardes' });
     } catch (e) { /* sans scellé */ }

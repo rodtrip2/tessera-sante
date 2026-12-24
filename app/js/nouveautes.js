@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: EUPL-1.2
+/*
+ * « Ce qui a changé » (0.155.0, décision du porteur du 24 décembre 2026) : après une mise à jour, chaque agent voit une fois
+ * les nouveautés qui le concernent. Ce fichier contient les textes et le tri ; affichage : ui-nouveautes.js.
+ * À compléter à chaque version qui change un écran : la plus récente en tête, une phrase par nouveauté, en vocabulaire du
+ * soin, avec l'endroit où la trouver. Champs d'une ligne : `texte` ; `roles` (absent : tous) ; `module` (fenêtre à laquelle
+ * l'agent doit avoir accès), `onglet`, `sous` (rubrique des réglages généraux) ; `fonction` (fonction soumise à avis qui doit être activée).
+ */
+(function (root, fabrique) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique();
+  else (root.SIC = root.SIC || {}).nouveautes = fabrique();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var LISTE = [
+    { version: '0.155.0', date: '2026-12-24', lignes: [
+      { texte: 'Après une mise à jour, Tessera montre une fois ce qui a changé pour vous. Vous le retrouvez ensuite dans le menu « Plus », « Ce qui a changé ».' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', texte: 'Copie de secours : le bouton « Vérifier la copie de secours » la relit en entier et garde la date et le résultat. Paramètres, Sauvegardes et exports.' }
+    ] },
+    { version: '0.154.0', date: '2026-12-24', lignes: [
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: 'Pendant une panne du DPI, la dernière sauvegarde du DPI se lit dans Tessera, onglet « Sauvegarde du DPI ». Chaque ouverture est inscrite au journal.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'validations', texte: 'Une copie chiffrée de la sauvegarde du DPI peut être activée, après avis, dans l’onglet Validations.' }
+    ] },
+    { version: '0.153.0', date: '2026-12-24', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'validations', texte: 'Une copie complète de Tessera sur deux clés USB peut être activée, après avis, dans l’onglet Validations.' }
+    ] },
+    { version: '0.150.0', date: '2026-12-24', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', texte: 'Des saisies abîmées peuvent être reprises depuis le dossier de secours. Paramètres, Sauvegardes et exports.' }
+    ] },
+    { version: '0.147.0', date: '2026-12-24', lignes: [
+      { roles: ['CADRE', 'ADMIN'], module: 'secours', onglet: 'incident', texte: 'Pendant une panne du DPI, le cadre peut créer un compte provisoire pour un médecin ou un agent. L’administrateur le valide ensuite.' }
+    ] }
+  ];
+
+  function comparer(a, b) {
+    var x = String(a || '').split('.'), y = String(b || '').split('.');
+    for (var i = 0; i < 3; i++) { var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d; }
+    return 0;
+  }
+
+  /**
+   * Nouveautés d'un agent : versions après `o.depuis` (toutes si absent) et jusqu'à `o.version`, lignes qui le concernent.
+   * `o` : roles, modules (identifiants de ses fenêtres), active(fonction). Retourne [{ version, date, lignes }], sans version vide.
+   */
+  function pour(o, liste) {
+    var roles = o.roles || [], modules = o.modules || [];
+    return (liste || LISTE).filter(function (v) { return comparer(v.version, o.version) <= 0 && (!o.depuis || comparer(v.version, o.depuis) > 0); }).map(function (v) {
+      return { version: v.version, date: v.date, lignes: v.lignes.filter(function (l) {
+        return (!l.roles || l.roles.some(function (r) { return roles.indexOf(r) >= 0; })) && (!l.module || modules.indexOf(l.module) >= 0) && (!l.fonction || !o.active || o.active(l.fonction));
+      }) };
+    }).filter(function (v) { return v.lignes.length; });
+  }
+
+  return { LISTE: LISTE, pour: pour, comparer: comparer };
+});

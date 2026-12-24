@@ -1187,6 +1187,8 @@
     var a = document.activeElement;
     // Édition maintenue ouverte (0.43.0 : choix en un clic) : les saisies enregistrées n'actualisent pas la page avant sa fermeture
     if (document.querySelector('.edition-maintenue')) return true;
+    // Menu « Plus » ouvert : l'actualisation périodique le refermait sous le clic de l'agent (0.155.0)
+    if (zoneEntete && zoneEntete.querySelector('.menu-entete-liste:not([hidden])')) return true;
     return !!(a && zoneContenu && zoneContenu.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
   function signalerAttente() {
@@ -1328,7 +1330,8 @@
         anonyme ? null : h('button', { class: 'btn petit', type: 'button', title: 'Fichiers exportés (décomptes, registres, statistiques…)', onclick: modaleExports }, 'Exports'),
         boutonAffichage(), boutonTheme(),
         SIC.ui.horsReseau.boutonInstaller(),
-        h('button', { class: 'btn petit', type: 'button', title: 'Licence, crédits, signaler un problème', onclick: function () { SIC.ui.apropos.modale(); } }, 'À propos')]),
+        h('button', { class: 'btn petit', type: 'button', title: 'Licence, crédits, signaler un problème', onclick: function () { SIC.ui.apropos.modale(); } }, 'À propos'),
+        SIC.ui.nouveautes ? h('button', { class: 'btn petit', type: 'button', title: 'Nouveautés des dernières mises à jour, selon vos modules et votre rôle', onclick: function () { SIC.ui.nouveautes.modale(); } }, 'Ce qui a changé') : null]),
       // Retours sur Tessera (lot O, 14 novembre 2026) : signaler un défaut ou une idée depuis n'importe quelle fenêtre
       SIC.ui.retours && SIC.ui.retours.disponible() ? h('button', { class: 'btn petit', type: 'button', title: 'Signaler un défaut ou proposer une amélioration de Tessera (l’écran ouvert est joint)', onclick: function () { SIC.ui.retours.modaleSignaler(); } }, 'Signaler') : null,
       h('button', { class: 'btn petit', onclick: function () { verrouiller(); } }, 'Verrouiller')));
@@ -1341,6 +1344,7 @@
       h('button', { class: 'btn petit', type: 'button', onclick: function () { s.definirApercu(null); rendreContenu(); } }, 'Revenir à mon affichage')));
     try { var bsd = SIC.ui.secours ? SIC.ui.secours.bandeau() : null; if (bsd) zoneEntete.appendChild(bsd); } catch (e) { console.error(e); }
     try { var bpo = SIC.ui.postes ? SIC.ui.postes.bandeau() : null; if (bpo) zoneEntete.appendChild(bpo); } catch (e) { console.error(e); }
+    try { var bnv = SIC.ui.nouveautes ? SIC.ui.nouveautes.bandeau() : null; if (bnv) zoneEntete.appendChild(bnv); } catch (e) { console.error(e); }
     var bl = SIC.ui.miroir.bandeauLocal(); if (bl) zoneEntete.appendChild(bl);
     var ea = s.etatAttestation && s.etatAttestation();
     if (ea && ea.attestateur && !s.formation && ea.anomalies.some(function (x) { return x.bloquante; })) zoneEntete.appendChild(h('div', { class: 'bandeau-secours', role: 'alert' },
@@ -2057,7 +2061,7 @@
           ['services', 'Établissement et services', [pServices, pModulesServices].concat(pModule.services)],
           ['affichage', 'Disposition et affichage', [SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].filter(Boolean)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), SIC.ui.gardien ? SIC.ui.gardien.panneau() : null, pExports].filter(Boolean).concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
-          ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), demo]]],
+          ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), SIC.ui.nouveautes.panneau(), demo]]],
       isocont: pModule.onglets,
       patients: [['fiche', 'Fiche patient par service', [pFiche]]].concat(ongletsDe('patients'))
     };

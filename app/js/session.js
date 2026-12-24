@@ -99,7 +99,7 @@
   /** Saisies du socle : traces des comptes et des clés, prises d'acte d'intégrité, réglages communs. */
   var TYPES_SOCLE = { COMPTE: 1, INTEGRITE: 1, INCIDENT_MODULE: 1 };   // INCIDENT_MODULE : cadre isolé d'un module (0.121.0)
   // validations (13 novembre 2026) : lues par tous les modules, donc dans le journal du socle
-  var REGLAGES_SOCLE = { comptesProvisoires: 1, comptesProvisoiresDecisions: 1, copieLocale: 1, gardien: 1, mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
+  var REGLAGES_SOCLE = { nouveautes: 1, comptesProvisoires: 1, comptesProvisoiresDecisions: 1, copieLocale: 1, gardien: 1, mouvements: 1, transmissions: 1, observations: 1, social: 1, secours: 1, prescriptions: 1, planSoins: 1, pancarte: 1, aujourdhui: 1, groupesBarre: 1, validations: 1, modulesEtablissement: 1, permissionsModules: 1, etiquettesCommunes: 1, barreModules: 1, boitesMail: 1, comptesPoles: 1, controles: 1, audits: 1, formalites: 1, formations: 1, heures: 1, rolesServices: 1, accesClinique: 1, consultations: 1, etablissement: 1, services: 1, roles: 1, modulesServices: 1, fichePatient: 1, identitePatients: 1, conservation: 1, importPatients: 1, patientsListe: 1, patientsChamps: 1, vehicules: 1, vehiculesInformation: 1, agenda: 1, groupes: 1, medecins: 1, suiviMedical: 1,
     champsAjoutes: 1, reglagesDonnees: 1, capacites: 1, vuesEnsemble: 1, psychologues: 1, largeursColonnes: 1, agendaReglages: 1, intervenants: 1, travaux: 1, conges: 1, messagerie: 1, documents: 1, masquesDocuments: 1, salles: 1, infos: 1, poles: 1, chambres: 1, delegations: 1, comptesDemandes: 1, charteIntervenants: 1 };
   /** Champs ajoutés (0.18.0) : définitions, droits réglés pour chaque donnée, clés propres (`d-<id>`). */
   function CH() { return socle('champs', './champs.js'); }
@@ -4004,6 +4004,29 @@
     exigerRestauration(this);
     if ((await this.controlerMiroir(autre)) !== 'meme') throw new Error('Ce dossier est vide : choisissez le dossier de secours de ces données.');
     return this.dossier.comparerSecours(autre, { verifier: verificateurFichiers(this), filtreEffacements: await filtreEffacements(this), progres: progres });
+  };
+  /**
+   * Relit en entier une copie de secours (store.verifierSecours) et inscrit le résultat au journal, avec sa date.
+   * Retourne le rapport, complété de `bon`, `copieLe` et `coffreIdentique`.
+   */
+  Session.prototype.verifierSecours = async function (autre, progres) {
+    exigerRestauration(this);
+    if ((await this.controlerMiroir(autre)) !== 'meme') throw new Error('Ce dossier est vide : choisissez le dossier de secours de ces données.');
+    var em = await autre.lireEtatMiroir(), le = em && em.derniere ? Date.parse(em.derniere) : NaN, demo = this.dossier.mode === 'demo';
+    var r = await this.dossier.verifierSecours(autre, { verifier: verificateurFichiers(this), filtreEffacements: await filtreEffacements(this), progres: progres,
+      copieLe: isNaN(le) ? 0 : le, marge: demo ? -Infinity : undefined, partielle: !!(await triCopie(this, autre)) });
+    r.copieLe = isNaN(le) ? null : le;
+    r.coffreIdentique = JSON.stringify(await autre.lireCoffre()) === JSON.stringify(await this.dossier.lireCoffre());
+    r.bon = r.lus > 0 && !(r.abimes.length + r.abimesPartout.length + r.manquants.length + r.differentsSansCle.length);
+    var ko = r.abimes.length + r.abimesPartout.length + r.differentsSansCle.length;
+    await this.tracer('VERIFICATION_SECOURS', { copie: autre.nom, bon: r.bon, libelle: '« ' + autre.nom + ' » : ' + r.lus + ' fichier(s) relu(s), ' + (r.bon ? 'copie complète et lisible' : ko + ' abîmé(s) ou différent(s), ' + r.manquants.length + ' absent(s)') });
+    return r;
+  };
+  /** Dernière vérification d'une copie de secours (journal) : { le, copie, bon }, ou null. */
+  Session.prototype.derniereVerification = function () {
+    var x = null;
+    this.evts.forEach(function (e) { if (e.type === 'COMPTE' && e.data && e.data.action === 'VERIFICATION_SECOURS' && (!x || e.at > x.at)) x = e; });
+    return x ? { le: Date.parse(x.at), copie: String(x.data.copie || ''), bon: x.data.bon === true } : null;
   };
   /**
    * Remet les fichiers `chemins` (issus de comparerSecours) depuis le dossier de secours. Cause obligatoire, inscrite au

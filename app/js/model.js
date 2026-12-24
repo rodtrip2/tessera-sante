@@ -244,7 +244,7 @@
     qualite: { motifRecours: false, motifsRecours: ['Prévention d’une violence imminente envers autrui', 'Prévention d’un passage à l’acte auto-agressif imminent', 'Agitation avec mise en danger', 'Risque de fugue avec mise en danger', 'Autre'],
       entretien: false, nomEntretien: 'Entretien après la mesure', surveillanceHorsCSI: false, conservationAns: 0 },
     rapportsAnnuels: {},
-    sauvegarde: { rappelJours: 7, causeFacultative: false },
+    sauvegarde: { rappelJours: 7, causeFacultative: false, rappelVerification: 90 },
     // Nom des lieux dédiés à l'isolement dans les textes de l'outil (sigle, libellé, pluriel) — Établissement et services
     lieuIsolement: { court: 'CSI', long: 'chambre de soins intensifs', longs: 'chambres de soins intensifs' },
     // Information du tiers : fonctions proposées en plus du psychiatre (toujours en tête, la loi confiant cette
@@ -278,6 +278,8 @@
     verrouDossier: false,
     // Page GitHub : vérifier que la version utilisée est la dernière publiée (désactivable)
     verificationVersion: true,
+    // « Ce qui a changé » : nouveautés annoncées une fois à chaque agent après une mise à jour (désactivable)
+    nouveautes: true,
     // Exports (PDF, CSV) enregistrés automatiquement dans ce sous-dossier du dossier des données
     // Purge des exports après 31 jours par défaut (0.77.0, constat S4 de l'audit : fichiers en clair sur le partage) ;
     // l'administrateur règle la durée, « aucune purge » restant possible
@@ -2303,7 +2305,7 @@
     { code: 'cas', libelle: 'Cas particuliers', cles: ['casParticuliers'] },
     { code: 'registre', libelle: 'Registre, statistiques et qualité', cles: ['colonnesPatients', 'statsMethode', 'qualite'] },
     { code: 'decompte', libelle: 'Décompte JLD (masques, papier à en-tête)', cles: ['decompte', 'imagesDecompte'] },
-    { code: 'technique', libelle: 'Exports, rappel des sauvegardes, postes de travail', cles: ['exports', 'sauvegarde', 'verrouDossier', 'verificationVersion'] }
+    { code: 'technique', libelle: 'Exports, rappel des sauvegardes, postes de travail', cles: ['exports', 'sauvegarde', 'verrouDossier', 'verificationVersion', 'nouveautes'] }
   ];
   // Prêts de droits et demandes de comptes (0.31.0) : propres aux agents de l'établissement, jamais exportés ;
   // fonctions soumises à avis (13 novembre 2026) : décisions et avis propres à chaque établissement
