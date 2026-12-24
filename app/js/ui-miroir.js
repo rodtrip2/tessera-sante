@@ -117,6 +117,7 @@
     var cle = miroirsConnus().filter(function (x) { return x.type === 'cle'; })[0], heures = SIC.gardien.options(s.etat.config).usb.delai;
     if (cle && SIC.gardien.usbActive(s.etat.config) && Date.now() - (cle.derniere ? dateEtat(cle.derniere) : 0) > heures * 3600000) res.push(h('li', {}, h('b', { text: 'Clé USB' }), ' — aucune clé à jour depuis plus de ' + heures + ' heures (' + cle.nom + (cle.derniere ? ', le ' + U.date(dateEtat(cle.derniere)) : '') + '). Branchez la clé A ou la clé B sur le poste qui fait ces copies' + (cle.poste ? ' (' + cle.poste + ')' : '') + '.'));
     var o = optionsMiroir(s.etat.config);
+    if (U.restauration && s.peut('INTEGRITE') && (o.attendu || cle || derniereServeur())) { var av = U.restauration.vigilance(); if (av) res.push(av); }
     if (!o.attendu) return res;
     var srv = derniereServeur(), der = srv && srv.derniere ? dateEtat(srv.derniere) : 0;
     var robo = srv && srv.outil === 'robocopy';
@@ -238,6 +239,7 @@
         h('div', { text: 'Dossier de secours du service : ' + (o.attendu ? '« ' + (o.nom || (srv && srv.nom) || '?') + ' »' : 'aucun') }),
         h('div', { text: 'Dernière synchronisation : ' + (srv && srv.derniere ? U.date(dateEtat(srv.derniere)) + (srv.outil === 'robocopy' ? ' — copie robocopy par la tâche planifiée' + (srv.poste ? ' de « ' + srv.poste + ' »' : '') : (srv.poste ? ' (session de ' + srv.poste + ')' : '')) : 'jamais') }),
         h('div', { text: 'Ce poste : ' + (etat.poste ? 'relié au dossier « ' + etat.poste.nom + ' »' + (etat.autorise ? '' : ' — accès à autoriser') : 'non relié') }),
+        U.restauration && s.peut('INTEGRITE') ? (function () { var v = U.restauration.etatVerification(); return h('div', { class: v.niveau === 'bad' ? 'texte-bad' : null, 'data-derniere-verification': v.niveau, text: v.texte }); })() : null,
         etat.erreurTri ? h('div', { class: 'texte-bad', text: 'Tri des copies par service non mis à jour : ' + etat.erreurTri }) : null,
         etat.erreur ? h('div', { class: 'texte-bad', text: 'Dernière tentative : ' + etat.erreur }) : null));
       var connus = miroirsConnus();
@@ -257,6 +259,7 @@
         })))));
       var actions = h('div', { class: 'actions gauche' });
       actions.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { assistantRobocopy('serveur'); } }, 'Installer une copie automatique par robocopy…'));
+      if (U.restauration && s.peut('INTEGRITE')) actions.appendChild(h('button', { class: 'btn', type: 'button', disabled: s.formation, onclick: function () { action(U.restauration.verifier); } }, 'Vérifier la copie de secours…'));
       if (U.restauration && s.peut('INTEGRITE')) actions.appendChild(h('button', { class: 'btn' + (connus.some(texteChangees) ? ' primaire' : ''), type: 'button', disabled: s.formation, onclick: function () { action(U.restauration.ouvrir); } }, 'Restaurer depuis un dossier de secours…'));
       if (srv && srv.outil === 'robocopy' && !o.attendu) actions.appendChild(h('button', { class: 'btn primaire', type: 'button', onclick: function () { action(async function () {
         await U.enregistrerConfig([['miroir', { attendu: true, nom: srv.nom || '' }]]);
@@ -290,7 +293,7 @@
         await U.enregistrerConfig([['miroir', { attendu: false, nom: '' }]]);
       }); } }, 'Ne plus utiliser de dossier de secours'));
       zone.appendChild(actions);
-      if (U.restauration && s.peut('CONFIG') && !s.formation) zone.appendChild(U.restauration.reglage());
+      if (U.restauration && s.peut('CONFIG') && !s.formation) { zone.appendChild(U.restauration.reglageRappel()); zone.appendChild(U.restauration.reglage()); }
     }
     async function action(fn) {
       U.erreurDans(zoneErr, null);

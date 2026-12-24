@@ -116,3 +116,41 @@ test('Restauration : dossier vide ou d’autres données refusé, réservé à l
   await assert.rejects(admin.comparerSecours(secours), /administrateur/);
   await assert.rejects(admin.restaurerDepuisSecours(secours, [], 'x'), /administrateur/);
 });
+
+test('Vérifier la copie de secours : copie bonne, puis fichier abîmé, absent, récent ; résultat au journal', async () => {
+  const { racine, rs, secours, admin, c } = await depart(), H = 3600000;
+  const dater = (rep, le) => fichiers(rep).forEach((x) => { trouver(rep, x).modifie = le; });
+  dater(racine, Date.now() - 5 * H);
+  assert.equal(admin.derniereVerification(), null);
+  const avant = JSON.stringify(fichiers(rs));
+  let r = await admin.verifierSecours(secours);
+  assert.ok(r.bon && r.lus >= 4 && r.coffreIdentique);
+  assert.equal(JSON.stringify(fichiers(rs)), avant);                     // la vérification n'écrit rien dans la copie
+  assert.equal(admin.derniereVerification().bon, true);
+  trouver(rs, c[0]).data = texte('secours abîmé (fictif)');
+  trouver(racine, c[1]).data = texte('abîmé des deux côtés'); trouver(rs, c[1]).data = texte('autrement abîmé');
+  for (const x of [c[2], c[3]]) trouver(rs, x.split('/').slice(0, -1).join('/')).e.delete(x.split('/').pop());
+  trouver(racine, c[3]).modifie = Date.now();                            // écrite après la dernière copie
+  r = await admin.verifierSecours(secours);
+  assert.deepEqual([r.bon, r.abimes, r.abimesPartout, r.manquants], [false, [c[0]], [c[1]], [c[2]]]);
+  assert.ok(r.enAttente >= 1);
+  assert.equal(admin.derniereVerification().bon, false);
+  const traces = admin.evts.filter((e) => e.type === 'COMPTE' && e.data.action === 'VERIFICATION_SECOURS');
+  assert.equal(traces.length, 2); assert.match(traces[0].data.libelle, /complète et lisible/); assert.match(traces[1].data.libelle, /2 abîmé.*1 absent/);
+  admin.peut = () => false;
+  await assert.rejects(admin.verifierSecours(secours), /administrateur/);
+});
+
+test('Vérifier la copie de secours : module sans clé seulement comparé, copie d’autres données refusée', async () => {
+  const { racine, rs, secours, admin } = await depart(), autre = await depart();
+  for (const rep of [racine, rs]) {
+    const d = await (await (await rep.getDirectoryHandle('modules', { create: true })).getDirectoryHandle('inconnu', { create: true })).getDirectoryHandle('evenements', { create: true });
+    const f = new Fichier('a.enc'); f.data = texte('identique'); d.e.set('a.enc', f);
+  }
+  let r = await admin.verifierSecours(secours);
+  assert.deepEqual([r.bon, r.sansCle, r.differentsSansCle], [true, 1, []]);
+  trouver(rs, 'modules/inconnu/evenements/a.enc').data = texte('changé');
+  r = await admin.verifierSecours(secours);
+  assert.deepEqual([r.bon, r.differentsSansCle], [false, ['modules/inconnu/evenements/a.enc']]);
+  await assert.rejects(admin.verifierSecours(autre.secours), /autres données/);
+});

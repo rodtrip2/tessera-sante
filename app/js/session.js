@@ -4006,6 +4006,29 @@
     return this.dossier.comparerSecours(autre, { verifier: verificateurFichiers(this), filtreEffacements: await filtreEffacements(this), progres: progres });
   };
   /**
+   * Relit en entier une copie de secours (store.verifierSecours) et inscrit le résultat au journal, avec sa date.
+   * Retourne le rapport, complété de `bon`, `copieLe` et `coffreIdentique`.
+   */
+  Session.prototype.verifierSecours = async function (autre, progres) {
+    exigerRestauration(this);
+    if ((await this.controlerMiroir(autre)) !== 'meme') throw new Error('Ce dossier est vide : choisissez le dossier de secours de ces données.');
+    var em = await autre.lireEtatMiroir(), le = em && em.derniere ? Date.parse(em.derniere) : NaN, demo = this.dossier.mode === 'demo';
+    var r = await this.dossier.verifierSecours(autre, { verifier: verificateurFichiers(this), filtreEffacements: await filtreEffacements(this), progres: progres,
+      copieLe: isNaN(le) ? 0 : le, marge: demo ? -Infinity : undefined, partielle: !!(await triCopie(this, autre)) });
+    r.copieLe = isNaN(le) ? null : le;
+    r.coffreIdentique = JSON.stringify(await autre.lireCoffre()) === JSON.stringify(await this.dossier.lireCoffre());
+    r.bon = r.lus > 0 && !(r.abimes.length + r.abimesPartout.length + r.manquants.length + r.differentsSansCle.length);
+    var ko = r.abimes.length + r.abimesPartout.length + r.differentsSansCle.length;
+    await this.tracer('VERIFICATION_SECOURS', { copie: autre.nom, bon: r.bon, libelle: '« ' + autre.nom + ' » : ' + r.lus + ' fichier(s) relu(s), ' + (r.bon ? 'copie complète et lisible' : ko + ' abîmé(s) ou différent(s), ' + r.manquants.length + ' absent(s)') });
+    return r;
+  };
+  /** Dernière vérification d'une copie de secours (journal) : { le, copie, bon }, ou null. */
+  Session.prototype.derniereVerification = function () {
+    var x = null;
+    this.evts.forEach(function (e) { if (e.type === 'COMPTE' && e.data && e.data.action === 'VERIFICATION_SECOURS' && (!x || e.at > x.at)) x = e; });
+    return x ? { le: Date.parse(x.at), copie: String(x.data.copie || ''), bon: x.data.bon === true } : null;
+  };
+  /**
    * Remet les fichiers `chemins` (issus de comparerSecours) depuis le dossier de secours. Cause obligatoire, inscrite au
    * journal. Relit ensuite les données et refait le contrôle d'intégrité. Retourne le rapport de store.restaurerDepuisSecours.
    */

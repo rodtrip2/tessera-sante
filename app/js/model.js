@@ -244,7 +244,7 @@
     qualite: { motifRecours: false, motifsRecours: ['Prévention d’une violence imminente envers autrui', 'Prévention d’un passage à l’acte auto-agressif imminent', 'Agitation avec mise en danger', 'Risque de fugue avec mise en danger', 'Autre'],
       entretien: false, nomEntretien: 'Entretien après la mesure', surveillanceHorsCSI: false, conservationAns: 0 },
     rapportsAnnuels: {},
-    sauvegarde: { rappelJours: 7, causeFacultative: false },
+    sauvegarde: { rappelJours: 7, causeFacultative: false, rappelVerification: 90 },
     // Nom des lieux dédiés à l'isolement dans les textes de l'outil (sigle, libellé, pluriel) — Établissement et services
     lieuIsolement: { court: 'CSI', long: 'chambre de soins intensifs', longs: 'chambres de soins intensifs' },
     // Information du tiers : fonctions proposées en plus du psychiatre (toujours en tête, la loi confiant cette

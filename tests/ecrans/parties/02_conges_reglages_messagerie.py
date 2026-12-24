@@ -130,6 +130,13 @@ with parcours() as (a, ctx, nav):
     verifier(a.get_by_text('écrivez le chemin complet du dossier').count() == 1, 'sauvegarde du DPI : chemin incomplet refusé')
     pd.get_by_label('Dossier où le DPI dépose').fill('C:\\SauvegardeDPI'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); attendre_vrai(a, 'SIC.ui.config().gardien.dpiDepose !== null && !!SIC.ui.config().gardien.dpiDepose')
     verifier(a.evaluate('JSON.parse(SIC.gardien.fichier(SIC.ui.config())).dpi.actif') is True and not gar.locator('[data-dpi-ecart]').is_visible(), 'sauvegarde du DPI : réglages et clé publique remis aux postes')
+    # Vérifier la copie de secours (0.155.0) : copie fictive dont une saisie est abîmée et une autre absente
+    verifier('jamais faite' in a.locator('[data-derniere-verification]').inner_text() and a.get_by_label('Rappel : vérifier une copie de secours').input_value() == '90', 'copie de secours : jamais vérifiée, rappel réglable')
+    a.get_by_role('button', name='Vérifier la copie de secours…').click()
+    vsc = a.locator('dialog[open] [data-verification]'); vsc.wait_for(timeout=90000); txt = vsc.inner_text()
+    verifier(vsc.get_attribute('data-verification') == 'defaut' and '1 fichier abîmé dans la copie' in txt and '1 fichier absent' in txt, 'copie de secours : relue en entier, défauts trouvés'); capture(a, 'verification-secours')
+    dp.get_by_role('button', name='Fermer').last.click(); a.locator('[data-derniere-verification=bad]').wait_for(timeout=15000)
+    verifier('des défauts' in a.locator('[data-derniere-verification]').inner_text(), 'copie de secours : date et résultat gardés')
     # Restaurer depuis le dossier de secours (0.150.0) : secours fictif, trois saisies fictives abîmées
     verifier(a.get_by_label('Restauration depuis un dossier de secours : cause obligatoire').is_checked(), 'restauration : cause obligatoire par défaut, réglable')
     a.get_by_role('button', name='Restaurer depuis un dossier de secours…').click()
