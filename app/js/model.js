@@ -270,7 +270,7 @@
     // Services copiés sur chaque poste qui a une copie locale ({ <copie>: { services, jours, personnel } }) ; vide : tout est copié
     copieLocale: {},
     // Gardien des postes (0.151.0, gardien.js) : réglages communs enregistrés pour les postes ; désactivé par défaut
-    gardien: { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, enregistreLe: '' },
+    gardien: { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, enregistreLe: '' },
     // Comptes provisoires créés pendant un incident (0.147.0) : jours avant la suspension d'un compte non validé, et
     // décisions prises (fermeture par le cadre, refus par l'administrateur)
     comptesProvisoires: { jours: 7 }, comptesProvisoiresDecisions: { liste: {} },

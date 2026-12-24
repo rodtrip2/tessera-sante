@@ -4,6 +4,23 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.152.0 — Gardien, deuxième lot : échanges sans réseau (24 décembre 2026)
+
+- **Fichiers** : `kit/outils/gardien.ps1` 0.2.0 (page « Sans réseau »), `installer-poste.ps1`, `store.js` (`echangeGardien`), `ui-postes.js`, `gardien.js`, `ui-gardien.js`, tests.
+- **Réglages** `gardien.echanges`, désactivés par défaut : `relais` (dossier partagé sur un poste du service), `navette`, `delai` (2 min sans réseau ; 0 à 60), `frequence` (2 min ; 1 à 60), `cles` (numéros de volume autorisés ; vide : toute clé préparée par le gardien).
+- **Principe** : le gardien n'a aucune clé. Il porte les fichiers entre `data/echange-gardien` (copie locale du poste) et le dossier relais ou la clé navette. Tessera, ouvert sur la copie locale, échange chaque minute avec ce dossier comme avec un dossier relais (0.144.0) : une saisie reçue doit s'ouvrir avec la clé de son journal, sous son nom et à son jour. Il n'y a plus d'accès à autoriser dans le navigateur ni de clé à choisir. Le travail à plusieurs postes doit être activé dans le service.
+- **Contrôles du gardien** : mêmes noms, mêmes 62 jours et mêmes tailles que Tessera ; un élément inattendu, un lien ou d'autres données font refuser tout le support ; ajout seul ; copie relue puis renommée ; saisie différente laissée de côté et signalée. Une clé sans repère n'est jamais lue ; « Préparer cette clé » demande une clé vide.
+- **Session ouverte sans réseau** : les scripts sont gardés dans le profil de chaque agent (`%LOCALAPPDATA%\Tessera\outils`), mis à jour à chaque session ouverte avec le réseau ; le raccourci de démarrage les utilise si le dossier réseau est absent. Lève la limite notée en 0.151.0. Poste déjà installé : raccourci remplacé à la prochaine session avec réseau ; un raccourci commun à tous les agents demande de relancer l'installation.
+- **Limites** : Tessera doit être ouvert sur chaque poste pour déposer ses saisies et reprendre celles des autres ; une saisie met jusqu'à deux échanges à arriver ; le numéro d'une clé peut être imité (il écarte une erreur, pas une attaque) ; `data/echange-gardien` n'est jamais vidé par le gardien. Détection d'une vraie clé USB non essayée sur GitHub (essai avec un dossier).
+- **À valider** : responsable de la sécurité informatique (dossier relais partagé, clés USB, scripts dans le profil) ; essai sur deux vrais postes avec une clé.
+
+### Parcours des écrans en parallèle (demande du porteur du 24 décembre 2026)
+
+- **Fichiers** : `tests/ecrans/commun.py` (navigateur, démonstration neuve, connexion, bilan), `tests/ecrans/parties/01_…` à `10_…` (mêmes vérifications qu'avant), `tests/ecrans/parcours.py` (lance les parties : `--partie N`, `--ensemble N`, deux à la fois par défaut), `.github/workflows/ecrans.yml` (une tâche par partie, puis la tâche exigée « ecrans » qui n'est verte que si toutes ont réussi), `tests/parcours-ecrans.test.js` (aucune partie oubliée).
+- **Raison** : 32 minutes à la suite dans un seul navigateur, dont 14 d'attentes fixes. Chaque partie dure 5 minutes au plus et ne compte pas sur une autre.
+- **Nouvel écran** : l'ajouter à la partie qui lui correspond ; nouvelle partie quand l'une dépasse 5 minutes (numéro à ajouter dans `ecrans.yml`, le test le rappelle).
+- **À reporter** : `CONTRIBUTING.md` (options), `docs/reprise.md`.
+
 ## 0.151.0 — Gardien des postes, premier lot (décisions du porteur du 24 décembre 2026)
 
 - **Fichiers** : `kit/outils/gardien.ps1` (nouveau), `app/js/gardien.js` et `app/js/ui-gardien.js` (réglages communs), `app/img/gardien.ico` (icône de Tessera en bleu), `installer-poste.ps1` (ouverture avec la session), `mettre-a-jour-outil.ps1` (dossier `gardien` créé à côté de `app` et `data`), `tests/gardien.test.js`, `tests/gardien-windows.ps1` (essai réel sous Windows PowerShell 5.1, tâche « outils-windows »).

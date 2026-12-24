@@ -21,11 +21,14 @@
     function frequence(n) { return h('select', {}, G.FREQUENCES.map(function (f) { return h('option', { value: String(f[0]), text: 'Toutes les ' + f[1].replace(/^heure$/, 'heures'), selected: f[0] === n }); })); }
     var actif = h('input', { type: 'checkbox', checked: o.actif }), fl = frequence(o.frequences.locale), fs = frequence(o.frequences.secours), fi = frequence(o.frequences.integrite),
       chemin = h('input', { type: 'text', value: o.secours.chemin, maxlength: 240, placeholder: '\\\\serveur\\partage\\Tessera-secours' }), seuil = h('input', { type: 'number', min: 1, max: 1000, value: String(o.secours.seuil) }),
+      relais = h('input', { type: 'text', value: o.echanges.relais, maxlength: 240, placeholder: '\\\\poste-1\\relais-tessera' }), navette = h('input', { type: 'checkbox', checked: o.echanges.navette }), delai = h('input', { type: 'number', min: 0, max: 60, value: String(o.echanges.delai) }),
+      fe = h('select', {}, G.ECHANGE.map(function (f) { return h('option', { value: String(f[0]), text: f[0] === 1 ? 'Chaque minute' : 'Toutes les ' + f[1], selected: f[0] === o.echanges.frequence }); })), cles = h('textarea', { rows: 2, value: o.echanges.cles.join('\n') }),
       etat = h('p', { class: 'muted', role: 'status', 'data-gardien-depot': o.enregistreLe ? 'oui' : 'non', text: o.enregistreLe ? 'Derniers réglages enregistrés pour les postes le ' + U.date(Date.parse(o.enregistreLe)) + '.' : 'Aucun réglage enregistré pour les postes.' });
 
     function lire() {
-      var g = { actif: actif.checked, frequences: { locale: +fl.value, secours: +fs.value, integrite: +fi.value }, secours: { chemin: chemin.value.trim().replace(/\\+$/, ''), seuil: Number(seuil.value) }, enregistreLe: new Date().toISOString() };
+      var g = { actif: actif.checked, frequences: { locale: +fl.value, secours: +fs.value, integrite: +fi.value }, secours: { chemin: chemin.value.trim().replace(/\\+$/, ''), seuil: Number(seuil.value) }, echanges: { relais: relais.value.trim().replace(/\\+$/, ''), navette: navette.checked, delai: delai.value === '' ? NaN : Number(delai.value), frequence: +fe.value, cles: cles.value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean) }, enregistreLe: new Date().toISOString() };
       var d = G.defaut(g); if (d) { U.alerte(d); return null; }
+      g.echanges.cles = G.options({ gardien: g }).echanges.cles;
       return g;
     }
     async function retenir(g, texte) {
@@ -56,6 +59,11 @@
       h('div', { class: 'grille-2' }, h('label', {}, 'Copie locale du poste', fl), h('label', {}, 'Contrôle d’intégrité', fi),
         h('label', {}, 'Dossier de secours (vide : pas de copie de secours par le gardien)', chemin), h('label', {}, 'Copie de secours', fs),
         h('label', {}, 'Suspendre la copie de secours au-delà de (saisies changées)', seuil)),
+      h('h3', { text: 'Échanges entre postes sans réseau' }),
+      h('p', { class: 'muted', text: 'Pour les postes qui ont une copie des données, dans un service où le travail à plusieurs postes sans réseau est activé (Secours du DPI). Le gardien porte les saisies chiffrées d’un poste à l’autre, sans les ouvrir ; Tessera vérifie celles qui arrivent.' }),
+      h('div', { class: 'grille-2' }, h('label', {}, 'Dossier relais, partagé sur un poste du service (vide : aucun)', relais), h('label', {}, 'Échanger', fe),
+        h('label', {}, 'Commencer après (minutes sans réseau)', delai), h('label', {}, 'Clés navettes autorisées : un numéro par ligne (vide : toute clé préparée par le gardien)', cles)),
+      h('label', { class: 'case' }, navette, h('span', { text: 'Échanger aussi par clé USB navette : une clé préparée est échangée dès qu’elle est branchée, sans réseau' })),
       h('p', { class: 'muted', text: 'Tessera écrit un seul fichier, sans mot de passe ni donnée de patient, dans le dossier « gardien » du réseau. Ce dossier doit être en lecture seule pour les agents : ce droit se règle dans Windows, une seule fois. Les postes relisent le fichier toutes les 15 minutes.' }), etat,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: enregistrer }, 'Enregistrer pour les postes…'), h('button', { class: 'btn', type: 'button', onclick: telecharger }, 'Télécharger le fichier')));
   }

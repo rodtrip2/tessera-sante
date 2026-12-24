@@ -69,7 +69,7 @@ Verifier ($r.Code -eq 3 -and $x -match '3 saisie\(s\) existante' -and $x -match 
 # ------------------------------------------------------------------ Fenêtre
 $images = Join-Path $base 'images'; New-Item -ItemType Directory $images | Out-Null
 [void](Gardien @('-UneFois')); $r = Gardien @('-Captures', $images)
-Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 6) 'fenêtre : les six pages s''affichent'
+Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 7) 'fenêtre : les sept pages s''affichent'
 
 # Le gardien comme sur un poste : ouvert par l'ouverture de session, il travaille seul
 Remove-Item (Join-Path $moi 'etat.json'), (Join-Path $moi 'journal.txt') -Force
@@ -86,6 +86,59 @@ Copy-Item (Join-Path $reseau '*.ps1') $base   # scripts gardés sur le poste (in
 Rename-Item $reseau 'coupe'
 $s = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $base 'gardien.ps1') -Reseau $reseau -Racine $racine -UneFois | Out-String; Write-Host $s
 Verifier ($LASTEXITCODE -eq 1 -and $s -match 'injoignable') 'réseau coupé : derniers réglages reçus, aucune fausse anomalie'
+
+
+# Session ouverte sans réseau : par la commande du raccourci de démarrage, avec les scripts gardés dans le profil
+function Fermer-Gardiens { foreach ($x in @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -like ('*' + $base + '*') -or $_.CommandLine -like '*gardien.ps1*' })) { Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
+Verifier (Test-Path (Join-Path $racine 'outils\gardien.ps1')) 'scripts gardés dans le profil de l''agent'
+$source = [System.IO.File]::ReadAllText((Join-Path $depot 'kit\outils\installer-poste.ps1'), $UTF8)
+$NOM_DEMARRAGE = 'essai.lnk'; $PROGRAMMES = 'C:\Program Files\Tessera Sante'
+foreach ($f in 'Creer-Raccourci', 'Raccourci-Demarrage') { Invoke-Expression ([regex]::Match($source, '(?ms)^function ' + $f + '\(.*?^\}').Value) }
+Raccourci-Demarrage $base (Join-Path $reseau 'installer-poste.ps1')
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $base 'essai.lnk'))
+
+# Échanges : ce poste, un dossier relais, puis l'autre poste (données fictives)
+function Regler-Recu([string]$echanges) { [System.IO.File]::WriteAllText((Join-Path $moi 'reglages-recus.json'), (Reglages 'true' 1).Replace(',"exports"', ',"echanges":' + $echanges + ',"exports"'), $UTF8) }
+$relais = Join-Path $base 'relais'; $cle = Join-Path $base 'cle'; $ici = Join-Path $racine 'data\echange-gardien'; New-Item -ItemType Directory $relais, $cle | Out-Null
+$echanges = '{"relais":"' + $relais.Replace('\', '\\') + '","navette":true,"delai":0,"frequence":1,"cles":[]}'
+Regler-Recu $echanges
+function Local-Gardien([string[]]$parametres) { $s = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $racine 'outils\gardien.ps1') -Reseau $reseau -Racine $racine @parametres 2>&1 | Out-String; Write-Host $s; return $LASTEXITCODE }
+function Saisie([string]$dossier, [string]$nom, [datetime]$jour, [string]$texte) { $d = Join-Path $dossier ('modules\agenda\evenements\' + $jour.ToString('yyyy\\MM\\dd')); New-Item -ItemType Directory $d -Force | Out-Null; [System.IO.File]::WriteAllText((Join-Path $d ($nom + '.enc')), $texte.PadRight(80, '.'), $UTF8) }
+$jour = (Get-Date).ToUniversalTime().Date
+$c = Local-Gardien @('-Action', 'relais'); Verifier ($c -eq 6 -and (Resultat-De 'relais').texte -match 'En attente de Tessera') 'échange : attend que Tessera ait déposé ses saisies'
+$repere = "{`n `"format`": `"tessera-echange`",`n `"v`": 1,`n `"donnees`": `"2026-12-24T01:00:00.000Z`"`n}"
+[System.IO.File]::WriteAllText((Join-Path $ici 'echange-tessera.json'), $repere, $UTF8)
+Saisie $ici 'saisie-du-poste-a' $jour 'fictif a'; Saisie $ici 'saisie-ancienne-a' $jour.AddDays(-90) 'fictif ancien'
+New-Item -ItemType Directory (Join-Path $ici 'postes') | Out-Null; [System.IO.File]::WriteAllText((Join-Path $ici 'postes\PA01.json'), '{"libelle":"Poste A (fictif)","le":"2026-12-24T18:00:00.000Z"}', $UTF8)
+$c = Local-Gardien @('-Action', 'relais'); $x = (Resultat-De 'relais').texte
+$jours = 'modules\agenda\evenements\' + $jour.ToString('yyyy\\MM\\dd') + '\'
+Verifier ($c -eq 0 -and $x -match '0 saisie\(s\) re.ue\(s\), 1 envoy' -and (Test-Path (Join-Path $relais ($jours + 'saisie-du-poste-a.enc'))) -and (Test-Path (Join-Path $relais 'postes\PA01.json'))) 'dossier relais : saisie récente et nouvelles du poste envoyées'
+Saisie $relais 'saisie-du-poste-b' $jour 'fictif b'; Saisie $relais 'saisie-du-poste-a' $jour ('modifié' + ('x' * 100))
+$c = Local-Gardien @('-Action', 'relais')
+Verifier ($c -eq 3 -and (Test-Path (Join-Path $ici ($jours + 'saisie-du-poste-b.enc'))) -and [System.IO.File]::ReadAllText((Join-Path $ici ($jours + 'saisie-du-poste-a.enc'))) -match '^fictif a') 'saisie de l''autre poste reçue ; saisie modifiée laissée de côté, jamais remplacée'
+Saisie $relais 'saisie-du-poste-c' $jour 'fictif c'; 'x' | Set-Content (Join-Path $relais 'autorun.inf')
+$c = Local-Gardien @('-Action', 'relais')
+Verifier ($c -eq 3 -and (Resultat-De 'relais').texte -match 'autorun\.inf' -and -not (Test-Path (Join-Path $ici ($jours + 'saisie-du-poste-c.enc')))) 'élément inattendu : tout le dossier refusé'
+Remove-Item (Join-Path $relais 'autorun.inf')
+[System.IO.File]::WriteAllText((Join-Path $relais 'echange-tessera.json'), $repere.Replace('T01:', 'T02:'), $UTF8)
+$c = Local-Gardien @('-Action', 'relais'); Verifier ($c -eq 3 -and (Resultat-De 'relais').texte -match 'autres donn') 'dossier d''échange d''autres données : refusé'
+$c = Local-Gardien @('-Action', 'navette', '-Cle', $cle); Verifier ($c -eq 6 -and @(Get-ChildItem $cle).Count -eq 0) 'clé vide : rien n''y est écrit sans préparation'
+$c = Local-Gardien @('-Action', 'preparer', '-Cle', $cle); $d = Local-Gardien @('-Action', 'navette', '-Cle', $cle)
+Verifier ($c -eq 0 -and $d -eq 0 -and (Test-Path (Join-Path $cle ($jours + 'saisie-du-poste-b.enc')))) 'clé navette préparée, puis échangée'
+'photo' | Set-Content (Join-Path $relais 'photo.jpg'); $c = Local-Gardien @('-Action', 'preparer', '-Cle', $relais); Verifier ($c -eq 6) 'clé non vide : préparation refusée'
+Regler-Recu $echanges.Replace('[]', '["A1B2C3D4"]'); $c = Local-Gardien @('-Action', 'navette', '-Cle', $cle); Verifier ($c -eq 3 -and (Resultat-De 'navette').texte -match 'non autoris') 'clé absente de la liste de l''administrateur : refusée'
+
+# Le gardien ouvert sans réseau échange seul avec le dossier relais
+Regler-Recu $echanges; Remove-Item $relais -Recurse -Force; New-Item -ItemType Directory $relais | Out-Null
+Remove-Item (Join-Path $moi 'etat.json'), (Join-Path $moi 'journal.txt') -Force -ErrorAction SilentlyContinue
+$p = Start-Process -FilePath $lnk.TargetPath -ArgumentList $lnk.Arguments -WindowStyle Hidden -PassThru
+for ($i = 0; $i -lt 90 -and -not (Test-Path (Join-Path $relais ($jours + 'saisie-du-poste-b.enc'))); $i++) { Start-Sleep -Seconds 1 }
+Start-Sleep -Seconds 4; if (Test-Path $journal) { Write-Host ([System.IO.File]::ReadAllText($journal, $UTF8)) }
+Verifier ((Test-Path (Join-Path $relais ($jours + 'saisie-du-poste-b.enc'))) -and [System.IO.File]::ReadAllText($journal, $UTF8) -match 'Dossier relais') 'session ouverte sans réseau : gardien ouvert, échange fait seul'
+Rename-Item (Join-Path (Split-Path -Parent $reseau) 'coupe') 'Tessera'
+for ($i = 0; $i -lt 90 -and [System.IO.File]::ReadAllText($journal, $UTF8) -notmatch 'nouveau joignable'; $i++) { Start-Sleep -Seconds 1 }
+Verifier ([System.IO.File]::ReadAllText($journal, $UTF8) -match 'nouveau joignable') 'réseau rétabli : vu par le gardien'
+Fermer-Gardiens
 
 Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' échec(s)'); exit 1 }

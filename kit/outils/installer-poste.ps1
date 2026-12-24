@@ -120,9 +120,13 @@ function Raccourci-Bureau([string]$dossierBureau, [string]$app) {
   Creer-Raccourci (Join-Path $dossierBureau $NOM_BUREAU) $cible $arguments (Join-Path $app 'img\icone.ico') 'Tessera Santé'
 }
 function Raccourci-Demarrage([string]$dossierDemarrage, [string]$script) {
-  # Dossier réseau absent : le lancement échoue sans bruit, la copie du poste reste utilisée
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  Creer-Raccourci (Join-Path $dossierDemarrage $NOM_DEMARRAGE) $ps ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '" -Session') '' 'Tessera Santé : mise à jour de la copie de ce poste' 7
+  # Sans réseau : scripts gardés dans le profil de l'agent à la dernière session ouverte avec le réseau (Garder-Scripts)
+  $commande = '-File "' + $script + '" -Session'
+  if (-not $script.StartsWith($PROGRAMMES)) {
+    $commande = '-Command "$r = ''' + $script.Replace("'", "''") + '''; $l = Join-Path $env:LOCALAPPDATA ''Tessera\outils\installer-poste.ps1''; if (Test-Path -LiteralPath $r) { & $r -Session } elseif (Test-Path -LiteralPath $l) { & $l -Session -Reseau (Split-Path -Parent $r) }"'
+  }
+  Creer-Raccourci (Join-Path $dossierDemarrage $NOM_DEMARRAGE) $ps ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden ' + $commande) '' 'Tessera Santé : mise à jour de la copie de ce poste' 7
 }
 function Dossier-Special([string]$nom) { return [Environment]::GetFolderPath($nom, 'Create') }
 function Enlever([string]$fichier) { if ($fichier -and (Test-Path -LiteralPath $fichier)) { Remove-Item -LiteralPath $fichier -Force } }
@@ -204,6 +208,19 @@ function Copier-Donnees([string]$scripts, [string]$racine) {
     $script:codeDonnees = $LASTEXITCODE
   } catch { Dire ('Copie des données : ' + $_.Exception.Message); $script:codeDonnees = 2 }
 }
+function Garder-Scripts {
+  # Copie des scripts dans le profil de l'agent, pour travailler sans réseau. Rend le dossier à utiliser
+  $ici = Join-Path $PROFIL 'outils'
+  if (Test-Path -LiteralPath (Join-Path $Reseau 'installer-poste.ps1')) {
+    if (-not (Test-Path -LiteralPath $ici)) { New-Item -ItemType Directory -Path $ici -Force | Out-Null }
+    # $script: obligatoire : l'appelant a sa propre variable $scripts (PowerShell ne distingue pas les majuscules)
+    foreach ($n in $script:SCRIPTS) { $f = Join-Path $Reseau $n; if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination (Join-Path $ici $n) -Force } }
+    # Raccourci d'une version précédente : remplacé
+    $lnk = Join-Path (Dossier-Special 'Startup') $NOM_DEMARRAGE
+    if (Test-Path -LiteralPath $lnk) { Raccourci-Demarrage (Dossier-Special 'Startup') (Join-Path $Reseau 'installer-poste.ps1') }
+  }
+  return $ici
+}
 function Lancer-Gardien([string]$scripts, [string]$racine) {
   # Vrai si le gardien a tenu la session jusqu'à ce que l'agent le quitte ; faux s'il n'est pas activé
   $f = Join-Path $scripts 'gardien.ps1'
@@ -225,6 +242,8 @@ function Suivre-Session {
     foreach ($d in @($COMMUN, $PUBLICS, $PROFIL)) { $reglages = Lire-Reglages $d; if ($reglages) { $racine = $d; break } }
     if (-not $racine) { return 0 }
     $scripts = $Reseau
+    if (-not $SansGardien) { $scripts = Garder-Scripts }
+    elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'copie-locale-outil.ps1'))) { $scripts = $PSScriptRoot }
   }
   $jour = ''; $quitte = $false; $pire = 0
   while ($true) {
@@ -370,6 +389,8 @@ function Retirer-Poste {
     foreach ($f in @('poste.json', 'mise-a-jour.verrou')) { Enlever (Join-Path $r $f) }
     if (Test-Path -LiteralPath (Join-Path $r 'data')) { Dire ('Données laissées en place : ' + (Join-Path $r 'data')) }
   }
+  $outils = Join-Path $PROFIL 'outils'
+  if ((Test-Path -LiteralPath $outils) -and -not (Est-Lien $outils)) { foreach ($n in $SCRIPTS) { Enlever (Join-Path $outils $n) } }
   if ($admin) { Remove-Item -LiteralPath $PROGRAMMES -Recurse -Force }
   Dire 'Tessera est retiré de ce poste.'
   return 0

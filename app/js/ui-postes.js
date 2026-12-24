@@ -9,7 +9,7 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h, S = SIC.secours, PO = SIC.postesService, RX = U.prescriptions;
   var INTERVALLE = 60000, POSTE_DEMO = 'demo-poste-1';
-  var ech = { minuteur: null, relais: null, autorise: false, enCours: false, vus: new Set(), dernier: null, erreur: '', refusees: [], differentes: [], nouvelles: null, publie: '', double: '', montre: '' };
+  var ech = { minuteur: null, relais: null, autorise: false, enCours: false, vus: new Set(), gardien: null, erreurGardien: '', vusGardien: new Set(), dernier: null, erreur: '', refusees: [], differentes: [], nouvelles: null, publie: '', double: '', montre: '' };
 
   function s() { return U.App.session; }
   function cfg() { return U.config(); }
@@ -135,7 +135,7 @@
   /** Nom de ce poste : celui de sa déclaration, sinon celui de sa copie locale. */
   function nomDe(id) { var e = st(), l = e ? U.secours.mesServices().map(function (sv) { return PO.poste(e, sv, id); }).filter(Boolean) : []; return l.length ? l[0].libelle : U.miroir.nomPoste(); }
   /** Échange avec un dossier déjà autorisé. `cle` : clé navette (contrôlée en entier à chaque fois, inscrite au journal). */
-  async function echanger(d, cle) {
+  async function echanger(d, cle, gardien) {
     if (ech.enCours) throw new Error('Un échange est déjà en cours : recommencez dans un instant.');
     ech.enCours = true;
     try {
@@ -143,7 +143,7 @@
       if (id) moi[id] = { libelle: nomDe(id), le: new Date(t).toISOString() };
       // Un autre ordinateur publie sous l'identifiant de ce poste : dossier de données recopié à la main
       function reunir(a, b) { var x = id && b[id]; if (x && ech.publie && String(x.le) > ech.publie && x.libelle !== moi[id].libelle) ech.double = String(x.libelle).slice(0, 40); return PO.reunirNouvelles(a, b, Date.now()); }
-      var r = await s().echangerSaisies(d, { nouvelles: PO.reunirNouvelles(nouvelles(), moi, t), reunir: reunir, vus: cle ? new Set() : ech.vus, libelle: cle ? 'Clé navette' : 'Dossier relais', tracer: !!cle });
+      var r = await s().echangerSaisies(d, { nouvelles: PO.reunirNouvelles(nouvelles(), moi, t), reunir: reunir, vus: cle ? new Set() : gardien ? ech.vusGardien : ech.vus, libelle: cle ? 'Clé navette' : gardien ? 'Gardien du poste' : 'Dossier relais', tracer: !!cle });
       ech.nouvelles = r.nouvelles; if (id) ech.publie = moi[id].le;
       try { localStorage.setItem('sic-nouvelles-postes', JSON.stringify(r.nouvelles)); } catch (e) { /* sans effet */ }
       ['refusees', 'differentes'].forEach(function (k) { r[k].forEach(function (c) { if (ech[k].indexOf(c) < 0) ech[k].push(c); }); });
@@ -157,19 +157,32 @@
     if (!ech.autorise) return null;
     try { var r = await echanger(d, false); ech.erreur = ''; ech.dernier = new Date().toISOString(); return r; } catch (e) { ech.erreur = e.name === 'NotFoundError' ? 'dossier relais introuvable (poste qui le partage éteint, câble ou Wi-Fi coupé ?)' : e.message || String(e); if (demander) throw e; return null; }
   }
+  /** Dossier tenu par le gardien de ce poste (0.152.0), dans la copie locale : aucun accès à demander. */
+  async function echangerGardien() {
+    if (!local() || !s() || !s().cle || s().formation || demo() || ech.enCours) return;
+    try {
+      var d = await U.App.dossier.echangeGardien();
+      if (!d) { ech.gardien = null; ech.erreurGardien = ''; return; }
+      await echanger(d, false, true); ech.gardien = new Date().toISOString(); ech.erreurGardien = '';
+    } catch (e) { ech.erreurGardien = e.message || String(e); }
+  }
   /** Échange automatique : seulement quand il sert, sans réseau ou pendant un incident. */
   function utile() { var e = st(); return services().some(function (sv) { return local() || (e && S.enCours(e, sv)); }); }
   function redessiner() {
     // Écran redessiné seulement si ce qu'il montre a changé, pour ne pas gêner une saisie
-    var k = [ech.erreur, ech.autorise, ech.refusees.length, ech.differentes.length, ech.double].join('|');
+    var k = [ech.erreur, ech.erreurGardien, !!ech.gardien, ech.autorise, ech.refusees.length, ech.differentes.length, ech.double].join('|');
     if (k !== ech.montre) { ech.montre = k; U.redessinerSiLibre(); }
   }
   function demarrer() {
     arreter();
+    ech.vusGardien = new Set(); ech.gardien = null; ech.erreurGardien = '';
     ech.vus = new Set(); ech.dernier = null; ech.erreur = ''; ech.refusees = []; ech.differentes = []; ech.publie = ''; ech.double = ''; ech.relais = null; ech.autorise = false;
     if (demo() || !U.App.dossier) return;
     SIC.Dossier.miroirPoste('relais').then(async function (d) { ech.relais = d; ech.autorise = d ? await d.autorise(false) : false; }).catch(function () {});
-    ech.minuteur = setInterval(function () { if (ech.relais && !ech.enCours && utile()) echangerRelais(false).then(redessiner).catch(function () {}); }, INTERVALLE);
+    ech.minuteur = setInterval(async function () {
+      if (ech.enCours || !utile()) return;
+      try { if (ech.relais) await echangerRelais(false); await echangerGardien(); redessiner(); } catch (e) { /* au prochain passage */ }
+    }, INTERVALLE);
   }
   function arreter() { if (ech.minuteur) clearInterval(ech.minuteur); ech.minuteur = null; }
   function bilan(r) {
@@ -201,6 +214,7 @@
         h('div', { class: 'en-ligne se-actions' }, ech.relais ? h('button', { class: 'btn', type: 'button', onclick: async function () { try { var r = await echangerRelais(true); U.toast(r ? bilan(r) : 'Accès refusé.'); } catch (e) { U.alerte(e.message || String(e)); } U.rendreContenu(); } }, ech.autorise ? 'Échanger maintenant' : 'Autoriser et échanger') : null,
           h('button', { class: 'btn', type: 'button', onclick: relierRelais }, ech.relais ? 'Changer de dossier…' : 'Relier le dossier relais…'))),
       h('div', { class: 'se-ligne' }, h('div', { class: 'se-corps' }, h('b', { text: 'Clé navette' }), h('span', { text: 'Branchez la clé, échangez, puis faites de même sur l’autre poste et revenez : chacun a alors tout reçu. Une clé qui contient autre chose est refusée en entier.' })), h('div', { class: 'en-ligne se-actions' }, h('button', { class: 'btn', type: 'button', onclick: cleNavette }, 'Échanger avec la clé…'))),
+      ech.gardien || ech.erreurGardien ? h('div', { class: 'se-ligne' }, h('div', { class: 'se-corps' }, h('b', { text: 'Gardien de ce poste' }), h('span', { text: ech.erreurGardien ? 'Échange impossible : ' + ech.erreurGardien : 'Dernier échange le ' + RX.quand(ech.gardien) + '. Le gardien porte les saisies vers le dossier relais et la clé navette ; Tessera vérifie celles qui arrivent.' }))) : null,
       signale ? h('p', { class: 'se-etat se-rouge', text: pluriel(signale, 'fichier laissé', 'fichiers laissés') + ' de côté (illisible, ou différent de celui de ce poste) : rien n’a été remplacé ici. Prévenez le service informatique : fichier abîmé ou modifié hors de Tessera.' }) : null);
   }
 
@@ -249,6 +263,7 @@
     if (!s() || !s().etat || s().formation || !services().length || !utile()) return null;
     var e = st(), l = [], relancer = false; if (!e) return null;
     if (ech.relais && !ech.autorise) { l.push('échanges entre postes arrêtés, accès au dossier relais à autoriser'); relancer = true; } else if (ech.erreur) l.push('échanges entre postes arrêtés : ' + ech.erreur);
+    if (ech.erreurGardien) l.push('échanges par le gardien arrêtés : ' + ech.erreurGardien);
     if (ech.refusees.length + ech.differentes.length) l.push('fichiers laissés de côté lors d’un échange');
     if (ech.double) l.push('un autre ordinateur (« ' + ech.double + ' ») se présente comme ce poste, son dossier de données a été recopié : n’y validez plus de traitement et préparez-le de nouveau par « Préparer un nouveau poste »');
     services().forEach(function (sv) {

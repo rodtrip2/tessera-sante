@@ -563,7 +563,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies', 'echange-gardien'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -971,7 +971,7 @@
   // déplacement des données vers un nouveau dossier. Les saisies (fichiers jamais modifiés) sont réunies dans les
   // deux sens ; le coffre retenu est celui de plus haute révision ; les autres fichiers, le plus récent.
   var INSTANTANES = ['instantanes', 'socle/instantanes', 'modules/*/instantanes'];
-  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence', 'tri-copies']);
+  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence', 'tri-copies', 'echange-gardien']);
   function exclu(chemin, exclus) {
     var p = chemin.split('/');
     return exclus.some(function (e) { var q = e.split('/'); return q.length === p.length && q.every(function (x, i) { return x === '*' || x === p[i]; }); });
@@ -1385,6 +1385,14 @@
     var dp = await autre.sousDossier(['postes'], true);
     for (var id in res.nouvelles) if (!lues[id] || lues[id].le !== res.nouvelles[id].le) await this.ecrireFichier(dp, id + '.json', new TextEncoder().encode(JSON.stringify(res.nouvelles[id])));
     return res;
+  };
+
+  /**
+   * Dossier d'échange tenu par le gardien de ce poste (0.152.0), dans la copie locale : le gardien, sans clé, le relie au
+   * dossier relais ou à la clé navette ; Tessera l'échange comme un dossier relais, avec les mêmes vérifications. Null si absent.
+   */
+  Dossier.prototype.echangeGardien = async function () {
+    try { return new Dossier(await this.sousDossier(['echange-gardien'], false), 'reseau'); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
   };
 
   /**
