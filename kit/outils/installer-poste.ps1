@@ -213,7 +213,8 @@ function Garder-Scripts {
   $ici = Join-Path $PROFIL 'outils'
   if (Test-Path -LiteralPath (Join-Path $Reseau 'installer-poste.ps1')) {
     if (-not (Test-Path -LiteralPath $ici)) { New-Item -ItemType Directory -Path $ici -Force | Out-Null }
-    foreach ($n in $SCRIPTS) { $f = Join-Path $Reseau $n; if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination (Join-Path $ici $n) -Force } }
+    # $script: obligatoire : l'appelant a sa propre variable $scripts (PowerShell ne distingue pas les majuscules)
+    foreach ($n in $script:SCRIPTS) { $f = Join-Path $Reseau $n; if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination (Join-Path $ici $n) -Force } }
     # Raccourci d'une version précédente : remplacé
     $lnk = Join-Path (Dossier-Special 'Startup') $NOM_DEMARRAGE
     if (Test-Path -LiteralPath $lnk) { Raccourci-Demarrage (Dossier-Special 'Startup') (Join-Path $Reseau 'installer-poste.ps1') }
