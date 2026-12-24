@@ -252,6 +252,7 @@
         })))));
       var actions = h('div', { class: 'actions gauche' });
       actions.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { assistantRobocopy('serveur'); } }, 'Installer une copie automatique par robocopy…'));
+      if (U.restauration && s.peut('INTEGRITE')) actions.appendChild(h('button', { class: 'btn' + (connus.some(texteChangees) ? ' primaire' : ''), type: 'button', disabled: s.formation, onclick: function () { action(U.restauration.ouvrir); } }, 'Restaurer depuis un dossier de secours…'));
       if (srv && srv.outil === 'robocopy' && !o.attendu) actions.appendChild(h('button', { class: 'btn primaire', type: 'button', onclick: function () { action(async function () {
         await U.enregistrerConfig([['miroir', { attendu: true, nom: srv.nom || '' }]]);
         U.toast('Copie robocopy surveillée : un point de vigilance apparaîtra après 24 h sans copie.');
@@ -284,6 +285,7 @@
         await U.enregistrerConfig([['miroir', { attendu: false, nom: '' }]]);
       }); } }, 'Ne plus utiliser de dossier de secours'));
       zone.appendChild(actions);
+      if (U.restauration && s.peut('CONFIG') && !s.formation) zone.appendChild(U.restauration.reglage());
     }
     async function action(fn) {
       U.erreurDans(zoneErr, null);

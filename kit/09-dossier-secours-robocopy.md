@@ -67,7 +67,7 @@ Le même script tient à jour la copie locale des données d'un poste désigné 
 
 1. **Chercher la cause avant tout** : poste infecté, programme de synchronisation, manipulation sur le dossier. Débrancher un poste suspect. Ne pas restaurer tant que la cause agit encore.
 2. Regarder `saisies-changees.txt` dans le dossier de secours : chemin de chaque fichier changé.
-3. **Restaurer** les fichiers listés depuis le dossier de secours ou une sauvegarde : mettre de côté la version changée, remettre la bonne au même endroit. La copie reprend seule au passage suivant.
+3. **Restaurer dans Tessera**, par un administrateur : Paramètres → Données et conservation → Sauvegardes et exports → « Restaurer depuis un dossier de secours… ». Tessera compare les deux dossiers sans rien modifier, vérifie chaque version avec la clé, puis, une fois la cause indiquée, met de côté les fichiers abîmés (dossier `quarantaine`, jamais supprimés) et remet les bonnes versions. Les saisies absentes du dossier principal sont aussi proposées. Sans Tessera, le service informatique peut remettre les fichiers de la liste depuis une sauvegarde. La copie reprend seule au passage suivant.
 4. Si le changement est connu et ne doit pas être restauré, lancer une fois le script à la main avec `-Accepter` : ces fichiers ne suspendent plus la copie, et ne sont jamais recopiés pour autant. Un nouveau changement est de nouveau signalé.
 
 Limites : un fichier renommé ou supprimé dans le dossier principal n'est pas compté ; il reste intact dans le secours. Le coffre, les repères et les préférences changent normalement : ils sont recopiés tant que la copie n'est pas suspendue.

@@ -1138,6 +1138,90 @@
     return res;
   };
 
+  // ---------------------------------------- Restauration depuis le dossier de secours (0.150.0)
+  // Une saisie ou un fichier joint ne change jamais une fois écrit : s'il diffère du dossier de secours, l'un des deux est
+  // abîmé. La clé du journal tranche ; rien n'est remplacé sans une bonne version vérifiée, ni sans mise de côté.
+  var IMMUABLE = /^((?:socle|modules\/[^/]+)\/)?(evenements|pieces)\/(?:.+\/)?([^/]+\.enc)$/;
+  var HORS_RESTAURATION = EXCLUS_MIROIR.concat(['quarantaine', 'socle/quarantaine', 'modules/*/quarantaine', 'coffre-historique', 'effacements']);
+  async function octetsDe(entree) { return new Uint8Array(await (await entree.fichier.getFile()).arrayBuffer()); }
+  /**
+   * Compare ce dossier au dossier de secours `autre`. `verifier(journal, nature, nom, octets)` : true, false (ne s'ouvre pas)
+   * ou null (clé que l'agent n'a pas). Retourne des listes de chemins : aRemettre (changés ici, bonne version dans le
+   * secours), absents (saisies absentes d'ici, bonnes dans le secours), secoursAbime (la version d'ici est la bonne),
+   * incertains (les deux versions s'ouvrent, ou aucune), sansCle ; piecesAbsentes : nombre de fichiers joints absents d'ici.
+   */
+  Dossier.prototype.comparerSecours = async function (autre, options) {
+    options = options || {};
+    var a = await inventaire(this.handle, HORS_RESTAURATION, []), b = await inventaire(autre.handle, HORS_RESTAURATION, []);
+    var res = { compares: 0, aRemettre: [], absents: [], secoursAbime: [], incertains: [], sansCle: [], piecesAbsentes: 0 }, effaces = new Set();
+    [await this.nomsEffaces(options.filtreEffacements), await autre.nomsEffaces(options.filtreEffacements)].forEach(function (s) { s.forEach(function (n) { effaces.add(n); }); });
+    var chemins = Object.keys(b).filter(function (c) { var m = IMMUABLE.exec(c); return m && !effaces.has(m[3]); }).sort(), faits = 0;
+    async function comparer(c) {
+      var m = IMMUABLE.exec(c), journal = (m[1] || '').replace(/\/$/, ''), nature = m[2], x = a[c], ici = null;
+      if (!x && nature === 'pieces') { res.piecesAbsentes++; return; }   // un fichier joint peut avoir été supprimé à la fin de sa conservation
+      var la = await octetsDe(b[c]);
+      if (x) { ici = await octetsDe(x); res.compares++; if (memesOctets(ici, la)) return; }
+      var bonLa = await options.verifier(journal, nature, m[3], la);
+      if (bonLa === null) { res.sansCle.push(c); return; }
+      if (!x) { if (bonLa) res.absents.push(c); else res.secoursAbime.push(c); return; }
+      var bonIci = await options.verifier(journal, nature, m[3], ici);
+      if (bonLa && !bonIci) res.aRemettre.push(c); else if (bonIci && !bonLa) res.secoursAbime.push(c); else res.incertains.push(c);
+    }
+    for (var i = 0; i < chemins.length; i += 8) {
+      await Promise.all(chemins.slice(i, i + 8).map(comparer));
+      faits = Math.min(i + 8, chemins.length);
+      if (options.progres) options.progres(faits, chemins.length);
+    }
+    ['aRemettre', 'absents', 'secoursAbime', 'incertains', 'sansCle'].forEach(function (k) { res[k].sort(); });
+    return res;
+  };
+  /**
+   * Remet depuis le dossier de secours les fichiers `chemins`, un par un : la version du secours est revérifiée, le fichier
+   * d'ici est copié et relu dans `<journal>/quarantaine/restauration-<date>/`, puis la bonne version est écrite et relue.
+   * Retourne { remis, misDeCote, refuses: [{ chemin, raison }], dossier }.
+   */
+  Dossier.prototype.restaurerDepuisSecours = async function (autre, chemins, options) {
+    var res = { remis: [], misDeCote: 0, refuses: [], dossier: 'restauration-' + new Date().toISOString().replace(/[-:]|\.\d+Z$/g, '') };
+    for (var i = 0; i < chemins.length; i++) {
+      var c = chemins[i], m = IMMUABLE.exec(c);
+      try {
+        if (!m || c.split('/').some(function (p) { return !p || p === '.' || p === '..'; })) throw new Error('chemin inattendu');
+        var parties = c.split('/'), nom = parties.pop(), journal = (m[1] || '').split('/').filter(Boolean);
+        var bon = await autre.lireFichier(await autre.sousDossier(parties, false), nom);
+        if (!bon || (await options.verifier(journal.join('/'), m[2], nom, bon)) !== true) throw new Error('version du secours illisible');
+        var dir = await this.sousDossier(parties, true), ici = await this.lireFichier(dir, nom);
+        if (ici && !memesOctets(ici, bon)) {
+          if ((await options.verifier(journal.join('/'), m[2], nom, ici)) === true) throw new Error('le fichier du dossier principal est redevenu lisible');
+          var cote = await this.sousDossier(journal.concat(['quarantaine', res.dossier], parties.slice(journal.length)), true);
+          await this.ecrireFichier(cote, nom, ici);
+          var relu = await this.lireFichier(cote, nom);
+          if (!relu || !memesOctets(relu, ici)) throw new Error('mise de côté non vérifiée');
+          res.misDeCote++;
+        }
+        if (!ici || !memesOctets(ici, bon)) {
+          await this.ecrireFichier(dir, nom, bon);
+          var ecrit = await this.lireFichier(dir, nom);
+          if (!ecrit || !memesOctets(ecrit, bon)) throw new Error('écriture non vérifiée');
+        }
+        res.remis.push(c);
+      } catch (e) { res.refuses.push({ chemin: c, raison: e.message || String(e) }); }
+      if (options.progres) options.progres(i + 1, chemins.length);
+    }
+    return res;
+  };
+  /** Démonstration : secours fictif dans le stockage du navigateur, puis `n` saisies du dossier de démonstration abîmées. */
+  Dossier.prototype.secoursDemo = async function (n) {
+    if (this.mode !== 'demo') throw new Error('Réservé à la démonstration.');
+    var racine = await navigator.storage.getDirectory(), nom = 'SuiviIsoCont-demo-secours' + suffixe();
+    try { await racine.removeEntry(nom, { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    var autre = new Dossier(await racine.getDirectoryHandle(nom, { create: true }), 'demo'), src = await inventaire(this.handle, HORS_RESTAURATION, FICHIERS_RACINE), l = [];
+    for (var c in src) { var m = IMMUABLE.exec(c); if (c !== 'coffre.json' && !(m && m[2] === 'evenements')) continue; await copier(src[c], autre.handle, c); if (m) l.push(c); }
+    l.sort();
+    for (var i = 0; i < Math.min(n, l.length); i++) await this.ecrireFichier(src[l[i]].parent, src[l[i]].nom, new TextEncoder().encode('fichier abîmé (fictif)'));
+    autre.nom = 'Tessera-secours (fictif)';
+    return autre;
+  };
+
   /**
    * Copie toutes les données de ce dossier dans `cible` (vide), vérifie chaque fichier relu, puis marque ce dossier
    * comme déplacé (deplace.json) : il ne s'ouvre plus. Les instantanés, reconstruits automatiquement, ne sont pas copiés.

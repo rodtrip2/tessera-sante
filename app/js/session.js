@@ -3966,6 +3966,54 @@
     if (options.tracer || r.coffre === 'conflit') { try { await this.tracer('MIROIR', { libelle: 'Synchronisation avec « ' + miroir.nom + ' » : ' + r.versAutre + ' fichier(s) copié(s)' + (r.coffre === 'conflit' ? ' ; coffres différents de même révision, celui du dossier principal retenu' : '') }); } catch (e) { /* trace facultative */ } }
     return r;
   };
+  // ---------------------------------------------------------- Restauration depuis le dossier de secours (0.150.0)
+  /** Une version s'ouvre-t-elle avec la clé de son journal, sous son nom ? true, false, ou null sans la clé. */
+  function verificateurFichiers(s) {
+    var cles = {};
+    journaux(s).forEach(function (j) { cles[SIC.Dossier.cheminJournal(j.nom).join('/')] = j.cle; });
+    return async function (journal, nature, nom, octets) {
+      var cle = cles[journal];
+      if (!cle) return null;
+      try {
+        if (nature === 'pieces') { await C.dechiffrerOctets(cle, octets, 'piece:' + nom); return true; }
+        var e = await C.dechiffrerJSON(cle, octets, 'evt:' + nom); return !!e && e.id + '.enc' === nom;
+      } catch (err) { return false; }
+    };
+  }
+  function exigerRestauration(s) {
+    if (!s.cle || !s.coffre) throw new Error('Session fermée.');
+    if (s.formation) throw new Error('Restauration possible seulement sur les données réelles (quittez le mode formation).');
+    if (!s.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
+  }
+  /** Compare le dossier des données au dossier de secours choisi (store.comparerSecours). N'écrit rien. */
+  Session.prototype.comparerSecours = async function (autre, progres) {
+    exigerRestauration(this);
+    if ((await this.controlerMiroir(autre)) !== 'meme') throw new Error('Ce dossier est vide : choisissez le dossier de secours de ces données.');
+    return this.dossier.comparerSecours(autre, { verifier: verificateurFichiers(this), filtreEffacements: await filtreEffacements(this), progres: progres });
+  };
+  /**
+   * Remet les fichiers `chemins` (issus de comparerSecours) depuis le dossier de secours. Cause obligatoire, inscrite au
+   * journal. Relit ensuite les données et refait le contrôle d'intégrité. Retourne le rapport de store.restaurerDepuisSecours.
+   */
+  Session.prototype.restaurerDepuisSecours = async function (autre, chemins, cause, progres) {
+    exigerRestauration(this);
+    cause = String(cause || '').trim().slice(0, 200);
+    if (!cause && !((this.etat && this.etat.config && this.etat.config.sauvegarde) || {}).causeFacultative) throw new Error('Indiquez la cause.');
+    if ((await this.controlerMiroir(autre)) !== 'meme') throw new Error('Ce dossier est vide : choisissez le dossier de secours de ces données.');
+    var r = await this.dossier.restaurerDepuisSecours(autre, chemins, { verifier: verificateurFichiers(this), progres: progres });
+    var remis = new Set(r.remis.map(function (c) { return c.split('/').pop(); })), charges = {};
+    journaux(this).forEach(function (j) { j.evts.forEach(function (e) { charges[e.id + '.enc'] = true; }); });
+    journaux(this).forEach(function (j) {
+      remis.forEach(function (nom) { if (!charges[nom]) j.connus.delete(nom); });
+      j.rejetes = j.rejetes.filter(function (x) { return !remis.has(x.nom); });
+      j.lectureComplete = 0;   // une saisie remise peut être d'un mois clos : lecture complète
+    });
+    this.rejetes = this.rejetes.filter(function (x) { return !remis.has(x.nom); });
+    if (chemins.length) await this.tracer('RESTAURATION_SECOURS', { libelle: r.remis.length + ' fichier(s) remis depuis le dossier de secours « ' + autre.nom + ' », ' + r.misDeCote + ' mis de côté (quarantaine/' + r.dossier + ')' + (r.refuses.length ? ', ' + r.refuses.length + ' refusé(s)' : '') + '. Cause : ' + (cause || 'non précisée') });
+    await this.synchroniser();
+    await this.verifierIntegrite();
+    return r;
+  };
   /**
    * Échange de saisies avec les autres postes du service sans réseau (0.144.0), par un dossier relais ou une clé navette.
    * Une saisie reçue doit s'ouvrir avec la clé de son journal, sous son nom et à son jour ; si l'agent n'a pas cette clé,

@@ -62,6 +62,16 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : un poste qui n'a pas encore reçu une fermeture ou un refus laisse le compte s'ouvrir ; ses saisies faites après un refus sont écartées, celles faites après une fermeture ou une suspension sont gardées. Si les clés changent pendant l'incident (retrait de droit, « Tout renouveler »), le compte peut ne plus s'ouvrir avant sa validation. Tous les postes doivent être en 0.147.0 : une version plus ancienne refuse le dossier relais ou la clé navette qui contient le nouveau dossier.
 - **À valider** : responsable de la sécurité informatique (clés remises par le cadre, sans confirmation préalable de l'administrateur ; fichier protégé par mot de passe sur le relais et la clé) ; direction des soins (fonctions proposées : médecin, interne, infirmier, aide-soignant, secrétaire ; contrôle de l'identité par le cadre) ; délégué à la protection des données (information).
 
+## 0.150.0 — Restaurer les saisies abîmées depuis le dossier de secours
+
+- **Origine** : demande du porteur du 24 décembre 2026 (option de restauration quand la copie de secours est suspendue) ; maquette du gardien.
+- **Écran** : Paramètres → Données et conservation → Sauvegardes et exports → « Restaurer depuis un dossier de secours… », réservé à l'administrateur (droit INTEGRITE). Choix du dossier, comparaison sans écriture, résultat, cause obligatoire (liste et « Autre »), bilan.
+- **Règles** : seuls les saisies et fichiers joints sont comparés (contenu entier). Un fichier n'est remplacé que si la version du dossier principal ne s'ouvre plus et que celle du secours s'ouvre avec la clé du journal, sous son nom. Saisies absentes : proposées. Fichier joint absent : seulement compté (il a pu être supprimé à la fin de sa conservation). Saisies effacées : jamais reprises. Deux versions lisibles ou deux illisibles, clé que l'administrateur n'a pas : laissées en place et listées.
+- **Mise de côté** : `<journal>/quarantaine/restauration-<date>/…`, copie relue avant tout remplacement ; version remise relue. Journal : COMPTE, action RESTAURATION_SECOURS, avec la cause. Relecture et contrôle d'intégrité ensuite.
+- **Fichiers** : `ui-restauration.js` (nouveau), `store.js` (comparerSecours, restaurerDepuisSecours, secoursDemo), `session.js`, `ui-miroir.js`, `tests/restauration-secours.test.js`, parcours des écrans. Démonstration : secours fictif, trois saisies fictives abîmées puis remises.
+- **Limites** : comparaison longue sur un gros dossier (chaque fichier est lu des deux côtés) ; coffre, repères et préférences non concernés (le coffre a sa propre restauration). Pas essayé sur un vrai partage.
+- **Réglage** : cause obligatoire par défaut, rendue facultative par l'administrateur (`sauvegarde.causeFacultative`, case sous le tableau des copies).
+
 ## 0.149.0 — Script robocopy : une saisie abîmée n'est plus recopiée sur la bonne copie
 
 - **Origine** : question du porteur du 24 décembre 2026 (copie de secours suspendue, comment restaurer ?) ; correctif proposé dans l'étude du gardien (étape 1). Jusqu'ici, `/XO` recopiait une saisie modifiée plus récente sur la bonne version du secours.
