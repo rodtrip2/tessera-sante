@@ -70,7 +70,7 @@ Verifier ($r.Code -eq 3 -and $x -match '3 saisie\(s\) existante' -and $x -match 
 $images = Join-Path $base 'images'; New-Item -ItemType Directory $images | Out-Null
 [void](Gardien @('-UneFois')); $r = Gardien @('-Captures', $images)
 Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 6) 'fenêtre : les six pages s''affichent'
-if ($env:GARDIEN_IMAGES) { Copy-Item (Join-Path $images '*.png') $env:GARDIEN_IMAGES }
+foreach ($i in Get-ChildItem $images -Filter '*.png') { Write-Host ('IMAGE ' + $i.Name + ' ' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($i.FullName))) }   # diagnostic temporaire
 
 # Le gardien comme sur un poste : ouvert par l'ouverture de session, il travaille seul
 Remove-Item (Join-Path $moi 'etat.json'), (Join-Path $moi 'journal.txt') -Force
