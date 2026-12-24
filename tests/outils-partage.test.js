@@ -8,10 +8,11 @@ const path = require('node:path');
 
 const OUTILS = path.join(__dirname, '..', 'kit', 'outils');
 const SCRIPTS = ['mettre-a-jour-outil.ps1', 'verifier-outil.ps1'];
+const TOUS = SCRIPTS.concat('copie-locale-outil.ps1', 'installer-poste.ps1', 'miroir-robocopy.ps1');
 const lire = (n) => fs.readFileSync(path.join(OUTILS, n), 'utf8');
 
 test('Outils du partage : scripts présents, en UTF-8 avec BOM (accents lus par Windows PowerShell 5.1), sous licence', () => {
-  SCRIPTS.forEach((n) => {
+  TOUS.forEach((n) => {
     const s = lire(n);
     assert.ok(s.startsWith('﻿'), n + ' : BOM absent');
     assert.match(s, /^﻿# SPDX-License-Identifier: EUPL-1\.2/, n);
@@ -19,7 +20,7 @@ test('Outils du partage : scripts présents, en UTF-8 avec BOM (accents lus par 
 });
 
 test('Outils du partage : aucune syntaxe réservée à PowerShell 7 (postes en Windows PowerShell 5.1)', () => {
-  SCRIPTS.forEach((n) => {
+  TOUS.forEach((n) => {
     const code = lire(n).split('\n').filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/'[^']*'/g, "''")).join('\n');
     assert.doesNotMatch(code, /\s\?\?=?\s/, n + ' : opérateur ??');
     assert.doesNotMatch(code, /\s(&&|\|\|)\s/, n + ' : chaînage && ou ||');
@@ -129,4 +130,17 @@ test('Installation du dossier réseau (0.142.0) : installer-tessera.cmd, « data
   assert.match(maj, /if \(-not \$DONNEES\) \{ \$DONNEES = \$ici \}/);
   assert.match(maj, /\$o\.Nom -eq \$Lanceur -and/);
   assert.equal((maj.match(/Set-Acl/g) || []).length, 1, 'seuls les droits de l’ancien « app » sont repris');
+});
+
+test('Installation des postes (0.143.0) : copie recontrôlée à chaque passage, scripts de la tâche système hors du réseau, liens refusés', () => {
+  const cop = lire('copie-locale-outil.ps1'), p = lire('installer-poste.ps1'), cmd = lire('installer-ce-poste.cmd');
+  assert.ok(!/[^\r]\n/.test(cmd), 'fins de ligne CRLF');
+  assert.match(cop, /\$modifies = Fichiers-Modifies \$Local/);
+  // Tâche du compte système : script local, réservé aux administrateurs ; elle ne remplace jamais ses propres scripts
+  assert.match(p, /-File "' \+ \(Join-Path \$PROGRAMMES 'installer-poste\.ps1'\) \+ '" -Systeme/);
+  const systeme = p.slice(p.indexOf('if ($Systeme) {'), p.indexOf('if (-not $Reseau) { $Reseau = $PSScriptRoot }'));
+  assert.ok(systeme.length > 50 && !/Copy-Item|Copier-Donnees|\$PSScriptRoot/.test(systeme));
+  // Conversion : application reprise du réseau, données réunies par ajout seul
+  assert.match(p, /\/E \/XC \/XN \/XO \/XJ/);
+  assert.match(p, /if \(Contient-Liens \$COMMUN\)/);
 });

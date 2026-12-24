@@ -12,3 +12,14 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Écran d'accueil** : dossier fixé, bouton « 1. Copier le chemin » puis « 2. Ouvrir le dossier des données… ».
 - **Exports** : durées de conservation 1, 7 et 14 jours ajoutées (31 jours par défaut, inchangé).
 - **À valider** : durée de conservation des exports (délégué à la protection des données) ; essai sur le partage réel, dont l'ouverture du dossier par chemin collé avec un compte ordinaire.
+
+## 0.143.0 — Installation des postes (décisions du porteur des 23 et 24 décembre 2026)
+
+- **Fichiers** : `kit/outils/installer-ce-poste.cmd` et `kit/outils/installer-poste.ps1` (nouveaux, à côté de `app` dans le dossier réseau, téléchargés avec les autres outils) ; `copie-locale-outil.ps1` recontrôle tous les fichiers de la copie à chaque passage ; `tests/poste-windows.ps1` (essai réel avec deux comptes ordinaires, sur une machine GitHub jetable).
+- **Travail hors réseau (kit/10, § 3.2 et 3.3) et guide d'installation** : sur chaque poste, double-clic sur `installer-ce-poste.cmd`.
+  - *Sans administrateur* : `C:\Tessera`, sinon « Documents publics », sinon une copie par session (`%LOCALAPPDATA%\Tessera`). Démarrage et raccourci communs si Windows le permet, sinon chaque agent lance le fichier une fois. Mise à jour à l'ouverture de session puis chaque jour. `app` reste modifiable par les agents : le contrôle à l'ouverture de session répare, il n'empêche pas une modification entre deux contrôles.
+  - *Avec un administrateur* : `C:\Tessera\app` en lecture seule, `C:\Tessera\data` modifiable (par un groupe avec `-GroupeAgents`), tâche Windows « TesseraSante - mise a jour du poste » sous le compte système (aucun compte à créer), scripts dans `Program Files\Tessera Sante`. L'ordinateur doit pouvoir lire le dossier réseau (compte `NOM-DU-POSTE$` ou « Ordinateurs du domaine ») : essayé à l'installation. Ces scripts ne se mettent pas à jour seuls : relancer l'installation.
+  - *Conversion* d'un poste installé sans administrateur : application reprise du réseau, données réunies par ajout seul, ancien dossier effacé seulement si chaque fichier est retrouvé à l'identique ; arrêt si un lien vers un autre dossier est trouvé.
+  - *Copie des données* (`-CopieDonnees`, question posée à l'installation) : tenue à jour toutes les 15 minutes dans la session de l'agent ; postes désignés seulement.
+  - *Retrait* : application, tâche et raccourcis ; données laissées en place.
+- **À valider** : accès des ordinateurs au dossier réseau, exécution de PowerShell et chemins (service informatique) ; pilote avec `app` modifiable, tâche sous le compte système (responsable de la sécurité informatique) ; copie des données sur les postes (délégué à la protection des données) ; essai sur un vrai poste de l'établissement.

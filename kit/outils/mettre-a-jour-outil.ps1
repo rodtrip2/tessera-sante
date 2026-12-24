@@ -550,7 +550,7 @@ function Terminer-Installation {
   Indiquer-Droits $Destination 'le compte de mise à jour seul'
   Indiquer-Droits $dossierData 'les agents habilités, et eux seuls'
   Write-Host ''
-  if ($DONNEES) { Write-Host 'Installation complète : le dossier des données est fixé pour tous les agents. Relancer ce fichier pour chaque mise à jour.' }
+  if ($DONNEES) { Write-Host 'Installation complète : le dossier des données est fixé pour tous les agents. Relancer ce fichier pour chaque mise à jour ; sur chaque poste, lancer « installer-ce-poste.cmd » depuis ce dossier.' }
   else {
     Write-Host 'Prochaines étapes :'
     Write-Host ('  1. Ouvrir ' + (Join-Path $Destination 'index.html') + ' avec Edge ou Chrome, puis choisir le dossier ' + (Chemin-Reseau $dossierData) + ' et initialiser les données.')
