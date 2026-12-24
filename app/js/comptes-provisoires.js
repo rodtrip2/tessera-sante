@@ -100,6 +100,8 @@
     var fin = base + delai * JOUR;
     return { etat: maintenant >= fin ? 'suspendu' : clos === undefined ? 'actif' : 'a-valider', fin: fin };
   }
+  /** Incident terminé sans décision : à signaler à l'administrateur. */
+  function attendDecision(st) { return st.etat === 'a-valider' || st.etat === 'suspendu'; }
   function ouvert(st) { return st.etat === 'actif' || st.etat === 'a-valider'; }
   var LIB = { actif: 'actif pendant l’incident', 'a-valider': 'à valider par l’administrateur', suspendu: 'suspendu, sans réponse de l’administrateur', ferme: 'fermé par le cadre', refuse: 'refusé par l’administrateur' };
   /** Pourquoi ce compte ne s'ouvre pas. */
@@ -107,5 +109,5 @@
     return st.etat === 'suspendu' ? 'Ce compte provisoire est suspendu : l’administrateur ne l’a pas validé dans le délai prévu. Adressez-vous au cadre ou à l’administrateur.' : 'Ce compte provisoire a été ' + (st.etat === 'ferme' ? 'fermé par le cadre.' : 'refusé par l’administrateur.') + ' Vos saisies sont conservées.';
   }
   return { FONCTION: FONCTION, FORMAT: FORMAT, FONCTIONS: FONCTIONS, JOURS: JOURS, LIB: LIB, fonction: fonction, jours: jours, auteurPermis: auteurPermis, controler: controler, texteSigne: texteSigne, forme: forme, compte: compte,
-    decisions: decisions, controlerDecisions: controlerDecisions, statut: statut, ouvert: ouvert, refus: refus };
+    decisions: decisions, controlerDecisions: controlerDecisions, statut: statut, ouvert: ouvert, attendDecision: attendDecision, refus: refus };
 });

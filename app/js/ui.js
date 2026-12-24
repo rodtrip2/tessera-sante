@@ -1356,7 +1356,7 @@
       h('span', { text: nEc + ' saisie(s) écartée(s) : non signée(s), altérée(s), écrite(s) au nom d’un autre agent ou sans en avoir le droit. ' }),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { App.onglet = 'admin'; App.sousOngletAdmin = 'securite'; rendreContenu(); } }, 'Voir')));
     // Remises de clés et comptes demandés qui attendent la confirmation de l'administrateur (correctif du 15 novembre 2026)
-    var nAtt = (s.remisesAConfirmer ? s.remisesAConfirmer().length : 0) + (s.demandesComptesAConfirmer ? s.demandesComptesAConfirmer().length : 0) + (s.provisoiresAValider ? s.provisoiresAValider().filter(function (c) { return c.provisoire.etat !== 'actif'; }).length : 0);
+    var nAtt = (s.remisesAConfirmer ? s.remisesAConfirmer().length : 0) + (s.demandesComptesAConfirmer ? s.demandesComptesAConfirmer().length : 0) + (s.provisoiresAValider ? s.provisoiresAValider().filter(function (c) { return SIC.comptesProvisoires.attendDecision(c.provisoire); }).length : 0);
     if (nAtt && !s.apercu && !(App.onglet === 'admin' && App.sousOngletAdmin === 'comptes')) zoneEntete.appendChild(h('div', { class: 'bandeau-apercu', role: 'status' },
       h('span', { text: 'Des clés ou des comptes attendent votre confirmation avant d’être remis.' }),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { App.onglet = 'admin'; App.sousOngletAdmin = 'comptes'; rendreContenu(); } }, 'Voir')));
@@ -1779,6 +1779,8 @@
         } }, 'Réémettre les clés'))] : null) : null;
     // Comptes qui suivent un pôle et dont les services ne sont plus ceux du pôle (14 novembre 2026)
     var ecartsP = M.ecartsPoles(config(), (s.comptes || []).filter(function (c) { return !c.provisoire; }));
+    // Comptes provisoires (0.147.0) : en tête quand une décision est attendue, sinon après la liste des comptes (qui reste ouverte)
+    var pProvisoires = SIC.ui.comptesProvisoires ? SIC.ui.comptesProvisoires.panneauAdmin() : null, provisoiresAttendus = !!pProvisoires && s.provisoiresAValider().some(function (c) { return SIC.comptesProvisoires.attendDecision(c.provisoire); });
     var pPoles = ecartsP.length ? h('section', { class: 'panneau' }, h('h2', { text: 'Comptes à mettre à jour selon leur pôle' }),
       h('ul', { class: 'liste-simple' }, ecartsP.map(function (e) { return h('li', { text: e.compte.nom + ' (pôle ' + e.pole.libelle + ')' + (e.ajoutes.length ? ' — à ajouter : ' + e.ajoutes.map(libService).join(', ') : '') + (e.retires.length ? ' — à retirer : ' + e.retires.map(libService).join(', ') : '') }); })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primaire', type: 'button', onclick: async function () { try { await appliquerPoles(ecartsP); rendreContenu(); } catch (err) { SIC.ui.alerte(err.message); } } }, 'Mettre à jour'))) : null;
@@ -2049,7 +2051,7 @@
     var groupes = {
       general: s.formation ? [['services', 'Établissement et services', [pServices, pModulesServices].concat(pModule.services)], ['sauvegardes', 'Sauvegardes et exports', [pExports].concat(pModule.sauvegardes)], ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos]]]
         // Comptes et sécurité découpé en trois rubriques (0.43.0, demande du porteur du 12 novembre 2026 : pages trop longues)
-        : [['comptes', 'Comptes', [pIncomplets, SIC.ui.comptesProvisoires ? SIC.ui.comptesProvisoires.panneauAdmin() : null, pPoles, comptes].filter(Boolean)],
+        : [['comptes', 'Comptes', [pIncomplets, provisoiresAttendus ? pProvisoires : null, pPoles, comptes, provisoiresAttendus ? null : pProvisoires].filter(Boolean)],
           ['roles', 'Rôles et accès', [SIC.ui.roles.panneau()]],
           ['securite', 'Sécurité et clés', [pAttestation, pConnexion, pCourbe, pSignatures, pTrousseau, deblocage, SIC.ui.verrou.panneau(), SIC.ui.formation.sectionAdmin()].filter(Boolean)],
           ['services', 'Établissement et services', [pServices, pModulesServices].concat(pModule.services)],
