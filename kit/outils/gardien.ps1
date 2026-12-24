@@ -9,7 +9,10 @@
 #     remplit et vide « data\echange-gardien » ; Tessera, ouvert sur la copie du poste, y dépose ses saisies et vérifie
 #     avec ses clés celles qui arrivent. Ajout seul ; un support qui contient autre chose est refusé en entier ;
 #   - la copie complète (application, outils, données chiffrées, sans les exports) sur deux clés USB en alternance, pour
-#     reconstituer Tessera si le réseau et les postes sont perdus. Désactivée tant que l'administrateur ne l'active pas.
+#     reconstituer Tessera si le réseau et les postes sont perdus. Désactivée tant que l'administrateur ne l'active pas ;
+#   - sur le poste qui reçoit la sauvegarde du dossier patient informatisé (DPI), une copie chiffrée de cette sauvegarde
+#     dans « data\sauvegarde-dpi ». L'original est seulement lu : jamais modifié, déplacé ni supprimé. Le gardien n'a que
+#     la partie publique d'une clé : il chiffre, il ne peut pas relire. Désactivée tant que l'administrateur ne l'active pas.
 #
 # Réglages communs : « gardien\reglages-gardien.json », à côté de « app », enregistré par l'administrateur depuis Tessera.
 # Ce dossier doit être en lecture seule pour les agents (droits Windows du partage). Sans ce fichier, ou s'il porte
@@ -26,7 +29,7 @@ param(
   # Dossier de Tessera sur ce poste
   [Parameter(Mandatory = $true)][string]$Racine,
   # Une seule action, sans fenêtre (utilisé par la fenêtre elle-même)
-  [ValidateSet('', 'reglages', 'locale', 'secours', 'integrite', 'relais', 'navette', 'preparer', 'usb', 'preparer-a', 'preparer-b')][string]$Action = '',
+  [ValidateSet('', 'reglages', 'locale', 'secours', 'integrite', 'relais', 'navette', 'preparer', 'usb', 'preparer-a', 'preparer-b', 'dpi')][string]$Action = '',
   # Copie de secours demandée par l'agent : faite même si l'échéance n'est pas atteinte
   [switch]$Maintenant,
   # Clé USB à échanger ou à préparer (ex. E:)
@@ -39,14 +42,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
-$VERSION = '0.3.0'
+$VERSION = '0.4.0'
 $DOSSIER = Join-Path $env:LOCALAPPDATA 'Tessera\gardien'
 $F_ETAT = Join-Path $DOSSIER 'etat.json'; $F_JOURNAL = Join-Path $DOSSIER 'journal.txt'
 $F_COMMUNS = Join-Path $DOSSIER 'reglages-recus.json'; $F_CHOIX = Join-Path $DOSSIER 'choix.json'
 $PROGRAMMES = Join-Path $env:ProgramFiles 'Tessera Sante'
 $PARTAGES = Join-Path $Reseau 'gardien\reglages-gardien.json'
 $NOMS = [ordered]@{ locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité des données' }
-$ECHANGES = [ordered]@{ relais = 'Dossier relais'; navette = 'Clé navette' }; $TOUTES = @($NOMS.Keys) + @($ECHANGES.Keys) + @('usb')
+$ECHANGES = [ordered]@{ relais = 'Dossier relais'; navette = 'Clé navette' }; $TOUTES = @($NOMS.Keys) + @($ECHANGES.Keys) + @('usb', 'dpi')
 if (-not (Test-Path -LiteralPath $DOSSIER)) { New-Item -ItemType Directory -Path $DOSSIER -Force | Out-Null }
 
 # ------------------------------------------------------------------ Fichiers et réglages
@@ -61,6 +64,7 @@ function Noter([string]$action, [string]$texte) {
 }
 function Nom-Action([string]$quoi) {
   if ($quoi -eq 'usb') { return 'Clé USB' }
+  if ($quoi -eq 'dpi') { return 'Sauvegarde du DPI' }
   if ($ECHANGES.Contains($quoi)) { return $ECHANGES[$quoi] }
   return $NOMS[$quoi]
 }
@@ -73,10 +77,14 @@ function Chemin-Valide([string]$c) {
   if ($c -match '^(\\\\[^\\/:*?"<>|]+\\|[A-Za-z]:\\)[^/:*?"<>|]+$' -and $c -notmatch '(^|\\)\.\.?(\\|$)') { return $c.TrimEnd('\') }
   return ''
 }
+function Sources-Dpi($l) {
+  # Dossiers de sauvegarde du DPI reçus par CE poste : service, dossier d'origine, sous-dossier de rangement
+  return @($l | Where-Object { $_ -and [string]$_.poste -eq $env:COMPUTERNAME -and [string]$_.service -and (Chemin-Valide ([string]$_.dossier)) -and [string]$_.rangement -match '^[A-Za-z0-9_-]{1,122}$' } | ForEach-Object { @{ service = [string]$_.service; dossier = (Chemin-Valide ([string]$_.dossier)); rangement = [string]$_.rangement } })
+}
 function Normaliser($o) {
   # Réglages communs contrôlés : une valeur inattendue reprend la valeur par défaut, un chemin inattendu est ignoré
   if ($null -eq $o -or $o.format -ne 'tessera-gardien' -or $o.v -ne 1) { return $null }
-  $f = $o.frequences; $s = $o.secours; $e = $o.echanges; $u = $o.usb
+  $f = $o.frequences; $s = $o.secours; $e = $o.echanges; $u = $o.usb; $d = $o.dpi
   $exports = 'exports'
   if ([string]$o.exports -match '^[^\\/:*?"<>|]+([\\/][^\\/:*?"<>|]+)*$' -and [string]$o.exports -notmatch '(^|[\\/])\.\.?([\\/]|$)') { $exports = ([string]$o.exports).Replace('/', '\') }
   return [pscustomobject]@{
@@ -84,8 +92,10 @@ function Normaliser($o) {
     locale = (Nombre $f.locale 30 5 1440); secours = (Nombre $f.secours 15 5 1440); integrite = (Nombre $f.integrite 60 5 1440)
     chemin = (Chemin-Valide ([string]$s.chemin)); seuil = (Nombre $s.seuil 20 1 1000)
     relais = (Chemin-Valide ([string]$e.relais)); navette = ($e.navette -eq $true); delai = (Nombre $e.delai 2 0 60); echange = (Nombre $e.frequence 2 1 60)
-    usb = ($u.actif -eq $true); usbDelai = (Nombre $u.delai 72 1 720); usbFrequence = (Nombre $u.frequence 240 30 1440); usbChiffree = ($u.chiffree -ne $false)
+    usb = ($u.actif -eq $true); usbDelai = (Nombre $u.delai 72 1 720); usbFrequence = (Nombre $u.frequence 240 30 1440); usbChiffree = ($u.chiffree -eq $true)
     usbCles = @($u.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
+    dpiActif = ($d.actif -eq $true -and [string]$d.cle.publique -match '^[A-Za-z0-9+/]{87}=$'); dpiCle = [string]$d.cle.publique; dpiGeneration = (Nombre $d.cle.g 0 1 1000000); dpiSources = @(Sources-Dpi $d.sources)
+    dpi = (Nombre $d.frequence 60 15 1440); dpiGarde = (Nombre $d.garde 7 1 30); dpiDelai = (Nombre $d.delai 36 0 720)
     cles = @($e.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
   }
 }
@@ -473,8 +483,118 @@ function Derniere-Cle([string]$data) {
   if ($e -and $e.miroirs) { foreach ($p in $e.miroirs.PSObject.Properties) { if ($p.Value.type -eq 'cle') { $d = En-Date $p.Value.derniere; if ($d -and (-not $m -or $d -gt $m)) { $m = $d } } } }
   return $(if ($m) { $m.ToString('s') } else { '' })
 }
+# --- Copie chiffrée de la sauvegarde du DPI (format décrit dans app/js/sauvegarde-dpi.js, qui l'ouvre)
+$DPI_BLOC = 4MB; $DPI_MAX = 500MB; $DPI_NOM = '^\d{8}-\d{6}-[0-9a-f]{32}\.tdpi$'
+function Hexa([byte[]]$o) { return ([System.BitConverter]::ToString($o) -replace '-', '').ToLowerInvariant() }
+function Repere-Dpi([string]$publique) { $s = [System.Security.Cryptography.SHA256]::Create(); $h = (Hexa $s.ComputeHash([Convert]::FromBase64String($publique))).ToUpperInvariant(); $s.Dispose(); return ($h.Substring(0, 4) + '-' + $h.Substring(4, 4) + '-' + $h.Substring(8, 4)) }
+function Lire-Origine([string]$f) { return (New-Object System.IO.FileStream($f, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))) }
+function Empreinte-Origine([string]$f) {
+  $x = Lire-Origine $f; $s = [System.Security.Cryptography.SHA256]::Create()
+  try { return (Hexa $s.ComputeHash($x)) } finally { $x.Dispose(); $s.Dispose() }
+}
+function Lire-Bloc($flux, [byte[]]$tampon) {
+  $n = 0; while ($n -lt $tampon.Length) { $k = $flux.Read($tampon, $n, $tampon.Length - $n); if ($k -le 0) { break }; $n += $k }
+  return $n
+}
+function Ecrire-Bloc($sortie, $aes, $mac, [int]$rang, [bool]$dernier, [byte[]]$clair, [int]$longueur) {
+  $aes.GenerateIV(); $t = $aes.CreateEncryptor(); $ct = $t.TransformFinalBlock($clair, 0, $longueur); $t.Dispose()
+  $m = New-Object System.IO.MemoryStream
+  foreach ($x in @([System.BitConverter]::GetBytes([uint32]$rang), [byte[]]@([byte][int]$dernier), $aes.IV, $ct)) { $m.Write($x, 0, $x.Length) }
+  $m.Position = 0; $controle = $mac.ComputeHash($m); $m.Dispose()
+  foreach ($x in @($aes.IV, [System.BitConverter]::GetBytes([uint32]$ct.Length), $ct, $controle)) { $sortie.Write($x, 0, $x.Length) }
+}
+function Chiffrer-Dpi([string]$de, [string]$vers, $communs, [string]$service, [string]$nom, [datetime]$modifie, [string]$empreinte) {
+  $courbe = [System.Security.Cryptography.ECCurve+NamedCurves]::nistP256; $pub = [Convert]::FromBase64String($communs.dpiCle)
+  $q = New-Object System.Security.Cryptography.ECPoint; $q.X = [byte[]]$pub[1..32]; $q.Y = [byte[]]$pub[33..64]
+  $p = New-Object System.Security.Cryptography.ECParameters; $p.Curve = $courbe; $p.Q = $q
+  $eux = [System.Security.Cryptography.ECDiffieHellman]::Create($p); $moi = [System.Security.Cryptography.ECDiffieHellman]::Create($courbe); $e = $moi.ExportParameters($false).Q
+  $entete = $UTF8.GetBytes(([ordered]@{ v = 1; g = $communs.dpiGeneration; eph = [Convert]::ToBase64String([byte[]](@([byte]4) + $e.X + $e.Y)); service = $service } | ConvertTo-Json -Compress))
+  $secret = $moi.DeriveKeyFromHash($eux.PublicKey, [System.Security.Cryptography.HashAlgorithmName]::SHA256, $null, $entete)
+  $h = New-Object System.Security.Cryptography.HMACSHA256(, [byte[]]$secret); $aes = [System.Security.Cryptography.Aes]::Create(); $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'
+  $aes.Key = $h.ComputeHash($UTF8.GetBytes('Tessera sauvegarde DPI chiffrement')); $mac = New-Object System.Security.Cryptography.HMACSHA256(, [byte[]]$h.ComputeHash($UTF8.GetBytes('Tessera sauvegarde DPI controle')))
+  $source = Lire-Origine $de; $sortie = [System.IO.File]::Create($vers); $lu = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $taille = $source.Length; $t = $UTF8.GetBytes("TESDPI1`n"); $sortie.Write($t, 0, 8); $sortie.Write([System.BitConverter]::GetBytes([uint32]$entete.Length), 0, 4); $sortie.Write($entete, 0, $entete.Length)
+    $meta = $UTF8.GetBytes(([ordered]@{ nom = $nom; poste = $env:COMPUTERNAME; modifie = $modifie.ToString('yyyy-MM-ddTHH:mm:ssZ'); fait = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); taille = $taille; sha256 = $empreinte } | ConvertTo-Json -Compress))
+    Ecrire-Bloc $sortie $aes $mac 0 $false $meta $meta.Length
+    $tampon = New-Object byte[] $DPI_BLOC; $rang = 1; $total = 0
+    do {
+      $n = Lire-Bloc $source $tampon; $total += $n; $dernier = ($n -lt $tampon.Length -or $total -ge $taille)
+      [void]$lu.TransformBlock($tampon, 0, $n, $null, 0); Ecrire-Bloc $sortie $aes $mac $rang $dernier $tampon $n; $rang++
+    } until ($dernier)
+    [void]$lu.TransformFinalBlock($tampon, 0, 0)
+    [Array]::Clear($tampon, 0, $tampon.Length)
+    if ($total -ne $taille -or (Hexa $lu.Hash) -ne $empreinte) { throw 'sauvegarde modifiée pendant la copie' }
+  } finally { $source.Dispose(); $sortie.Dispose(); $lu.Dispose(); $aes.Dispose(); $h.Dispose(); $mac.Dispose(); $eux.Dispose(); $moi.Dispose(); [Array]::Clear($secret, 0, $secret.Length) }
+}
+function Fichiers-Origine([string]$dossier) {
+  # Fichiers du dossier et de ses sous-dossiers, sans suivre les liens ni regarder les fichiers temporaires
+  $l = New-Object 'System.Collections.Generic.List[object]'; $aVoir = New-Object 'System.Collections.Generic.Queue[object]'; $aVoir.Enqueue((New-Object System.IO.DirectoryInfo $dossier))
+  while ($aVoir.Count) {
+    foreach ($e in $aVoir.Dequeue().EnumerateFileSystemInfos()) {
+      if (Est-Lien $e) { continue }
+      if ($e -is [System.IO.DirectoryInfo]) { $aVoir.Enqueue($e) } elseif ($e.Name -notmatch '^(~\$.*|desktop\.ini|Thumbs\.db|.*\.(tmp|part|crswap))$') { $l.Add($e) }
+    }
+  }
+  return ,$l
+}
+function Faire-Dpi($communs) {
+  if (-not $communs.dpiActif) { return (Resultat 6 'Copie de la sauvegarde du DPI non activée dans les réglages communs.') }
+  if (-not $communs.dpiSources.Count) { return (Resultat 6 'Ce poste ne reçoit pas de sauvegarde du DPI, d''après les réglages communs.') }
+  $data = Dossier-Donnees; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Resultat 1 'Dossier principal injoignable : nouvel essai au retour du réseau.') }
+  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0
+  # Empreintes déjà calculées par cette session, pour ne relire que les fichiers nouveaux ou changés
+  $f_vus = Join-Path $DOSSIER 'dpi-vus.json'; $vus = @{}; $ancien = Lire-Json $f_vus; if ($ancien) { foreach ($x in $ancien.PSObject.Properties) { $vus[$x.Name] = [string]$x.Value } }
+  $gardes = @{}; $racineDpi = Join-Path $data 'sauvegarde-dpi'
+  foreach ($s in $communs.dpiSources) {
+    if (-not (Test-Path -LiteralPath $s.dossier)) { $ano += ('Sauvegarde du DPI : dossier introuvable sur ce poste (' + $s.dossier + ').'); continue }
+    $dossier = (New-Object System.IO.DirectoryInfo $s.dossier).FullName; $cible = Join-Path $racineDpi $s.rangement; [void][System.IO.Directory]::CreateDirectory($cible)
+    $noms = New-Object 'System.Collections.Generic.HashSet[string]'; $derniere = $null
+    foreach ($f in (Fichiers-Origine $dossier)) {
+      $modifie = $f.LastWriteTimeUtc; $nom = $f.FullName.Substring($dossier.Length).TrimStart('\'); $cle = $f.FullName + '|' + $f.Length + '|' + $modifie.Ticks
+      if (-not $derniere -or $modifie -gt $derniere) { $derniere = $modifie }
+      if ($modifie -gt (Get-Date).ToUniversalTime().AddMinutes(-2) -and $modifie -lt (Get-Date).ToUniversalTime().AddMinutes(2)) { $attente++; continue }   # peut-être en cours d'écriture
+      if ($f.Length -gt $DPI_MAX) { $refusees++; continue }
+      try {
+        $h = $vus[$cle]; if (-not $h) { $h = Empreinte-Origine $f.FullName }
+        $gardes[$cle] = $h; $s256 = [System.Security.Cryptography.SHA256]::Create(); $suite = (Hexa $s256.ComputeHash($UTF8.GetBytes($nom.ToLowerInvariant() + '|' + $h))).Substring(0, 32); $s256.Dispose()
+        $copie = $modifie.ToString('yyyyMMdd-HHmmss') + '-' + $suite + '.tdpi'; $vers = Join-Path $cible $copie; [void]$noms.Add($copie); $presentes++
+        if ([System.IO.File]::Exists($vers)) { continue }
+        # Nom provisoire propre à ce passage, puis renommé : jamais de copie à moitié écrite
+        $essai = $vers + '.' + $PID + '.crswap'
+        try { Chiffrer-Dpi $f.FullName $essai $communs $s.service $nom $modifie $h; if (-not [System.IO.File]::Exists($vers)) { [System.IO.File]::Move($essai, $vers) }; $faites++ } finally { if ([System.IO.File]::Exists($essai)) { [System.IO.File]::Delete($essai) } }
+      } catch {
+        # 32 et 33 : fichier tenu par le logiciel du DPI
+        $err = $_.Exception.GetBaseException()
+        if ($err.Message -like 'sauvegarde modifi*' -or @(32, 33) -contains ($err.HResult -band 0xFFFF)) { $attente++ } else { $refusees++; Noter 'Sauvegarde du DPI' ('Document non copié : ' + $err.GetType().Name) }
+      }
+    }
+    if ($derniere -and (-not $recente -or $derniere -gt $recente)) { $recente = $derniere }
+    if (-not $derniere) { $ano += ('Sauvegarde du DPI : dossier vide (' + $s.dossier + ').') }
+    elseif ($communs.dpiDelai -and ((Get-Date).ToUniversalTime() - $derniere).TotalHours -gt $communs.dpiDelai) { $ano += ('Sauvegarde du DPI non renouvelée depuis le ' + $derniere.ToLocalTime().ToString('dd/MM à HH:mm') + ' : prévenir le service informatique.') }
+    # Anciennes copies : jamais celles des fichiers encore présents, ni celles des derniers jours avant la plus récente
+    if ($noms.Count) {
+      $limite = (@($noms) | Sort-Object | Select-Object -Last 1).Substring(0, 8); $limite = [datetime]::ParseExact($limite, 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
+      if ($limite -gt (Get-Date)) { $limite = (Get-Date).Date }
+      $limite = $limite.AddDays(-$communs.dpiGarde).ToString('yyyyMMdd')
+      foreach ($f in (New-Object System.IO.DirectoryInfo $cible).GetFiles()) {
+        if (($f.Name -match $DPI_NOM -and -not $noms.Contains($f.Name) -and [string]::CompareOrdinal($f.Name.Substring(0, 8), $limite) -lt 0) -or ($f.Name -like '*.crswap' -and $f.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-1))) { try { [System.IO.File]::Delete($f.FullName); if ($f.Name -like '*.tdpi') { $retirees++ } } catch { } }
+      }
+    }
+  }
+  if (Test-Path -LiteralPath $racineDpi) { Ecrire-Json (Join-Path $racineDpi 'garde.json') ([ordered]@{ jours = $communs.dpiGarde }) }
+  Ecrire-Json $f_vus $gardes
+  if ($refusees) { $ano += ('Sauvegarde du DPI : ' + $refusees + ' fichier(s) non copié(s) (illisibles, plus de 500 Mo, ou écriture impossible).') }
+  $t = $faites.ToString() + ' document(s) chiffré(s), ' + $presentes + ' à jour dans Tessera.'
+  if ($recente) { $t += ' Sauvegarde du DPI la plus récente : ' + $recente.ToLocalTime().ToString('dd/MM à HH:mm') + '.' }
+  if ($attente) { $t += ' ' + $attente + ' fichier(s) en cours d''écriture : au prochain passage.' }
+  if ($retirees) { $t += ' ' + $retirees + ' ancienne(s) copie(s) retirée(s).' }
+  if ($ano.Count) { return (Resultat 3 (($ano -join ' ') + ' ' + $t) $ano) }
+  return (Resultat 0 $t)
+}
 function Faire([string]$quoi, $communs) {
   try {
+    if ($quoi -eq 'dpi') { return (Faire-Dpi $communs) }
     if ($quoi -eq 'usb') { return (Faire-Usb $communs) }
     if ($quoi -like 'preparer-?') { return (Preparer-Usb $communs $quoi.Substring(9).ToUpper()) }
     if ($ECHANGES.Contains($quoi)) { return (Faire-Echange $quoi $communs) }
@@ -533,7 +653,7 @@ try { Add-Type -AssemblyName System.Windows.Forms, System.Drawing } catch { Note
 function Couleur([string]$hexa) { return [System.Drawing.ColorTranslator]::FromHtml($hexa) }
 $BLEU = Couleur '#1F5FAE'; $NUIT = Couleur '#1A3E78'; $FOND = Couleur '#F4F6F9'; $BLANC = Couleur '#FFFFFF'; $ENCRE = Couleur '#1C2733'; $GRIS = Couleur '#55616E'
 $ORANGE = Couleur '#A35A00'; $FOND_ORANGE = Couleur '#FFF4E5'; $VERT = Couleur '#1E7B45'
-$PAGES = [ordered]@{ vue = 'Vue d''ensemble'; locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité'; reseau = 'Sans réseau'; usb = 'Clé USB'; reglages = 'Réglages'; journal = 'Journal' }
+$PAGES = [ordered]@{ vue = 'Vue d''ensemble'; locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité'; reseau = 'Sans réseau'; usb = 'Clé USB'; dpi = 'Sauvegarde du DPI'; reglages = 'Réglages'; journal = 'Journal' }
 $script:etat = Lire-Etat; $script:communs = $communs; $script:page = 'vue'; $script:processus = $null; $script:enCours = ''; $script:debut = Get-Date
 $script:file = New-Object 'System.Collections.Generic.List[string]'; $script:reseauOk = (Reseau-Present); $script:coupe = $(if ($script:reseauOk) { $null } else { Get-Date }); $script:sonde = $null; $script:sondee = Get-Date; $script:cles = @(); $script:clesFaites = @{}; $script:modifiables = $false; $script:versionReseau = ''; $script:donnees = ''; $script:usbVue = ''
 $script:relu = [datetime]::MinValue; $script:quitter = $false; $script:prevenu = $false
@@ -542,6 +662,7 @@ $c = Lire-Json $F_CHOIX; $script:notifications = -not ($c -and $c.notifications 
 function Prochaine([string]$quoi) {
   $x = $script:etat[$quoi]; $base = En-Date $x.essai; $minutes = $script:communs.$quoi
   if ($quoi -eq 'secours' -and -not $script:communs.chemin) { return $null }
+  if ($quoi -eq 'dpi' -and -not ($script:communs.dpiActif -and $script:communs.dpiSources.Count)) { return $null }
   if (-not $base) { return (Get-Date) }
   if ($x.code -eq 4 -and (En-Date $x.faite) -and (En-Date $x.faite).AddMinutes($minutes) -gt $base) { $base = En-Date $x.faite }
   if ($x.code -eq 1) { $minutes = [Math]::Min(5, $minutes) }   # réseau coupé : essais plus rapprochés
@@ -644,6 +765,16 @@ function Cartes-Usb {
   }
   return $l
 }
+function Cartes-Dpi {
+  $c = $script:communs
+  if (-not $c.dpiActif) { return @((Pile $BLANC @((Texte 'Copie de la sauvegarde du DPI non activée' 11 $true $GRIS), (Texte 'Elle s''active dans Tessera par l''administrateur, après les avis demandés par l''établissement.')))) }
+  if (-not $c.dpiSources.Count) { return @((Pile $BLANC @((Texte 'Ce poste ne reçoit pas de sauvegarde du DPI' 11 $true), (Texte ('Le poste et le dossier sont désignés par l''administrateur dans Tessera. Nom de ce poste : ' + $env:COMPUTERNAME + '.'))))) }
+  $m = Mot-Etat 'dpi'; $x = $script:etat['dpi']; $p = Prochaine 'dpi'
+  $l = @((Pile $BLANC @((Texte ('Copie chiffrée : ' + $m[0].ToLower()) 11 $true $m[1]), (Texte $x.texte), (Texte ('Dernière : ' + (Quand (En-Date $x.faite)) + $(if ($p) { ' · Prochaine : ' + $(if ($p -le (Get-Date)) { 'dans un instant' } else { Quand $p }) } else { '' })) 9 $false $GRIS), (Bouton 'Copier maintenant' 'dpi'))))
+  $d = @((Texte 'Dossier d''origine, seulement lu' 11 $true)); foreach ($s in $c.dpiSources) { $d += (Texte ($s.service + ' : ' + $s.dossier)) }
+  $d += (Texte ('Anciennes copies gardées ' + $c.dpiGarde + ' jours. Repère de la clé, à comparer avec celui de Tessera : ' + (Repere-Dpi $c.dpiCle) + '.') 9 $false $GRIS)
+  $l += (Pile $BLANC $d); return $l
+}
 function Carte-Alertes {
   $a = @(Alertes); if (-not $a.Count) { return $null }
   $l = @((Texte ($a.Count.ToString() + $(if ($a.Count -gt 1) { ' points à vérifier' } else { ' point à vérifier' })) 11 $true $ORANGE))
@@ -656,7 +787,7 @@ function Carte-Communs {
   $c = $script:communs; $le = En-Date $c.enregistreLe
   $l = @((Texte 'Réglages communs à tous les postes' 11 $true), (Texte ('Enregistrés par l''administrateur depuis Tessera' + $(if ($le) { ', ' + (Quand $le) } else { '' }) + '. Non modifiables ici.') 9 $false $GRIS),
     (Texte ('Copie locale : toutes les ' + $c.locale + ' minutes')), (Texte ('Copie de secours : ' + $(if ($c.chemin) { 'toutes les ' + $c.secours + ' minutes, vers ' + $c.chemin } else { 'aucun dossier' }))),
-    (Texte ('Sans réseau : ' + $(if ($c.relais) { 'dossier relais ' + $c.relais } else { 'pas de dossier relais' }) + $(if ($c.navette) { ', clé navette' } else { '' }))), (Texte ('Clé USB : ' + $(if ($c.usb) { 'alerte après ' + $c.usbDelai + ' heures sans clé à jour' + $(if ($c.usbChiffree) { ', BitLocker exigé' } else { '' }) } else { 'non activée' }))), (Texte ('Copie suspendue au-delà de ' + $c.seuil + ' saisies changées')), (Texte ('Contrôle d''intégrité : toutes les ' + $c.integrite + ' minutes')))
+    (Texte ('Sans réseau : ' + $(if ($c.relais) { 'dossier relais ' + $c.relais } else { 'pas de dossier relais' }) + $(if ($c.navette) { ', clé navette' } else { '' }))), (Texte ('Clé USB : ' + $(if ($c.usb) { 'alerte après ' + $c.usbDelai + ' heures sans clé à jour' + $(if ($c.usbChiffree) { ', BitLocker exigé' } else { '' }) } else { 'non activée' }))), (Texte ('Sauvegarde du DPI : ' + $(if ($c.dpiActif) { 'copie chiffrée ' + $(if ($c.dpiSources.Count) { 'faite par ce poste, toutes les ' + $c.dpi + ' minutes' } else { 'faite par un autre poste' }) } else { 'non activée' }))), (Texte ('Copie suspendue au-delà de ' + $c.seuil + ' saisies changées')), (Texte ('Contrôle d''intégrité : toutes les ' + $c.integrite + ' minutes')))
   if (-not $script:reseauOk) { $l += (Texte 'Dossier réseau injoignable : derniers réglages reçus appliqués.' 9.5 $true $ORANGE) }
   if ($script:modifiables) { $l += (Texte 'Cette session Windows peut modifier le fichier des réglages communs. Normal pour l''administrateur ; sinon, le dossier « gardien » du réseau est à mettre en lecture seule.' 9 $false $ORANGE) }
   return (Pile $BLANC $l)
@@ -666,7 +797,7 @@ function Afficher {
   $a = @(Alertes)
   foreach ($b in $menu.Controls) { if ($b -is [System.Windows.Forms.Button]) {
     $k = [string]$b.Tag; $b.BackColor = $(if ($k -eq $script:page) { $BLEU } else { $NUIT })
-    $b.Text = $PAGES[$k] + $(if ($k -eq 'vue' -and $a.Count) { '  (' + $a.Count + ')' } elseif ($k -eq 'reseau' -and -not $script:reseauOk) { '  (coupé)' } elseif ($k -eq 'usb' -and ((Usb-Retard) -or @($script:etat['usb'].anomalies | Where-Object { $_ }).Count)) { '  (!)' } elseif ($NOMS.Contains($k) -and @($script:etat[$k].anomalies | Where-Object { $_ }).Count) { '  (!)' } else { '' })
+    $b.Text = $PAGES[$k] + $(if ($k -eq 'vue' -and $a.Count) { '  (' + $a.Count + ')' } elseif ($k -eq 'reseau' -and -not $script:reseauOk) { '  (coupé)' } elseif ($k -eq 'usb' -and ((Usb-Retard) -or @($script:etat['usb'].anomalies | Where-Object { $_ }).Count)) { '  (!)' } elseif (($NOMS.Contains($k) -or $k -eq 'dpi') -and @($script:etat[$k].anomalies | Where-Object { $_ }).Count) { '  (!)' } else { '' })
   } }
   $t = 'Tessera, gardien : ' + $(if ($a.Count) { $a.Count.ToString() + ' point(s) à vérifier' } elseif (-not $script:reseauOk) { 'réseau coupé' } else { 'tout est à jour' }); $icone.Text = $t
   $corps.SuspendLayout()
@@ -695,6 +826,10 @@ function Afficher {
       $l += (Texte 'Copie complète de Tessera et des données chiffrées, pour tout reconstituer si le réseau et les postes sont perdus.' 9.5 $false $GRIS)
       $l += @(Cartes-Usb)
     }
+    'dpi' {
+      $l += (Texte 'Copie chiffrée de la sauvegarde du dossier patient informatisé, lisible seulement dans Tessera, pour ne pas dépendre d''un seul poste. L''original n''est jamais modifié.' 9.5 $false $GRIS)
+      $l += @(Cartes-Dpi)
+    }
     'reglages' {
       $l += (Carte-Communs)
       $n = New-Object System.Windows.Forms.CheckBox; $n.Text = 'Me prévenir par une notification en cas d''anomalie'; $n.AutoSize = $true; $n.Font = New-Object System.Drawing.Font('Segoe UI', 9.5); $n.Checked = $script:notifications
@@ -713,7 +848,7 @@ function Afficher {
 function Montrer([string]$page) { if ($page) { $script:page = $page }; Afficher; $fenetre.Show(); if ($fenetre.WindowState -eq 'Minimized') { $fenetre.WindowState = 'Normal' }; $fenetre.Activate() }
 function Executer-Commande([string]$commande) {
   try {
-    if ($PAGES.Contains($commande) -and -not $NOMS.Contains($commande)) { Montrer $commande }
+    if ($PAGES.Contains($commande) -and -not $NOMS.Contains($commande) -and $commande -ne 'dpi') { Montrer $commande }
     elseif ($commande -like 'page:*') { Montrer $commande.Substring(5) }
     elseif ($commande -match '^(navette|preparer|usb|preparer-a|preparer-b):[A-Z]:$' -or $commande -eq 'relais') { Demander $commande }
     elseif ($commande -eq 'ouvrir') { Ouvrir-Tessera }
@@ -805,7 +940,7 @@ function Battement {
   }
   # Clé de reconstitution : au branchement, puis à la fréquence réglée tant qu'elle reste branchée
   if ($script:communs.usb) { foreach ($k in $script:cles) { if ($k.copie -and (-not $script:clesFaites[$k.lettre] -or (Get-Date) -ge $script:clesFaites[$k.lettre].AddMinutes($script:communs.usbFrequence))) { $script:clesFaites[$k.lettre] = Get-Date; Demarrer-Action ('usb:' + $k.lettre); return } } }
-  foreach ($k in @($NOMS.Keys)) { $p = Prochaine $k; if ($p -and $p -le (Get-Date)) { Demarrer-Action $k; return } }
+  foreach ($k in (@($NOMS.Keys) + @('dpi'))) { $p = Prochaine $k; if ($p -and $p -le (Get-Date)) { Demarrer-Action $k; return } }
 }
 
 $fenetre = New-Object System.Windows.Forms.Form

@@ -26,4 +26,14 @@
   (SIC.demoSession = SIC.demoSession || []).push({ id: 'compte-provisoire', module: 'secours', rang: 70, moment: 'cles', generer: async function (session) {
     if (session.creerCompteProvisoire) await session.creerCompteProvisoire({ nom: 'Docteur Remplaçant (fictif)', login: 'dr.remplacant', fonction: 'medecin', services: ['U1'] }, { demonstration: true });
   } });
+  // Copies chiffrées d'une sauvegarde du DPI (0.154.0), lisibles pendant un incident de l'Unité 1 (fictives)
+  (SIC.demoSession = SIC.demoSession || []).push({ id: 'sauvegarde-dpi', module: 'secours', rang: 80, moment: 'cles', generer: async function (session) {
+    var D = SIC.sauvegardeDpi;
+    if (!D || !session.cleSauvegardeDpi || !session.dossier.ecrireSauvegardeDpi) return;
+    var c = await session.cleSauvegardeDpi(), enc = new TextEncoder(), t = Date.now() - 2 * 36e5;
+    async function copie(nom, ms, texte) { var x = await D.chiffrer(c.publique, c.g, 'U1', { nom: nom, poste: 'POSTE-IDE-1', modifie: new Date(ms).toISOString(), fait: new Date(ms + 6e5).toISOString() }, enc.encode(texte)); await session.dossier.ecrireSauvegardeDpi(D.rangement('U1'), x.nom, x.octets); }
+    await copie('Plan de soins Unité 1 (fictif).txt', t - 864e5, 'PLAN DE SOINS, UNITÉ 1 (document entièrement fictif)\nÉdition de la veille');
+    await copie('Plan de soins Unité 1 (fictif).txt', t, 'PLAN DE SOINS, UNITÉ 1 (document entièrement fictif)\n\nCh. 12  Patient A (fictif)\n  08:00  Traitement du matin (fictif)\n  20:00  Traitement du soir (fictif)\n\nCh. 14  Patient B (fictif)\n  08:00  Surveillance (fictive)');
+    await copie('Liste des patients (fictif).csv', t, 'Chambre;Patient;Entrée\n12;Patient A (fictif);01/12/2026\n14;Patient B (fictif);15/12/2026');
+  } });
 })(typeof self !== 'undefined' ? self : this);
