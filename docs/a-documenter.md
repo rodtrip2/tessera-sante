@@ -4,6 +4,18 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.153.0 — Gardien, troisième lot : copie complète sur deux clés USB (24 décembre 2026)
+
+- **Fichiers** : `kit/outils/gardien.ps1` 0.3.0 (page « Clé USB »), `miroir-robocopy.ps1` (`-Type cle`, `-Identifiant`, `-Libelle`), `gardien.js`, `ui-gardien.js`, `ui-miroir.js`, `validations.js`, tests.
+- **Fonction soumise à avis** `copie-cle-usb`, livrée désactivée (responsable de la sécurité informatique, service informatique, délégué). Après un changement dans « Validations », enregistrer de nouveau les réglages pour les postes : l'écran le rappelle tant que ce n'est pas fait.
+- **Réglages** `gardien.usb` : `delai` (alerte sans clé à jour, 72 h ; 1 à 720), `frequence` (clé laissée branchée : 4 h ; 30 min à 24 h), `chiffree` (BitLocker exigé, oui), `cles` (numéros autorisés ; vide : toute clé préparée). `usbDepose` : état remis aux postes au dernier enregistrement.
+- **Fonctionnement** : clé vide préparée dans le gardien (A ou B), copiée au branchement : `Tessera\app` contrôlé (version précédente dans `app.ancien`), outils, `Tessera\data` par le script robocopy (ajout seul, saisie changée jamais recopiée, copie suspendue au-delà du seuil, sans les exports), saisies nouvelles relues, `LISEZ-MOI.txt`. Clé refusée si elle contient autre chose, si elle sert à d'autres données ou si elle n'est pas protégée. Tout poste où le gardien tourne peut la faire : la clé préparée le désigne.
+- **Alertes** : dans le gardien, sur un poste qui a déjà fait une copie sur clé ; dans Tessera, à l'administrateur, d'après la plus récente des deux clés.
+- **À écrire dans le kit** : 04 (reconstituer depuis une clé : poste sain, copier le dossier `Tessera`, puis suivre la procédure du dossier de secours), 09 (préparer, alterner, garder à l'abri), 14 et 15 (avis), 05 (support amovible, perte ou vol, effacement des clés).
+- **Limites** : le contenu de la clé est relu par Windows, qui peut répondre depuis sa mémoire ; le coffre d'une clé suit celui du dossier principal (d'où les deux clés) ; une clé branchée pendant une attaque peut être atteinte ; données effacées à la fin de leur conservation encore présentes sur les clés jusqu'à leur remplacement.
+- **À valider** : délai de 72 h, sortie des clés de l'établissement, BitLocker To Go permis sur les postes ; essai avec de vraies clés.
+- **Reste à faire** : copie chiffrée de la sauvegarde du DPI, signature des scripts.
+
 ## 0.152.0 — Gardien, deuxième lot : échanges sans réseau (24 décembre 2026)
 
 - **Fichiers** : `kit/outils/gardien.ps1` 0.2.0 (page « Sans réseau »), `installer-poste.ps1`, `store.js` (`echangeGardien`), `ui-postes.js`, `gardien.js`, `ui-gardien.js`, tests.

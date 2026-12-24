@@ -41,7 +41,11 @@ param(
   [string]$Journal = (Join-Path $env:ProgramData 'TesseraSante\miroir-robocopy.log'),
   # Nature de la copie : 'serveur' (dossier de secours du service) ou 'local' (copie locale d'un poste désigné
   # pour le travail hors réseau, document 10 ; $Secours est alors un dossier du disque du poste, ex. C:\TesseraSante-local)
-  [ValidateSet('serveur', 'local')][string]$Type = 'serveur',
+  # ou 'cle' (clé USB de reconstitution, copiée par le gardien)
+  [ValidateSet('serveur', 'local', 'cle')][string]$Type = 'serveur',
+  # Clé USB : son numéro et son nom, affichés dans Tessera (« Clé A »)
+  [string]$Identifiant = '',
+  [string]$Libelle = '',
   # Nombre de saisies existantes changées au-delà duquel la copie est suspendue
   [ValidateRange(0, 1000000)][int]$Seuil = 20,
   # À la main, après vérification : les saisies changées à ce jour ne suspendent plus la copie (jamais recopiées pour autant)
@@ -100,6 +104,7 @@ if ($etatS -and $etatS -ne 'illisible' -and $etatS.role -eq 'principal') { Arret
 # sinon un identifiant propre à la machine ; l'outil et le script tiennent ainsi à jour la même entrée.
 $id = $null
 if ($etatS -and $etatS -ne 'illisible' -and $etatS.id) { $id = [string]$etatS.id }
+if (-not $id -and $Type -eq 'cle' -and $Identifiant -match '^[\w-]{1,60}$') { $id = 'cle-' + $Identifiant }
 if (-not $id) { $id = 'robocopy-' + $(if ($Type -eq 'local') { 'local-' } else { '' }) + $env:COMPUTERNAME }
 $tri = $null; $services = @(); $absents = New-Object 'System.Collections.Generic.List[string]'; $erreursTri = 0; $retires = 0
 $partielle = Join-Path $Secours 'copie-partielle.json'
@@ -196,7 +201,7 @@ function Ecrire-EtatPrincipal($entree, $derniere, [int]$codeCopie) {
   $etatPrincipal = [ordered]@{ role = 'principal'; autre = (Split-Path -Leaf $Secours); derniere = $derniere; poste = $env:COMPUTERNAME; outil = 'robocopy'; code = $codeCopie; miroirs = $miroirs }
   [System.IO.File]::WriteAllText((Join-Path $Principal 'miroir-etat.json'), ($etatPrincipal | ConvertTo-Json -Depth 5), $utf8)
 }
-$entree = [ordered]@{ nom = (Split-Path -Leaf $Secours); type = $Type; derniere = ''; poste = $env:COMPUTERNAME; outil = 'robocopy'; absents = 0 }
+$entree = [ordered]@{ nom = $(if ($Libelle) { $Libelle } else { Split-Path -Leaf $Secours }); type = $Type; derniere = ''; poste = $env:COMPUTERNAME; outil = 'robocopy'; absents = 0 }
 if ($aSignaler.Count) { $entree.changees = $aSignaler.Count }
 if ($aSignaler.Count -gt $Seuil) {
   $entree.suspendue = $maintenant

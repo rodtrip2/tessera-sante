@@ -66,10 +66,37 @@ Remove-Item (Join-Path $saisies 'saisie-fictive-1.enc'); 'x' | Set-Content (Join
 $r = Gardien @('-Action', 'integrite'); $x = (Resultat-De 'integrite').texte
 Verifier ($r.Code -eq 3 -and $x -match '3 saisie\(s\) existante' -and $x -match '1 saisie\(s\) du dossier de secours absente' -and $x -match 'LIRE_POUR_RECUPERER' -and $x -match 'Coffre revenu') 'intégrité : saisies changées, saisie absente, fichier inconnu, coffre revenu en arrière'
 
+# ------------------------------------------------------------------ Clé de reconstitution (un dossier tient lieu de clé)
+$cleA = Join-Path $base 'cle-a'; $cleB = Join-Path $base 'cle-b'; New-Item -ItemType Directory $cleA, $cleB | Out-Null
+Remove-Item (Join-Path $data 'LIRE_POUR_RECUPERER.txt'); 1..5 | ForEach-Object { $f = Join-Path $saisies ('saisie-fictive-' + $_ + '.enc'); 'fictif ' + $_ | Set-Content $f; (Get-Item $f).LastWriteTime = $date }
+New-Item -ItemType Directory (Join-Path $data 'exports') -Force | Out-Null; 'en clair (fictif)' | Set-Content (Join-Path $data 'exports\export-fictif.csv')
+function Regler-Usb([string]$usb) { Regler ((Reglages 'true' 1).Replace(',"exports"', ',"usb":' + $usb + ',"exports"')) }
+$r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 6 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé USB : rien tant que l''administrateur ne l''active pas'
+Regler-Usb '{"actif":true}'; $r = Gardien @('-Action', 'preparer-a', '-Cle', $cleA); Verifier ($r.Code -eq 3 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé sans BitLocker : refusée par défaut'
+Regler-Usb '{"actif":true,"chiffree":false}'
+$r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 6 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé non préparée : rien n''y est écrit'
+$r = Gardien @('-Action', 'preparer-a', '-Cle', $cleA); $r = Gardien @('-Action', 'usb', '-Cle', $cleA); $t = (Resultat-De 'usb').texte
+$sur = Join-Path $cleA 'Tessera\data\modules\agenda\evenements\2026\12'
+Verifier ($r.Code -eq 0 -and $t -match 'Cl. A : copie compl.te termin.e, 5 saisies, dont 5') 'clé A : copie complète, saisies relues'
+Verifier ((Test-Path (Join-Path $cleA 'Tessera\app\index.html')) -and (Test-Path (Join-Path $cleA 'Tessera\data\coffre.json')) -and (Test-Path (Join-Path $cleA 'Tessera\installer-poste.ps1')) -and (Test-Path (Join-Path $cleA 'LISEZ-MOI.txt'))) 'clé A : application, données, outils et mode d''emploi'
+Verifier (-not (Test-Path (Join-Path $cleA 'Tessera\data\exports'))) 'clé A : aucun export en clair'
+$m = [System.IO.File]::ReadAllText((Join-Path $data 'miroir-etat.json'), $UTF8) | ConvertFrom-Json
+$c = @($m.miroirs.PSObject.Properties | Where-Object { $_.Value.type -eq 'cle' }); Verifier ($c.Count -eq 1 -and $c[0].Name -eq 'cle-A' -and @($m.miroirs.PSObject.Properties | Where-Object { $_.Value.type -eq 'serveur' }).Count -eq 1) 'clé visible dans Tessera, à part du dossier de secours'
+[void](Gardien @('-Action', 'reglages')); Verifier ([bool](Resultat-De 'reglages').usb) 'date de la dernière clé connue des autres postes'
+$r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 0 -and (Resultat-De 'usb').texte -match 'dont 0') 'deuxième passage : rien à recopier'
+2..4 | ForEach-Object { 'illisible' | Set-Content (Join-Path $saisies ('saisie-fictive-' + $_ + '.enc')) }
+$r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 3 -and (Get-Content (Join-Path $sur 'saisie-fictive-3.enc')) -eq 'fictif 3') 'saisies changées : copie suspendue, la clé garde les bonnes versions'
+'x' | Set-Content (Join-Path $cleA 'autorun.inf'); $r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 3 -and (Resultat-De 'usb').texte -match 'autorun\.inf') 'fichier inattendu sur la clé : refusée'
+$r = Gardien @('-Action', 'preparer-b', '-Cle', $cleA); Verifier ($r.Code -eq 6) 'clé déjà préparée : gardée telle quelle'
+$r = Gardien @('-Action', 'preparer-b', '-Cle', $cleB); [System.IO.File]::WriteAllText((Join-Path $cleB 'tessera-copie.json'), [System.IO.File]::ReadAllText((Join-Path $cleB 'tessera-copie.json')).Replace('T01:', 'T02:'), $UTF8)
+$r = Gardien @('-Action', 'usb', '-Cle', $cleB); Verifier ($r.Code -eq 3 -and -not (Test-Path (Join-Path $cleB 'Tessera'))) 'clé d''autres données : refusée'
+Regler-Usb '{"actif":true,"chiffree":false,"cles":["A1B2C3D4"]}'; $r = Gardien @('-Action', 'usb', '-Cle', $cleB); Verifier ($r.Code -eq 3 -and (Resultat-De 'usb').texte -match 'non autoris') 'clé absente de la liste : refusée'
+Regler-Usb '{"actif":true,"chiffree":false}'
+
 # ------------------------------------------------------------------ Fenêtre
 $images = Join-Path $base 'images'; New-Item -ItemType Directory $images | Out-Null
 [void](Gardien @('-UneFois')); $r = Gardien @('-Captures', $images)
-Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 7) 'fenêtre : les sept pages s''affichent'
+Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 8) 'fenêtre : les huit pages s''affichent'
 
 # Le gardien comme sur un poste : ouvert par l'ouverture de session, il travaille seul
 Remove-Item (Join-Path $moi 'etat.json'), (Join-Path $moi 'journal.txt') -Force

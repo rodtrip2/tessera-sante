@@ -9,7 +9,8 @@
   'use strict';
   var SIC = racine.SIC = racine.SIC || {};
   var FICHIER = 'reglages-gardien.json', DOSSIER = 'gardien';
-  var DEFAUT = { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] } };
+  var DEFAUT = { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { delai: 72, frequence: 240, chiffree: true, cles: [] } };
+  var FONCTION_USB = 'copie-cle-usb';   // onglet « Validations » : livrée désactivée
   var ECHANGE = [[1, 'minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '60 minutes']], FREQUENCES = [[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, 'heure'], [120, '2 heures'], [240, '4 heures'], [480, '8 heures'], [1440, '24 heures']];
 
   function entier(v, defaut, min, max) { return Number.isInteger(v) && v >= min && v <= max ? v : defaut; }
@@ -19,37 +20,44 @@
   /** Numéros des clés autorisées (affichés par le gardien) : huit caractères, avec ou sans tiret. */
   function numeros(l) { var r = []; (Array.isArray(l) ? l : []).forEach(function (x) { var n = String(x).replace(/[\s-]/g, '').toUpperCase(); if (/^[0-9A-F]{8}$/.test(n) && r.indexOf(n) < 0) r.push(n); }); return r; }
   function options(config) {
-    var g = (config || {}).gardien || {}, f = g.frequences || {}, s = g.secours || {}, e = g.echanges || {}, c = net(s.chemin), l = net(e.relais);
+    var g = (config || {}).gardien || {}, f = g.frequences || {}, s = g.secours || {}, e = g.echanges || {}, u = g.usb || {}, c = net(s.chemin), l = net(e.relais);
     return {
       actif: g.actif === true,
       frequences: { locale: entier(f.locale, DEFAUT.frequences.locale, 5, 1440), secours: entier(f.secours, DEFAUT.frequences.secours, 5, 1440), integrite: entier(f.integrite, DEFAUT.frequences.integrite, 5, 1440) },
       secours: { chemin: cheminValide(c) ? c : '', seuil: entier(s.seuil, DEFAUT.secours.seuil, 1, 1000) },
       echanges: { relais: cheminValide(l) ? l : '', navette: e.navette === true, delai: entier(e.delai, DEFAUT.echanges.delai, 0, 60), frequence: entier(e.frequence, DEFAUT.echanges.frequence, 1, 60), cles: numeros(e.cles) },
+      usb: { delai: entier(u.delai, DEFAUT.usb.delai, 1, 720), frequence: entier(u.frequence, DEFAUT.usb.frequence, 30, 1440), chiffree: u.chiffree !== false, cles: numeros(u.cles) },
+      usbDepose: g.usbDepose === true,
       enregistreLe: typeof g.enregistreLe === 'string' ? g.enregistreLe : ''
     };
   }
   /** Premier défaut d'une saisie, ou ''. */
   function defaut(g) {
-    var c = net(g.secours.chemin), e = g.echanges || {}, l = net(e.relais);
+    var c = net(g.secours.chemin), e = g.echanges || {}, u = g.usb || {}, l = net(e.relais);
     if (c && !cheminValide(c)) return 'Dossier de secours : écrivez le chemin complet, par exemple \\\\serveur\\partage\\Tessera-secours.';
     if (!Number.isInteger(g.secours.seuil) || g.secours.seuil < 1 || g.secours.seuil > 1000) return 'Copie suspendue : de 1 à 1000 saisies changées.';
     if (l && !cheminValide(l)) return 'Dossier relais : écrivez le chemin complet, par exemple \\\\poste-1\\relais-tessera.';
     if (l && l.toLowerCase() === c.toLowerCase()) return 'Le dossier relais doit être différent du dossier de secours.';
     if (e.delai !== undefined && !(Number.isInteger(e.delai) && e.delai >= 0 && e.delai <= 60)) return 'Délai sans réseau : de 0 à 60 minutes.';
     if (e.cles && numeros(e.cles).length !== e.cles.length) return 'Clés autorisées : un numéro de huit caractères par ligne, sans doublon, tel que le gardien l’affiche.';
+    if (u.delai !== undefined && !(Number.isInteger(u.delai) && u.delai >= 1 && u.delai <= 720)) return 'Alerte sans clé à jour : de 1 à 720 heures.';
+    if (u.cles && numeros(u.cles).length !== u.cles.length) return 'Clés de reconstitution autorisées : un numéro de huit caractères par ligne, sans doublon, tel que le gardien l’affiche.';
+    if (u.cles && e.cles && numeros(u.cles).some(function (n) { return numeros(e.cles).indexOf(n) >= 0; })) return 'Une même clé ne peut pas être à la fois clé navette et clé de reconstitution.';
     return '';
   }
+  /** Copie complète sur clé USB activée par l'établissement (Validations) ? */
+  function usbActive(config) { return SIC.validations.actif(config, FONCTION_USB); }
   /** Contenu du fichier lu par les postes. */
   function fichier(config) {
     var o = options(config);
-    return JSON.stringify({ format: 'tessera-gardien', v: 1, enregistreLe: o.enregistreLe, actif: o.actif, frequences: o.frequences, secours: o.secours, echanges: o.echanges, exports: SIC.model.optionsExports(config).dossier }, null, 1);
+    return JSON.stringify({ format: 'tessera-gardien', v: 1, enregistreLe: o.enregistreLe, actif: o.actif, frequences: o.frequences, secours: o.secours, echanges: o.echanges, usb: Object.assign({ actif: usbActive(config) }, o.usb), exports: SIC.model.optionsExports(config).dossier }, null, 1);
   }
   function libFrequence(n) { var x = FREQUENCES.filter(function (f) { return f[0] === n; })[0]; return 'toutes les ' + (x ? x[1].replace(/^heure$/, 'heures') : n + ' minutes'); }
   function resume(v) {
     var o = options({ gardien: v });
-    return (o.actif ? 'activé' : 'désactivé') + ' ; copie locale ' + libFrequence(o.frequences.locale) + ' ; copie de secours ' + (o.secours.chemin ? libFrequence(o.frequences.secours) + ' vers ' + o.secours.chemin + ', suspendue au-delà de ' + o.secours.seuil + ' saisies changées' : 'non réglée') + ' ; intégrité ' + libFrequence(o.frequences.integrite) + ' ; sans réseau : ' + ([o.echanges.relais ? 'dossier relais ' + o.echanges.relais : '', o.echanges.navette ? 'clé navette' + (o.echanges.cles.length ? ' (' + o.echanges.cles.length + ' autorisée(s))' : '') : ''].filter(Boolean).join(', ') || 'aucun échange');
+    return (o.actif ? 'activé' : 'désactivé') + ' ; copie locale ' + libFrequence(o.frequences.locale) + ' ; copie de secours ' + (o.secours.chemin ? libFrequence(o.frequences.secours) + ' vers ' + o.secours.chemin + ', suspendue au-delà de ' + o.secours.seuil + ' saisies changées' : 'non réglée') + ' ; intégrité ' + libFrequence(o.frequences.integrite) + ' ; sans réseau : ' + ([o.echanges.relais ? 'dossier relais ' + o.echanges.relais : '', o.echanges.navette ? 'clé navette' + (o.echanges.cles.length ? ' (' + o.echanges.cles.length + ' autorisée(s))' : '') : ''].filter(Boolean).join(', ') || 'aucun échange') + ' ; clé USB : ' + (o.usbDepose ? 'alerte après ' + o.usb.delai + ' h sans clé à jour' + (o.usb.chiffree ? ', BitLocker exigé' : '') : 'non activée');
   }
 
-  SIC.gardien = { FICHIER: FICHIER, DOSSIER: DOSSIER, ECHANGE: ECHANGE, FREQUENCES: FREQUENCES, options: options, defaut: defaut, cheminValide: cheminValide, fichier: fichier, libFrequence: libFrequence, resume: resume };
+  SIC.gardien = { FONCTION_USB: FONCTION_USB, usbActive: usbActive, FICHIER: FICHIER, DOSSIER: DOSSIER, ECHANGE: ECHANGE, FREQUENCES: FREQUENCES, options: options, defaut: defaut, cheminValide: cheminValide, fichier: fichier, libFrequence: libFrequence, resume: resume };
   if (typeof module !== 'undefined' && module.exports) module.exports = SIC.gardien;
 })(typeof self !== 'undefined' ? self : globalThis);

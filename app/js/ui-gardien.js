@@ -18,22 +18,27 @@
 
   function panneau() {
     var o = G.options(U.config());
-    function frequence(n) { return h('select', {}, G.FREQUENCES.map(function (f) { return h('option', { value: String(f[0]), text: 'Toutes les ' + f[1].replace(/^heure$/, 'heures'), selected: f[0] === n }); })); }
+    function frequence(n, min) { return h('select', {}, G.FREQUENCES.filter(function (f) { return f[0] >= (min || 0); }).map(function (f) { return h('option', { value: String(f[0]), text: 'Toutes les ' + f[1].replace(/^heure$/, 'heures'), selected: f[0] === n }); })); }
     var actif = h('input', { type: 'checkbox', checked: o.actif }), fl = frequence(o.frequences.locale), fs = frequence(o.frequences.secours), fi = frequence(o.frequences.integrite),
       chemin = h('input', { type: 'text', value: o.secours.chemin, maxlength: 240, placeholder: '\\\\serveur\\partage\\Tessera-secours' }), seuil = h('input', { type: 'number', min: 1, max: 1000, value: String(o.secours.seuil) }),
       relais = h('input', { type: 'text', value: o.echanges.relais, maxlength: 240, placeholder: '\\\\poste-1\\relais-tessera' }), navette = h('input', { type: 'checkbox', checked: o.echanges.navette }), delai = h('input', { type: 'number', min: 0, max: 60, value: String(o.echanges.delai) }),
       fe = h('select', {}, G.ECHANGE.map(function (f) { return h('option', { value: String(f[0]), text: f[0] === 1 ? 'Chaque minute' : 'Toutes les ' + f[1], selected: f[0] === o.echanges.frequence }); })), cles = h('textarea', { rows: 2, value: o.echanges.cles.join('\n') }),
+      ud = h('input', { type: 'number', min: 1, max: 720, value: String(o.usb.delai) }), uf = frequence(o.usb.frequence, 30), uc = h('input', { type: 'checkbox', checked: o.usb.chiffree }), un = h('textarea', { rows: 2, value: o.usb.cles.join('\n') }), usb = G.usbActive(U.config()),
+      ecart = h('p', { class: 'texte-bad', role: 'alert', 'data-usb-ecart': '' }),
       etat = h('p', { class: 'muted', role: 'status', 'data-gardien-depot': o.enregistreLe ? 'oui' : 'non', text: o.enregistreLe ? 'Derniers réglages enregistrés pour les postes le ' + U.date(Date.parse(o.enregistreLe)) + '.' : 'Aucun réglage enregistré pour les postes.' });
 
+    function numerosSaisis(c) { return c.value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+    /** Fonction activée ou arrêtée dans Validations depuis le dernier enregistrement : les postes ne le savent pas encore. */
+    function direEcart(depose) { ecart.textContent = depose === usb ? '' : usb ? 'Copie sur clé USB activée dans Validations : enregistrez les réglages pour que les postes l’appliquent.' : 'Copie sur clé USB désactivée dans Validations, mais les postes la font encore : enregistrez les réglages pour l’arrêter.'; ecart.hidden = depose === usb; }
     function lire() {
-      var g = { actif: actif.checked, frequences: { locale: +fl.value, secours: +fs.value, integrite: +fi.value }, secours: { chemin: chemin.value.trim().replace(/\\+$/, ''), seuil: Number(seuil.value) }, echanges: { relais: relais.value.trim().replace(/\\+$/, ''), navette: navette.checked, delai: delai.value === '' ? NaN : Number(delai.value), frequence: +fe.value, cles: cles.value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean) }, enregistreLe: new Date().toISOString() };
+      var g = { actif: actif.checked, frequences: { locale: +fl.value, secours: +fs.value, integrite: +fi.value }, secours: { chemin: chemin.value.trim().replace(/\\+$/, ''), seuil: Number(seuil.value) }, echanges: { relais: relais.value.trim().replace(/\\+$/, ''), navette: navette.checked, delai: delai.value === '' ? NaN : Number(delai.value), frequence: +fe.value, cles: numerosSaisis(cles) }, usb: { delai: ud.value === '' ? NaN : Number(ud.value), frequence: +uf.value, chiffree: uc.checked, cles: numerosSaisis(un) }, usbDepose: usb, enregistreLe: new Date().toISOString() };
       var d = G.defaut(g); if (d) { U.alerte(d); return null; }
-      g.echanges.cles = G.options({ gardien: g }).echanges.cles;
+      g.echanges.cles = G.options({ gardien: g }).echanges.cles; g.usb.cles = G.options({ gardien: g }).usb.cles;
       return g;
     }
     async function retenir(g, texte) {
       await U.enregistrerConfig([['gardien', g]]);
-      etat.textContent = 'Derniers réglages enregistrés pour les postes le ' + U.date(Date.parse(g.enregistreLe)) + '.'; etat.setAttribute('data-gardien-depot', 'oui'); U.toast(texte);
+      etat.textContent = 'Derniers réglages enregistrés pour les postes le ' + U.date(Date.parse(g.enregistreLe)) + '.'; etat.setAttribute('data-gardien-depot', 'oui'); direEcart(usb); U.toast(texte);
     }
     function contenu(g) { return new TextEncoder().encode(G.fichier(Object.assign({}, U.config(), { gardien: g }))); }
     async function enregistrer() {
@@ -53,6 +58,7 @@
       try { U.telechargerOctets(G.FICHIER, contenu(g), 'application/json'); await retenir(g, 'Fichier à déposer dans le dossier « gardien » du réseau.'); }
       catch (e) { U.alerte(e.message || String(e)); }
     }
+    direEcart(o.usbDepose);
     return h('section', { class: 'panneau pile', 'data-gardien': '' }, h('h2', { text: 'Gardien des postes' }),
       h('p', { class: 'muted', text: 'Programme facultatif des postes Windows : une icône près de l’horloge fait les copies, contrôle l’intégrité et prévient l’agent en cas d’anomalie. Tessera fonctionne sans lui. Il n’a aucune clé : il ne lit ni les patients ni les saisies.' }),
       h('label', { class: 'case' }, actif, h('span', { text: 'Ouvrir le gardien sur les postes où Tessera est installé, à l’ouverture de la session' })),
@@ -64,6 +70,12 @@
       h('div', { class: 'grille-2' }, h('label', {}, 'Dossier relais, partagé sur un poste du service (vide : aucun)', relais), h('label', {}, 'Échanger', fe),
         h('label', {}, 'Commencer après (minutes sans réseau)', delai), h('label', {}, 'Clés navettes autorisées : un numéro par ligne (vide : toute clé préparée par le gardien)', cles)),
       h('label', { class: 'case' }, navette, h('span', { text: 'Échanger aussi par clé USB navette : une clé préparée est échangée dès qu’elle est branchée, sans réseau' })),
+      h('h3', { text: 'Copie complète sur deux clés USB' }),
+      h('p', { class: 'muted', text: 'Pour reconstituer Tessera si le réseau, le dossier de secours et les postes sont perdus. La clé A et la clé B, préparées dans le gardien, sont copiées dès qu’elles sont branchées : application et données chiffrées, sans les exports. Alterner les deux clés et garder à l’abri celle qui n’est pas branchée.' }), ecart,
+      usb ? h('div', { class: 'pile', 'data-usb': '' }, h('div', { class: 'grille-2' }, h('label', {}, 'Prévenir sans clé à jour depuis (heures)', ud), h('label', {}, 'Clé laissée branchée : recopier', uf),
+        h('label', {}, 'Clés de reconstitution autorisées : un numéro par ligne (vide : toute clé préparée par le gardien)', un)),
+      h('label', { class: 'case' }, uc, h('span', { text: 'Exiger la protection BitLocker de Windows sur ces clés (conseillé)' })))
+        : h('p', { class: 'muted', 'data-usb-inactif': '', text: 'Fonction désactivée. Elle s’active dans Validations, après l’avis du responsable de la sécurité informatique.' }),
       h('p', { class: 'muted', text: 'Tessera écrit un seul fichier, sans mot de passe ni donnée de patient, dans le dossier « gardien » du réseau. Ce dossier doit être en lecture seule pour les agents : ce droit se règle dans Windows, une seule fois. Les postes relisent le fichier toutes les 15 minutes.' }), etat,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: enregistrer }, 'Enregistrer pour les postes…'), h('button', { class: 'btn', type: 'button', onclick: telecharger }, 'Télécharger le fichier')));
   }

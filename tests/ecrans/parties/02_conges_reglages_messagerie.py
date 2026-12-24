@@ -114,6 +114,13 @@ with parcours() as (a, ctx, nav):
     verifier(a.get_by_text('écrivez le chemin complet').count() == 1, 'gardien : chemin incomplet refusé')
     gar.get_by_label('Dossier de secours').fill('\\\\serveur-b\\secours\\Tessera'); gar.get_by_label('Contrôle d’intégrité').select_option('120'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); attendre_vrai(a, 'SIC.ui.config().gardien.frequences.integrite === 120')
     verifier(a.evaluate("SIC.ui.config().gardien.frequences.integrite") == 120, 'gardien : réglages enregistrés'); gar.scroll_into_view_if_needed(); capture(a, 'gardien-reglages')
+    # Copie sur deux clés USB (0.153.0) : activée sur accord dans la démonstration ; clé en double refusée ; désactivation signalée
+    verifier(a.locator('tr', has_text='Clé A').filter(has_text='clé USB, copie complète').count() == 1, 'clé USB : clés A et B dans la liste des copies')
+    verifier(gar.get_by_label('Prévenir sans clé à jour').input_value() == '72' and gar.get_by_label('Exiger la protection BitLocker').is_checked() and not gar.locator('[data-usb-ecart]').is_visible(), 'clé USB : réglages affichés')
+    gar.get_by_label('Clés de reconstitution autorisées').fill('A1B2C3D4'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
+    verifier(a.get_by_text('ne peut pas être à la fois').count() == 1, 'clé USB : même clé que la navette refusée')
+    a.evaluate("async () => { await SIC.ui.App.session.enregistrer('CONFIG', { cle: 'validations', valeur: SIC.validations.changer(SIC.ui.config(), 'copie-cle-usb', { etat: 'desactive' }) }); SIC.ui.rendreContenu(); }"); time.sleep(1.5)
+    verifier(gar.locator('[data-usb-ecart]').is_visible() and gar.locator('[data-usb-inactif]').count() == 1, 'clé USB : désactivée dans Validations, réglages des postes à enregistrer de nouveau'); capture(a, 'gardien-cle-usb')
     # Restaurer depuis le dossier de secours (0.150.0) : secours fictif, trois saisies fictives abîmées
     verifier(a.get_by_label('Restauration depuis un dossier de secours : cause obligatoire').is_checked(), 'restauration : cause obligatoire par défaut, réglable')
     a.get_by_role('button', name='Restaurer depuis un dossier de secours…').click()
