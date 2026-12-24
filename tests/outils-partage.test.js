@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const OUTILS = path.join(__dirname, '..', 'kit', 'outils');
 const SCRIPTS = ['mettre-a-jour-outil.ps1', 'verifier-outil.ps1'];
-const TOUS = SCRIPTS.concat('copie-locale-outil.ps1', 'installer-poste.ps1', 'miroir-robocopy.ps1', 'gardien.ps1');
+const TOUS = SCRIPTS.concat('copie-locale-outil.ps1', 'installer-poste.ps1', 'miroir-robocopy.ps1', 'gardien.ps1', 'tester-poste.ps1');
 const lire = (n) => fs.readFileSync(path.join(OUTILS, n), 'utf8');
 
 test('Outils du partage : scripts présents, en UTF-8 avec BOM (accents lus par Windows PowerShell 5.1), sous licence', () => {

@@ -61,7 +61,7 @@ $PROGRAMMES = Join-Path $env:ProgramFiles 'Tessera Sante'
 $NOM_TACHE = 'TesseraSante - mise a jour du poste'
 $NOM_DEMARRAGE = 'Tessera Sante - mise a jour.lnk'
 $NOM_BUREAU = 'Tessera Santé.lnk'
-$SCRIPTS = @('installer-poste.ps1', 'copie-locale-outil.ps1', 'miroir-robocopy.ps1', 'gardien.ps1')
+$SCRIPTS = @('installer-poste.ps1', 'copie-locale-outil.ps1', 'miroir-robocopy.ps1', 'gardien.ps1', 'tester-poste.ps1')
 
 # ------------------------------------------------------------------ Outils communs
 function Dire([string]$texte) { Write-Host $texte }

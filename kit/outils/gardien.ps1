@@ -834,7 +834,9 @@ function Afficher {
       $l += (Carte-Communs)
       $n = New-Object System.Windows.Forms.CheckBox; $n.Text = 'Me prévenir par une notification en cas d''anomalie'; $n.AutoSize = $true; $n.Font = New-Object System.Drawing.Font('Segoe UI', 9.5); $n.Checked = $script:notifications
       $n.Add_CheckedChanged({ $script:notifications = $this.Checked; Ecrire-Json $F_CHOIX ([ordered]@{ notifications = $script:notifications }) })
-      $l += (Pile $BLANC @((Texte 'Mes choix sur ce poste' 11 $true), $n)); $l += (Texte ('Gardien ' + $VERSION + '. Lancé à l''ouverture de la session Windows.') 9 $false $GRIS)
+      $l += (Pile $BLANC @((Texte 'Mes choix sur ce poste' 11 $true), $n))
+      $l += (Pile $BLANC @((Texte 'Une erreur sur ce poste ?' 11 $true), (Texte 'Windows, réseau, copies, gardien, clés USB et navigateur essayés en quelques minutes. Rien n''est modifié ; un rapport sans aucun nom est déposé sur le bureau.' 9.5 $false $GRIS), (Bouton 'Tester ce poste' 'tester')))
+      $l += (Texte ('Gardien ' + $VERSION + '. Lancé à l''ouverture de la session Windows.') 9 $false $GRIS)
     }
     'journal' {
       $j = New-Object System.Windows.Forms.TextBox; $j.Multiline = $true; $j.ReadOnly = $true; $j.ScrollBars = 'Vertical'; $j.BackColor = $BLANC; $j.Font = New-Object System.Drawing.Font('Segoe UI', 9); $j.Size = New-Object System.Drawing.Size(($COLONNE + 28), 440); $j.AccessibleName = 'Journal du gardien'
@@ -852,6 +854,11 @@ function Executer-Commande([string]$commande) {
     elseif ($commande -like 'page:*') { Montrer $commande.Substring(5) }
     elseif ($commande -match '^(navette|preparer|usb|preparer-a|preparer-b):[A-Z]:$' -or $commande -eq 'relais') { Demander $commande }
     elseif ($commande -eq 'ouvrir') { Ouvrir-Tessera }
+    elseif ($commande -eq 'tester') {
+      # Essais du poste, dans leur propre fenêtre ; rapport sans aucun nom sur le bureau (tester-poste.ps1)
+      $essais = Join-Path $PSScriptRoot 'tester-poste.ps1'; if (-not (Test-Path -LiteralPath $essais)) { $essais = Join-Path $Reseau 'tester-poste.ps1' }
+      Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $essais + '" -Reseau "' + $Reseau.TrimEnd('\') + '" -Racine "' + $Racine.TrimEnd('\') + '"')
+    }
     elseif ($commande -eq 'incident') { Ouvrir-Tessera; $icone.ShowBalloonTip(8000, 'Déclarer un incident', 'Dans Tessera : Paramètres, puis Mode secours.', [System.Windows.Forms.ToolTipIcon]::Info) }
     elseif ($commande -eq 'tout') { Demander 'locale'; if ($script:communs.chemin) { Demander 'secours!' } }
     elseif ($commande -eq 'secours') { Demander 'secours!' }

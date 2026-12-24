@@ -23,7 +23,8 @@
     { code: 'affichage', libelle: 'Disposition et affichage', section: 'tessera' },
     { code: 'validations', libelle: 'Validations', section: 'tessera' },
     { code: 'installes', libelle: 'Modules installés', section: 'tessera' },
-    { code: 'apropos', libelle: 'À propos', section: 'tessera' }
+    { code: 'apropos', libelle: 'À propos', section: 'tessera' },
+    { code: 'developpeurs', libelle: 'Options pour les développeurs', section: 'tessera' }
   ];
   // Rubriques du socle (onglet, ou onglet|rubrique) et rubriques de modules qui relèvent d'un réglage commun
   var RANGEMENT = {
@@ -36,7 +37,7 @@
     'admin-secours': 'secours',
     validations: 'validations', usage: 'validations',
     'admin-installes': 'installes',
-    'admin|apropos': 'apropos'
+    'admin|apropos': 'apropos', 'admin|developpeurs': 'developpeurs'
   };
   // Titre précisé quand la rubrique n'est plus sous le nom de son module (« Données cliniques » de Patients : qui y a accès)
   var TITRES = { 'admin-patients|acces-clinique': 'Accès aux données cliniques', 'admin-patients|patients-champs': 'Données ajoutées aux fiches' };

@@ -1503,7 +1503,12 @@
       }
       if (coffre.version === 2) {
         await T.appliquerDroits(travail(s), coffre, comptesPourClesAvec(comptes, config(s)), aDroitPour(s), { approuve: approbation(s) });   // clés selon les droits, nouvelle génération si retrait
-        if (!actif) delete coffre.agents[userId];
+        if (!actif) {
+          // Clé de signature choisie par l'agent (mot de passe changé) et reliée à sa clé attestée : attestée avant l'oubli
+          // de sa fiche, sinon ses saisies faites depuis ce changement seraient écartées (0.156.0)
+          if (SG() && coffre.agents[userId]) (await SG().clesValides({ agents: { [userId]: coffre.agents[userId] } }, s.controle && s.controle.etat))[userId].cles.forEach(function (p) { retenirSignature(s, userId, p); });
+          delete coffre.agents[userId];
+        }
       }
     });
     var c2 = this.comptes.filter(function (x) { return x.id === userId; })[0];

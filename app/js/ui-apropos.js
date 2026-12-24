@@ -77,7 +77,7 @@
       tableau('Avant l’écran de connexion', l.avant),
       tableau('Dernière connexion', l.connexion),
       l.journaux.length ? h('p', { class: 'muted', text: 'Lectures les plus longues (journaux lus en même temps) : ' + l.journaux.map(function (j) { return j.nom + ' ' + j.duree; }).join(', ') + '.' }) : null,
-      l.avant.length || l.connexion.length ? h('div', { class: 'actions gauche' }, copie) : h('p', { class: 'muted', text: 'Aucune mesure pour le moment.' }));
+      l.avant.length || l.connexion.length ? h('div', { class: 'actions gauche' }, copie, U.essais.bouton('btn')) : h('p', { class: 'muted', text: 'Aucune mesure pour le moment.' }));
   }
 
   /** Fenêtre « À propos », accessible à tous les agents depuis l'en-tête. */

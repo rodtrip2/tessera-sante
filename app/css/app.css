@@ -2111,3 +2111,10 @@ progress { width: 100%; accent-color: var(--accent); }
 .chambre-gardee { background: var(--late-soft); color: var(--late); border-radius: 4px; padding: 1px 5px; }
 .liste-passee .table-wrap { background: repeating-linear-gradient(135deg, var(--surface), var(--surface) 14px, var(--muted-soft) 14px, var(--muted-soft) 28px); border-style: dashed; }
 .liste-patients td.cl-court, .liste-sortis td.cl-court { max-width: 18em; }
+
+/* Essais de Tessera (0.156.0) */
+.essais-voile { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+.liste-essais { list-style: none; margin: 0; padding: 0; }
+.liste-essais .essai { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.liste-essais .essai .badge { justify-self: start; }
+.essai-detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; color: var(--ink-2); }

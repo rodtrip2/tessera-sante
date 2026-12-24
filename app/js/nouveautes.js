@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.156.0', date: '2026-12-25', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'Des essais vérifient Tessera dans son ensemble sur ce poste et préparent un rapport sans aucun nom. Paramètres, Options pour les développeurs.' }
+    ] },
     { version: '0.155.0', date: '2026-12-24', lignes: [
       { texte: 'Après une mise à jour, Tessera montre une fois ce qui a changé pour vous. Vous le retrouvez ensuite dans le menu « Plus », « Ce qui a changé ».' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', texte: 'Copie de secours : le bouton « Vérifier la copie de secours » la relit en entier et garde la date et le résultat. Paramètres, Sauvegardes et exports.' }

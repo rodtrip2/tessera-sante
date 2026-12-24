@@ -185,3 +185,16 @@ test('Module de signature : vérification sans exigence (saisie ancienne, clé i
   const v2 = await SG.clesValides({ agents: { u1: { sig: [faux] } } }, { signatures: { u1: [k.publique] } });
   assert.deepEqual(v2.u1.cles, [k.publique]);
 });
+
+test('Compte fermé après un changement de mot de passe : ses saisies restent lues (0.156.0)', async () => {
+  const { racine, admin, id } = await equipe();
+  const ide = await co(racine, 'ide', 'mot de passe ide');
+  await ide.changerMonMotDePasse('mon nouveau mot de passe');            // nouvelle clé de signature, reliée à l'ancienne par l'agent
+  const e = await ide.enregistrer('MESURE_DEBUT', { mesureId: 'M9', patientId: 'P', service: 'A', typeMesure: 'Isolement', debut: Date.now() - 3600e3, csi: true });
+  await admin.chargerCoffre(); await admin.synchroniser();
+  await admin.modifierRoles(id('ide'), ['IDE'], false, ['A']);
+  const s = await co(racine, 'admin', 'mot de passe solide'); await s.verifierIntegrite();
+  assert.deepEqual(s.saisiesEcartees(), []);
+  assert.ok(s.evts.some((x) => x.id === e.id) && s.etat.mesures.M9);
+  assert.equal(s.anomaliesIntegrite(), false);
+});
