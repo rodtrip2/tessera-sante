@@ -33,7 +33,9 @@
       'demo-copie-1': { nom: 'data', type: 'local', poste: 'Salle de soins (fictif)', derniere: new Date(Date.now() - 6e5).toISOString() },
       'demo-copie-2': { nom: 'data', type: 'local', poste: 'Bureau infirmier (fictif)', derniere: new Date(Date.now() - 12e5).toISOString() },
       // Copie robocopy suspendue (0.149.0)
-      'demo-secours': { nom: 'Tessera-secours', type: 'serveur', poste: 'SRV-FICTIF', outil: 'robocopy', derniere: new Date(Date.now() - 36e5).toISOString(), suspendue: new Date(Date.now() - 27e5).toISOString(), changees: 34 } } };
+      'demo-secours': { nom: 'Tessera-secours', type: 'serveur', poste: 'SRV-FICTIF', outil: 'robocopy', derniere: new Date(Date.now() - 36e5).toISOString(), suspendue: new Date(Date.now() - 27e5).toISOString(), changees: 34 },
+      'cle-0A0A0A0A': { nom: 'Clé A', type: 'cle', poste: 'Bureau du cadre (fictif)', outil: 'robocopy', derniere: new Date(Date.now() - 5 * 36e5).toISOString() },
+      'cle-0B0B0B0B': { nom: 'Clé B', type: 'cle', poste: 'Bureau du cadre (fictif)', outil: 'robocopy', derniere: new Date(Date.now() - 29 * 36e5).toISOString() } } };
     etat.poste = await SIC.Dossier.miroirPoste('serveur');
     etat.autorise = etat.poste ? await etat.poste.autorise(false) : false;
     etat.local = await SIC.Dossier.miroirPoste('local');
@@ -54,7 +56,7 @@
   }
   /** Dernière copie vers un dossier de secours du service (hors copies locales des postes). */
   function derniereServeur() {
-    return miroirsConnus().filter(function (x) { return x.type !== 'local'; })[0] || null;
+    return miroirsConnus().filter(function (x) { return x.type !== 'local' && x.type !== 'cle'; })[0] || null;
   }
 
   /** Synchronisation d'un lien de ce poste ('serveur' ou 'local') ; silencieuse sauf `manuel`. */
@@ -111,6 +113,9 @@
     miroirsConnus().filter(texteChangees).forEach(function (x) {
       res.push(h('li', { class: 'urgent' }, h('b', { text: 'Copie de secours' }), ' — « ' + (x.nom || '?') + ' »' + (x.poste ? ' (' + x.poste + ')' : '') + ' : ' + texteChangees(x) + '. Une saisie ne change jamais une fois écrite : fichiers abîmés ou rançongiciel possible. Prévenez le service informatique et cherchez la cause avant toute restauration ; la copie garde les bonnes versions.'));
     });
+    // Clés de reconstitution (0.153.0) : la plus récente des deux compte
+    var cle = miroirsConnus().filter(function (x) { return x.type === 'cle'; })[0], heures = SIC.gardien.options(s.etat.config).usb.delai;
+    if (cle && SIC.gardien.usbActive(s.etat.config) && Date.now() - (cle.derniere ? dateEtat(cle.derniere) : 0) > heures * 3600000) res.push(h('li', {}, h('b', { text: 'Clé USB' }), ' — aucune clé à jour depuis plus de ' + heures + ' heures (' + cle.nom + (cle.derniere ? ', le ' + U.date(dateEtat(cle.derniere)) : '') + '). Branchez la clé A ou la clé B sur le poste qui fait ces copies' + (cle.poste ? ' (' + cle.poste + ')' : '') + '.'));
     var o = optionsMiroir(s.etat.config);
     if (!o.attendu) return res;
     var srv = derniereServeur(), der = srv && srv.derniere ? dateEtat(srv.derniere) : 0;
@@ -239,9 +244,9 @@
       if (connus.length) zone.appendChild(h('div', { class: 'table-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Dossier de secours', 'Nature', 'Tenu à jour par', 'Dernière copie', ''].map(function (t) { return h('th', { text: t }); }))),
         h('tbody', {}, connus.map(function (x) {
-          var vieux = !x.derniere || Date.now() - dateEtat(x.derniere) > ALERTE_HEURES * 3600000;
+          var vieux = !x.derniere || Date.now() - dateEtat(x.derniere) > (x.type === 'cle' ? SIC.gardien.options(U.config()).usb.delai : ALERTE_HEURES) * 3600000;
           return h('tr', {}, h('td', { text: x.nom || '—' }),
-            h('td', { text: x.type === 'local' ? 'copie locale d’un poste, ' + contenuCopie(x) : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
+            h('td', { text: x.type === 'local' ? 'copie locale d’un poste, ' + contenuCopie(x) : x.type === 'cle' ? 'clé USB, copie complète (gardien)' : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
             h('td', { text: x.poste || '—' }),
             h('td', {}, h('span', { class: vieux ? 'texte-bad' : null, text: x.derniere ? U.date(dateEtat(x.derniere)) : 'jamais' }), texteChangees(x) ? h('div', { class: 'texte-bad', 'data-changees': x.id, text: texteChangees(x) }) : null),
             h('td', {}, x.id && x.type === 'local' && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Services copiés sur ' + (x.poste || x.nom), onclick: function () { action(function () { return dialogueServices(x); }); } }, 'Services…') : null, ' ', x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {

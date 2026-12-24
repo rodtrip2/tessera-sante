@@ -7,7 +7,9 @@
 #   - le contrôle d'intégrité, sans aucune clé : le gardien ne lit ni les patients ni les saisies ;
 #   - sans réseau, le transport des saisies entre les postes du service, par un dossier relais ou une clé USB navette. Il
 #     remplit et vide « data\echange-gardien » ; Tessera, ouvert sur la copie du poste, y dépose ses saisies et vérifie
-#     avec ses clés celles qui arrivent. Ajout seul ; un support qui contient autre chose est refusé en entier.
+#     avec ses clés celles qui arrivent. Ajout seul ; un support qui contient autre chose est refusé en entier ;
+#   - la copie complète (application, outils, données chiffrées, sans les exports) sur deux clés USB en alternance, pour
+#     reconstituer Tessera si le réseau et les postes sont perdus. Désactivée tant que l'administrateur ne l'active pas.
 #
 # Réglages communs : « gardien\reglages-gardien.json », à côté de « app », enregistré par l'administrateur depuis Tessera.
 # Ce dossier doit être en lecture seule pour les agents (droits Windows du partage). Sans ce fichier, ou s'il porte
@@ -24,7 +26,7 @@ param(
   # Dossier de Tessera sur ce poste
   [Parameter(Mandatory = $true)][string]$Racine,
   # Une seule action, sans fenêtre (utilisé par la fenêtre elle-même)
-  [ValidateSet('', 'reglages', 'locale', 'secours', 'integrite', 'relais', 'navette', 'preparer')][string]$Action = '',
+  [ValidateSet('', 'reglages', 'locale', 'secours', 'integrite', 'relais', 'navette', 'preparer', 'usb', 'preparer-a', 'preparer-b')][string]$Action = '',
   # Copie de secours demandée par l'agent : faite même si l'échéance n'est pas atteinte
   [switch]$Maintenant,
   # Clé USB à échanger ou à préparer (ex. E:)
@@ -37,14 +39,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
-$VERSION = '0.2.0'
+$VERSION = '0.3.0'
 $DOSSIER = Join-Path $env:LOCALAPPDATA 'Tessera\gardien'
 $F_ETAT = Join-Path $DOSSIER 'etat.json'; $F_JOURNAL = Join-Path $DOSSIER 'journal.txt'
 $F_COMMUNS = Join-Path $DOSSIER 'reglages-recus.json'; $F_CHOIX = Join-Path $DOSSIER 'choix.json'
 $PROGRAMMES = Join-Path $env:ProgramFiles 'Tessera Sante'
 $PARTAGES = Join-Path $Reseau 'gardien\reglages-gardien.json'
 $NOMS = [ordered]@{ locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité des données' }
-$ECHANGES = [ordered]@{ relais = 'Dossier relais'; navette = 'Clé navette' }; $TOUTES = @($NOMS.Keys) + @($ECHANGES.Keys)
+$ECHANGES = [ordered]@{ relais = 'Dossier relais'; navette = 'Clé navette' }; $TOUTES = @($NOMS.Keys) + @($ECHANGES.Keys) + @('usb')
 if (-not (Test-Path -LiteralPath $DOSSIER)) { New-Item -ItemType Directory -Path $DOSSIER -Force | Out-Null }
 
 # ------------------------------------------------------------------ Fichiers et réglages
@@ -56,6 +58,11 @@ function Ecrire-Json([string]$fichier, $objet) { [System.IO.File]::WriteAllText(
 function Noter([string]$action, [string]$texte) {
   if ((Test-Path -LiteralPath $F_JOURNAL) -and (Get-Item -LiteralPath $F_JOURNAL).Length -gt 1MB) { Move-Item -LiteralPath $F_JOURNAL -Destination ($F_JOURNAL + '.ancien') -Force }
   [System.IO.File]::AppendAllText($F_JOURNAL, ((Get-Date -Format 'dd/MM/yyyy HH:mm') + "`t" + $action + "`t" + ($texte -replace '[\r\n\t]+', ' ') + "`r`n"), $UTF8)
+}
+function Nom-Action([string]$quoi) {
+  if ($quoi -eq 'usb') { return 'Clé USB' }
+  if ($ECHANGES.Contains($quoi)) { return $ECHANGES[$quoi] }
+  return $NOMS[$quoi]
 }
 function Nombre($valeur, [int]$defaut, [int]$min, [int]$max) {
   $n = 0
@@ -69,7 +76,7 @@ function Chemin-Valide([string]$c) {
 function Normaliser($o) {
   # Réglages communs contrôlés : une valeur inattendue reprend la valeur par défaut, un chemin inattendu est ignoré
   if ($null -eq $o -or $o.format -ne 'tessera-gardien' -or $o.v -ne 1) { return $null }
-  $f = $o.frequences; $s = $o.secours; $e = $o.echanges
+  $f = $o.frequences; $s = $o.secours; $e = $o.echanges; $u = $o.usb
   $exports = 'exports'
   if ([string]$o.exports -match '^[^\\/:*?"<>|]+([\\/][^\\/:*?"<>|]+)*$' -and [string]$o.exports -notmatch '(^|[\\/])\.\.?([\\/]|$)') { $exports = ([string]$o.exports).Replace('/', '\') }
   return [pscustomobject]@{
@@ -77,6 +84,8 @@ function Normaliser($o) {
     locale = (Nombre $f.locale 30 5 1440); secours = (Nombre $f.secours 15 5 1440); integrite = (Nombre $f.integrite 60 5 1440)
     chemin = (Chemin-Valide ([string]$s.chemin)); seuil = (Nombre $s.seuil 20 1 1000)
     relais = (Chemin-Valide ([string]$e.relais)); navette = ($e.navette -eq $true); delai = (Nombre $e.delai 2 0 60); echange = (Nombre $e.frequence 2 1 60)
+    usb = ($u.actif -eq $true); usbDelai = (Nombre $u.delai 72 1 720); usbFrequence = (Nombre $u.frequence 240 30 1440); usbChiffree = ($u.chiffree -ne $false)
+    usbCles = @($u.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
     cles = @($e.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
   }
 }
@@ -373,14 +382,103 @@ function Preparer-Cle($communs) {
   Poser (Join-Path $moi.chemin $REPERE) $support $REPERE
   return (Resultat 0 ('Clé préparée (numéro ' + (Numero-Cle $Cle) + ').'))
 }
+
+# --- Clé de reconstitution : copie complète, sur deux clés en alternance
+$REPERE_CLE = 'tessera-copie.json'; $LISEZMOI = 'LISEZ-MOI.txt'; $SUR_CLE = @('installer-tessera.cmd', 'mettre-a-jour-tessera.cmd', 'mettre-a-jour-outil.ps1', 'installer-ce-poste.cmd', 'installer-poste.ps1', 'copie-locale-outil.ps1', 'miroir-robocopy.ps1', 'gardien.ps1', 'verifier-outil.ps1')
+function Support-Cle { return $(if ($Cle -match '^[A-Za-z]:$') { $Cle + '\' } else { $Cle }) }
+function Lire-Repere-Cle([string]$support) {
+  $x = Lire-Json (Join-Path $support $REPERE_CLE)
+  if ($x -and $x.format -eq 'tessera-copie-usb' -and @('A', 'B') -ccontains [string]$x.nom -and $x.donnees) { return $x }
+  return $null
+}
+function Creation-Coffre([string]$data) {
+  # Date de création des données, lue comme un texte : c'est leur identifiant
+  try { return [regex]::Match([System.IO.File]::ReadAllText((Join-Path $data 'coffre.json'), $UTF8), '"creeLe"\s*:\s*"([^"]+)"').Groups[1].Value } catch { return '' }
+}
+function Intrus-Cle([string]$support) {
+  return @((New-Object System.IO.DirectoryInfo $support).EnumerateFileSystemInfos() | Where-Object { (Est-Lien $_) -or @('System Volume Information', '$RECYCLE.BIN', 'Tessera', $REPERE_CLE, $LISEZMOI) -notcontains $_.Name } | ForEach-Object { $_.Name })
+}
+function Cle-Chiffree([string]$support) {
+  # BitLocker To Go, sans droit d'administrateur : 1, 3 ou 5 = protégée
+  try { $v = (New-Object -ComObject Shell.Application).NameSpace($support).Self.ExtendedProperty('System.Volume.BitLockerProtection'); return (@(1, 3, 5) -contains [int]$v) } catch { return $false }
+}
+function Refus-Cle($communs, [string]$support) {
+  # Motif de refus, avant toute lecture du contenu et toute écriture
+  if (-not $communs.usb) { return (Resultat 6 'Copie sur clé USB non activée dans les réglages communs.') }
+  if ($communs.usbCles.Count -and $communs.usbCles -notcontains (Numero-Cle $Cle)) { return (Resultat 3 'Clé non autorisée par l''administrateur : rien n''y a été écrit.' @('Clé USB non autorisée par l''administrateur.')) }
+  if (-not (Test-Path -LiteralPath $support)) { return (Resultat 1 'Clé retirée.') }
+  if ($communs.usbChiffree -and -not (Cle-Chiffree $support)) { return (Resultat 3 'Cette clé n''est pas protégée par BitLocker : rien n''y a été écrit. L''activer dans Windows (clic droit sur la clé, Activer BitLocker), ou demander au service informatique.' @('Clé USB non protégée par BitLocker.')) }
+  return $null
+}
+function Ecrire-Repere-Cle([string]$support, [string]$nom, [string]$donnees, [string]$derniere) { Ecrire-Json (Join-Path $support $REPERE_CLE) ([ordered]@{ format = 'tessera-copie-usb'; v = 1; nom = $nom; donnees = $donnees; derniere = $derniere }) }
+function Preparer-Usb($communs, [string]$nom) {
+  $support = Support-Cle; $refus = Refus-Cle $communs $support; if ($refus) { return $refus }
+  if (Lire-Repere-Cle $support) { return (Resultat 6 'Cette clé est déjà préparée.') }
+  if (@((New-Object System.IO.DirectoryInfo $support).EnumerateFileSystemInfos() | Where-Object { @('System Volume Information', '$RECYCLE.BIN') -notcontains $_.Name }).Count) { return (Resultat 6 'Cette clé n''est pas vide : rien n''y a été écrit. Utiliser une clé vide, réservée à cet usage.') }
+  $creation = Creation-Coffre (Dossier-Donnees); if (-not $creation) { return (Resultat 1 'Dossier principal injoignable : préparer la clé au retour du réseau.') }
+  Ecrire-Repere-Cle $support $nom $creation ''
+  return (Resultat 0 ('Clé ' + $nom + ' préparée (numéro ' + (Numero-Cle $Cle) + '). La première copie commence.'))
+}
+function Relire-Cle([string]$data, [string]$cible, [datetime]$depuis) {
+  # Saisies écrites pendant ce passage, relues et comparées ; une copie abîmée est retirée de la clé et refaite au passage suivant
+  $x = @{ relues = 0; abimees = 0 }
+  foreach ($d in (Dossiers-Saisies $cible)) {
+    foreach ($f in (New-Object System.IO.DirectoryInfo (Join-Path $cible $d)).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) {
+      if ($f.CreationTimeUtc -lt $depuis) { continue }
+      $source = $data.TrimEnd('\') + $f.FullName.Substring($cible.Length)
+      if (-not [System.IO.File]::Exists($source)) { continue }
+      $x.relues++; $bon = $false
+      try { $bon = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash } catch { }
+      if (-not $bon) { $x.abimees++; try { [System.IO.File]::Delete($f.FullName) } catch { } }
+    }
+  }
+  return $x
+}
+function Faire-Usb($communs) {
+  $support = Support-Cle; $refus = Refus-Cle $communs $support; if ($refus) { return $refus }
+  $x = Lire-Repere-Cle $support; if (-not $x) { return (Resultat 6 'Cette clé n''est pas préparée pour la copie complète.') }
+  $nom = 'Clé ' + $x.nom; $intrus = @(Intrus-Cle $support)
+  if ($intrus.Count) { return (Resultat 3 ($nom + ' refusée : ' + $intrus.Count + ' élément(s) inattendu(s) (' + (($intrus | Select-Object -First 3) -join ', ') + '). Rien n''a été copié. Ne plus l''utiliser et prévenir le service informatique.') @($nom + ' refusée : contenu inattendu.')) }
+  $data = Dossier-Donnees; $creation = Creation-Coffre $data
+  if (-not (Reseau-Present) -or -not $creation) { return (Resultat 1 ($nom + ' : dossier principal injoignable, copie au retour du réseau.')) }
+  # ConvertFrom-Json peut rendre une date : le repère est comparé comme un texte
+  if ([regex]::Match([System.IO.File]::ReadAllText((Join-Path $support $REPERE_CLE), $UTF8), '"donnees"\s*:\s*"([^"]+)"').Groups[1].Value -cne $creation) { return (Resultat 3 ($nom + ' sert à d''autres données : rien n''a été copié.') @($nom + ' : autres données.')) }
+  $la = Join-Path $support 'Tessera'; $cible = Join-Path $la 'data'; $debut = (Get-Date).ToUniversalTime().AddSeconds(-5)
+  [void][System.IO.Directory]::CreateDirectory($cible)
+  # Application contrôlée fichier par fichier ; la version précédente reste dans « app.ancien »
+  & (Join-Path $PSScriptRoot 'copie-locale-outil.ps1') -Source (Join-Path $Reseau 'app') -Local (Join-Path $la 'app') -Raccourci '' -Journal (Join-Path $DOSSIER 'copie-cle.log') | Out-Null
+  $app = $LASTEXITCODE
+  foreach ($n in $SUR_CLE) { $f = Join-Path $Reseau $n; if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination (Join-Path $la $n) -Force } }
+  $f = Join-Path $Reseau 'reference-empreintes\ADAPTATION-LOCALE.txt'
+  if (Test-Path -LiteralPath $f) { [void][System.IO.Directory]::CreateDirectory((Join-Path $la 'reference-empreintes')); Copy-Item -LiteralPath $f -Destination (Join-Path $la 'reference-empreintes') -Force }
+  $r = Lancer-Script 'miroir-robocopy.ps1' @('-Type', 'cle', '-Identifiant', $(if (Numero-Cle $Cle) { Numero-Cle $Cle } else { [string]$x.nom }), '-Libelle', $nom, '-Principal', $data, '-Secours', $cible, '-Exports', $communs.exports, '-Seuil', [string]$communs.seuil, '-Journal', (Join-Path $DOSSIER 'copie-cle.log'))
+  if (-not (Test-Path -LiteralPath $support)) { return (Resultat 2 ($nom + ' retirée pendant la copie : la rebrancher pour la terminer.') @($nom + ' retirée pendant la copie.')) }
+  $libre = ''; try { $libre = ' ; ' + [Math]::Round((New-Object System.IO.DriveInfo $support).AvailableFreeSpace / 1GB, 1).ToString([Globalization.CultureInfo]::GetCultureInfo('fr-FR')) + ' Go libres' } catch { }
+  if ($r.Code -eq 3) { return (Resultat 3 ($nom + ' : copie suspendue, trop de saisies existantes ont changé dans le dossier principal. La clé garde les bonnes versions : la retirer et la mettre à l''abri.') @('Copie sur clé USB suspendue : des saisies existantes ont changé dans le dossier principal.')) }
+  if ($r.Code -ne 0 -or $app -ne 0) { return (Resultat 2 ($nom + ' : copie incomplète (clé pleine, abîmée ou retirée ?)' + $libre + '. Détail dans copie-cle.log.') @($nom + ' : copie incomplète.')) }
+  $relu = Relire-Cle $data $cible $debut
+  if ($relu.abimees) { return (Resultat 3 ($nom + ' : ' + $relu.abimees + ' saisie(s) mal écrite(s) sur la clé, à refaire. Si cela se répète, changer de clé.') @($nom + ' : saisies mal écrites, clé peut-être abîmée.')) }
+  $n = (Lister-Saisies $cible $null).Count; $le = Get-Date
+  [System.IO.File]::WriteAllText((Join-Path $support $LISEZMOI), ("TESSERA SANTÉ : CLÉ DE RECONSTITUTION " + $x.nom + "`r`n`r`nCopie complète du " + $le.ToString('dd/MM/yyyy HH:mm') + ", version " + (Version-App (Join-Path $la 'app')) + ". Données chiffrées : illisibles sans le mot de passe d'un agent.`r`n`r`nÀ n'utiliser que si le dossier réseau et le dossier de secours sont perdus :`r`n1. Vérifier avec le service informatique que le poste ou le serveur est sain. Ne jamais brancher la clé sur un poste suspect.`r`n2. Copier le dossier « Tessera » de la clé à son nouvel emplacement. Ne pas travailler sur la clé.`r`n3. Ouvrir app\index.html avec Edge ou Chrome, puis choisir le dossier « data » copié. Tessera le présente comme un dossier de secours : suivre le document 04 du kit.`r`n4. Garder la clé intacte, et l'autre clé à l'abri, jusqu'à la fin de la vérification.`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+  Ecrire-Repere-Cle $support ([string]$x.nom) $creation $le.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+  return (Resultat 0 ($nom + ' : copie complète terminée, ' + $n + ' saisies, dont ' + $relu.relues + ' nouvelle(s) relue(s)' + $libre + '.'))
+}
+function Derniere-Cle([string]$data) {
+  # Copie la plus récente sur une clé, tous postes confondus, d'après l'état tenu dans le dossier principal
+  $e = Lire-Json (Join-Path $data 'miroir-etat.json'); $m = $null
+  if ($e -and $e.miroirs) { foreach ($p in $e.miroirs.PSObject.Properties) { if ($p.Value.type -eq 'cle') { $d = En-Date $p.Value.derniere; if ($d -and (-not $m -or $d -gt $m)) { $m = $d } } } }
+  return $(if ($m) { $m.ToString('s') } else { '' })
+}
 function Faire([string]$quoi, $communs) {
   try {
+    if ($quoi -eq 'usb') { return (Faire-Usb $communs) }
+    if ($quoi -like 'preparer-?') { return (Preparer-Usb $communs $quoi.Substring(9).ToUpper()) }
     if ($ECHANGES.Contains($quoi)) { return (Faire-Echange $quoi $communs) }
     if ($quoi -eq 'preparer') { return (Preparer-Cle $communs) }
     if ($quoi -eq 'locale') { return (Faire-Locale) }
     if ($quoi -eq 'secours') { return (Faire-Secours $communs) }
     return (Faire-Integrite $communs)
-  } catch { return (Resultat 2 ('Erreur : ' + $_.Exception.Message) @($(if ($ECHANGES.Contains($quoi)) { $ECHANGES[$quoi] } else { $NOMS[$quoi] }) + ' en échec.')) }
+  } catch { return (Resultat 2 ('Erreur : ' + $_.Exception.Message) @((Nom-Action $quoi) + ' en échec.')) }
 }
 
 # ------------------------------------------------------------------ État gardé entre deux ouvertures
@@ -394,9 +492,9 @@ function Enregistrer-Resultat($etat, [string]$quoi, $r) {
   # Rend vrai si le résultat dit autre chose que le précédent
   $x = $etat[$quoi]; $nouveau = ($x.code -ne $r.code) -or (($x.anomalies -join '|') -ne (@($r.anomalies) -join '|'))
   $x.essai = (Get-Date).ToString('s'); $x.code = [int]$r.code; $x.texte = [string]$r.texte; $x.anomalies = @($r.anomalies | Where-Object { $_ })
-  if ($r.faite) { $x.faite = [string]$r.faite } elseif ($r.code -eq 0 -or ($r.code -eq 3 -and $quoi -ne 'secours') -or ($r.code -eq 3 -and $r.texte -match '^Faite')) { $x.faite = $x.essai }
+  if ($r.faite) { $x.faite = [string]$r.faite } elseif ($r.code -eq 0 -or ($r.code -eq 3 -and @('secours', 'usb') -notcontains $quoi) -or ($r.code -eq 3 -and $r.texte -match '^Faite')) { $x.faite = $x.essai }
   Ecrire-Json $F_ETAT $etat
-  $nom = $(if ($ECHANGES.Contains($quoi)) { $ECHANGES[$quoi] } else { $NOMS[$quoi] })
+  $nom = (Nom-Action $quoi)
   if ($nouveau -or ($r.code -ne 4 -and -not ($ECHANGES.Contains($quoi) -and ($r.code -ne 0 -or $r.texte -like 'Rien*')))) { Noter $nom $r.texte }
   return $nouveau
 }
@@ -404,7 +502,7 @@ function Enregistrer-Resultat($etat, [string]$quoi, $r) {
 if ($Action -eq 'reglages') {
   # Relecture des réglages communs, à part pour ne pas figer la fenêtre quand le réseau est coupé
   $present = Reseau-Present; $c = Lire-Communs
-  Ecrire-Json (Join-Path $DOSSIER 'resultat-reglages.json') ([ordered]@{ code = $(if ($present) { 0 } else { 1 }); actif = [bool]($c -and $c.actif); modifiables = ($present -and (Reglages-Modifiables)); version = (Version-App (Join-Path $Reseau 'app')); donnees = (Dossier-Donnees) })
+  Ecrire-Json (Join-Path $DOSSIER 'resultat-reglages.json') ([ordered]@{ code = $(if ($present) { 0 } else { 1 }); actif = [bool]($c -and $c.actif); modifiables = ($present -and (Reglages-Modifiables)); version = (Version-App (Join-Path $Reseau 'app')); donnees = (Dossier-Donnees); usb = $(if ($present) { Derniere-Cle (Dossier-Donnees) } else { '' }) })
   exit 0
 }
 $communs = Lire-Communs
@@ -431,9 +529,9 @@ try { Add-Type -AssemblyName System.Windows.Forms, System.Drawing } catch { Note
 function Couleur([string]$hexa) { return [System.Drawing.ColorTranslator]::FromHtml($hexa) }
 $BLEU = Couleur '#1F5FAE'; $NUIT = Couleur '#1A3E78'; $FOND = Couleur '#F4F6F9'; $BLANC = Couleur '#FFFFFF'; $ENCRE = Couleur '#1C2733'; $GRIS = Couleur '#55616E'
 $ORANGE = Couleur '#A35A00'; $FOND_ORANGE = Couleur '#FFF4E5'; $VERT = Couleur '#1E7B45'
-$PAGES = [ordered]@{ vue = 'Vue d''ensemble'; locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité'; reseau = 'Sans réseau'; reglages = 'Réglages'; journal = 'Journal' }
+$PAGES = [ordered]@{ vue = 'Vue d''ensemble'; locale = 'Copie locale'; secours = 'Copie de secours'; integrite = 'Intégrité'; reseau = 'Sans réseau'; usb = 'Clé USB'; reglages = 'Réglages'; journal = 'Journal' }
 $script:etat = Lire-Etat; $script:communs = $communs; $script:page = 'vue'; $script:processus = $null; $script:enCours = ''; $script:debut = Get-Date
-$script:file = New-Object 'System.Collections.Generic.List[string]'; $script:reseauOk = (Reseau-Present); $script:coupe = $(if ($script:reseauOk) { $null } else { Get-Date }); $script:sonde = $null; $script:sondee = Get-Date; $script:cles = @(); $script:clesFaites = @{}; $script:modifiables = $false; $script:versionReseau = ''; $script:donnees = ''
+$script:file = New-Object 'System.Collections.Generic.List[string]'; $script:reseauOk = (Reseau-Present); $script:coupe = $(if ($script:reseauOk) { $null } else { Get-Date }); $script:sonde = $null; $script:sondee = Get-Date; $script:cles = @(); $script:clesFaites = @{}; $script:modifiables = $false; $script:versionReseau = ''; $script:donnees = ''; $script:usbVue = ''
 $script:relu = [datetime]::MinValue; $script:quitter = $false; $script:prevenu = $false
 $c = Lire-Json $F_CHOIX; $script:notifications = -not ($c -and $c.notifications -eq $false)
 
@@ -445,8 +543,18 @@ function Prochaine([string]$quoi) {
   if ($x.code -eq 1) { $minutes = [Math]::Min(5, $minutes) }   # réseau coupé : essais plus rapprochés
   return $base.AddMinutes($minutes)
 }
+function Derniere-Usb {
+  $a = En-Date $script:etat['usb'].faite; $b = En-Date $script:usbVue
+  if ($a -and (-not $b -or $a -gt $b)) { return $a }; return $b
+}
+function Usb-Retard {
+  # Seulement sur un poste qui a déjà fait une copie sur clé : les autres n'ont rien à brancher
+  if (-not $script:communs.usb -or -not $script:etat['usb'].faite) { return $false }
+  return (((Get-Date) - (Derniere-Usb)).TotalHours -gt $script:communs.usbDelai)
+}
 function Alertes {
-  $l = @(); foreach ($k in $TOUTES) { $l += @($script:etat[$k].anomalies | Where-Object { $_ }) }
+  $l = @(); if (Usb-Retard) { $l += ('Aucune clé USB à jour depuis plus de ' + $script:communs.usbDelai + ' heures : brancher la clé A ou la clé B sur ce poste.') }
+  foreach ($k in $TOUTES) { $l += @($script:etat[$k].anomalies | Where-Object { $_ }) }
   # Copie suspendue : les saisies changées y sont déjà comptées
   if (($l -join ' ') -match 'Copie de secours suspendue') { $l = @($l | Where-Object { $_ -notmatch '^\d+ saisie\(s\) existante' }) }
   return @($l | Select-Object -Unique)
@@ -514,10 +622,22 @@ function Cartes-Reseau {
     if (-not $script:cles.Count) { $l += (Pile $BLANC @((Texte 'Clé navette' 11 $true), (Texte 'Aucune clé USB branchée. Une clé préparée est échangée dès qu''elle est branchée, sans réseau. Une autre clé n''est jamais lue.'))) }
     foreach ($k in $script:cles) {
       if ($k.navette) { $l += (Carte-Echange 'navette' $k.lettre ('Clé navette ' + $k.lettre)); $l += (Texte ('Numéro de la clé : ' + $k.numero + '. Éjecter la clé avant de la retirer.') 9 $false $GRIS) }
-      else { $l += (Pile $BLANC @((Texte ('Clé USB ' + $k.lettre + ' (numéro ' + $k.numero + ')') 11 $true), (Texte 'Cette clé n''est pas une clé navette. Vide et réservée à cet usage, elle peut le devenir.'), (Bouton 'Préparer cette clé' ('preparer:' + $k.lettre)))) }
+      elseif (-not $k.copie) { $l += (Pile $BLANC @((Texte ('Clé USB ' + $k.lettre + ' (numéro ' + $k.numero + ')') 11 $true), (Texte 'Cette clé n''est pas une clé navette. Vide et réservée à cet usage, elle peut le devenir.'), (Bouton 'Préparer cette clé' ('preparer:' + $k.lettre)))) }
     }
   }
   if (-not $c.relais -and -not $c.navette) { $l += (Texte 'Ni dossier relais ni clé navette dans les réglages communs de l''administrateur.' 9.5 $false $GRIS) }
+  return $l
+}
+function Cartes-Usb {
+  $c = $script:communs
+  if (-not $c.usb) { return @((Pile $BLANC @((Texte 'Copie sur clé USB non activée' 11 $true $GRIS), (Texte 'Elle s''active dans Tessera par l''administrateur, après l''avis du responsable de la sécurité informatique.')))) }
+  $m = Mot-Etat 'usb'; $x = $script:etat['usb']; $retard = Usb-Retard; $l = @()
+  $l += (Pile $(if ($retard) { $FOND_ORANGE } else { $BLANC }) @((Texte ('Copie sur clé : ' + $(if ($retard) { 'en retard' } else { $m[0].ToLower() })) 11 $true $(if ($retard) { $ORANGE } else { $m[1] })), (Texte $x.texte), (Texte ('Clé la plus récente, tous postes confondus : ' + (Quand (Derniere-Usb)) + '. Alerte après ' + $c.usbDelai + ' heures.') 9 $false $GRIS)))
+  if (-not $script:cles.Count) { $l += (Pile $BLANC @((Texte 'Aucune clé branchée' 11 $true), (Texte 'Une clé préparée est copiée dès qu''elle est branchée. Alterner la clé A et la clé B, et garder à l''abri celle qui n''est pas branchée.'))) }
+  foreach ($k in $script:cles) {
+    if ($k.copie) { $l += (Pile $BLANC @((Texte ('Clé ' + $k.copie + ' (' + $k.lettre + ', numéro ' + $k.numero + ')') 11 $true), (Texte 'Éjecter la clé avant de la retirer. Une clé laissée branchée serait atteinte en même temps que le poste.' 9 $false $GRIS), (Bouton 'Copier maintenant' ('usb:' + $k.lettre)))) }
+    elseif (-not $k.navette) { $l += (Pile $BLANC @((Texte ('Clé USB ' + $k.lettre + ' (numéro ' + $k.numero + ')') 11 $true), (Texte 'Cette clé n''est pas préparée. Vide et réservée à cet usage, elle peut devenir :'), (Bouton 'La clé A' ('preparer-a:' + $k.lettre)), (Bouton 'La clé B' ('preparer-b:' + $k.lettre)))) }
+  }
   return $l
 }
 function Carte-Alertes {
@@ -532,7 +652,7 @@ function Carte-Communs {
   $c = $script:communs; $le = En-Date $c.enregistreLe
   $l = @((Texte 'Réglages communs à tous les postes' 11 $true), (Texte ('Enregistrés par l''administrateur depuis Tessera' + $(if ($le) { ', ' + (Quand $le) } else { '' }) + '. Non modifiables ici.') 9 $false $GRIS),
     (Texte ('Copie locale : toutes les ' + $c.locale + ' minutes')), (Texte ('Copie de secours : ' + $(if ($c.chemin) { 'toutes les ' + $c.secours + ' minutes, vers ' + $c.chemin } else { 'aucun dossier' }))),
-    (Texte ('Sans réseau : ' + $(if ($c.relais) { 'dossier relais ' + $c.relais } else { 'pas de dossier relais' }) + $(if ($c.navette) { ', clé navette' } else { '' }))), (Texte ('Copie suspendue au-delà de ' + $c.seuil + ' saisies changées')), (Texte ('Contrôle d''intégrité : toutes les ' + $c.integrite + ' minutes')))
+    (Texte ('Sans réseau : ' + $(if ($c.relais) { 'dossier relais ' + $c.relais } else { 'pas de dossier relais' }) + $(if ($c.navette) { ', clé navette' } else { '' }))), (Texte ('Clé USB : ' + $(if ($c.usb) { 'alerte après ' + $c.usbDelai + ' heures sans clé à jour' + $(if ($c.usbChiffree) { ', BitLocker exigé' } else { '' }) } else { 'non activée' }))), (Texte ('Copie suspendue au-delà de ' + $c.seuil + ' saisies changées')), (Texte ('Contrôle d''intégrité : toutes les ' + $c.integrite + ' minutes')))
   if (-not $script:reseauOk) { $l += (Texte 'Dossier réseau injoignable : derniers réglages reçus appliqués.' 9.5 $true $ORANGE) }
   if ($script:modifiables) { $l += (Texte 'Cette session Windows peut modifier le fichier des réglages communs. Normal pour l''administrateur ; sinon, le dossier « gardien » du réseau est à mettre en lecture seule.' 9 $false $ORANGE) }
   return (Pile $BLANC $l)
@@ -542,7 +662,7 @@ function Afficher {
   $a = @(Alertes)
   foreach ($b in $menu.Controls) { if ($b -is [System.Windows.Forms.Button]) {
     $k = [string]$b.Tag; $b.BackColor = $(if ($k -eq $script:page) { $BLEU } else { $NUIT })
-    $b.Text = $PAGES[$k] + $(if ($k -eq 'vue' -and $a.Count) { '  (' + $a.Count + ')' } elseif ($k -eq 'reseau' -and -not $script:reseauOk) { '  (coupé)' } elseif ($NOMS.Contains($k) -and @($script:etat[$k].anomalies | Where-Object { $_ }).Count) { '  (!)' } else { '' })
+    $b.Text = $PAGES[$k] + $(if ($k -eq 'vue' -and $a.Count) { '  (' + $a.Count + ')' } elseif ($k -eq 'reseau' -and -not $script:reseauOk) { '  (coupé)' } elseif ($k -eq 'usb' -and ((Usb-Retard) -or @($script:etat['usb'].anomalies | Where-Object { $_ }).Count)) { '  (!)' } elseif ($NOMS.Contains($k) -and @($script:etat[$k].anomalies | Where-Object { $_ }).Count) { '  (!)' } else { '' })
   } }
   $t = 'Tessera, gardien : ' + $(if ($a.Count) { $a.Count.ToString() + ' point(s) à vérifier' } elseif (-not $script:reseauOk) { 'réseau coupé' } else { 'tout est à jour' }); $icone.Text = $t
   $corps.SuspendLayout()
@@ -567,6 +687,10 @@ function Afficher {
       $l += (Pile $BLANC @((Texte 'Ce qui est contrôlé' 11 $true), (Texte '• Application de ce poste : chaque fichier comparé à son empreinte'), (Texte '• Coffre : lisible, jamais revenu en arrière'), (Texte '• Saisies changées ou absentes, par comparaison avec le dossier de secours'), (Texte '• Fichiers inconnus dans le dossier principal (jamais ouverts)')))
     }
     'reseau' { $l += @(Cartes-Reseau) }
+    'usb' {
+      $l += (Texte 'Copie complète de Tessera et des données chiffrées, pour tout reconstituer si le réseau et les postes sont perdus.' 9.5 $false $GRIS)
+      $l += @(Cartes-Usb)
+    }
     'reglages' {
       $l += (Carte-Communs)
       $n = New-Object System.Windows.Forms.CheckBox; $n.Text = 'Me prévenir par une notification en cas d''anomalie'; $n.AutoSize = $true; $n.Font = New-Object System.Drawing.Font('Segoe UI', 9.5); $n.Checked = $script:notifications
@@ -587,7 +711,7 @@ function Executer-Commande([string]$commande) {
   try {
     if ($PAGES.Contains($commande) -and -not $NOMS.Contains($commande)) { Montrer $commande }
     elseif ($commande -like 'page:*') { Montrer $commande.Substring(5) }
-    elseif ($commande -match '^(navette|preparer):[A-Z]:$' -or $commande -eq 'relais') { Demander $commande }
+    elseif ($commande -match '^(navette|preparer|usb|preparer-a|preparer-b):[A-Z]:$' -or $commande -eq 'relais') { Demander $commande }
     elseif ($commande -eq 'ouvrir') { Ouvrir-Tessera }
     elseif ($commande -eq 'incident') { Ouvrir-Tessera; $icone.ShowBalloonTip(8000, 'Déclarer un incident', 'Dans Tessera : Paramètres, puis Mode secours.', [System.Windows.Forms.ToolTipIcon]::Info) }
     elseif ($commande -eq 'tout') { Demander 'locale'; if ($script:communs.chemin) { Demander 'secours!' } }
@@ -599,7 +723,7 @@ function Executer-Commande([string]$commande) {
 
 # --- Actions : un processus à part, un seul à la fois, pour que la fenêtre réponde toujours
 function Demarrer-Action([string]$demande) {
-  $quoi = $demande.TrimEnd('!'); $cleUsb = ''; if ($quoi -match '^(navette|preparer):([A-Z]:)$') { $quoi = $Matches[1]; $cleUsb = $Matches[2] }
+  $quoi = $demande.TrimEnd('!'); $cleUsb = ''; if ($quoi -match '^(navette|preparer|usb|preparer-a|preparer-b):([A-Z]:)$') { $quoi = $Matches[1]; $cleUsb = $Matches[2] }
   $f = Join-Path $DOSSIER ('resultat-' + $quoi + '.json')
   if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -614,7 +738,7 @@ function Finir-Action {
   if ($quoi -eq 'reglages') {
     $script:relu = Get-Date
     if ($r -and $r.code -eq 0) {
-      $script:modifiables = [bool]$r.modifiables; $script:versionReseau = [string]$r.version; $script:donnees = [string]$r.donnees
+      $script:modifiables = [bool]$r.modifiables; $script:versionReseau = [string]$r.version; $script:donnees = [string]$r.donnees; $script:usbVue = [string]$r.usb
       if (-not $r.actif) { Noter 'Gardien' 'Arrêté : désactivé par l''administrateur.'; $script:quitter = $true; $fenetre.Close(); [System.Windows.Forms.Application]::ExitThread(); return }
       $n = Normaliser (Lire-Json $F_COMMUNS)
       if ($n) { if ($n.enregistreLe -ne $script:communs.enregistreLe) { Noter 'Réglages' 'Nouveaux réglages communs appliqués.' }; $script:communs = $n }
@@ -622,12 +746,14 @@ function Finir-Action {
     Afficher; return
   }
   if (-not $r) { $r = Resultat 1 'Action non faite : dossier réseau injoignable, ou script bloqué sur ce poste.' }
-  if ($quoi -eq 'preparer') {
-    Noter 'Clé navette' $r.texte; $icone.ShowBalloonTip(6000, 'Clé navette', [string]$r.texte, [System.Windows.Forms.ToolTipIcon]::Info)
-    $script:cles = @(); Afficher; return   # la clé est relue au battement suivant
+  if ($quoi -like 'preparer*') {
+    $titreCle = $(if ($quoi -eq 'preparer') { 'Clé navette' } else { 'Clé USB' })
+    Noter $titreCle $r.texte; $icone.ShowBalloonTip(6000, $titreCle, [string]$r.texte, [System.Windows.Forms.ToolTipIcon]::Info)
+    $script:cles = @(); $script:clesFaites = @{}; Afficher; return   # la clé est relue au battement suivant
   }
   $nouveau = Enregistrer-Resultat $script:etat $quoi $r
   if ($quoi -eq 'navette' -and $r.code -eq 0 -and $r.texte -notlike 'Rien*' -and $script:notifications) { $icone.ShowBalloonTip(8000, 'Clé navette', ([string]$r.texte + ' Éjecter la clé avant de la retirer.'), [System.Windows.Forms.ToolTipIcon]::Info) }
+  if ($quoi -eq 'usb' -and $r.code -eq 0 -and $script:notifications) { $icone.ShowBalloonTip(8000, 'Clé USB', ([string]$r.texte + ' Éjecter la clé avant de la retirer.'), [System.Windows.Forms.ToolTipIcon]::Info) }
   if ($nouveau -and @($r.anomalies | Where-Object { $_ }).Count) { Prevenir 'Tessera : à vérifier' (@($r.anomalies)[0]) }
   if ($r.code -eq 1) { $script:sondee = [datetime]::MinValue }   # l'état du réseau est relu tout de suite
   Afficher
@@ -650,12 +776,12 @@ function Sonder {
 }
 function Relever-Cles {
   # Clés USB branchées : seule la présence du repère est regardée, jamais le contenu d'une autre clé
-  if (-not $script:communs.navette) { return }
+  if (-not $script:communs.navette -and -not $script:communs.usb) { return }
   $l = @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Removable' } | Where-Object { $_.IsReady } | ForEach-Object { $_.Name.Substring(0, 2) })
   if (($l -join ',') -eq ((@($script:cles) | ForEach-Object { $_.lettre }) -join ',')) { return }
-  $script:cles = @($l | ForEach-Object { @{ lettre = $_; navette = [System.IO.File]::Exists($_ + '\' + $REPERE); numero = (Numero-Cle $_) } })
+  $script:cles = @($l | ForEach-Object { @{ lettre = $_; navette = [System.IO.File]::Exists($_ + '\' + $REPERE); copie = $(if ([System.IO.File]::Exists($_ + '\' + $REPERE_CLE)) { [string](Lire-Repere-Cle ($_ + '\')).nom } else { '' }); numero = (Numero-Cle $_) } })
   foreach ($k in @($script:clesFaites.Keys)) { if ($l -notcontains $k) { $script:clesFaites.Remove($k) } }
-  if ($script:page -eq 'reseau') { Afficher }
+  if (@('reseau', 'usb') -contains $script:page) { Afficher }
 }
 function Battement {
   if ($script:quitter) { return }
@@ -673,6 +799,8 @@ function Battement {
     if ($script:communs.relais -and (Get-Date) -ge $script:coupe.AddMinutes($script:communs.delai) -and (-not $e -or (Get-Date) -ge $e.AddMinutes($script:communs.echange))) { Demarrer-Action 'relais' }
     return
   }
+  # Clé de reconstitution : au branchement, puis à la fréquence réglée tant qu'elle reste branchée
+  if ($script:communs.usb) { foreach ($k in $script:cles) { if ($k.copie -and (-not $script:clesFaites[$k.lettre] -or (Get-Date) -ge $script:clesFaites[$k.lettre].AddMinutes($script:communs.usbFrequence))) { $script:clesFaites[$k.lettre] = Get-Date; Demarrer-Action ('usb:' + $k.lettre); return } } }
   foreach ($k in @($NOMS.Keys)) { $p = Prochaine $k; if ($p -and $p -le (Get-Date)) { Demarrer-Action $k; return } }
 }
 

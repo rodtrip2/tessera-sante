@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 globalThis.SIC = Object.assign(globalThis.SIC || {}, { rules: require('../app/js/rules.js'), model: require('../app/js/model.js') });
+SIC.validations = SIC.validations || require('../app/js/validations.js');
 const G = require('../app/js/gardien.js');
 const PS = fs.readFileSync(path.join(__dirname, '..', 'kit', 'outils', 'gardien.ps1'), 'utf8');
 
@@ -26,7 +27,7 @@ test('Réglages du gardien : chemins du dossier de secours', () => {
 
 test('Fichier des postes : contenu attendu, sans rien d’autre du paramétrage', () => {
   const f = JSON.parse(G.fichier({ etablissement: 'CH (fictif)', exports: { dossier: 'sorties' }, gardien: { actif: true, frequences: { locale: 60 }, secours: { chemin: 'D:\\Secours\\', seuil: 50 }, enregistreLe: '2026-12-24T18:00:00.000Z' } }));
-  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, exports: 'sorties' });
+  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { actif: false, delai: 72, frequence: 240, chiffree: true, cles: [] }, exports: 'sorties' });
 });
 
 test('Script du gardien : mêmes valeurs par défaut et mêmes bornes que Tessera', () => {
@@ -63,4 +64,18 @@ test('Échanges sans réseau : mêmes formats que Tessera, dossier du gardien ja
   assert.ok(PS.includes("$REPERE = 'echange-tessera.json'; $ECHANGE_JOURS = 62; $SAISIE_MIN = 40; $SAISIE_MAX = 64MB"));
   assert.match(st, /EXCLUS_MIROIR = [^;]*'echange-gardien'/);
   assert.match(st, /RESERVES = [^;]*'echange-gardien'/);
+});
+
+test('Copie sur clé USB : livrée désactivée, réglages et bornes communs au script', () => {
+  assert.equal(G.usbActive({}), false);
+  const oui = { validations: { etats: { 'copie-cle-usb': { etat: 'accord', date: '2026-12-24', auteur: 'Direction (fictif)' } } }, gardien: { usb: { delai: 48, frequence: 60, chiffree: false, cles: ['a1b2-c3d4'] } } };
+  assert.deepEqual(JSON.parse(G.fichier(oui)).usb, { actif: true, delai: 48, frequence: 60, chiffree: false, cles: ['A1B2C3D4'] });
+  assert.equal(JSON.parse(G.fichier({ gardien: { usbDepose: true, usb: { actif: true } } })).usb.actif, false);
+  const d = SIC.model.CONFIG_DEFAUT.gardien.usb;
+  assert.ok(PS.includes('(Nombre $u.delai ' + d.delai + ' 1 720)') && PS.includes('(Nombre $u.frequence ' + d.frequence + ' 30 1440)') && PS.includes('usb = ($u.actif -eq $true)') && PS.includes('usbChiffree = ($u.chiffree -ne $false)'));
+  const g = (u, e) => G.defaut({ secours: { chemin: '', seuil: 20 }, echanges: e || {}, usb: u });
+  assert.equal(g({ delai: 72, cles: ['A1B2C3D4'] }), '');
+  assert.match(g({ delai: 0 }), /1 à 720/);
+  assert.match(g({ cles: ['A1B2'] }), /huit caractères/);
+  assert.match(g({ cles: ['A1B2C3D4'] }, { cles: ['A1B2-C3D4'] }), /à la fois/);
 });
