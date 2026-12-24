@@ -221,7 +221,7 @@
           catch (e) { SIC.ui.alerte(e.message); } finally { b.disabled = false; }
         } }, 'Télécharger une copie de sauvegarde complète'),
         h('label', { class: 'en-ligne' }, 'Rappel au tableau de bord', rappel),
-        h('button', { class: 'btn petit', type: 'button', onclick: async function () { await U.enregistrerConfig([['sauvegarde', { rappelJours: +rappel.value }]]); remplir(); } }, 'Enregistrer le rappel')),
+        h('button', { class: 'btn petit', type: 'button', onclick: async function () { await U.enregistrerConfig([['sauvegarde', Object.assign({}, U.config().sauvegarde, { rappelJours: +rappel.value })]]); remplir(); } }, 'Enregistrer le rappel')),
       h('h3', { text: 'Contrôle d’intégrité' }),
       h('p', { class: 'muted', text: 'Fait à la connexion puis toutes les 15 minutes : chaque agent laisse un repère (nombre et dernière de ses saisies) ; l’outil signale les saisies disparues, les fichiers illisibles et les trous dans le chaînage.' }),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: async function () { await controler(); remplir(); U.toast('Contrôle effectué.'); } }, 'Vérifier maintenant')),
