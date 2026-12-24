@@ -62,6 +62,16 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : un poste qui n'a pas encore reçu une fermeture ou un refus laisse le compte s'ouvrir ; ses saisies faites après un refus sont écartées, celles faites après une fermeture ou une suspension sont gardées. Si les clés changent pendant l'incident (retrait de droit, « Tout renouveler »), le compte peut ne plus s'ouvrir avant sa validation. Tous les postes doivent être en 0.147.0 : une version plus ancienne refuse le dossier relais ou la clé navette qui contient le nouveau dossier.
 - **À valider** : responsable de la sécurité informatique (clés remises par le cadre, sans confirmation préalable de l'administrateur ; fichier protégé par mot de passe sur le relais et la clé) ; direction des soins (fonctions proposées : médecin, interne, infirmier, aide-soignant, secrétaire ; contrôle de l'identité par le cadre) ; délégué à la protection des données (information).
 
+## 0.149.0 — Script robocopy : une saisie abîmée n'est plus recopiée sur la bonne copie
+
+- **Origine** : question du porteur du 24 décembre 2026 (copie de secours suspendue, comment restaurer ?) ; correctif proposé dans l'étude du gardien (étape 1). Jusqu'ici, `/XO` recopiait une saisie modifiée plus récente sur la bonne version du secours.
+- **Fonctionnement** : saisies et fichiers joints (dossiers `evenements` et `pieces`) comparés avant toute copie (taille, date, puis empreinte SHA-256) ; un fichier changé n'est jamais recopié ; au-delà de `-Seuil` (20 par défaut), copie suspendue, code 3 ; reprise seule après restauration, ou après un passage avec `-Accepter`. Copie interrompue (fichier vide, date de 1980) refaite.
+- **Fichiers** : `kit/outils/miroir-robocopy.ps1` (repris dans `outils-robocopy.js`), `ui-miroir.js` (alerte à l'administrateur, tableau des copies), `tests/miroir-windows.ps1` ; dans le dossier de secours : `saisies-changees.txt`, `saisies-changees-verifiees.txt` ; `miroir-etat.json` : `changees`, `suspendue`. Kit/09 mis à jour (PDF à régénérer).
+- **La synchronisation faite par Tessera** ne recopiait déjà jamais une saisie existante : rien à changer.
+- **Limites** : un fichier supprimé ou renommé dans le dossier principal n'est pas compté. Premier passage plus long si la copie a été créée par Tessera (dates alignées une fois). Script des postes et serveurs déjà installés à remplacer. Pas essayé sur un vrai partage.
+- **À valider** : seuil de 20 (service informatique, responsable de la sécurité informatique).
+- **Suite** : restauration des saisies changées depuis le dossier de secours, dans Tessera (maquette du gardien du 24 décembre 2026).
+
 ## 0.148.0 — Tri par service pour robocopy et le gardien (décisions du porteur du 23 décembre 2026)
 
 - **Décision** : robocopy et le gardien ne copient, eux aussi, que les services choisis pour le poste (patients, outils du service, données des agents selon leur service).

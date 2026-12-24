@@ -45,7 +45,7 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\outils-windows.ps1
           exit $LASTEXITCODE
-      - name: Copie robocopy limitée à des services
+      - name: Copie robocopy (services choisis, saisies changées)
         if: ${{ always() }}
         timeout-minutes: 5
         shell: powershell
