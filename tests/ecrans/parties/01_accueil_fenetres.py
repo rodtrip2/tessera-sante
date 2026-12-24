@@ -7,6 +7,18 @@ from commun import *
 
 with parcours() as (a, ctx, nav):
     print('À propos : vitesse d’ouverture sur ce poste (0.116.0)')
+    # « Ce qui a changé » (0.155.0) : bandeau montré une fois, puis menu « Plus »
+    bnv = a.locator('.bandeau-nouveautes'); verifier(bnv.count() == 1, 'nouveautés : bandeau après une mise à jour'); capture(a, 'nouveautes-bandeau')
+    bnv.get_by_role('button', name='Voir ce qui a changé').click(); nv = a.locator('dialog[open] [data-nouveautes]'); nv.wait_for(timeout=10000)
+    verifier('Vérifier la copie de secours' in nv.inner_text() and 'Sauvegarde du DPI' not in nv.inner_text().replace('sauvegarde du DPI', ''), 'nouveautés : lignes du rôle, sans les fonctions désactivées'); capture(a, 'nouveautes')
+    a.locator('dialog[open]').get_by_role('button', name='Fermer').last.click(); time.sleep(1); a.evaluate('SIC.ui.rendreContenu()'); time.sleep(0.5)
+    verifier(bnv.count() == 0 and a.evaluate('SIC.ui.App.session.preferences.nouveautes === SIC.VERSION'), 'nouveautés : montrées une seule fois')
+    a.get_by_role('button', name='Plus ▾').click(); time.sleep(0.3); a.get_by_role('menuitem', name='Ce qui a changé').click(); nv.wait_for(timeout=10000)
+    verifier(nv.count() == 1, 'nouveautés : à retrouver dans le menu « Plus »')
+    nv.get_by_role('button', name=re.compile('^Ouvrir')).first.click()
+    pss = a.locator('section.panneau', has_text='Dossier de secours et déplacement des données'); pss.wait_for(timeout=15000)   # rubrique repliée ou non
+    verifier(a.evaluate("SIC.ui.App.sousOngletAdmin === 'sauvegardes'") and a.locator('dialog[open]').count() == 0, 'nouveautés : « Ouvrir » mène au bon écran')
+    a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(0.8)
     a.evaluate('SIC.ui.apropos.modale()'); time.sleep(0.8)   # bouton rangé dans le menu « Plus » de l’en-tête
     chrono = a.locator('dialog[open] section.panneau', has_text='Vitesse d’ouverture sur ce poste')
     verifier(chrono.count() == 1 and 'Chargement des scripts de l’outil' in chrono.inner_text() and 'Total : premier écran affiché' in chrono.inner_text() and 'Reste de l’outil, chargé ensuite' in chrono.inner_text(), 'à propos : chronomètre de l’ouverture (scripts, dossier, premier écran, reste de l’outil chargé ensuite)')

@@ -4,7 +4,17 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
-## 0.155.0 — Vérifier la copie de secours (24 décembre 2026)
+## 0.155.0 — Vérifier la copie de secours ; « Ce qui a changé » (24 décembre 2026)
+
+### « Ce qui a changé »
+
+- **Décision du porteur** (24 décembre 2026) : montré une fois à chaque agent après une mise à jour, selon son rôle.
+- **Fichiers** : `app/js/nouveautes.js` (textes et tri, à compléter à chaque version qui change un écran : règle ajoutée à `CLAUDE.md` § 5, à reprendre dans `CONTRIBUTING.md`), `ui-nouveautes.js`, `tests/nouveautes.test.js`.
+- **Fonctionnement** : bandeau de l'en-tête, « Voir ce qui a changé » ou « Fermer » ; ensuite menu « Plus ». Tri par rôle, par fenêtre accessible et par fonction soumise à avis activée. Dernière version vue gardée dans les préférences de l'agent (`nouveautes`), sans écriture au journal. Rien pendant une panne du DPI, en formation ou dans l'aperçu d'un rôle ; rien pour un agent qui n'a encore rien saisi avant ce jour.
+- **Réglage** `nouveautes` (À propos), activé par défaut, avec le groupe « technique » de l'export des réglages.
+- **Guides** : IDE / AS, cadre (une phrase dans « Premiers pas »).
+
+### Vérifier la copie de secours
 
 - **Décision du porteur** (24 décembre 2026) : bouton « Vérifier la copie de secours », avec relecture entière, date et résultat gardés, rappel réglable.
 - **Où** : Paramètres → Sauvegardes et exports → Dossier de secours ; réservé à l'administrateur. Dossier choisi par le clic (serveur, copie d'un poste, ou `Tessera\data` d'une clé USB). État repris à l'accueil des Paramètres et dans les points de vigilance.

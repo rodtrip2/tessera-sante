@@ -80,7 +80,7 @@
     'ui-qualite',
     'ui-methode',
     'ui-accueil-admin',
-    'ui-apropos',
+    'ui-apropos', 'ui-nouveautes',
     'ui-import',
     'ui-comptes',
     'ui-roles',

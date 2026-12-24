@@ -69,6 +69,7 @@ Ce fichier rassemble les consignes du porteur du projet et les conventions de tr
 - La logique métier reste hors de l'interface, testable sous Node ; l'interface ne fait qu'afficher.
 - Jamais `alert`, `confirm` ni `prompt` (0.80.0) : `SIC.ui.alerte`, `await SIC.ui.confirmer(...)`, `await SIC.ui.demander(...)` ; textes de 12 px au moins et contraste conforme en thème clair et sombre (0.81.0).
 - Chargement en trois temps (0.117.0, 0.127.0) : un nouvel écran `ui-*.js` s'ajoute à la liste `SUITE` de `app/js/chargement.js`, un fichier de logique à `app/index.html`, un jeu de démonstration à `A_LA_DEMANDE`.
+- « Ce qui a changé » (0.155.0) : une version qui change un écran ajoute sa phrase en tête de `app/js/nouveautes.js` (rôles, module et fonction concernés).
 - Un module en appelle un autre par un formulaire prérempli (`formulaires`, `SIC.modules.proposer`), jamais par son écran directement ; pas de dépendance circulaire.
 - Chaque module déclare son contrat (identité, accès, saisies, réglages, vues, migrations, formation, fournitures, besoins) : `docs/architecture.md` § 3.
 - Les paramètres ont une valeur par défaut et sont validés à la lecture ; tout nouveau paramètre va dans le jeu de formation, dans les libellés du journal et dans un groupe de l'export des réglages (ou ses exclusions).
