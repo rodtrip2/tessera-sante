@@ -27,7 +27,7 @@
   /** Réglages d'un service : les siens, sinon ceux de l'établissement (« * »), sinon ceux de Tessera. */
   function options(config, service) {
     var v = objet(objet(config && config.secours).postes), o = Object.assign({}, objet(v['*']), objet(propre(v, service || '*'))), n = Math.round(+o.alerte);
-    return { actif: o.actif === true, regle: propre(REGLES, o.regle) ? o.regle : 'traitements', alerte: n >= 5 && n <= 240 ? n : 30, motif: o.motif !== false, verification: o.verification !== false };
+    return { actif: o.actif === true, regle: propre(REGLES, o.regle) ? o.regle : 'traitements', alerte: n >= 5 && n <= 240 ? n : 30, motif: o.motif !== false, verification: o.verification !== false, nouveau: o.nouveau !== false };
   }
 
   // ------------------------------------------------------------ Reconstitution de l'état

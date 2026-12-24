@@ -51,10 +51,10 @@ const essai = (evts, type, d, roles, config) => S.controler(type, Object.assign(
 const deux = () => [poste('PA01'), poste('PB02')];
 
 test('Désactivé par défaut ; réglages de l’établissement puis du service, bornés', () => {
-  assert.deepEqual(PO.options({}, 'U1'), { actif: false, regle: 'traitements', alerte: 30, motif: true, verification: true });
+  assert.deepEqual(PO.options({}, 'U1'), { actif: false, regle: 'traitements', alerte: 30, motif: true, verification: true, nouveau: true });
   const c = { secours: { postes: { '*': { actif: true, alerte: 60 }, U2: { actif: false, regle: 'tout', alerte: 2, motif: false } } } };
-  assert.deepEqual(PO.options(c, 'U1'), { actif: true, regle: 'traitements', alerte: 60, motif: true, verification: true });
-  assert.deepEqual(PO.options(c, 'U2'), { actif: false, regle: 'tout', alerte: 30, motif: false, verification: true });
+  assert.deepEqual(PO.options(c, 'U1'), { actif: true, regle: 'traitements', alerte: 60, motif: true, verification: true, nouveau: true });
+  assert.deepEqual(PO.options(c, 'U2'), { actif: false, regle: 'tout', alerte: 30, motif: false, verification: true, nouveau: true });
   assert.throws(() => essai([], 'SECOURS_POSTE', { poste: 'PA01', etat: 'ajoute', libelle: 'A' }, null, Object.assign({}, CFG, { secours: {} })), /désactivé/);
 });
 
@@ -197,4 +197,28 @@ test('Écriture interrompue (fichier vide) : complétée au prochain échange', 
   await a.echangerSaisies(d(), OPT());
   const c = fichiers(relais).filter((x) => /\.enc$/.test(x))[0], f = c.split('/').reduce((r, k) => r.e.get(k), relais); f.data = new Uint8Array();
   assert.ok((await a.echangerSaisies(d(), OPT())).envoyees >= 1); assert.ok(f.data.length > 40);
+});
+
+test('Nouveau poste : copie vérifiée avec son propre identifiant, déjà déclaré, qui échange ensuite avec les autres', async () => {
+  const { admin, a, ra } = await postes();
+  await admin.enregistrer('CONFIG', { cle: 'validations', valeur: CFG.validations }); await admin.enregistrer('CONFIG', { cle: 'secours', valeur: CFG.secours });
+  await admin.synchroniserMiroir(new Dossier(ra, 'reseau')); await a.synchroniser(); await nouveau(a, 'PA');
+  const cle = new Repertoire('CLE'), plein = new Repertoire('PLEIN'); await poser(cle, 'System Volume Information/x', 'x'); await poser(plein, 'photo.jpg', 'x');
+  await assert.rejects(a.preparerPoste(new Dossier(plein, 'reseau'), { service: 'U1', libelle: 'Poste C' }), /pas vide/);
+  assert.equal(PO.postes(a.etatModule('secours'), 'U1').length, 0, 'rien de déclaré après un refus');
+  assert.ok((await a.preparerPoste(new Dossier(cle, 'reseau'), { service: 'U1', libelle: 'Poste C' })) > 5);
+  const em = await new Dossier(cle, 'reseau').lireEtatMiroir(), ea = await new Dossier(ra, 'reseau').lireEtatMiroir();
+  assert.equal(em.role, 'secours'); assert.equal(em.type, 'local'); assert.notEqual(em.id, ea.id); assert.equal(ea.role, 'secours', 'le poste d’origine reste une copie locale');
+  const c = await ouvrir(cle); assert.ok(c.etat.patients.PA);
+  assert.deepEqual(PO.postes(c.etatModule('secours'), 'U1').map((p) => [p.id, p.libelle]), [[em.id, 'Poste C']]);
+  await nouveau(c, 'PC'); const relais = new Repertoire('Relais'); await c.echangerSaisies(new Dossier(relais, 'reseau'), OPT()); await a.echangerSaisies(new Dossier(relais, 'reseau'), OPT());
+  assert.ok(a.etat.patients.PC);
+});
+
+test('Nouveau poste : support qui lâche pendant la copie, pas de coffre, poste retiré', async () => {
+  const { admin } = await postes(), cle = new Repertoire('CLE');
+  await admin.enregistrer('CONFIG', { cle: 'validations', valeur: CFG.validations }); await admin.enregistrer('CONFIG', { cle: 'secours', valeur: CFG.secours });
+  let k = 0; const d = new Dossier(cle, 'reseau');
+  await assert.rejects(admin.preparerPoste(d, { service: 'U1', libelle: 'Poste C' }, () => { if (++k === 3) throw new Error('Clé retirée (fictif)'); }), /Clé retirée/);
+  assert.ok(!cle.e.has('coffre.json')); assert.equal(PO.postes(admin.etatModule('secours'), 'U1').length, 0);
 });
