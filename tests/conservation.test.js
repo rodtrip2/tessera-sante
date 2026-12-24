@@ -196,6 +196,29 @@ test('Désactivée, ou anomalie d’intégrité : rien n’est effacé', async (
   await assert.rejects(() => admin.effacerEchues({ maintenant: plusTard }), /désactivée/);
 });
 
+test('Effacement pendant les lectures de fond : aucune fausse alerte d’intégrité (0.148.0)', async () => {
+  // Dossier réseau : la liste des fichiers arrive peu à peu, un fichier retiré entre-temps ne s'ouvre plus
+  const lire = Fichier.prototype.getFile, lister = Repertoire.prototype.values, retirer = Repertoire.prototype.removeEntry;
+  Fichier.prototype.getFile = async function () { if (this.retire) throw Object.assign(new Error('introuvable'), { name: 'NotFoundError' }); return lire.call(this); };
+  Repertoire.prototype.values = async function* () { for (const v of [...this.e.values()]) { yield v; if (v.kind === 'file') await new Promise((ok) => setTimeout(ok, 1)); } };
+  Repertoire.prototype.removeEntry = async function (n) { const x = this.e.get(n); await retirer.call(this, n); x.retire = true; };
+  try { for (let essai = 0; essai < 4; essai++) {
+    const { admin } = await donnees(true);
+    let fini = false;
+    // Lectures de fond serrées, dont une déjà en cours au départ
+    const fond = (async () => { while (!fini) { await admin.synchroniser({ fond: true }); await new Promise((ok) => setTimeout(ok, essai)); } })();
+    try {
+      await admin.enregistrer('PATIENT', { patientId: 'P2', prenom: 'Essai (fictif)' });
+      const res = await admin.effacerEchues({ maintenant: plusTard });
+      assert.equal(res.patients, 2);
+      assert.equal(admin.anomaliesIntegrite(), false, JSON.stringify(admin.integrite));
+    } finally { fini = true; await fond; }
+    await admin.synchroniser(); await admin.verifierIntegrite();
+    assert.equal(admin.anomaliesIntegrite(), false, JSON.stringify(admin.integrite));
+    assert.deepEqual(Object.keys(admin.etat.patients).sort(), ['P2']);
+  } } finally { Fichier.prototype.getFile = lire; Repertoire.prototype.values = lister; Repertoire.prototype.removeEntry = retirer; }
+});
+
 test('Effacement : archive chiffrée, fichiers supprimés, lot réécrit, aucune alerte d’intégrité, dossier de secours', async () => {
   const { racine, admin } = await donnees(true);
   const secours = new Repertoire('Secours');

@@ -3046,6 +3046,7 @@
    * listeManquants: [], acquis }.
    */
   Session.prototype.verifierIntegrite = async function () {
+    await finLecture(this);
     var s = this, js = journaux(this), etat = this.etat || { manquants: [], manquantsAcquis: [] }, voulues = await absencesVoulues(this);
     var journalDe = {};
     js.forEach(function (j) { j.evts.forEach(function (e) { journalDe[e.id] = j.nom; }); });
@@ -3155,7 +3156,9 @@
   function oublierSaisies(s, ids) {
     if (!Object.keys(ids).length) return 0;
     var n = 0;
-    journaux(s).forEach(function (j) { var a = j.evts.length; j.evts = j.evts.filter(function (e) { return !ids[e.id]; }); n += a - j.evts.length; });
+    function garde(x) { return !ids[x.nom.replace(/\.enc$/, '')]; }   // fichier effacé pendant sa lecture
+    s.rejetes = s.rejetes.filter(garde);
+    journaux(s).forEach(function (j) { j.rejetes = j.rejetes.filter(garde); var a = j.evts.length; j.evts = j.evts.filter(function (e) { return !ids[e.id]; }); n += a - j.evts.length; });
     s.evts = s.evts.filter(function (e) { return !ids[e.id]; });
     return n;
   }
@@ -3211,7 +3214,13 @@
    * Retourne { archive, code, patients, saisies, fichiers, reecrits, gardees }.
    */
   Session.prototype.effacerEchues = async function (options) {
-    options = options || {};
+    if (this.exclusif) throw new Error('Un effacement est déjà en cours.');
+    this.exclusif = true;
+    try { await finLecture(this); return await effacerEchues.call(this, options || {}); } finally { this.exclusif = false; }
+  };
+  /** Attend la fin des lectures du dossier en cours : jusque-là, des fichiers sont connus sans que leurs saisies soient chargées. */
+  async function finLecture(s) { while (s.dansSynchro) await s.fileSynchro.catch(function () {}); }
+  async function effacerEchues(options) {
     var CVm = CV(), V = socle('validations', './validations.js'), cfg = config(this), s = this;
     if (this.formation) throw new Error('L’effacement se fait sur les données réelles (quittez le mode formation).');
     if (!this.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
@@ -3279,7 +3288,7 @@
     await this.enregistrer('INTEGRITE', data);
     await this.verifierIntegrite();
     return { archive: cheminArchive, code: code, patients: r.patients.length, objets: (r.objets || []).length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
-  };
+  }
 
   /**
    * Filtre des marques d'effacement (tests d'attaque, 0.109.0) : une marque n'est suivie (fichiers supprimés du dossier de
@@ -3625,8 +3634,10 @@
    * journaux, ou une lecture commencée avant un changement de clés ou de jeu (formation), pouvaient laisser la session
    * sans patients ni mesures jusqu'à la reconnexion (défaut signalé par le porteur le 7 novembre 2026).
    */
-  Session.prototype.synchroniser = function () {
+  Session.prototype.synchroniser = function (options) {
     var s = this;
+    // Lecture de fond pendant un effacement de données (0.148.0) : remise à plus tard, elle lirait des fichiers en cours de retrait
+    if (options && options.fond && s.exclusif) return Promise.resolve(0);
     // Appel fait pendant une synchronisation (jeu de formation changé depuis un autre poste) : lecture immédiate,
     // sinon elle attendrait la fin de celle qui l'a demandée ; les journaux changés écartent l'ancienne lecture.
     if (s.dansSynchro) return synchroniserUneFois(s);
