@@ -19,5 +19,7 @@
     }
     incident(1, c.U1, S.EXERCICE, -24 * 40, 2, 3);
     incident(2, c.U2, 'Panne du DPI', -24 * 21, 5, 9);
+    // Deux postes préparés dans l'Unité 1 (0.144.0) : la règle « un patient, un poste » ne s'applique qu'une fois un incident en cours
+    ['Poste de soins (fictif)', 'Bureau infirmier (fictif)'].forEach(function (l, i) { c.ajouter(t(-24 * 20 + i), 'SECOURS_POSTE', { service: c.U1, poste: 'demo-poste-' + (i + 1), etat: 'ajoute', libelle: l, nom: 'Cadre Démo (fictif)' }); });
   } });
 })(typeof self !== 'undefined' ? self : this);

@@ -2008,6 +2008,8 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .se-ligne.se-fait { background: var(--ok-soft); }
 .se-corps { flex: 1 1 320px; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .se-corps summary { cursor: pointer; font-size: .85rem; padding: 4px 0; }
+.se-corps > .badge { justify-self: start; }
+.se-chambres { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .se-marque { font-size: .85rem; font-weight: 650; color: var(--warn); }
 .se-fait .se-marque { color: var(--ok); }
 .se-detail { margin: 4px 0; padding-left: 18px; display: grid; gap: 3px; font-size: .88rem; }

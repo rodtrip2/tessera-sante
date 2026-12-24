@@ -19,6 +19,12 @@
   /** Nom de ce poste (saisi à la création d'une copie locale), pour la liste des postes désignés. */
   function nomPoste() { try { return localStorage.getItem('sic-nom-poste') || ''; } catch (e) { return ''; } }
 
+  /** Identifiant de ce poste : celui de sa copie locale, que l'on travaille dessus ou sur le dossier habituel ; '' sans copie. */
+  function idPoste() {
+    if (etat.principal && etat.principal.role === 'secours' && etat.principal.type === 'local') return etat.principal.id || '';
+    try { return localStorage.getItem('sic-id-copie-locale') || ''; } catch (e) { return ''; }
+  }
+
   async function lireEtats() {
     var s = U.App.session;
     try { etat.principal = await s.dossier.lireEtatMiroir(); } catch (e) { etat.principal = null; }
@@ -351,5 +357,5 @@
       zoneErr, resultat), [{ texte: 'Fermer' }], { large: true });
   }
 
-  U.miroir = { assistantRobocopy: assistantRobocopy, bandeauLocal: bandeauLocal, vigilanceLocale: vigilanceLocale, relierLocal: relierLocal, miroirsConnus: miroirsConnus, demarrer: demarrer, arreter: arreter, vigilance: vigilance, panneau: panneau, ecranDeplace: ecranDeplace, synchroniser: synchroniser, etat: etat };
+  U.miroir = { idPoste: idPoste, nomPoste: nomPoste, assistantRobocopy: assistantRobocopy, bandeauLocal: bandeauLocal, vigilanceLocale: vigilanceLocale, relierLocal: relierLocal, miroirsConnus: miroirsConnus, demarrer: demarrer, arreter: arreter, vigilance: vigilance, panneau: panneau, ecranDeplace: ecranDeplace, synchroniser: synchroniser, etat: etat };
 })();

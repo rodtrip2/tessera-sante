@@ -189,7 +189,7 @@
         'effacement-donnees': { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Durées fixées avec le délégué (démonstration, fictif)' }
       } });
       // Secours du DPI (0.135.0) : prescriptions toujours ouvertes dans la démonstration (par défaut : seulement pendant un incident)
-      cfg('secours', { modules: { '*': { prescriptions: 'toujours', transmissions: 'toujours', observations: 'toujours', social: 'toujours' } } });
+      cfg('secours', { modules: { '*': { prescriptions: 'toujours', transmissions: 'toujours', observations: 'toujours', social: 'toujours' } }, postes: { '*': { actif: true } } });
       // Conservation des données (ANS-5, 0.103.0, fictif) : durées courtes pour montrer un patient échu
       cfg('conservation', { patientsAns: 1, registreAns: 2, organisationMois: 12 });
       // Catégories : préréglages de l'établissement, une catégorie ajoutée pour tous, une propre à l'Unité 2 (fictives)

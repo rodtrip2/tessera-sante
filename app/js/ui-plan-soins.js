@@ -16,7 +16,10 @@
   function st() { return RX.etat(); }
   function options(sv) { return PS.options(cfg(), sv); }
   function obligatoire(code) { return P.options(cfg()).obligatoires[code]; }
-  function peutAdm(p, roles) { return P.peutAdministrer(p, roles, cfg()); }
+  function droitAdm(p, roles) { return P.peutAdministrer(p, roles, cfg()); }
+  /** Droit de l'agent, et patient suivi sur ce poste (travail à plusieurs postes sans réseau, 0.144.0). */
+  function peutAdm(p, roles) { return droitAdm(p, roles) && !(U.postes && U.postes.blocage(p)); }
+  function verifierPoste(p) { if (U.postes) U.postes.verifier(p); }
   function deux(x) { return String(x).padStart(2, '0'); }
   function pluriel(n, un, des) { return n + ' ' + (n > 1 ? des : un); }
   /** Dose prescrite, en quelques mots : « 1 cp », « poche de 500 ml ». */
@@ -68,7 +71,7 @@
   function modalePrise(c, x) {
     if (x.prise) return modaleDetail(c, x);
     var p = x.p, traitement = p.categorie === 'traitement', sansPrevu = !x.prevu, o = options(c.f.service);
-    if (!c.ecrit || !peutAdm(p, c.roles)) return U.modale(p.libelle, entetePrise(x), [{ texte: 'Fermer' }]);
+    if (!c.ecrit || !peutAdm(p, c.roles)) { var bp = c.ecrit && droitAdm(p, c.roles) && U.postes && U.postes.blocage(p); return U.modale(p.libelle, h('div', { class: 'pile' }, entetePrise(x), bp ? h('p', { class: 'info', text: bp.texte }) : null), [{ texte: 'Fermer' }]); }
     var F = champsPrise(p, c.f.service, { heure: x.heureProposee }), vers = RX.champDate('Nouvelle heure', x.attendu, false), motifD = h('input', { type: 'text', maxlength: 300 });
     var zoneD = h('div', { class: 'pile serre' }, vers.el, h('label', {}, 'Motif du déplacement' + (obligatoire('motifDeplacement') ? ' (obligatoire)' : ''), motifD));
     var codes = PA.mesuresDe(p), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null;
@@ -80,6 +83,7 @@
     return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
       trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
+        verifierPoste(p);
         var b = baseDe(x, c.f, c.sj);
         if (etat() === 'deplacer') { await s().enregistrer('ADMINISTRATION_DEPLACEMENT', Object.assign(b, { rx: p.id, saisie: p.saisie, prevu: x.prevu, vers: vers.lire(), motif: motifD.value })); U.toast('Prise déplacée.'); return; }
         var l = F.lire(etat()), avecM = mesuresSaisies(x, G, etat());
@@ -100,7 +104,7 @@
    * `e` : élément de la liste. null si l'agent ne valide pas ce soin.
    */
   function champFait(c, e) {
-    var modele = { categorie: 'soin', element: e ? e.code : '', libelle: e ? e.libelle : '', qui: (e && e.qui) || '', mesures: e ? e.mesures : [] };
+    var modele = { patientId: c.f.id, categorie: 'soin', element: e ? e.code : '', libelle: e ? e.libelle : '', qui: (e && e.qui) || '', mesures: e ? e.mesures : [] };
     if (!peutAdm(modele, c.roles)) return null;
     var codes = PA.mesuresDe(modele), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null, cb = h('input', { type: 'checkbox' }), note = h('input', { type: 'text', maxlength: 500 });
     var zone = h('div', { class: 'pile serre ps-fait-detail', hidden: true }, G ? G.el : null, h('label', {}, G ? 'Note (facultative)' : 'Résultat ou note (facultatif)', note), G ? h('small', { class: 'muted', text: 'Les mesures sont reportées dans la pancarte.' }) : null);
@@ -121,7 +125,7 @@
   function libPrise(x) { return PS.ETATS[x.etat] + ' le ' + PS.lib(x.heure) + (x.quantite ? ' · ' + x.quantite + (x.unite ? ' ' + x.unite : '') : '') + (x.justification ? ' (' + x.justification + ')' : '') + (x.motif ? ' · ' + x.motif : '') + (x.note ? ' · ' + x.note : ''); }
   function probleme(code) { return PS.PROBLEMES.filter(function (y) { return y.code === code; })[0] || { libelle: code }; }
   function modaleDetail(c, x) {
-    var p = x.p, l = [x.prise].concat(x.doubles), peut = c.ecrit && peutAdm(p, c.roles), boutons = [{ texte: 'Fermer' }], suite = null;
+    var p = x.p, l = [x.prise].concat(x.doubles), peut = c.ecrit && droitAdm(p, c.roles), boutons = [{ texte: 'Fermer' }], suite = null;
     function bloc(a) {
       var actions = [];
       if (peut && a.par === s().utilisateur.id) actions.push(h('button', { class: 'btn petit', type: 'button', onclick: function (e) { suite = function () { modaleCorriger(c, x, a); }; fermer(e); } }, 'Corriger'));
@@ -166,6 +170,7 @@
     return U.modale(titre, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Tout est coché : décochez ce qui n’a pas été administré ou fait, et indiquez le motif. Pour une quantité différente, ouvrez la prise dans le plan.' }), quand.el,
       groupes.map(function (g) { return h('section', { class: 'ps-groupe' }, plusieurs ? h('h3', { text: (g.c.sj.chambre ? 'Ch. ' + g.c.sj.chambre + ' · ' : '') + RX.nomP(g.c.f) }) : null, h('ul', { class: 'rx-lignes' }, g.l.map(function (y) { return y.el; }))); })),
       [{ texte: 'Annuler' }, { texte: 'Valider et signer', classe: 'primaire', action: async function () {
+        L2.forEach(function (y) { verifierPoste(y.l.x.p); });
         var envois = {}, avecMesures = [], t = quand.lire();
         L2.forEach(function (y) {
           var x = y.l.x, k = x.p.patientId, e;
@@ -259,7 +264,7 @@
   function corpsPlan(c) {
     var ps = P.dePatient(st(), RX.idsDe(c.f), c.sj.id), att = PS.attendues(st().plan, ps, Date.now(), options(c.f.service)).filter(function (x) { return c.ecrit && peutAdm(x.p, c.roles); }).map(function (x) { return { c: c, x: x }; });
     function aller(n) { return function () { vue.decalage = n === 0 ? 0 : vue.decalage + n; U.rendreContenu(); }; }
-    return h('div', { class: 'pile' }, panneauLecture(c, ps),
+    return h('div', { class: 'pile' }, U.postes ? U.postes.rappel(c.f) : null, panneauLecture(c, ps),
       att.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'À valider : ' }), boutonsHoraires(att, 'Valider les prises de')) : c.ecrit && ps.length ? h('p', { class: 'muted', text: 'Rien à valider pour le moment.' }) : null,
       h('div', { class: 'ps-outils' }, h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: aller(-6) }, '‹ Avant'), h('button', { class: 'btn', type: 'button', disabled: !vue.decalage, onclick: aller(0) }, 'Maintenant'), h('button', { class: 'btn', type: 'button', onclick: aller(6) }, 'Après ›')),
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),

@@ -870,6 +870,7 @@
     chargerPreferences();
     try { SIC.ui.verrou.appliquer(); } catch (e) { /* sans effet sur la session */ }
     try { SIC.ui.miroir.demarrer(); } catch (e) { /* sans effet sur la session */ }
+    try { if (SIC.ui.postes) SIC.ui.postes.demarrer(); } catch (e) { /* sans effet sur la session */ }
     retenirAccueil();
     setTimeout(purgeAutomatique, 4000);
     setTimeout(function () { if (SIC.ui.documents && App.session && App.session.cle && !App.session.apercu && App.session.ouvert('documents')) SIC.ui.documents.effacementAutomatique().then(function (n) { if (n) toast(n + ' document(s) de la corbeille effacé(s) définitivement (durée de la corbeille écoulée).'); }).catch(function () {}); if (SIC.ui.documents && App.session && App.session.cle && App.session.ouvert('documents')) SIC.ui.documents.transfertsAutomatiques().then(function (n) { if (n) toast(n + ' document(s) d’un compte retiré transféré(s) au cadre de ses services.'); }).catch(function () {}); }, 6000);
@@ -889,7 +890,7 @@
       if (App.session && App.session.cle && Date.now() - App.derniereActivite > limite) verrouiller('Session verrouillée après ' + (config().inactiviteMinutes || 10) + ' minutes d’inactivité.');
     }, 15000));
   }
-  function arreterMinuteurs() { App.minuteurs.forEach(clearInterval); App.minuteurs = []; if (SIC.ui.miroir) SIC.ui.miroir.arreter(); }
+  function arreterMinuteurs() { App.minuteurs.forEach(clearInterval); App.minuteurs = []; if (SIC.ui.miroir) SIC.ui.miroir.arreter(); if (SIC.ui.postes) SIC.ui.postes.arreter(); }
   ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { App.derniereActivite = Date.now(); }, true); });
 
   // ================================================================ Application
@@ -1339,6 +1340,7 @@
       h('span', { text: 'Aperçu de l’affichage du rôle « ' + s.apercu.libelle + ' », sur tous les services : aucune saisie n’est enregistrée. Choisissez un service dans la liste pour voir ce qu’un agent de ce service voit.' }),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { s.definirApercu(null); rendreContenu(); } }, 'Revenir à mon affichage')));
     try { var bsd = SIC.ui.secours ? SIC.ui.secours.bandeau() : null; if (bsd) zoneEntete.appendChild(bsd); } catch (e) { console.error(e); }
+    try { var bpo = SIC.ui.postes ? SIC.ui.postes.bandeau() : null; if (bpo) zoneEntete.appendChild(bpo); } catch (e) { console.error(e); }
     var bl = SIC.ui.miroir.bandeauLocal(); if (bl) zoneEntete.appendChild(bl);
     var ea = s.etatAttestation && s.etatAttestation();
     if (ea && ea.attestateur && !s.formation && ea.anomalies.some(function (x) { return x.bloquante; })) zoneEntete.appendChild(h('div', { class: 'bandeau-secours', role: 'alert' },
@@ -2836,6 +2838,8 @@
     vues: (SIC.ui && SIC.ui.vues) || {}, actions: (SIC.ui && SIC.ui.actions) || {},
     rendreRepliable: rendreRepliable, replierVue: replierVue, controleRepli: controleRepli, deplier: deplier, replierPanneaux: replierPanneaux, ongletsLocaux: ongletsLocaux,
     h: h, vider: vider, date: date, court: court, duree: duree, relatif: relatif, versSaisie: versSaisie, depuisSaisie: depuisSaisie,
+    /** Redessine l'écran, sauf pendant une saisie ou dans les réglages. */
+    redessinerSiLibre: function () { if (App.session && App.session.cle && !estOngletAdmin(App.onglet) && !saisieEnCours()) rendreContenu(); },
     ouvrirFenetre: ouvrirFenetre, fenetres: fenetres, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
