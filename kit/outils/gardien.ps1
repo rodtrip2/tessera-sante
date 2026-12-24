@@ -132,7 +132,7 @@ function Faire-Locale {
   $apres = Version-App (Join-Path $Racine 'app')
   if ($r.Code -eq 1) { return (Resultat 1 'Dossier réseau injoignable : la copie du poste reste utilisée, nouvel essai au retour du réseau.') }
   if ($r.Code -eq 3) { return (Resultat 3 'Des saisies existantes ont changé dans le dossier principal : la copie du poste garde les bonnes versions.' @('Copie locale : des saisies existantes ont changé dans le dossier principal.')) }
-  if ($r.Code -ne 0) { return (Resultat 2 'Copie non faite : la version déjà présente reste utilisée. Détail dans journal-poste.log.' @('Copie locale en échec.')) }
+  if ($r.Code -ne 0) { return (Resultat 2 'Copie de l''application ou des données non faite : ce qui est déjà sur le poste reste utilisé. Détail dans journal-poste.log et copie-donnees.log.' @('Copie locale en échec.')) }
   $t = 'Tessera ' + $apres + ' contrôlé sur ce poste'
   if ($avant -and $apres -ne $avant) { $t = 'Tessera ' + $apres + ' installé à la place de la ' + $avant }
   if ($r.Texte -match '(\d+) fichier\(s\) modifi') { $t += ' ; ' + $Matches[1] + ' fichier(s) modifié(s) sur le poste, remplacé(s)' }
@@ -308,6 +308,8 @@ function Prochaine([string]$quoi) {
 }
 function Alertes {
   $l = @(); foreach ($k in $NOMS.Keys) { $l += @($script:etat[$k].anomalies | Where-Object { $_ }) }
+  # Copie suspendue : les saisies changées y sont déjà comptées
+  if (($l -join ' ') -match 'Copie de secours suspendue') { $l = @($l | Where-Object { $_ -notmatch '^\d+ saisie\(s\) existante' }) }
   return @($l | Select-Object -Unique)
 }
 function Quand($d) {
@@ -341,7 +343,7 @@ function Texte([string]$texte, [double]$taille = 9.5, [bool]$gras = $false, $cou
 }
 function Bouton([string]$texte, [string]$commande) {
   $b = New-Object System.Windows.Forms.Button
-  $b.Text = $texte; $b.AutoSize = $true; $b.FlatStyle = 'Flat'; $b.ForeColor = $BLANC; $b.BackColor = $BLEU; $b.Tag = $commande; $b.Padding = New-Object System.Windows.Forms.Padding(8, 3, 8, 3); $b.Margin = New-Object System.Windows.Forms.Padding(0, 4, 8, 4)
+  $b.Text = $texte; $b.UseMnemonic = $false; $b.Font = New-Object System.Drawing.Font('Segoe UI', 9); $b.AutoSize = $true; $b.FlatStyle = 'Flat'; $b.ForeColor = $BLANC; $b.BackColor = $BLEU; $b.Tag = $commande; $b.Padding = New-Object System.Windows.Forms.Padding(8, 3, 8, 3); $b.Margin = New-Object System.Windows.Forms.Padding(0, 4, 8, 4)
   $b.Add_Click({ Executer-Commande ([string]$this.Tag) })
   return $b
 }

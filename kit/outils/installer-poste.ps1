@@ -199,6 +199,7 @@ function Copier-Donnees([string]$scripts, [string]$racine) {
   $data = Join-Path $racine 'data'
   if (-not (Test-Path -LiteralPath $PROFIL)) { New-Item -ItemType Directory -Path $PROFIL -Force | Out-Null }
   try {
+    if (-not (Test-Path -LiteralPath $data)) { New-Item -ItemType Directory -Path $data | Out-Null }
     & (Join-Path $scripts 'miroir-robocopy.ps1') -Type local -Principal (Dossier-Donnees-Reseau (Join-Path $racine 'app')) -Secours $data -Journal (Join-Path $PROFIL 'copie-donnees.log') | ForEach-Object { Dire $_ }
     $script:codeDonnees = $LASTEXITCODE
   } catch { Dire ('Copie des données : ' + $_.Exception.Message); $script:codeDonnees = 2 }
@@ -231,7 +232,7 @@ function Suivre-Session {
     if (-not $admin -and $jour -ne (Get-Date -Format 'yyyyMMdd') -and (Test-Path -LiteralPath (Join-Path $Reseau 'app\index.html'))) {
       if ((Mettre-A-Jour $scripts $racine (Join-Path $racine 'journal-poste.log')) -eq 0) { $jour = Get-Date -Format 'yyyyMMdd' } else { $pire = 2 }
     } elseif (-not $admin -and $UneFois) { $pire = 1 }
-    if ($reglages.copieDonnees) { $script:codeDonnees = 0; Copier-Donnees $scripts $racine; if ($pire -eq 0) { $pire = $script:codeDonnees } }
+    if ($reglages.copieDonnees) { $script:codeDonnees = 0; Copier-Donnees $scripts $racine; if ($pire -eq 0) { $pire = $(if ($script:codeDonnees -eq 1) { 2 } else { $script:codeDonnees }) } }
     if ($UneFois) { return $pire }
     if ($admin -and -not $reglages.copieDonnees) { return 0 }   # application tenue à jour par la tâche Windows
     Start-Sleep -Seconds 900
