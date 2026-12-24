@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from commun import *
 
 with parcours() as (a, ctx, nav):
+    envoyer_message_unite2(a)
     print('Pôles et cadre supérieur de santé (0.27.2)')
     verifier(a.locator('header select[aria-label="Service"] optgroup[label="Pôle santé mentale (fictif)"]').count() == 1, 'sélecteur de service rangé par pôle')
     roles = a.evaluate("SIC.model.rolesConfig(SIC.ui.config()).map(r => r.libelle).join('|')")
@@ -229,6 +230,7 @@ with parcours() as (a, ctx, nav):
     verifier(not a.evaluate("SIC.ui.App.session.detientCle('d-info-sensible.PSM')"), 'donnée réservée au pôle : aucune clé pour un rôle « tous services » hors du pôle')
     a.get_by_role('button', name='Verrouiller').click(); time.sleep(1)
     connecter(a, 'cadre', MDP)
+    a.locator('header select[aria-label="Service"]').select_option(index=0); time.sleep(1)   # l'écran avait gardé l'Unité 2
     fenetre(a, 'Patients')
     a.locator('tr', has_text='ALPHA').first.get_by_role('button', name='Fiche').click(); time.sleep(1.2)
     d = a.locator('dialog[open]').last

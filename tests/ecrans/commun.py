@@ -59,6 +59,8 @@ def attendre_parti(loc, delai=30):
     while loc.count() and time.time() < fin: time.sleep(0.3)
     time.sleep(0.5)
 
+def onglets(a): return a.locator('nav.onglets button').all_inner_texts()
+
 def attendre_vrai(a, expression, delai=15):
     # Attend qu'une expression soit vraie dans la page (wait_for_function est refusé par les règles de sécurité de la page)
     fin = time.time() + delai
@@ -66,6 +68,19 @@ def attendre_vrai(a, expression, delai=15):
         if a.evaluate('!!(' + expression + ')'): return True
         time.sleep(0.3)
     return False
+
+def envoyer_message_unite2(a):
+    # Message du cadre à l'Unité 2, avec une demande de travaux de l'Unité 1 (la partie 5 vérifie ce que l'autre service en voit)
+    fenetre(a, 'Messagerie')
+    a.get_by_role('button', name='+ Nouveau message').click(); time.sleep(0.8)
+    d = a.locator('dialog[open]')
+    d.get_by_label('Ajouter un destinataire').select_option('service|U2'); time.sleep(0.3)
+    d.get_by_label('Objet', exact=True).fill('Essai de la messagerie (fictif)'); d.get_by_label('Message', exact=True).fill('Message d’essai pour l’Unité 2 (fictif)')
+    d.get_by_role('button', name='Rattacher un élément…').click(); time.sleep(0.6)
+    d2 = a.locator('dialog[open]').last
+    d2.get_by_label('Module').select_option('travaux'); time.sleep(0.4)
+    d2.locator('label.case', has_text='Chambre 12').first.locator('input').check(); d2.get_by_role('button', name='Rattacher').click(); time.sleep(0.6)
+    a.locator('dialog[open] .ms-envoyer').click(); time.sleep(1.5)
 
 def creer_comptes_unite2(a):
     a.evaluate("""async () => { const s = SIC.ui.App.session;
@@ -113,6 +128,7 @@ def parcours():
         # bouton, et vérifie les groupes à part (« Barre par groupes », plus bas)
         verifier(a.locator('.barre-groupes button').all_inner_texts()[0] == 'Aujourd’hui' and a.locator('.barre-groupes button', has_text='Logistique').count() == 1, 'démonstration : barre par groupes activée')
         a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', Object.assign({}, SIC.ui.config().groupesBarre, { active: false })]])"); time.sleep(1.5)
+        verifier(a.locator('.barre-modules .bouton-menu-modules').count() == 1 and a.locator('.barre-groupes').count() == 0, 'barre par groupes désactivée : un bouton par module, comme avant')
         yield a, ctx, nav
         nav.close()
 
