@@ -1187,6 +1187,8 @@
     var a = document.activeElement;
     // Édition maintenue ouverte (0.43.0 : choix en un clic) : les saisies enregistrées n'actualisent pas la page avant sa fermeture
     if (document.querySelector('.edition-maintenue')) return true;
+    // Menu « Plus » ouvert : l'actualisation périodique le refermait sous le clic de l'agent (0.155.0)
+    if (zoneEntete && zoneEntete.querySelector('.menu-entete-liste:not([hidden])')) return true;
     return !!(a && zoneContenu && zoneContenu.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
   function signalerAttente() {

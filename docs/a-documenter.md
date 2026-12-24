@@ -13,6 +13,7 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Fonctionnement** : bandeau de l'en-tête, « Voir ce qui a changé » ou « Fermer » ; ensuite menu « Plus ». Tri par rôle, par fenêtre accessible et par fonction soumise à avis activée. Dernière version vue gardée dans les préférences de l'agent (`nouveautes`), sans écriture au journal. Rien pendant une panne du DPI, en formation ou dans l'aperçu d'un rôle ; rien pour un agent qui n'a encore rien saisi avant ce jour.
 - **Réglage** `nouveautes` (À propos), activé par défaut, avec le groupe « technique » de l'export des réglages.
 - **Guides** : IDE / AS, cadre (une phrase dans « Premiers pas »).
+- **Correction** : le menu « Plus » ne se referme plus quand la page s'actualise pendant qu'il est ouvert.
 
 ### Vérifier la copie de secours
 

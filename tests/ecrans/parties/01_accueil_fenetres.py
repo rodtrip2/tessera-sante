@@ -13,7 +13,9 @@ with parcours() as (a, ctx, nav):
     verifier('Vérifier la copie de secours' in nv.inner_text() and 'Sauvegarde du DPI' not in nv.inner_text().replace('sauvegarde du DPI', ''), 'nouveautés : lignes du rôle, sans les fonctions désactivées'); capture(a, 'nouveautes')
     a.locator('dialog[open]').get_by_role('button', name='Fermer').last.click(); time.sleep(1); a.evaluate('SIC.ui.rendreContenu()'); time.sleep(0.5)
     verifier(bnv.count() == 0 and a.evaluate('SIC.ui.App.session.preferences.nouveautes === SIC.VERSION'), 'nouveautés : montrées une seule fois')
-    a.get_by_role('button', name='Plus ▾').click(); time.sleep(0.3); a.get_by_role('menuitem', name='Ce qui a changé').click(); nv.wait_for(timeout=10000)
+    a.get_by_role('button', name='Plus ▾').click(); time.sleep(0.3); a.evaluate('SIC.ui.redessinerSiLibre()'); time.sleep(0.3)
+    verifier(a.get_by_role('menuitem', name='Ce qui a changé').is_visible(), 'menu « Plus » : reste ouvert pendant l’actualisation périodique')
+    a.get_by_role('menuitem', name='Ce qui a changé').click(); nv.wait_for(timeout=10000)
     verifier(nv.count() == 1, 'nouveautés : à retrouver dans le menu « Plus »')
     nv.get_by_role('button', name=re.compile('^Ouvrir')).first.click()
     pss = a.locator('section.panneau', has_text='Dossier de secours et déplacement des données'); pss.wait_for(timeout=15000)   # rubrique repliée ou non
