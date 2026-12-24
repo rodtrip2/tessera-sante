@@ -51,6 +51,10 @@ test('Lecture : rôle autorisé, mode secours activé dans le service, fonction 
   assert.throws(() => essai([], ['IDE']), /mode secours est activé/);
   assert.throws(() => essai(act, ['IDE'], { service: 'U2' }), /mode secours est activé/);
   assert.throws(() => essai(act, ['AS']), /rôle autorisé/);
+  // Ouverture aux aides-soignants par l'établissement (« Rôles et accès », demande du porteur du 24 décembre 2026)
+  const avecAS = Object.assign({}, cfg, { roles: { AS: { accesModules: { secours: ['secours.consulter', 'secours.sauvegarde'] } } } });
+  essai(act, ['AS'], {}, avecAS);
+  assert.throws(() => essai([], ['AS'], {}, avecAS), /mode secours est activé/);
   assert.throws(() => essai(act, ['IDE'], { copie: '../coffre.json' }), /inconnue/);
   assert.throws(() => essai(act, ['IDE'], {}, Object.assign({}, cfg, { validations: { etats: { 'secours-dpi': E } } })), /désactivée/);
   essai([], ['IDE'], {}, Object.assign({}, cfg, { secours: { sauvegarde: 'toujours' } }));

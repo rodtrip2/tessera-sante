@@ -343,6 +343,14 @@
       h('div', {}, h('b', { text: 'Tessera Santé' }), h('small', { text: sousTitre || ('Version ' + SIC.VERSION) })));
   }
 
+  /** Essais de l'outil avant la connexion (0.156.0) : écran chargé avec la suite (ui-essais.js). */
+  function boutonEssais() {
+    return h('button', { class: 'btn lien', type: 'button', onclick: async function (ev) {
+      var b = ev.currentTarget; b.disabled = true;
+      try { await SIC.chargement.pret(); await SIC.ui.essais.modale(); } catch (e) { SIC.ui.alerte(e.message); } finally { b.disabled = false; }
+    } }, 'Essais de l’outil sur ce poste');
+  }
+
   // ---------------------------------------------------------------- Accueil
   function ecranAccueil() {
     var zoneErr = h('div');
@@ -407,6 +415,7 @@
     var astuce = h('small', { hidden: true, text: location.protocol === 'file:' ? 'Application ouverte depuis un fichier : les clés de sécurité (YubiKey) ne sont pas disponibles dans ce mode.' : 'Astuce démonstration : ouvrez un second onglet pour simuler un autre poste et observer la saisie simultanée.' });
     pile.appendChild(astuce);
     pile.appendChild(SIC.ui.horsReseau.boutonInstaller('btn lien'));
+    pile.appendChild(boutonEssais());
     return h('div', { class: 'ecran' }, carte);
   }
 
@@ -529,7 +538,7 @@
 
     return h('div', { class: 'ecran-pile' }, h('div', { class: 'ecran' }, h('div', { class: 'carte' }, marque(App.dossier.nom), blocAccueil(), zoneErr, form,
       h('div', { class: 'separateur', text: 'secours' }), autres,
-      h('div', { class: 'actions' }, SIC.ui.horsReseau.boutonInstaller('btn lien'), h('button', { class: 'btn lien', onclick: changerDossier }, 'Changer de dossier')))));
+      h('div', { class: 'actions' }, SIC.ui.horsReseau.boutonInstaller('btn lien'), boutonEssais(), h('button', { class: 'btn lien', onclick: changerDossier }, 'Changer de dossier')))));
   }
 
   /** Première connexion ou mot de passe réinitialisé : changement obligatoire avant tout accès. */
@@ -2061,7 +2070,9 @@
           ['services', 'Établissement et services', [pServices, pModulesServices].concat(pModule.services)],
           ['affichage', 'Disposition et affichage', [SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].filter(Boolean)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), SIC.ui.gardien ? SIC.ui.gardien.panneau() : null, pExports].filter(Boolean).concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
-          ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), SIC.ui.nouveautes.panneau(), demo]]],
+          ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), SIC.ui.nouveautes.panneau(), demo]],
+          ['pilote', 'Prêt pour le pilote', SIC.ui.pilote.panneaux()],
+          ['developpeurs', 'Options pour les développeurs', SIC.ui.essais.panneaux()]],
       isocont: pModule.onglets,
       patients: [['fiche', 'Fiche patient par service', [pFiche]]].concat(ongletsDe('patients'))
     };
@@ -2846,7 +2857,7 @@
     h: h, vider: vider, date: date, court: court, duree: duree, relatif: relatif, versSaisie: versSaisie, depuisSaisie: depuisSaisie,
     /** Redessine l'écran, sauf pendant une saisie ou dans les réglages. */
     redessinerSiLibre: function () { if (App.session && App.session.cle && !estOngletAdmin(App.onglet) && !saisieEnCours()) rendreContenu(); },
-    ouvrirFenetre: ouvrirFenetre, fenetres: fenetres, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
+    ouvrirFenetre: ouvrirFenetre, fenetres: fenetres, ongletsFenetre: onglets, rubriquesAdmin: rubriquesAdmin, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
     boutonEnregistrer: boutonEnregistrer, enregistrerConfig: enregistrerConfig, lignesDe: lignesDe, zoneTexte: zoneTexte, periodeDepuis: periodeDepuis, changerDossier: function () { return changerDossier(); },

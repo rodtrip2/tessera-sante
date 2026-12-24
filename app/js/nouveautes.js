@@ -12,6 +12,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.157.0', date: '2026-12-25', lignes: [
+      { roles: ['CADRE', 'ADMIN'], fonction: 'secours-dpi', texte: 'Exercice de panne : Tessera rappelle dans « Aujourd’hui » quand en refaire un, et propose un court bilan quand il est clos. Délai réglable dans les Paramètres, Mode secours.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'pilote', texte: 'La page « Prêt pour le pilote » rassemble ce qui doit être fait avant les premiers vrais patients, avec un document pour la direction.' }
+    ] },
+    { version: '0.156.0', date: '2026-12-25', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'Des essais vérifient Tessera dans son ensemble sur ce poste et préparent un rapport sans aucun nom. Paramètres, Options pour les développeurs.' }
+    ] },
     { version: '0.155.0', date: '2026-12-24', lignes: [
       { texte: 'Après une mise à jour, Tessera montre une fois ce qui a changé pour vous. Vous le retrouvez ensuite dans le menu « Plus », « Ce qui a changé ».' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', texte: 'Copie de secours : le bouton « Vérifier la copie de secours » la relit en entier et garde la date et le résultat. Paramètres, Sauvegardes et exports.' }

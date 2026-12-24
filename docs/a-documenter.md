@@ -4,6 +4,44 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.157.0 — « Prêt pour le pilote » ; rappel et bilan de l'exercice de panne (25 décembre 2026)
+
+### « Prêt pour le pilote »
+
+- **Décision du porteur** (24 décembre 2026) : une page qui dit ce qui reste à faire avant les premiers vrais patients, cochée toute seule quand Tessera le sait, avec un document pour la direction.
+- **Où** : Paramètres → « Prêt pour le pilote » (administrateur). Rien n'est bloqué.
+- **Fichiers** : `app/js/pilote.js` (points et règles), `ui-pilote.js`, `tests/pilote.test.js`, `ecrans/parties/09_…`.
+- **Points vérifiés par Tessera** (jamais cochés à la main) : avis des fonctions activées, intégrité, copie complète de moins de 30 jours, copie de secours vérifiée, coffre sous scellé, deux administrateurs, comptes activés, exercice de panne clos avec un bilan dans au moins un service.
+- **Points notés** (date, référence, nom) : accords et avis, code de secours sous scellé, essais des postes, saisie vue d'un autre poste, version choisie, poste débranché, information et formation de l'équipe, personne à appeler. Chaque point peut être « sans objet », avec un motif.
+- **Réglage** `pilote.points`, exclu de l'export des réglages (état propre à l'établissement).
+- **À valider** : liste des points (choix de Claude), à rapprocher du kit 20.
+- **Kit** : guide de l'administrateur, documents 14 et 20.
+
+### Exercice de panne
+
+- **Décision du porteur** (24 décembre 2026) : rappel réglable au cadre, date du dernier exercice gardée, court bilan (durée, saisies reprises, difficultés).
+- **Rappel** : « Ce qui vous attend » du cadre et de l'administrateur, service par service ; aucun, 90, 180 (par défaut) ou 365 jours. Une vraie panne ne remplace pas un exercice.
+- **Bilan** : proposé quand l'exercice est clos, demandé pendant 30 jours, modifiable ; possible aussi pour une vraie panne. Durée et nombre de saisies reprises calculés par Tessera ; difficultés à cocher (liste réglable, « Autre ») ; suites à donner facultatives.
+- **Où** : menu des Paramètres → « Exercices de panne » (cadre) ; Paramètres → Secours du DPI → « Exercice de panne » (administrateur) ; « Incidents passés ».
+- **Saisie nouvelle** `SECOURS_BILAN` (service, incident, difficultés, suites, nom), avec le droit « Valider la fin de la reprise ». **Réglage** `secours.exercice` : `rappel`, `difficultes`.
+- **À valider** : délai de 180 jours, liste des difficultés.
+- **Guides** : cadre ; kit : procédure dégradée.
+
+## 0.156.0 — Options pour les développeurs ; essais de Tessera et d'un poste (25 décembre 2026)
+
+- **Décisions du porteur** (24 décembre 2026) : une batterie d'essais exhaustive, pour trouver plus vite l'origine d'une erreur ; elle porte sur Tessera dans son ensemble et pas seulement sur le gardien, dans des « Options pour les développeurs ».
+- **Où** : Paramètres → « Options pour les développeurs » (administrateur, hors démonstration pour le dossier des données) ; bouton aussi avant la connexion et dans « À propos ». Sur un poste Windows : `tester-ce-poste.cmd` (dossier réseau de Tessera) ou, dans le gardien, Réglages → « Tester ce poste ».
+- **Fichiers** : `app/js/essais.js` (environ 75 essais, 11 familles), `ui-essais.js` (lancement, parcours de tous les écrans, rapport), `journal-erreurs.js` (erreurs survenues depuis l'ouverture, en mémoire seulement), `kit/outils/tester-poste.ps1` et `tester-ce-poste.cmd` (environ 55 essais), `gardien.ps1`, `installer-poste.ps1`, tests `essais.test.js`, `ecrans/parties/11_essais_developpeurs.py`, `tester-poste-windows.ps1`.
+- **Essais de Tessera** : navigateur, fichiers de l'application, chiffrement, stockage du navigateur, dossier des données (sur demande), parcours complet sur des données fictives, jeu fictif de tous les modules, exports, écrans, état des données en service (lecture seule), erreurs relevées.
+- **Essais du poste** : Windows et PowerShell, dossier réseau, copie sur le poste, gardien (sur un dossier fictif), clés USB (écriture seulement sur une clé vide ou préparée pour Tessera), navigateurs et leurs règles, forme de la sauvegarde du DPI (nombre, taille, date, forme des noms : lettres remplacées par A, chiffres par 9).
+- **Rapport** : échecs en tête, avec cause probable et geste conseillé. Ni patient, ni agent, ni poste, ni serveur, ni adresse. Jamais envoyé : à relire et à transmettre soi-même.
+- **Rien n'est modifié** : dossiers d'essai provisoires (`essai-…`), effacés à la fin ; aucune saisie écrite pendant l'ouverture des écrans.
+- **Défaut trouvé et corrigé** (`session.modifierRoles`) : à la fermeture d'un compte dont l'agent avait changé son mot de passe, ses clés de signature suivantes n'étaient pas gardées ; ses saisies faites depuis ce changement étaient écartées à la relecture, avec une alerte d'intégrité. Les fichiers n'étaient pas perdus. Pour un compte fermé avec une version antérieure, les clés ne sont pas retrouvées par la correction.
+- **Constat** : l'affichage d'une rubrique des Paramètres prend environ une seconde, car toutes les rubriques sont reconstruites à chaque fois. Piste d'amélioration.
+- **Kit** : guide de l'administrateur et document 04 (premier geste en cas de difficulté), document du service informatique (scripts ajoutés).
+- **Lecture de la copie du DPI par les aides-soignants** (demande du 24 décembre 2026) : réglage déjà présent dans « Rôles et accès », vérifié par un test ; fermé par défaut.
+- **Limites** : le script du poste n'a été essayé que sur les machines Windows de GitHub, jamais sur un poste de l'hôpital ; Windows n'y montre ni partage réseau réel, ni clé USB, ni règles d'établissement.
+
 ## 0.155.0 — Vérifier la copie de secours ; « Ce qui a changé » (24 décembre 2026)
 
 ### « Ce qui a changé »

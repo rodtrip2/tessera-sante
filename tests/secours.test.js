@@ -130,3 +130,28 @@ test('Réglages lus et validés', () => {
   assert.deepEqual(o.textes.pourquoi, ['Appeler le 0000 (fictif)']);
   assert.deepEqual(o.textes.effets, S.TEXTES.effets);
 });
+
+test('Exercice de panne : rappel réglable, bilan demandé puis gardé, vraie panne sans effet (0.157.0)', () => {
+  const ex = (o, le) => activation(Object.assign({ motif: S.EXERCICE }, o), le);
+  const fin = ev('2026-12-22T09:00', 'cadre', 'SECOURS_FIN', { incident: 'I1', service: 'U1', total: 0, nom: 'Cadre (fictif)' });
+  const jours = (x) => T('2026-12-22T09:00') + x * 864e5;
+  assert.equal(S.exercices(S.reduire([]), ACTIF, 'U1', jours(0)).aRefaire, true);                       // jamais fait
+  assert.equal(S.exercices(S.reduire([]), Object.assign({ secours: { exercice: { rappel: 0 } } }, ACTIF), 'U1', jours(0)).aRefaire, false);
+  assert.equal(S.exercices(S.reduire([ex()]), ACTIF, 'U1', jours(0)).aRefaire, false);                 // en cours
+  const clos = [ex(), arret(), fin], x = S.exercices(S.reduire(clos), ACTIF, 'U1', jours(1));
+  assert.equal(x.aRefaire, false); assert.equal(x.bilan.id, 'I1');
+  assert.equal(S.exercices(S.reduire(clos), ACTIF, 'U1', jours(40)).bilan, null);                      // plus demandé après 30 jours
+  assert.equal(S.exercices(S.reduire(clos), ACTIF, 'U1', jours(181)).aRefaire, true);
+  assert.equal(S.exercices(S.reduire(clos), Object.assign({ secours: { exercice: { rappel: 365 } } }, ACTIF), 'U1', jours(181)).aRefaire, false);
+  assert.equal(S.exercices(S.reduire([activation(), arret(), fin]), ACTIF, 'U1', jours(1)).dernier, null);
+  const bilan = ev('2026-12-22T10:00', 'cadre', 'SECOURS_BILAN', { incident: 'I1', service: 'U1', difficultes: ['Poste ou réseau', ''], suites: 'À revoir', nom: 'Cadre (fictif)' });
+  const st = S.reduire(clos.concat(bilan));
+  assert.deepEqual(st.incidents.I1.bilan.difficultes, ['Poste ou réseau']);
+  assert.equal(S.exercices(st, ACTIF, 'U1', jours(1)).bilan, null);
+  assert.deepEqual(S.mesures(st.incidents.I1), { duree: 350, reprises: 0, sansReprise: 0 });
+  // Droits et ordre : cadre ou administrateur, une fois l'exercice clos
+  const d = { incident: 'I1', saisie: clos[0].id, difficultes: [] };
+  essai(clos, ['CADRE'], '2026-12-22T10:00', 'SECOURS_BILAN', d); essai(clos, ['ADMIN'], '2026-12-22T10:00', 'SECOURS_BILAN', d);
+  assert.throws(() => essai(clos, ['IDE'], '2026-12-22T10:00', 'SECOURS_BILAN', d), /cadre/);
+  assert.throws(() => essai(clos.slice(0, 2), ['CADRE'], '2026-12-22T10:00', 'SECOURS_BILAN', d), /validée/);
+});
