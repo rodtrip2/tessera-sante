@@ -432,6 +432,7 @@ with sync_playwright() as p:
     verifier(dp.count() == 0 and 'Unité 2' in lig.filter(has_text='Salle de soins').inner_text() and 'Unité 1' not in lig.filter(has_text='Salle de soins').inner_text(), 'copies locales : choix enregistré et affiché')
     # Gardien des postes (0.151.0) : réglages communs, contrôle du chemin, aucun fichier écrit en démonstration
     gar = a.locator('[data-gardien]'); verifier('Aucun' not in gar.locator('[data-gardien-depot]').inner_text() and gar.get_by_label('Dossier de secours').input_value().startswith('\\\\serveur-b'), 'gardien : réglages communs affichés')
+    verifier(gar.get_by_label('Dossier relais').input_value().startswith('\\\\poste') and gar.get_by_label('Clés navettes autorisées').input_value() == 'A1B2C3D4', 'gardien : échanges sans réseau affichés')
     gar.get_by_label('Dossier de secours').fill('secours'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
     verifier(a.get_by_text('écrivez le chemin complet').count() == 1, 'gardien : chemin incomplet refusé')
     gar.get_by_label('Dossier de secours').fill('\\\\serveur-b\\secours\\Tessera'); gar.get_by_label('Contrôle d’intégrité').select_option('120'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(1.5)

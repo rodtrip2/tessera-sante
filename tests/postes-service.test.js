@@ -151,6 +151,22 @@ test('Dossier relais : saisies réunies dans les deux sens, sans coffre ni clé,
   assert.ok(admin.etat.patients.PA && admin.etat.patients.PB);
 });
 
+test('Gardien (0.152.0) : dossier d’échange de la copie locale, porté d’un poste à l’autre, jamais recopié dans le dossier principal', async () => {
+  const { admin, racine, ra, rb, a, b } = await postes();
+  assert.equal(await a.dossier.echangeGardien(), null, 'sans gardien : rien');
+  const ga = await ra.getDirectoryHandle('echange-gardien', { create: true }), gb = await rb.getDirectoryHandle('echange-gardien', { create: true });
+  await nouveau(a, 'PA'); await a.echangerSaisies(await a.dossier.echangeGardien(), OPT());
+  // Transport par le gardien : mêmes fichiers, sans rien ouvrir
+  for (const c of fichiers(ga)) {
+    let de = ga, vers = gb; const p = c.split('/'), nom = p.pop();
+    for (const x of p) { de = await de.getDirectoryHandle(x); vers = await vers.getDirectoryHandle(x, { create: true }); }
+    const w = await (await vers.getFileHandle(nom, { create: true })).createWritable(); await w.write(new Uint8Array(await (await (await de.getFileHandle(nom)).getFile()).arrayBuffer())); await w.close();
+  }
+  assert.ok((await b.echangerSaisies(await b.dossier.echangeGardien(), OPT())).recues >= 1); assert.ok(b.etat.patients.PA);
+  await admin.synchroniserMiroir(new Dossier(rb, 'reseau'));
+  assert.ok(admin.etat.patients.PA); assert.ok(!fichiers(racine).some((c) => c.startsWith('echange-gardien')));
+});
+
 test('Clé navette : un seul élément inattendu et tout est refusé, sans rien lire ni écrire', async () => {
   const { a, b, rb } = await postes();
   await nouveau(a, 'PA');

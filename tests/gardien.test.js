@@ -12,7 +12,7 @@ const PS = fs.readFileSync(path.join(__dirname, '..', 'kit', 'outils', 'gardien.
 test('Réglages du gardien : désactivé par défaut, valeurs hors bornes remplacées', () => {
   const o = G.options({});
   assert.deepEqual(o, Object.assign({}, SIC.model.CONFIG_DEFAUT.gardien));
-  const x = G.options({ gardien: { actif: 'oui', frequences: { locale: 1, secours: 9999, integrite: '60' }, secours: { chemin: '..\\x', seuil: 0 } } });
+  const x = G.options({ gardien: { actif: 'oui', frequences: { locale: 1, secours: 9999, integrite: '60' }, secours: { chemin: '..\\x', seuil: 0 }, echanges: { relais: 'relais', navette: 1, delai: 99, frequence: 0, cles: 'x' } } });
   assert.deepEqual(x, o);
 });
 
@@ -26,13 +26,14 @@ test('Réglages du gardien : chemins du dossier de secours', () => {
 
 test('Fichier des postes : contenu attendu, sans rien d’autre du paramétrage', () => {
   const f = JSON.parse(G.fichier({ etablissement: 'CH (fictif)', exports: { dossier: 'sorties' }, gardien: { actif: true, frequences: { locale: 60 }, secours: { chemin: 'D:\\Secours\\', seuil: 50 }, enregistreLe: '2026-12-24T18:00:00.000Z' } }));
-  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, exports: 'sorties' });
+  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, exports: 'sorties' });
 });
 
 test('Script du gardien : mêmes valeurs par défaut et mêmes bornes que Tessera', () => {
   const d = SIC.model.CONFIG_DEFAUT.gardien;
   ['locale', 'secours', 'integrite'].forEach((k) => assert.ok(PS.includes('(Nombre $f.' + k + ' ' + d.frequences[k] + ' 5 1440)'), k));
   assert.ok(PS.includes('(Nombre $s.seuil ' + d.secours.seuil + ' 1 1000)'));
+  assert.ok(PS.includes('(Nombre $e.delai ' + d.echanges.delai + ' 0 60)') && PS.includes('(Nombre $e.frequence ' + d.echanges.frequence + ' 1 60)'));
   assert.ok(PS.includes(G.DOSSIER + '\\' + G.FICHIER) && PS.includes("'tessera-gardien'"));
 });
 
@@ -44,4 +45,22 @@ test('Script du gardien : aucune connexion Internet, aucune clé, aucun effaceme
   assert.deepEqual([...code.matchAll(/Remove-Item -LiteralPath (\S+)/g)].map((m) => m[1]), ['$F_COMMUNS', '$f']);
   // Variables sans distinction de casse en PowerShell : une couleur ne doit pas porter le nom d'un paramètre
   assert.doesNotMatch(code, /\$(TEXTE|LARGEUR)\b/);
+});
+
+test('Échanges sans réseau : clés autorisées, dossier relais', () => {
+  assert.deepEqual(G.options({ gardien: { echanges: { cles: ['a1b2-c3d4', 'A1B2C3D4', 'zz'] } } }).echanges.cles, ['A1B2C3D4']);
+  const g = (e) => G.defaut({ secours: { chemin: 'D:\\Secours', seuil: 20 }, echanges: e });
+  assert.equal(g({ relais: '\\\\poste-1\\relais', delai: 0, cles: ['A1B2C3D4'] }), '');
+  assert.match(g({ relais: 'relais' }), /Dossier relais/);
+  assert.match(g({ relais: 'd:\\secours\\' }), /différent/);
+  assert.match(g({ delai: 61 }), /0 à 60/);
+  assert.match(g({ cles: ['A1B2'] }), /huit caractères/);
+});
+
+test('Échanges sans réseau : mêmes formats que Tessera, dossier du gardien jamais copié ailleurs', () => {
+  const st = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'store.js'), 'utf8');
+  assert.match(st, /REPERE_ECHANGE = 'echange-tessera\.json', ECHANGE_JOURS = 62, SAISIE_MIN = 40, SAISIE_MAX = 64 \* 1048576/);
+  assert.ok(PS.includes("$REPERE = 'echange-tessera.json'; $ECHANGE_JOURS = 62; $SAISIE_MIN = 40; $SAISIE_MAX = 64MB"));
+  assert.match(st, /EXCLUS_MIROIR = [^;]*'echange-gardien'/);
+  assert.match(st, /RESERVES = [^;]*'echange-gardien'/);
 });
