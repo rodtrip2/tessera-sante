@@ -4,6 +4,7 @@
 # même pendant une panne du réseau, quand l'outil n'est pas servi en HTTPS (sinon, préférer la mise en cache par
 # le navigateur, Administration → Sauvegardes et exports). Mode d'emploi : kit/10-travail-hors-reseau.md.
 #
+# Installation complète d'un poste (copie, raccourci, mise à jour automatique) : installer-ce-poste.cmd, qui utilise ce script.
 # À lancer à l'ouverture de session (stratégie de groupe ou tâche planifiée « À l'ouverture de session »), sous le
 # compte de l'agent ou un compte de service ayant lecture sur la source et écriture dans le dossier local.
 #   1. copie de la source vers un dossier temporaire ;
@@ -65,13 +66,30 @@ if (-not (Test-Path -LiteralPath (Join-Path $Source 'index.html'))) { Ecrire-Jou
 $empreintes = Join-Path $Source 'EMPREINTES-SHA256.txt'
 if (-not (Test-Path -LiteralPath $empreintes)) { Ecrire-Journal 'ARRÊT : EMPREINTES-SHA256.txt absent de la source.'; exit 2 }
 
-# Déjà à jour ? (même fichier d'empreintes, même index.html : une adaptation changée est reprise)
+function Fichiers-Modifies([string]$dossier) {
+  # Fichiers absents ou différents de leur empreinte ; index.html, qui peut être adapté, est comparé à celui de la source
+  $l = @()
+  foreach ($x in (Get-Content -LiteralPath (Join-Path $dossier 'EMPREINTES-SHA256.txt') -Encoding UTF8 | Where-Object { $_ -match '^[0-9A-F]{64}\s+app/' })) {
+    $rel = $x.Substring(64).Trim() -replace '^app/', ''
+    if ($rel -eq 'index.html') { continue }
+    $f = Join-Path $dossier ($rel -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+    if (-not (Test-Path -LiteralPath $f -PathType Leaf) -or (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $x.Substring(0, 64)) { $l += $rel }
+  }
+  return ,$l
+}
+
+# Déjà à jour ? (même fichier d'empreintes, même index.html : une adaptation changée est reprise ; tous les autres
+# fichiers sont recontrôlés à chaque passage, car le dossier du poste peut être modifiable, 24 décembre 2026)
 $fichierLocal = Join-Path $Local 'EMPREINTES-SHA256.txt'
 $indexLocal = Join-Path $Local 'index.html'
+$aJour = $false
 if ((Test-Path -LiteralPath $fichierLocal) -and ((Get-FileHash -LiteralPath $fichierLocal).Hash -eq (Get-FileHash -LiteralPath $empreintes).Hash) -and
     (Test-Path -LiteralPath $indexLocal) -and ((Get-FileHash -LiteralPath $indexLocal).Hash -eq (Get-FileHash -LiteralPath (Join-Path $Source 'index.html')).Hash)) {
-  Ecrire-Journal 'Copie locale déjà à jour.'
-} else {
+  $modifies = Fichiers-Modifies $Local
+  if ($modifies.Count -eq 0) { $aJour = $true; Ecrire-Journal 'Copie locale déjà à jour.' }
+  else { Ecrire-Journal ('ATTENTION : ' + $modifies.Count + ' fichier(s) modifié(s) ou absent(s) sur ce poste (' + (($modifies | Select-Object -First 5) -join ', ') + ') : copie refaite depuis la source.') }
+}
+if (-not $aJour) {
   $temp = $Local + '.nouveau'
   if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
   & $Robocopy $Source $temp '/E' '/R:2' '/W:5' '/NP' '/NDL' '/NFL' '/NJH' '/NJS' | Out-Null
