@@ -107,3 +107,29 @@ test('Agent sans la clé d’un module : ce qui était absent le reste, rien d�
   assert.equal(r.retires, 0); assert.ok(saisies(rl).length - avant <= 2);
   assert.ok(!(await ouvrir(rl)).etat.patients.P2);
 });
+
+test('Liste de tri pour robocopy et le gardien : écrite dans le dossier principal, suit les patients, jamais dans une copie', async () => {
+  const { racine, admin, rl, id } = await depart(), d = admin.dossier, liste = async () => CL.lireListe((await d.lireTris())[id]);
+  assert.equal(await admin.trierCopies(), 0); assert.equal(await liste(), null);
+  await admin.enregistrer('CONFIG', { cle: 'copieLocale', valeur: { [id]: { services: ['U1'] }, '../x': { services: ['U1'] } } });
+  assert.equal(await admin.trierCopies(), 1);
+  const l = await liste(), toutes = new Set(saisies(racine));
+  assert.equal(l.services, 'U1'); assert.ok(l.chemins.length >= 5 && l.chemins.every((c) => toutes.has(c)), 'chemins réels du dossier');
+  assert.equal(await admin.trierCopies(), 0, 'inchangée : pas réécrite');
+  // Même tri que la mise à jour faite par Tessera
+  await admin.synchroniserMiroir(new Dossier(rl, 'reseau'), { type: 'local', poste: 'PC (fictif)' });
+  assert.deepEqual((await new Dossier(rl, 'reseau').lireCopiePartielle()).slice().sort(), l.chemins); assert.ok(!rl.e.has('tri-copies'));
+  const local = await ouvrir(rl); assert.equal(await local.trierCopies(), 0);
+  await admin.enregistrer('PATIENT', { patientId: 'P2', service: 'U1' }); await admin.trierCopies();
+  assert.ok((await liste()).chemins.length < l.chemins.length, 'patient arrivé dans le service : retiré de la liste');
+  await admin.enregistrer('CONFIG', { cle: 'copieLocale', valeur: {} }); assert.equal(await admin.trierCopies(), 1); assert.equal(await liste(), null);
+});
+
+test('Liste de tri : forme contrôlée, saisie inconnue de l’agent laissée dans l’état d’avant', () => {
+  const c = (n) => 'modules/patients/evenements/2026/12/24/20261224T100000_u1_' + n + '.enc', t = CL.ecrireListe([c('b'), c('a'), '../coffre.json'], ['U1', 'U 2'], '2026-12-24T10:00:00.000Z');
+  assert.deepEqual(CL.lireListe(t), { services: 'U1', chemins: [c('a'), c('b')] });
+  assert.equal(CL.lireListe(t.replace('fin 2\n', '')), null); assert.equal(CL.lireListe(t.replace(c('a'), '../x')), null); assert.equal(CL.lireListe(''), null);
+  assert.deepEqual(CL.lireListe(CL.ecrireListe([], ['U1'], 'x')).chemins, []);
+  const places = { [c('a')]: true, [c('d')]: false, [c('e')]: null };
+  assert.deepEqual(CL.nouvelleListe([c('a'), c('b')], Object.keys(places), (x) => places[x]), [c('b'), c('d')]);
+});

@@ -72,6 +72,8 @@
     if (!etat.poste && !etat.local) await lireEtats();
     etat.enCours = true;
     try {
+      // Copies tenues par robocopy ou le gardien (0.148.0) : leur liste de tri suit les patients
+      try { await s.trierCopies(); etat.erreurTri = null; } catch (e) { etat.erreurTri = e.message || String(e); }
       var r1 = !seulement || seulement === 'serveur' ? await synchroniserUn('serveur', manuel) : null;
       var r2 = !seulement || seulement === 'local' ? await synchroniserUn('local', manuel) : null;
       etat.dernierResultat = r1 || r2;
@@ -191,13 +193,15 @@
       h('div', { class: 'en-ligne' }, h('button', { class: 'btn petit', type: 'button', onclick: cocher(null) }, 'Tous les services'), SIC.model.poles(cfg()).map(function (p) { return h('button', { class: 'btn petit', type: 'button', onclick: cocher(p.services) }, 'Tout le pôle ' + p.libelle.replace(/^pôle\s+/i, '')); })),
       h('fieldset', {}, h('legend', { text: 'Services' }), cases.map(function (c) { return h('label', { class: 'case' }, c.cb, h('span', { text: U.libService(c.code) })); })),
       h('label', {}, 'Garder un patient sorti pendant (jours)', jours), h('label', { class: 'case' }, pers, h('span', { text: 'Copier aussi les données des agents : congés, formations, heures, équipe' })),
-      h('p', { class: 'muted', text: 'Appliqué à la prochaine mise à jour de la copie, faite par ce poste. Restent copiés dans tous les cas : comptes, réglages, messagerie, documents, et toute saisie dont le service n’est pas connu. Une copie faite par robocopy contient toujours tout.' })),
+      h('p', { class: 'muted', text: 'Appliqué à la prochaine mise à jour de la copie, faite par ce poste ou par robocopy. Restent copiés dans tous les cas : comptes, réglages, messagerie, documents, et toute saisie dont le service n’est pas connu. Copie faite par robocopy : une saisie récente d’un autre service peut y passer, puis en est retirée après le classement fait par Tessera ouvert sur un poste. Le script du poste doit être celui de la version 0.148.0 ou suivante.' })),
     [{ texte: 'Annuler' }, { texte: 'Enregistrer', classe: 'primaire', action: async function () {
       var l = cases.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.code; }), j = Math.round(+jours.value), v = Object.assign({}, cfg().copieLocale);
       if (!l.length) throw new Error('Choisissez au moins un service.');
       if (jours.value === '' || !(j >= 0 && j <= 365)) throw new Error('Nombre de jours : de 0 à 365.');
       if (l.length === svs.length && pers.checked && j === SIC.copieLocale.JOURS) delete v[x.id]; else v[x.id] = { nom: x.poste || x.nom, services: l, jours: j, personnel: pers.checked };
-      await U.enregistrerConfig([['copieLocale', v]]); U.toast('Choix enregistré.');
+      await U.enregistrerConfig([['copieLocale', v]]);
+      if (U.App.dossier.mode === 'reseau') await U.App.session.trierCopies();
+      U.toast('Choix enregistré.');
     } }]);
   }
   function choisir(id) { return SIC.Dossier.choisirAutre(id); }
@@ -219,6 +223,7 @@
         h('div', { text: 'Dossier de secours du service : ' + (o.attendu ? '« ' + (o.nom || (srv && srv.nom) || '?') + ' »' : 'aucun') }),
         h('div', { text: 'Dernière synchronisation : ' + (srv && srv.derniere ? U.date(dateEtat(srv.derniere)) + (srv.outil === 'robocopy' ? ' — copie robocopy par la tâche planifiée' + (srv.poste ? ' de « ' + srv.poste + ' »' : '') : (srv.poste ? ' (session de ' + srv.poste + ')' : '')) : 'jamais') }),
         h('div', { text: 'Ce poste : ' + (etat.poste ? 'relié au dossier « ' + etat.poste.nom + ' »' + (etat.autorise ? '' : ' — accès à autoriser') : 'non relié') }),
+        etat.erreurTri ? h('div', { class: 'texte-bad', text: 'Tri des copies par service non mis à jour : ' + etat.erreurTri }) : null,
         etat.erreur ? h('div', { class: 'texte-bad', text: 'Dernière tentative : ' + etat.erreur }) : null));
       var connus = miroirsConnus();
       if (connus.length) zone.appendChild(h('div', { class: 'table-wrap' }, h('table', {},
@@ -229,10 +234,10 @@
             h('td', { text: x.type === 'local' ? 'copie locale d’un poste, ' + contenuCopie(x) : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
             h('td', { text: x.poste || '—' }),
             h('td', { class: vieux ? 'texte-bad nowrap' : 'nowrap', text: x.derniere ? U.date(dateEtat(x.derniere)) : 'jamais' }),
-            h('td', {}, x.id && x.type === 'local' && x.outil !== 'robocopy' && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Services copiés sur ' + (x.poste || x.nom), onclick: function () { action(function () { return dialogueServices(x); }); } }, 'Services…') : null, ' ', x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {
+            h('td', {}, x.id && x.type === 'local' && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Services copiés sur ' + (x.poste || x.nom), onclick: function () { action(function () { return dialogueServices(x); }); } }, 'Services…') : null, ' ', x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {
               if (!await SIC.ui.confirmer('Retirer « ' + (x.nom || x.id) + ' » de la liste ?')) return;
               await s.dossier.oublierMiroir(x.id);
-              if (cfg().copieLocale && cfg().copieLocale[x.id]) { var reste = Object.assign({}, cfg().copieLocale); delete reste[x.id]; await U.enregistrerConfig([['copieLocale', reste]]); }
+              if (cfg().copieLocale && cfg().copieLocale[x.id]) { var reste = Object.assign({}, cfg().copieLocale); delete reste[x.id]; await U.enregistrerConfig([['copieLocale', reste]]); if (U.App.dossier.mode === 'reseau') await s.trierCopies(); }
             }); } }, 'Retirer de la liste') : null));
         })))));
       var actions = h('div', { class: 'actions gauche' });

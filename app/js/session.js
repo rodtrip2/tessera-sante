@@ -3895,14 +3895,41 @@
   /** Tri d'une copie locale limitée à des services (copie-locale.js) ; null si elle est complète. */
   async function triCopie(s, miroir) {
     var CL = SIC.copieLocale, em = CL && s.etat ? await miroir.lireEtatMiroir() : null, sel = em && CL.selection(config(s), em.id);
-    if (!sel) return null;
-    var index = {};
+    return sel ? { services: sel.services, trier: trieurDe(s, sel) } : null;
+  }
+  function trieurDe(s, sel) {
+    var CL = SIC.copieLocale, index = {};
     s.evts.forEach(function (e) { index[e.id] = e; });
-    return { services: sel.services, trier: CL.trieur(sel, { etat: s.etat, maintenant: Date.now(), evenement: function (id) { return index[id] || null; }, services: function (e) {
+    return CL.trieur(sel, { etat: s.etat, maintenant: Date.now(), evenement: function (id) { return index[id] || null; }, services: function (e) {
       var m = moduleDe(e.type), f = m && m.saisies && (m.saisies.services || m.saisies.cibles);
       try { return f ? f(etatDe(s, m) || {}, e) : null; } catch (x) { return null; }
-    } }) };
+    } });
   }
+  /**
+   * Tient à jour, dans le dossier principal, la liste de tri de chaque copie limitée à des services (0.148.0) : le script
+   * robocopy et le gardien, sans clé, trient d'après elle. Écrite seulement si elle change ; ce que cet agent ne peut pas
+   * lire reste dans l'état d'avant. Retourne le nombre de listes écrites ou retirées.
+   */
+  Session.prototype.trierCopies = async function () {
+    var s = this, CL = SIC.copieLocale, n = 0;
+    if (!CL || !this.cle || !this.etat || this.formation || !v2(this)) return 0;
+    var cfg = config(this), em = await this.dossier.lireEtatMiroir();
+    if (em && em.role === 'secours') return 0;                       // sur une copie : la liste se tient dans le dossier principal
+    var tris = await this.dossier.lireTris(), ids = Object.keys(cfg.copieLocale || {}).filter(function (id) { return CL.ID_COPIE.test(id) && CL.selection(cfg, id); }), connus = null;
+    for (var i = 0; i < ids.length; i++) {
+      var sel = CL.selection(cfg, ids[i]), lu = tris[ids[i]] === undefined ? null : CL.lireListe(tris[ids[i]]);
+      if (!connus) {
+        connus = [];
+        journaux(this).forEach(function (j) { var p = prefixeJournal(s, j.nom); if (/^modules\//.test(p)) j.evts.forEach(function (e) { connus.push(p + N.cheminEvenement(e.id + '.enc')); }); });
+      }
+      var l = CL.nouvelleListe(lu && lu.chemins, connus, trieurDe(this, sel)), t = CL.ecrireListe(l, sel.services, new Date().toISOString()), neuf = CL.lireListe(t);
+      if (lu && lu.services === neuf.services && lu.chemins.join() === neuf.chemins.join()) continue;
+      if (!this.cle) return n;
+      await this.dossier.ecrireTri(ids[i], t); n++;
+    }
+    for (var k in tris) if (ids.indexOf(k) < 0) { await this.dossier.ecrireTri(k, null); n++; }
+    return n;
+  };
   /** Saisies laissées volontairement hors de la copie ouverte (0.146.0) : elles ne comptent pas comme des anomalies. */
   async function absencesVoulues(s) {
     var l = !s.formation && SIC.copieLocale ? await s.dossier.lireCopiePartielle() : null;
