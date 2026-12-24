@@ -69,10 +69,13 @@ Ecrire $principal ($jour + (Nom 's1')) 'abîmée 1'
 Ecrire $principal 'modules\messagerie\pieces\PJ1.enc' 'pièce abîmée'
 Ecrire $principal ($jour + (Nom 'neuf')) 'nouvelle'
 Ecrire $principal 'coffre.json' '{"format":"SIC-coffre","creeLe":"2026-12-24T01:00:00.000Z","rev":2}'
+# Même taille : robocopy (/FFT) ne voit le changement qu'au-delà de 2 s d'écart ; date d'une modification faite une minute après
+$dateCoffre = [datetime]::UtcNow.AddMinutes(1); (Get-Item -LiteralPath (Join-Path $principal 'coffre.json')).LastWriteTimeUtc = $dateCoffre
 (Get-Item -LiteralPath (Join-Path $principal ($jour + (Nom 's2')))).LastWriteTimeUtc = [datetime]'2026-12-25T10:00:00Z'
 Verifier ((Copier-Serveur @()) -eq 0) 'deux fichiers changés : sous le seuil, copie faite'
 Verifier ((Lire $copie ($jour + (Nom 's1'))) -eq 'bonne saisie 1' -and (Lire $copie 'modules\messagerie\pieces\PJ1.enc') -eq 'bonne pièce') 'saisie et pièce changées : bonne version gardée dans le secours'
-Verifier ((Present ($jour + (Nom 'neuf'))) -and (Lire $copie 'coffre.json') -match '"rev":2') 'saisie nouvelle et coffre à jour : copiés'
+Verifier (Present ($jour + (Nom 'neuf'))) 'saisie nouvelle : copiée'
+Verifier ((Lire $copie 'coffre.json') -match '"rev":2') 'coffre modifié : copié'
 Verifier ((Etat).changees -eq 2 -and -not (Etat).suspendue -and @([System.IO.File]::ReadAllLines((Join-Path $copie 'saisies-changees.txt'))).Count -eq 2) 'fichiers changés listés et signalés à Tessera, même contenu à une autre date ignoré'
 foreach ($i in 2..4) { Ecrire $principal ($jour + (Nom ('s' + $i))) ('chiffrée par un tiers ' + $i) }
 Ecrire $principal ($jour + (Nom 'dix')) 'pendant la suspension'
