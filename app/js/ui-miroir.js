@@ -31,7 +31,9 @@
     // Démonstration : deux copies locales fictives, dont une limitée à un service (demo.js)
     if (s.dossier.mode === 'demo' && !etat.principal) etat.principal = { miroirs: {
       'demo-copie-1': { nom: 'data', type: 'local', poste: 'Salle de soins (fictif)', derniere: new Date(Date.now() - 6e5).toISOString() },
-      'demo-copie-2': { nom: 'data', type: 'local', poste: 'Bureau infirmier (fictif)', derniere: new Date(Date.now() - 12e5).toISOString() } } };
+      'demo-copie-2': { nom: 'data', type: 'local', poste: 'Bureau infirmier (fictif)', derniere: new Date(Date.now() - 12e5).toISOString() },
+      // Copie robocopy suspendue (0.149.0)
+      'demo-secours': { nom: 'Tessera-secours', type: 'serveur', poste: 'SRV-FICTIF', outil: 'robocopy', derniere: new Date(Date.now() - 36e5).toISOString(), suspendue: new Date(Date.now() - 27e5).toISOString(), changees: 34 } } };
     etat.poste = await SIC.Dossier.miroirPoste('serveur');
     etat.autorise = etat.poste ? await etat.poste.autorise(false) : false;
     etat.local = await SIC.Dossier.miroirPoste('local');
@@ -44,6 +46,11 @@
     if (p && p.miroirs) Object.keys(p.miroirs).forEach(function (k) { l.push(Object.assign({ id: k }, p.miroirs[k])); });
     else if (p && p.derniere) l.push({ id: '', nom: p.autre, type: 'serveur', derniere: p.derniere, poste: p.poste, outil: p.outil || 'outil' });
     return l.sort(function (a, b) { return String(b.derniere).localeCompare(String(a.derniere)); });
+  }
+  /** Copie robocopy : saisies existantes changées dans le dossier principal, non recopiées (0.149.0) ; '' si aucune. */
+  function texteChangees(x) {
+    if (!(x.changees > 0)) return '';
+    return (x.suspendue ? 'copie suspendue le ' + U.date(dateEtat(x.suspendue)) + ' : ' : '') + x.changees + ' saisie(s) existante(s) changée(s) dans le dossier principal, non recopiée(s)';
   }
   /** Dernière copie vers un dossier de secours du service (hors copies locales des postes). */
   function derniereServeur() {
@@ -101,6 +108,9 @@
       return res;
     }
     if (!s.peut('CONFIG')) return res;
+    miroirsConnus().filter(texteChangees).forEach(function (x) {
+      res.push(h('li', { class: 'urgent' }, h('b', { text: 'Copie de secours' }), ' — « ' + (x.nom || '?') + ' »' + (x.poste ? ' (' + x.poste + ')' : '') + ' : ' + texteChangees(x) + '. Une saisie ne change jamais une fois écrite : fichiers abîmés ou rançongiciel possible. Prévenez le service informatique et cherchez la cause avant toute restauration ; la copie garde les bonnes versions.'));
+    });
     var o = optionsMiroir(s.etat.config);
     if (!o.attendu) return res;
     var srv = derniereServeur(), der = srv && srv.derniere ? dateEtat(srv.derniere) : 0;
@@ -233,7 +243,7 @@
           return h('tr', {}, h('td', { text: x.nom || '—' }),
             h('td', { text: x.type === 'local' ? 'copie locale d’un poste, ' + contenuCopie(x) : x.outil === 'robocopy' ? 'serveur (robocopy)' : 'serveur' }),
             h('td', { text: x.poste || '—' }),
-            h('td', { class: vieux ? 'texte-bad nowrap' : 'nowrap', text: x.derniere ? U.date(dateEtat(x.derniere)) : 'jamais' }),
+            h('td', {}, h('span', { class: vieux ? 'texte-bad' : null, text: x.derniere ? U.date(dateEtat(x.derniere)) : 'jamais' }), texteChangees(x) ? h('div', { class: 'texte-bad', 'data-changees': x.id, text: texteChangees(x) }) : null),
             h('td', {}, x.id && x.type === 'local' && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Services copiés sur ' + (x.poste || x.nom), onclick: function () { action(function () { return dialogueServices(x); }); } }, 'Services…') : null, ' ', x.id && s.peut('CONFIG') ? h('button', { class: 'btn petit', type: 'button', title: 'Pour un poste retiré ou un dossier abandonné : il ne sera plus listé (il revient s’il est de nouveau synchronisé).', onclick: function () { action(async function () {
               if (!await SIC.ui.confirmer('Retirer « ' + (x.nom || x.id) + ' » de la liste ?')) return;
               await s.dossier.oublierMiroir(x.id);

@@ -417,6 +417,8 @@ with sync_playwright() as p:
     verifier(a.locator('section.panneau.repliable').count() >= 3 and a.locator('section.panneau.repliable.replie').count() == a.locator('section.panneau.repliable').count() - 1, 'rubrique longue : panneaux repliables, le premier ouvert')
     a.get_by_role('button', name='Tout déplier').click(); time.sleep(0.3)
     verifier(a.locator('section.panneau.repliable.replie').count() == 0, '« Tout déplier »')
+    # Copie robocopy suspendue (0.149.0) : saisies existantes changées signalées dans le tableau des copies
+    verifier(a.locator('[data-changees=demo-secours]', has_text='copie suspendue le').count() == 1 and '34 saisie(s)' in a.locator('[data-changees=demo-secours]').inner_text(), 'copie de secours : suspension et saisies changées signalées')
     # Services copiés sur chaque poste (0.146.0) : deux copies locales fictives, l'une limitée à l'unité 1
     lig = a.locator('tr', has_text='copie locale d’un poste'); dp = a.locator('dialog[open]')
     verifier(lig.count() == 2 and 'tous les services' in lig.filter(has_text='Salle de soins').inner_text() and 'Unité 1' in lig.filter(has_text='Bureau infirmier').inner_text(), 'copies locales : services copiés affichés pour chaque poste'); capture(a, 'copies-locales')

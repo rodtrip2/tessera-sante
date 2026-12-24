@@ -51,7 +51,49 @@ Verifier ((Copier) -eq 0 -and $script:sortie -match 'illisible' -and (Present 'c
 Remove-Item -LiteralPath (Join-Path $principal $liste)
 Verifier ((Copier) -eq 0 -and (Present ($jour + (Nom 'bbbb'))) -and -not (Present 'copie-partielle.json')) 'choix retiré : copie de nouveau complète'
 
+# Saisies existantes changées (0.149.0) : jamais recopiées ; copie suspendue au-delà du seuil
+$principal = Join-Path $essai 'P2'; $copie = Join-Path $essai 'C2'; New-Item -ItemType Directory -Path $principal, $copie | Out-Null
+function Lire([string]$racine, [string]$chemin) { return [System.IO.File]::ReadAllText((Join-Path $racine $chemin), $utf8) }
+function Copier-Serveur([string[]]$plus) {
+  $s = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $outil -Principal $principal -Secours $copie -Journal (Join-Path $essai 'journal2.log') -Seuil 3 @plus | Out-String
+  $c = $LASTEXITCODE; Write-Host $s; $script:sortie = $s; return $c
+}
+function Etat() { $e = (Lire $principal 'miroir-etat.json') | ConvertFrom-Json; return $e.miroirs.('robocopy-' + $env:COMPUTERNAME) }
+Ecrire $principal 'coffre.json' '{"format":"SIC-coffre","creeLe":"2026-12-24T01:00:00.000Z","rev":1}'
+foreach ($i in 1..6) { Ecrire $principal ($jour + (Nom ('s' + $i))) ('bonne saisie ' + $i) }
+Ecrire $principal ('modules\messagerie\pieces\PJ1.enc') 'bonne pièce'
+Ecrire $principal 'socle\evenements\2026\12\24\a.enc' 'socle'
+Verifier ((Copier-Serveur @()) -eq 0 -and -not (Etat).changees) 'secours : première copie, aucune saisie changée'
+$premiere = [string](Etat).derniere
+Ecrire $principal ($jour + (Nom 's1')) 'abîmée 1'
+Ecrire $principal 'modules\messagerie\pieces\PJ1.enc' 'pièce abîmée'
+Ecrire $principal ($jour + (Nom 'neuf')) 'nouvelle'
+Ecrire $principal 'coffre.json' '{"format":"SIC-coffre","creeLe":"2026-12-24T01:00:00.000Z","rev":2}'
+# Même taille : robocopy (/FFT) ne voit le changement qu'au-delà de 2 s d'écart ; date d'une modification faite une minute après
+$dateCoffre = [datetime]::UtcNow.AddMinutes(1); (Get-Item -LiteralPath (Join-Path $principal 'coffre.json')).LastWriteTimeUtc = $dateCoffre
+(Get-Item -LiteralPath (Join-Path $principal ($jour + (Nom 's2')))).LastWriteTimeUtc = [datetime]'2026-12-25T10:00:00Z'
+Verifier ((Copier-Serveur @()) -eq 0) 'deux fichiers changés : sous le seuil, copie faite'
+Verifier ((Lire $copie ($jour + (Nom 's1'))) -eq 'bonne saisie 1' -and (Lire $copie 'modules\messagerie\pieces\PJ1.enc') -eq 'bonne pièce') 'saisie et pièce changées : bonne version gardée dans le secours'
+Verifier (Present ($jour + (Nom 'neuf'))) 'saisie nouvelle : copiée'
+Verifier ((Lire $copie 'coffre.json') -match '"rev":2') 'coffre modifié : copié'
+Verifier ((Etat).changees -eq 2 -and -not (Etat).suspendue -and @([System.IO.File]::ReadAllLines((Join-Path $copie 'saisies-changees.txt'))).Count -eq 2) 'fichiers changés listés et signalés à Tessera, même contenu à une autre date ignoré'
+foreach ($i in 2..4) { Ecrire $principal ($jour + (Nom ('s' + $i))) ('chiffrée par un tiers ' + $i) }
+Ecrire $principal ($jour + (Nom 'dix')) 'pendant la suspension'
+Verifier ((Copier-Serveur @()) -eq 3 -and $script:sortie -match 'SUSPENDUE') 'cinq fichiers changés : copie suspendue'
+Verifier (-not (Present ($jour + (Nom 'dix'))) -and (Lire $copie ($jour + (Nom 's3'))) -eq 'bonne saisie 3') 'suspendue : secours inchangé'
+Verifier ((Etat).suspendue -and (Etat).changees -eq 5 -and (Etat).derniere) 'suspension inscrite pour Tessera, date de la dernière copie gardée'
+foreach ($i in 1..4) { Ecrire $principal ($jour + (Nom ('s' + $i))) ('bonne saisie ' + $i) }
+Ecrire $principal 'modules\messagerie\pieces\PJ1.enc' 'bonne pièce'
+Verifier ((Copier-Serveur @()) -eq 0 -and (Present ($jour + (Nom 'dix'))) -and -not (Etat).changees -and -not (Present 'saisies-changees.txt')) 'saisies restaurées : la copie reprend seule'
+foreach ($i in 1..5) { Ecrire $principal ($jour + (Nom ('s' + $i))) ('changée et vérifiée ' + $i) }
+Verifier ((Copier-Serveur @()) -eq 3 -and (Copier-Serveur @('-Accepter')) -eq 0 -and (Copier-Serveur @()) -eq 0) 'vérification faite à la main : la copie reprend'
+Verifier ((Lire $copie ($jour + (Nom 's5'))) -eq 'bonne saisie 5') 'après vérification : bonnes versions toujours gardées'
+Ecrire $principal ($jour + (Nom 's1')) 'changée une seconde fois'
+Verifier ((Copier-Serveur @()) -eq 0 -and (Etat).changees -eq 1) 'nouveau changement après vérification : de nouveau signalé'
+Ecrire $copie ($jour + (Nom 's6')) ''
+Verifier ((Copier-Serveur @()) -eq 0 -and (Lire $copie ($jour + (Nom 's6'))) -eq 'bonne saisie 6') 'copie interrompue (fichier vide dans le secours) : refaite'
+
 Remove-Item -LiteralPath $essai -Recurse -Force
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' vérification(s) en échec'); exit 1 }
-Write-Host 'Copie limitée à des services : toutes les vérifications sont passées.'
+Write-Host 'Copie robocopy (services, saisies changées) : toutes les vérifications sont passées.'
 exit 0

@@ -10,6 +10,11 @@
 #     mêmes données ; rôles des deux dossiers non inversés) : en cas de doute, il s'arrête sans rien copier ;
 #   - copie SANS JAMAIS SUPPRIMER (pas de /MIR ni de /PURGE) et sans écraser un fichier plus récent du côté
 #     du secours (/XO) : un dossier principal vidé ou abîmé ne détruit pas le secours ;
+#   - une saisie (ou un fichier joint) ne change jamais une fois écrite : si elle a changé dans le dossier principal
+#     (rançongiciel, fichier abîmé), elle n'est PAS recopiée, la bonne version reste dans le secours. Les saisies
+#     changées sont listées dans saisies-changees.txt du dossier de secours et signalées dans Tessera ;
+#   - plus de $Seuil saisies changées : copie suspendue, rien n'est copié. Elle reprend d'elle-même quand les saisies
+#     sont restaurées, ou après un passage à la main avec -Accepter (vérification faite par le service informatique) ;
 #   - exclusions : exports (fichiers en clair, choix du porteur), instantanés (reconstruits automatiquement),
 #     jeu de formation (fictif), fichiers temporaires du navigateur (*.crswap), fichiers d'état propres à
 #     chaque dossier ;
@@ -22,7 +27,8 @@
 # Le retour après une panne (saisies faites sur le dossier de secours) se fait dans l'outil :
 # Administration → Sauvegardes et exports → Synchroniser maintenant (jamais par ce script en sens inverse).
 #
-# Codes de sortie : 0 = copie faite ; 1 = arrêt sur un contrôle ; 2 = erreur de robocopy (voir le journal).
+# Codes de sortie : 0 = copie faite ; 1 = arrêt sur un contrôle ; 2 = erreur de robocopy (voir le journal) ;
+# 3 = copie suspendue, trop de saisies existantes ont changé.
 
 param(
   # Dossier des données de l'outil (chemin UNC conseillé)
@@ -36,6 +42,10 @@ param(
   # Nature de la copie : 'serveur' (dossier de secours du service) ou 'local' (copie locale d'un poste désigné
   # pour le travail hors réseau, document 10 ; $Secours est alors un dossier du disque du poste, ex. C:\TesseraSante-local)
   [ValidateSet('serveur', 'local')][string]$Type = 'serveur',
+  # Nombre de saisies existantes changées au-delà duquel la copie est suspendue
+  [ValidateRange(0, 1000000)][int]$Seuil = 20,
+  # À la main, après vérification : les saisies changées à ce jour ne suspendent plus la copie (jamais recopiées pour autant)
+  [switch]$Accepter,
   # Commande robocopy (modifiable pour les tests)
   [string]$Robocopy = 'robocopy.exe'
 )
@@ -121,22 +131,96 @@ if ($Type -eq 'local' -and $id -match '^[\w-]{1,80}$' -and (Test-Path -LiteralPa
   }
 }
 
-# ------------------------------------------------------------------ Copie
-$exclusDossiers = @((Join-Path $Principal $Exports), (Join-Path $Principal 'instantanes'), (Join-Path $Principal 'formation'), (Join-Path $Principal 'tri-copies'))
-# Journaux triés : copiés plus bas, saisie par saisie ; relevés mensuels (toutes les saisies d'un mois) laissés de côté
-if ($tri) { $exclusDossiers += 'instantanes'; foreach ($j in $tri.Keys) { $exclusDossiers += (Join-Path $Principal ('modules\' + $j + '\evenements')) } }
-$exclusFichiers = @('*.crswap', 'copie-partielle.json', 'miroir-etat.json', 'deplace.json', 'DONNEES-DEPLACEES-LISEZMOI.txt', 'FORMATION-LISEZMOI.txt')
-$arguments = @($Principal, $Secours, '/E', '/XO', '/R:2', '/W:5', '/FFT', '/NP', '/NDL', '/NJH', ('/LOG+:' + $Detail), '/XD') + $exclusDossiers + @('/XF') + $exclusFichiers
-Ecrire-Journal ('Copie de ' + $Principal + ' vers ' + $Secours)
-& $Robocopy @arguments | Out-Null
-$code = $LASTEXITCODE
-# robocopy : 0 à 7 = réussite (avec ou sans fichiers copiés) ; 8 et plus = échec d'au moins un fichier
-if ($code -ge 8) { Ecrire-Journal ('ÉCHEC de robocopy (code ' + $code + ') : voir ' + $Detail); exit 2 }
-
+# ------------------------------------------------------------------ Saisies existantes changées
 function Memes-Octets([string]$a, [string]$b) {
   if ((Get-Item -LiteralPath $a).Length -ne (Get-Item -LiteralPath $b).Length) { return $false }
   return (Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash
 }
+# Dossiers dont les fichiers ne changent jamais une fois écrits : saisies et fichiers joints de chaque journal
+$immuables = @('evenements', 'pieces', 'socle\evenements', 'socle\pieces')
+$modules = Join-Path $Principal 'modules'
+if (Test-Path -LiteralPath $modules) { foreach ($m in Get-ChildItem -LiteralPath $modules -Directory) { $immuables += @(('modules\' + $m.Name + '\evenements'), ('modules\' + $m.Name + '\pieces')) } }
+$changees = New-Object 'System.Collections.Generic.List[string]'; $incomplets = New-Object 'System.Collections.Generic.List[object]'
+foreach ($d in $immuables) {
+  $source = Join-Path $Principal $d; $cible = Join-Path $Secours $d
+  if (-not (Test-Path -LiteralPath $source) -or -not (Test-Path -LiteralPath $cible)) { continue }
+  $copies = @{}; $racine = (Get-Item -LiteralPath $cible).FullName
+  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) { $copies[$f.FullName.Substring($racine.Length).TrimStart('\')] = $f }
+  $racine = (Get-Item -LiteralPath $source).FullName
+  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) {
+    $relatif = $f.FullName.Substring($racine.Length).TrimStart('\'); $copie = $copies[$relatif]
+    if ($null -eq $copie) { continue }
+    if ($f.Length -gt 0 -and ($copie.Length -eq 0 -or $copie.LastWriteTimeUtc.Year -le 1980)) { $incomplets.Add(@($f.FullName, $copie.FullName)); continue }   # copie interrompue
+    $ecart = [Math]::Abs(($f.LastWriteTimeUtc - $copie.LastWriteTimeUtc).TotalSeconds)
+    if ($f.Length -eq $copie.Length -and $ecart -le 2) { continue }
+    try {
+      # Même contenu, autre date (copie faite par Tessera) : date alignée, pour ne pas relire le fichier à chaque passage
+      if (Memes-Octets $f.FullName $copie.FullName) { [System.IO.File]::SetLastWriteTimeUtc($copie.FullName, $f.LastWriteTimeUtc) }
+      else { $changees.Add(($d + '\' + $relatif).Replace('\', '/')) }
+    } catch { Ecrire-Journal ('Saisie non comparée : ' + $relatif + ' (' + $_.Exception.Message + ')') }
+  }
+}
+$changees.Sort([System.StringComparer]::Ordinal)
+# Saisies déjà vérifiées par le service informatique (-Accepter) : chemin et empreinte de la version changée
+$fichierChangees = Join-Path $Secours 'saisies-changees.txt'; $fichierAcceptees = Join-Path $Secours 'saisies-changees-verifiees.txt'
+function Empreinte([string]$chemin) { return (Get-FileHash -LiteralPath (Join-Path $Principal $chemin.Replace('/', '\')) -Algorithm SHA256).Hash }
+if ($Accepter) {
+  [System.IO.File]::WriteAllLines($fichierAcceptees, [string[]]@($changees | ForEach-Object { (Empreinte $_) + ' ' + $_ }), $utf8)
+  Ecrire-Journal ('Vérification faite par ' + $env:USERNAME + ' : ' + $changees.Count + ' saisie(s) changée(s) ne suspendent plus la copie')
+}
+$aSignaler = @($changees)
+if ($changees.Count -and (Test-Path -LiteralPath $fichierAcceptees)) {
+  $vues = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($l in [System.IO.File]::ReadAllLines($fichierAcceptees, $utf8)) { [void]$vues.Add($l) }
+  $aSignaler = @($changees | Where-Object { -not $vues.Contains((Empreinte $_) + ' ' + $_) })
+}
+if ($changees.Count) { [System.IO.File]::WriteAllLines($fichierChangees, [string[]]@($changees), $utf8) }
+elseif (Test-Path -LiteralPath $fichierChangees) { Remove-Item -LiteralPath $fichierChangees -Force }
+if ($aSignaler.Count) { Ecrire-Journal ($aSignaler.Count.ToString() + ' saisie(s) existante(s) changée(s) dans le dossier principal, non recopiée(s) : ' + $fichierChangees) }
+
+# État des copies, lu par Tessera
+$maintenant = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+function Ecrire-EtatPrincipal($entree, $derniere, [int]$codeCopie) {
+  # L'état des autres dossiers de secours (copies locales des postes, autres serveurs) est conservé
+  $miroirs = [ordered]@{}
+  $ancien = Lire-Json (Join-Path $Principal 'miroir-etat.json')
+  if ($ancien -and $ancien -ne 'illisible' -and $ancien.miroirs) { foreach ($p in $ancien.miroirs.PSObject.Properties) { $miroirs[$p.Name] = $p.Value } }
+  if ($null -eq $derniere) {   # copie suspendue : date de la dernière copie faite gardée
+    $avant = $miroirs[$id]; $derniere = ''
+    if ($avant -and $avant.derniere) { $derniere = $avant.derniere; if ($avant.absents) { $entree.absents = $avant.absents } }
+    # ConvertFrom-Json rend une date (PowerShell 6 et suivants) ou un texte
+    if ($derniere -is [datetime]) { $derniere = $derniere.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') }
+  }
+  $entree.derniere = $derniere
+  $miroirs[$id] = $entree
+  $etatPrincipal = [ordered]@{ role = 'principal'; autre = (Split-Path -Leaf $Secours); derniere = $derniere; poste = $env:COMPUTERNAME; outil = 'robocopy'; code = $codeCopie; miroirs = $miroirs }
+  [System.IO.File]::WriteAllText((Join-Path $Principal 'miroir-etat.json'), ($etatPrincipal | ConvertTo-Json -Depth 5), $utf8)
+}
+$entree = [ordered]@{ nom = (Split-Path -Leaf $Secours); type = $Type; derniere = ''; poste = $env:COMPUTERNAME; outil = 'robocopy'; absents = 0 }
+if ($aSignaler.Count) { $entree.changees = $aSignaler.Count }
+if ($aSignaler.Count -gt $Seuil) {
+  $entree.suspendue = $maintenant
+  Ecrire-EtatPrincipal $entree $null 3
+  Ecrire-Journal ('COPIE SUSPENDUE : plus de ' + $Seuil + ' saisies existantes ont changé. Le dossier de secours reste dans son dernier état. Prévenir le service informatique, chercher la cause avant toute restauration.')
+  exit 3
+}
+foreach ($x in $incomplets) { try { [System.IO.File]::Delete($x[1]) } catch { Ecrire-Journal ('Copie incomplète non remplacée : ' + $x[1]) } }   # recopiés ci-dessous
+
+# ------------------------------------------------------------------ Copie
+$exclusDossiers = @((Join-Path $Principal $Exports), (Join-Path $Principal 'instantanes'), (Join-Path $Principal 'formation'), (Join-Path $Principal 'tri-copies'))
+# Journaux triés : copiés plus bas, saisie par saisie ; relevés mensuels (toutes les saisies d'un mois) laissés de côté
+if ($tri) { $exclusDossiers += 'instantanes'; foreach ($j in $tri.Keys) { $exclusDossiers += (Join-Path $Principal ('modules\' + $j + '\evenements')) } }
+$exclusFichiers = @('*.crswap', 'copie-partielle.json', 'saisies-changees.txt', 'saisies-changees-verifiees.txt', 'miroir-etat.json', 'deplace.json', 'DONNEES-DEPLACEES-LISEZMOI.txt', 'FORMATION-LISEZMOI.txt')
+$options = @('/R:2', '/W:5', '/FFT', '/NP', '/NDL', '/NJH', ('/LOG+:' + $Detail), '/XF') + $exclusFichiers + @('/XD') + $exclusDossiers
+Ecrire-Journal ('Copie de ' + $Principal + ' vers ' + $Secours)
+# Premier passage : fichiers nouveaux seulement (/XC /XN /XO : aucun fichier existant remplacé)
+& $Robocopy $Principal $Secours /E /XC /XN /XO @options | Out-Null
+$code = $LASTEXITCODE
+# Second passage : fichiers qui changent normalement (coffre, repères, préférences…), sans les saisies ni les fichiers joints
+if ($code -lt 8) { & $Robocopy $Principal $Secours /E /XO @options evenements pieces | Out-Null; $code = $code -bor $LASTEXITCODE }
+# robocopy : 0 à 7 = réussite (avec ou sans fichiers copiés) ; 8 et plus = échec d'au moins un fichier
+if ($code -ge 8) { Ecrire-Journal ('ÉCHEC de robocopy (code ' + $code + ') : voir ' + $Detail); exit 2 }
+
 if ($tri) {
   $aRetirer = New-Object 'System.Collections.Generic.List[object]'
   foreach ($j in $tri.Keys) {
@@ -176,19 +260,12 @@ if ($tri) {
   if ($erreursTri) { Ecrire-Journal ('ÉCHEC du tri pour ' + $erreursTri + ' saisie(s)'); exit 2 }
 }
 
-$maintenant = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
 # Dossier de secours : son propre état
 $etatSecours = [ordered]@{ role = 'secours'; id = $id; type = $Type; autre = (Split-Path -Leaf $Principal); derniere = $maintenant; poste = $env:COMPUTERNAME; outil = 'robocopy'; code = $code }
 if ($tri) { $etatSecours.services = @($services) }
 [System.IO.File]::WriteAllText((Join-Path $Secours 'miroir-etat.json'), ($etatSecours | ConvertTo-Json), $utf8)
-# Dossier principal : l'état des autres dossiers de secours (copies locales des postes, autres serveurs) est conservé
-$miroirs = [ordered]@{}
-$ancien = Lire-Json (Join-Path $Principal 'miroir-etat.json')
-if ($ancien -and $ancien -ne 'illisible' -and $ancien.miroirs) {
-  foreach ($p in $ancien.miroirs.PSObject.Properties) { $miroirs[$p.Name] = $p.Value }
-}
-$miroirs[$id] = [ordered]@{ nom = (Split-Path -Leaf $Secours); type = $Type; derniere = $maintenant; poste = $env:COMPUTERNAME; outil = 'robocopy'; absents = $absents.Count }
-$etatPrincipal = [ordered]@{ role = 'principal'; autre = (Split-Path -Leaf $Secours); derniere = $maintenant; poste = $env:COMPUTERNAME; outil = 'robocopy'; code = $code; miroirs = $miroirs }
-[System.IO.File]::WriteAllText((Join-Path $Principal 'miroir-etat.json'), ($etatPrincipal | ConvertTo-Json -Depth 5), $utf8)
+# Dossier principal : date de cette copie
+$entree.absents = $absents.Count
+Ecrire-EtatPrincipal $entree $maintenant $code
 Ecrire-Journal ('Copie terminée (code robocopy ' + $code + ')')
 exit 0

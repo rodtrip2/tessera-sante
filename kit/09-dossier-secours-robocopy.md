@@ -15,11 +15,12 @@ Cette copie complète, sans la remplacer, la synchronisation que l'outil sait fa
 | Étape | Détail |
 | --- | --- |
 | Contrôles avant copie | Dossier principal accessible, avec un coffre lisible (`coffre.json`) et non marqué « déplacé » ; dossier de secours vide ou contenant une copie des **mêmes** données (même date de création du coffre) ; les deux chemins différents et pas inversés. Au moindre doute, **arrêt sans rien copier** (code 1). |
-| Copie | `robocopy /E /XO` : copie des fichiers nouveaux ou modifiés, **sans jamais rien supprimer** (pas de `/MIR` ni de `/PURGE`) et sans écraser un fichier plus récent du côté du secours. Un dossier principal vidé ou abîmé ne détruit donc pas le secours, et les saisies faites sur le secours pendant une panne sont conservées. |
+| Copie | `robocopy /E`, en deux passages (fichiers nouveaux avec `/XC /XN /XO`, puis fichiers qui changent normalement avec `/XO`) : **sans jamais rien supprimer** (pas de `/MIR` ni de `/PURGE`) et sans écraser un fichier plus récent du côté du secours. Un dossier principal vidé ou abîmé ne détruit donc pas le secours, et les saisies faites sur le secours pendant une panne sont conservées. |
+| Saisies existantes changées | Une saisie ou un fichier joint ne change jamais une fois écrit. S'il a changé dans le dossier principal (rançongiciel, fichier abîmé), il **n'est pas recopié** : le secours garde la bonne version. La liste est dans `saisies-changees.txt` du dossier de secours et l'administrateur est averti dans l'outil. Au-delà de 20 saisies changées (paramètre `-Seuil`), la **copie est suspendue** : rien n'est copié. |
 | Exclusions | Dossier des exports (fichiers en clair, choix de l'établissement porteur du projet), `instantanes` (reconstruits automatiquement), `formation` (jeu fictif), fichiers temporaires du navigateur `*.crswap`, fichiers d'état propres à chaque dossier (`miroir-etat.json`, `deplace.json`…). |
 | État | Après une copie réussie, `miroir-etat.json` est mis à jour dans les deux dossiers (rôle « principal » ou « secours », date, nom de la machine). L'outil affiche un bandeau rouge sur le dossier de secours et alerte l'administrateur après 24 h sans copie. |
 | Journal | `%ProgramData%\TesseraSante\miroir-robocopy.log` (résumé) et `miroir-robocopy-detail.log` (détail de robocopy) ; un fichier est renommé en `.ancien` au-delà de 5 Mo. |
-| Codes de sortie | 0 : copie faite ; 1 : arrêt sur un contrôle (voir le journal) ; 2 : échec de robocopy sur au moins un fichier. |
+| Codes de sortie | 0 : copie faite ; 1 : arrêt sur un contrôle (voir le journal) ; 2 : échec de robocopy sur au moins un fichier ; 3 : copie suspendue, trop de saisies existantes ont changé. |
 
 ## 3. Mise en place
 
@@ -61,6 +62,15 @@ Le même script tient à jour la copie locale des données d'un poste désigné 
 - **Chaque mois** : date de la dernière copie (écran de l'outil, ou journal) ; absence de code 2 dans le journal.
 - **Chaque année**, avec le test annuel des procédures de secours : ouvrir le dossier de secours depuis un poste de test (*Changer de dossier*), se connecter, vérifier les dernières saisies, puis rouvrir le dossier principal. Ne rien saisir pendant ce test.
 - Le dossier de secours **ne remplace pas les sauvegardes** : il reproduit aussi une erreur (fichier abîmé, saisie erronée). Les sauvegardes du dossier principal, avec plusieurs versions conservées, restent indispensables (document 02).
+
+## 4 bis. Copie suspendue : des saisies existantes ont changé
+
+1. **Chercher la cause avant tout** : poste infecté, programme de synchronisation, manipulation sur le dossier. Débrancher un poste suspect. Ne pas restaurer tant que la cause agit encore.
+2. Regarder `saisies-changees.txt` dans le dossier de secours : chemin de chaque fichier changé.
+3. **Restaurer** les fichiers listés depuis le dossier de secours ou une sauvegarde : mettre de côté la version changée, remettre la bonne au même endroit. La copie reprend seule au passage suivant.
+4. Si le changement est connu et ne doit pas être restauré, lancer une fois le script à la main avec `-Accepter` : ces fichiers ne suspendent plus la copie, et ne sont jamais recopiés pour autant. Un nouveau changement est de nouveau signalé.
+
+Limites : un fichier renommé ou supprimé dans le dossier principal n'est pas compté ; il reste intact dans le secours. Le coffre, les repères et les préférences changent normalement : ils sont recopiés tant que la copie n'est pas suspendue.
 
 ## 5. En cas de panne du serveur principal
 
