@@ -3681,6 +3681,26 @@
     if (options.tracer || r.coffre === 'conflit') { try { await this.tracer('MIROIR', { libelle: 'Synchronisation avec « ' + miroir.nom + ' » : ' + r.versAutre + ' fichier(s) copié(s)' + (r.coffre === 'conflit' ? ' ; coffres différents de même révision, celui du dossier principal retenu' : '') }); } catch (e) { /* trace facultative */ } }
     return r;
   };
+  /**
+   * Échange de saisies avec les autres postes du service sans réseau (0.144.0), par un dossier relais ou une clé navette.
+   * Une saisie reçue doit s'ouvrir avec la clé de son journal, sous son nom et à son jour ; si l'agent n'a pas cette clé,
+   * elle est reçue sans être lue, comme lors d'une copie du dossier. Signatures et chaînage : contrôlés à la lecture.
+   */
+  Session.prototype.echangerSaisies = async function (autre, options) {
+    if (!this.cle || !this.coffre) throw new Error('Session fermée.');
+    if (this.formation) throw new Error('Échange possible seulement sur les données réelles (quittez le mode formation).');
+    if (!v2(this)) throw new Error('Échange impossible avec un ancien coffre : l’administrateur doit d’abord le mettre à niveau.');
+    var js = {}, s = this;
+    journaux(this).forEach(function (j) { js[SIC.Dossier.cheminJournal(j.nom).join('/')] = j.cle; });
+    var r = await this.dossier.echangerAvec(autre, Object.assign({}, options, { donnees: this.coffre.creeLe, filtreEffacements: await filtreEffacements(this), verifier: async function (chemin, nom, octets) {
+      var p = chemin.split('/evenements/'), cle = js[p[0]];
+      if (!cle) return true;
+      try { var e = await C.dechiffrerJSON(cle, octets, 'evt:' + nom); return !!e && e.id + '.enc' === nom && String(e.at).slice(0, 10).replace(/-/g, '/') === p[1].split('/').slice(0, 3).join('/'); } catch (err) { return false; }
+    } }));
+    if (r.recues) await this.synchroniser();
+    if (options.tracer || r.refusees.length || r.differentes.length) { try { await s.tracer('ECHANGE_POSTES', { libelle: (options.libelle || 'Dossier relais') + ' : ' + r.envoyees + ' saisie(s) envoyée(s), ' + r.recues + ' reçue(s)' + (r.refusees.length ? ', ' + r.refusees.length + ' refusée(s)' : '') + (r.differentes.length ? ', ' + r.differentes.length + ' différente(s) de celle de ce poste, laissée(s) de côté' : '') }); } catch (e) { /* trace facultative */ } }
+    return r;
+  };
   /** Déplace toutes les données vers `cible` (vide) ; ce dossier est ensuite marqué « déplacé » et ne s'ouvre plus. */
   Session.prototype.deplacerDonnees = async function (cible, progres) {
     if (!this.peut('CONFIG')) throw new Error('Réservé à l’administrateur.');

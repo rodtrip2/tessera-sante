@@ -12,16 +12,16 @@
  * Rien n'est envoyé au DPI. Ce module ne garde que le suivi (qui, quand, quels éléments) : les éléments sont lus à la
  * volée dans le module qui les a saisis (fournitures « <module>.aReprendre »), jamais recopiés. L'état d'un module
  * (« toujours » ou « seulement pendant un incident ») règle l'affichage ; les droits et les clés ne changent pas.
- * Fonction « secours-dpi » de l'onglet Validations, livrée désactivée. Import de la sauvegarde du DPI, travail à
- * plusieurs postes sans réseau : lots suivants.
+ * Fonction « secours-dpi » de l'onglet Validations, livrée désactivée. Travail à plusieurs postes sans réseau :
+ * postes-service.js (0.144.0). Import de la sauvegarde du DPI : lot suivant.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'));
-  else (root.SIC = root.SIC || {}).secours = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./postes-service.js'));
+  else (root.SIC = root.SIC || {}).secours = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.postesService);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, PO) {
   'use strict';
 
-  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN'];
+  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN'].concat(PO.TYPES);
   // Repères de droits (jamais écrits)
   var LECTURE = 'SECOURS_LECTURE', MEDECIN = 'SECOURS_MEDECIN';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
@@ -74,6 +74,7 @@
   // ------------------------------------------------------------ Reconstitution de l'état
   function trouver(st, id) { return st.incidents[st.alias[id] || id] || null; }
   function appliquer(st, e) {
+    if (PO.TYPES.indexOf(e.type) >= 0) { PO.appliquer(st, e); return; }
     var d = e.data || {}, nom = texte(d.nom, 80), i;
     if (e.type === 'SECOURS_ACTIVATION') {
       if (!d.id || !d.service || st.incidents[d.id] || st.alias[d.id]) return;
@@ -95,7 +96,7 @@
     }
     if (e.type === 'SECOURS_FIN' && i.arret) i.fin = { le: e.at, par: e.by, nom: nom, total: +d.total || 0 };
   }
-  function reduire(evts) { return N.reduire(evts, { cle: 'secours', etat: function () { return { incidents: {}, alias: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: 'secours', etat: function () { return Object.assign({ incidents: {}, alias: {} }, PO.etatInitial()); }, appliquer: appliquer }); }
 
   function incidents(st, services) {
     return Object.keys((st && st.incidents) || {}).map(function (k) { return st.incidents[k]; }).filter(function (i) { return !services || services.indexOf(i.service) >= 0; })
@@ -168,10 +169,11 @@
     return !!e && e.type === 'SECOURS_ACTIVATION' && peutMarquer({ motif: texte((e.data || {}).motif) }, d.qui, d.etat, roles, config);
   }
   function controler(type, d, ctx) {
-    var cfg = (ctx && ctx.config) || {}, c = ctx && ctx.compte, roles = (c && c.roles) || [], st = (ctx && ctx.etat) || { incidents: {}, alias: {} }, t = (ctx && ctx.maintenant) || Date.now(), now = local(t);
+    var cfg = (ctx && ctx.config) || {}, c = ctx && ctx.compte, roles = (c && c.roles) || [], st = (ctx && ctx.etat) || reduire([]), t = (ctx && ctx.maintenant) || Date.now(), now = local(t);
     if (!fonctionActive(cfg)) throw new Error('Secours du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
     if (!d.service) throw new Error('Choisissez le service.');
     if (c && roles.indexOf('ADMIN') < 0 && (c.services || []).indexOf(d.service) < 0) throw new Error('Vous n’êtes pas affecté à ce service.');
+    if (PO.TYPES.indexOf(type) >= 0) { PO.controler(type, d, { etat: st, config: cfg, peut: function (x) { return D.peut(roles, x, cfg); } }); return; }
     if (type === 'SECOURS_ACTIVATION') {
       if (!D.peut(roles, type, cfg)) throw new Error('Votre rôle ne permet pas d’activer le mode secours.');
       if (!d.id || trouver(st, d.id)) throw new Error('Activation déjà enregistrée.');
@@ -208,12 +210,14 @@
     { code: 'secours.activer', libelle: 'Activer et arrêter le mode secours dans son service', types: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET'] },
     { code: 'secours.ressaisir', libelle: 'Marquer ce qui a été ressaisi dans le DPI (administrations, mesures, soins)', types: [LECTURE, 'SECOURS_REPRISE'] },
     { code: 'secours.medecin', libelle: 'Marquer les prescriptions médicales ressaisies (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, 'SECOURS_REPRISE', MEDECIN] },
-    { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN'] }
+    { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN'] },
+    { code: 'secours.postes', libelle: 'Travail à plusieurs postes : déclarer un poste, attribuer les patients', types: [LECTURE, 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'] },
+    { code: 'secours.repartir', libelle: 'Travail à plusieurs postes : régler la répartition par chambre', types: [LECTURE, 'SECOURS_REPARTITION'] }
   ];
   var MED = [LECTURE, 'SECOURS_REPRISE', MEDECIN];
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: TYPES, rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
+    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.secours : undefined; },
     appartenance: 'acces'
@@ -222,7 +226,7 @@
   var contrat = {
     id: MODULE,
     libelle: 'Secours du DPI',
-    version: '0.1.0',
+    version: '0.2.0',
     dessin: ['M12 3l9.5 17h-19z', 'M12 10v4', 'M12 17v.5'], theme: 'soins',
     groupes: [{ groupe: 'secours', rang: 1 }],
     icone: 'SD',
@@ -230,7 +234,7 @@
     droits: D,
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: TYPES, droitSaisie: droitSaisie },
     reglages: { defaut: {}, groupes: [], exclus: [] },
-    vues: { onglets: [{ code: 'incident', libelle: 'Incident' }, { code: 'reprise', libelle: 'Reprise dans le DPI' }] },
+    vues: { onglets: [{ code: 'incident', libelle: 'Incident' }, { code: 'reprise', libelle: 'Reprise dans le DPI' }, { code: 'postes', libelle: 'Postes du service' }] },
     avis: [{ code: FONCTION, libelle: 'Secours du DPI : mode secours pendant une panne, puis reprise des saisies dans le DPI', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'si', 'soins'], masquerModule: true,
       description: 'Quand le dossier patient informatisé est inaccessible, un agent autorisé active le mode secours dans son service : les modules réglés « seulement pendant un incident » s’y ouvrent, puis Tessera donne la liste de ce qui doit être ressaisi dans le DPI et en suit la reprise jusqu’à la validation du cadre. Le suivi garde l’agent, l’heure et le motif, pas les données cliniques, lues dans leur module. À accorder avec la procédure dégradée de l’établissement et son plan de continuité. Désactivé : pas de mode secours, et chaque module suit son seul réglage par service ; les données sont conservées.',
       ou: 'Administration → Secours du DPI ; Rôles et accès' }],

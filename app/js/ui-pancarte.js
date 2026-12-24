@@ -96,7 +96,7 @@
     function maj() {
       if (!F) return;
       var r = F.remplies().concat(G ? G.remplies() : []);
-      lies = PA.soinsLies(RX.etat().plan, P.dePatient(RX.etat(), RX.idsDe(c.f), c.sj.id).filter(function (p) { return P.peutAdministrer(p, c.roles, cfg()); }), r, quand.lire(), Date.now(), oa, op)
+      lies = PA.soinsLies(RX.etat().plan, P.dePatient(RX.etat(), RX.idsDe(c.f), c.sj.id).filter(function (p) { return P.peutAdministrer(p, c.roles, cfg()) && !(U.postes && U.postes.blocage(p)); }), r, quand.lire(), Date.now(), oa, op)
         .map(function (x) { var cb = h('input', { type: 'checkbox', checked: !decoches[x.cle] }); cb.addEventListener('change', function () { decoches[x.cle] = !cb.checked; }); return { x: x, cb: cb }; });
       zone.replaceChildren.apply(zone, lies.length ? [h('b', { text: 'Valide aussi, dans le plan de soins :' })].concat(lies.map(function (l) { return h('label', { class: 'case' }, l.cb, h('span', { text: l.x.p.libelle + ', prévu ' + PS.lib(l.x.attendu) })); })) : []);
     }

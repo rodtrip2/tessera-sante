@@ -49,7 +49,7 @@
   /** Fenêtre montrée dans la barre : Secours seulement pendant un incident ou une reprise ; module réservé aux incidents, fermé partout : masqué. */
   function moduleAffiche(m) {
     try {
-      if (m.id === 'secours') return actif() && suivis(mesServices()).length > 0;
+      if (m.id === 'secours') return actif() && (suivis(mesServices()).length > 0 || (U.postes && U.App.secours === 'local' && U.postes.utile()));
       if (!S.MODULES.some(function (x) { return x.id === m.id; }) || !actif()) return true;
       var l = m.droits.servicesDe(compte(), cfg());
       return !l.length || l.some(function (sv) { return ouverture(m.id, sv) !== 'ferme'; });
@@ -220,14 +220,15 @@
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { ecrire({ textes: { pourquoi: lire(p), effets: lire(f) } }); } }, 'Enregistrer'), o.textesPropres ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire({ textes: null }); } }, 'Reprendre les textes proposés') : null));
   }
 
-  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée' };
+  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste' };
   SIC.modules.completerInterface('secours', {
-    vues: { incident: vueIncident, reprise: vueReprise },
+    vues: { incident: vueIncident, reprise: vueReprise, postes: function () { return U.postes.vue(); } },
     pastille: pastille, informations: informations,
-    admin: { onglets: function () { return [['secours-modules', 'Modules ouverts pendant un incident', [panneauModules()]], ['secours-textes', 'Textes du mode secours', [panneauTextes()]]]; } },
+    admin: { onglets: function () { return [['secours-modules', 'Modules ouverts pendant un incident', [panneauModules()]], ['secours-postes', 'Travail à plusieurs postes sans réseau', [U.postes.panneauReglages()]], ['secours-textes', 'Textes du mode secours', [panneauTextes()]]]; } },
     journal: {
       resume: function (e) {
         var d = e.data || {}, sv = U.libService(d.service);
+        if (SIC.postesService.TYPES.indexOf(e.type) >= 0) return U.postes.resume(e);
         if (e.type === 'SECOURS_ACTIVATION') return sv + ' — ' + d.motif + ', depuis le ' + lib(String(d.debut));
         if (e.type === 'SECOURS_ARRET') return sv + ' — DPI de retour le ' + lib(String(d.heure));
         if (e.type === 'SECOURS_REPRISE') return sv + ' — ' + pluriel((d.ids || []).length, 'saisie', 'saisies') + ' : ' + ({ ressaisi: 'ressaisi dans le DPI', rien: 'rien à ressaisir', remis: 'à ressaisir de nouveau' }[d.etat] || d.etat) + (d.motif ? ' (' + d.motif + ')' : '');
@@ -236,5 +237,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.secours = { ouverture: ouverture, moduleAffiche: moduleAffiche, servicesActivables: servicesActivables, modale: modale, boutonActiver: boutonActiver, bandeau: bandeau };
+  U.secours = { actif: actif, mesServices: mesServices, ecrire: ecrire, ouverture: ouverture, moduleAffiche: moduleAffiche, servicesActivables: servicesActivables, modale: modale, boutonActiver: boutonActiver, bandeau: bandeau };
 })();

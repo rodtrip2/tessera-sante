@@ -1099,6 +1099,125 @@
     return n;
   };
 
+  // ---------------------------------------- Échange de saisies entre postes sans réseau (0.144.0)
+  // Dossier relais (partagé sur un poste du service) ou clé USB navette : seulement des fichiers de saisie, déjà
+  // chiffrés, ajoutés et jamais remplacés. Le coffre, les clés et les réglages du poste n'y vont jamais. Un seul fichier
+  // inattendu fait refuser tout le dossier : rien n'en est lu.
+  var REPERE_ECHANGE = 'echange-tessera.json', ECHANGE_JOURS = 62, SAISIE_MIN = 40, SAISIE_MAX = 64 * 1048576;
+  var NOM_SAISIE = /^[\w.@-]{8,200}\.enc$/, NOM_MODULE = /^[a-z][\w.@-]{0,100}$/i, NOM_POSTE = /^([\w-]{4,60})\.json$/;
+  var SYSTEME = ['System Volume Information', '$RECYCLE.BIN'];        // dossiers que Windows crée sur une clé : jamais lus
+  function niveauAttendu(p) {
+    // p : dossiers parcourus depuis le journal
+    return p.length === 0 ? /^evenements$/ : p.length === 1 ? /^\d{4}$/ : p.length <= 3 ? /^\d{2}$/ : null;
+  }
+  /** Saisies d'un journal rangées par jour : ajoute { chemin: fichier } à `res`, ce qui n'a rien à y faire à `intrus`. */
+  async function saisiesDe(journal, prefixe, depuis, res, intrus) {
+    async function parcourir(dir, p) {
+      var motif = niveauAttendu(p);
+      for await (var x of dir.values()) {
+        var chemin = prefixe + p.concat([x.name]).join('/');
+        if (x.kind === 'directory') {
+          if (!motif || !motif.test(x.name)) { if (intrus) intrus.push(chemin + '/'); continue; }
+          // Sur ce poste, les jours anciens ne sont pas parcourus ; sur le dossier d'échange, tout est contrôlé
+          if (!intrus && p.length === 3 && [p[1], p[2], x.name].join('-') < depuis) continue;
+          if (!intrus && p.length === 2 && [p[1], x.name].join('-') < depuis.slice(0, 7)) continue;
+          await parcourir(x, p.concat([x.name]));
+        } else if (p.length === 4 && NOM_SAISIE.test(x.name)) { if (p.slice(1).join('-') >= depuis) res[chemin] = x; }
+        else if (intrus && !(p.length === 4 && /\.enc\.crswap$/.test(x.name))) intrus.push(chemin);   // .crswap : écriture en cours
+      }
+    }
+    await parcourir(journal, []);
+  }
+  /** Contenu d'un dossier d'échange, entièrement contrôlé : { repere, vide, saisies, postes, intrus }. */
+  async function lireEchange(racine, depuis) {
+    var r = { repere: null, vide: true, saisies: {}, postes: {}, intrus: [] }, x, y;
+    for await (x of racine.values()) {
+      if (x.kind === 'directory' && SYSTEME.indexOf(x.name) >= 0) continue;
+      if (x.name === REPERE_ECHANGE + '.crswap') continue;
+      r.vide = false;
+      if (x.kind === 'file') { if (x.name === REPERE_ECHANGE) r.repere = x; else r.intrus.push(x.name); }
+      else if (x.name === 'socle') await saisiesDe(x, 'socle/', depuis, r.saisies, r.intrus);
+      else if (x.name === 'modules') {
+        for await (y of x.values()) {
+          if (y.kind === 'directory' && NOM_MODULE.test(y.name)) await saisiesDe(y, 'modules/' + y.name + '/', depuis, r.saisies, r.intrus);
+          else r.intrus.push('modules/' + y.name);
+        }
+      } else if (x.name === 'postes') {
+        for await (y of x.values()) {
+          var m = y.kind === 'file' && NOM_POSTE.exec(y.name);
+          if (m) r.postes[m[1]] = y; else if (!/\.json\.crswap$/.test(y.name)) r.intrus.push('postes/' + y.name);
+        }
+      } else r.intrus.push(x.name + '/');
+    }
+    return r;
+  }
+  async function lireObjet(f, max) {
+    try { var g = await f.getFile(); return g.size > (max || 4096) ? null : JSON.parse(new TextDecoder().decode(new Uint8Array(await g.arrayBuffer()))); } catch (e) { return null; }
+  }
+  /**
+   * Échange les saisies récentes avec `autre` (dossier relais ou clé navette), dans les deux sens. `options` : { donnees
+   * (repère de ces données), nouvelles ({ id: { libelle, le } }, postes connus de celui-ci), reunir(a, b), verifier(chemin,
+   * nom, octets) → faux si la saisie ne s'ouvre pas, filtreEffacements, vus (Set gardé d'un échange à l'autre), maintenant }.
+   * Retourne { envoyees, recues, refusees: [chemin], differentes: [chemin], nouvelles }.
+   */
+  Dossier.prototype.echangerAvec = async function (autre, options) {
+    var o = options, vus = o.vus || new Set(), t = o.maintenant || Date.now(), depuis = new Date(t - ECHANGE_JOURS * 86400000).toISOString().slice(0, 10), i, c, f, octets;
+    if (await this.memeQue(autre)) throw new Error('C’est le dossier des données lui-même : choisissez le dossier d’échange.');
+    var la = await lireEchange(autre.handle, depuis), rep = la.repere ? await lireObjet(la.repere) : null;
+    if (!la.repere && !la.vide) throw new Error('Ce dossier n’est ni vide, ni un dossier d’échange de Tessera : rien n’a été lu. Choisissez un dossier vide réservé à cet usage.');
+    if (la.intrus.length) throw Object.assign(new Error('Dossier refusé : il contient ' + la.intrus.length + ' élément(s) inattendu(s) (« ' + la.intrus.slice(0, 3).join(' », « ') + ' »). Rien n’a été lu. Prévenez le service informatique et n’utilisez plus ce support.'), { intrus: la.intrus });
+    if (la.repere && (!rep || rep.format !== 'tessera-echange')) throw new Error('Repère du dossier d’échange illisible : rien n’a été lu.');
+    if (rep && rep.donnees !== o.donnees) throw new Error('Ce dossier sert à l’échange d’autres données (autre établissement ou jeu d’essai) : rien n’a été lu.');
+    if (!rep) await this.ecrireFichier(autre.handle, REPERE_ECHANGE, new TextEncoder().encode(JSON.stringify({ format: 'tessera-echange', v: 1, donnees: o.donnees }, null, 1)));
+
+    var ici = {}, modules = null;
+    try { await saisiesDe(await this.sousDossier(['socle'], false), 'socle/', depuis, ici, null); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    try { modules = await this.sousDossier(['modules'], false); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    if (modules) for await (var m of modules.values()) if (m.kind === 'directory' && NOM_MODULE.test(m.name)) await saisiesDe(m, 'modules/' + m.name + '/', depuis, ici, null);
+
+    var res = { envoyees: 0, recues: 0, refusees: [], differentes: [], nouvelles: {} }, effaces = await this.nomsEffaces(o.filtreEffacements), nom;
+    async function poser(racine, chemin, contenu) {
+      var d = await dossierDe(racine, chemin), w = await (await d.getFileHandle(chemin.split('/').pop(), { create: true })).createWritable();
+      await w.write(contenu); await w.close();
+    }
+    var recus = Object.keys(la.saisies).sort();
+    for (i = 0; i < recus.length; i++) {
+      c = recus[i]; nom = c.split('/').pop();
+      if (vus.has(c) || effaces.has(nom)) continue;
+      f = await la.saisies[c].getFile();
+      if (f.size < SAISIE_MIN) continue;                             // écriture en cours ou interrompue : au prochain échange
+      if (ici[c]) {
+        octets = new Uint8Array(await f.arrayBuffer());
+        // Une saisie ne change jamais : la version de ce poste est gardée, l'autre signalée
+        if (!memesOctets(octets, new Uint8Array(await (await ici[c].getFile()).arrayBuffer()))) res.differentes.push(c);
+        vus.add(c);
+        continue;
+      }
+      if (f.size > SAISIE_MAX) { res.refusees.push(c); vus.add(c); continue; }
+      octets = new Uint8Array(await f.arrayBuffer());
+      if (o.verifier && !(await o.verifier(c, nom, octets))) { res.refusees.push(c); vus.add(c); continue; }
+      await poser(this.handle, c, octets);
+      vus.add(c); res.recues++;
+    }
+    var envoi = Object.keys(ici).sort();
+    for (i = 0; i < envoi.length; i++) {
+      c = envoi[i];
+      if (vus.has(c) || effaces.has(c.split('/').pop())) continue;
+      if (la.saisies[c] && (await la.saisies[c].getFile()).size >= SAISIE_MIN) continue;
+      octets = new Uint8Array(await (await ici[c].getFile()).arrayBuffer());
+      if (octets.length < SAISIE_MIN) continue;
+      await poser(autre.handle, c, octets);
+      vus.add(c); res.envoyees++;
+    }
+    // Nouvelles des postes : la clé porte aussi celles des postes qu'elle a déjà vus
+    var lues = {}, ids = Object.keys(la.postes).slice(0, 100);
+    for (i = 0; i < ids.length; i++) { var y = await lireObjet(la.postes[ids[i]]); if (y) lues[ids[i]] = y; }
+    res.nouvelles = o.reunir(o.nouvelles, lues);
+    var dp = await autre.sousDossier(['postes'], true);
+    for (var id in res.nouvelles) if (!lues[id] || lues[id].le !== res.nouvelles[id].le) await this.ecrireFichier(dp, id + '.json', new TextEncoder().encode(JSON.stringify(res.nouvelles[id])));
+    return res;
+  };
+
   /** Dossier choisi par l'utilisateur, sans le retenir comme dossier de travail (secours, nouveau dossier). */
   Dossier.choisirAutre = async function (id) {
     if (!window.showDirectoryPicker) throw new Error("Ce navigateur ne permet pas d'ouvrir un dossier réseau. Utilisez Edge ou Chrome à jour.");
@@ -1106,7 +1225,7 @@
   };
   /** Dossier de secours relié à ce poste (mémorisé dans le navigateur). */
   // Deux liens par poste : le dossier de secours du service ('serveur', clé « miroir ») et la copie locale ('local').
-  function cleMiroir(type) { return type === 'local' ? 'miroirLocal' : 'miroir'; }
+  function cleMiroir(type) { return type === 'local' ? 'miroirLocal' : type === 'relais' ? 'relaisPostes' : 'miroir'; }
   Dossier.miroirPoste = async function (type) { var h = await relire(cleMiroir(type)); return h ? new Dossier(h, 'reseau') : null; };
   Dossier.relierMiroir = function (d, type) { return memoriser(cleMiroir(type), d ? d.handle : null); };
   /** Ouvre la copie locale de ce poste (panne réseau) sans changer le dossier de travail retenu. */
