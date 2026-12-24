@@ -24,6 +24,9 @@
 #     des autres services, listées sans aucun contenu dans tri-copies\<copie>.txt du dossier principal par Tessera
 #     ouvert, ne sont pas copiées ; celles qui étaient dans la copie en sont retirées, seulement si le même fichier
 #     existe à l'identique dans le dossier principal. Une saisie pas encore classée est copiée.
+#   - copie chiffrée de la sauvegarde du dossier patient informatisé (sauvegarde-dpi, écrite par le gardien) : copiée comme
+#     le reste ; une copie retirée du dossier principal n'est retirée d'ici que si elle est plus vieille de quelques jours
+#     (7 par défaut) que la plus récente du dossier principal. Dossier principal vidé : rien n'est retiré.
 # Le retour après une panne (saisies faites sur le dossier de secours) se fait dans l'outil :
 # Administration → Sauvegardes et exports → Synchroniser maintenant (jamais par ce script en sens inverse).
 #
@@ -215,6 +218,17 @@ foreach ($x in $incomplets) { try { [System.IO.File]::Delete($x[1]) } catch { Ec
 $exclusDossiers = @((Join-Path $Principal $Exports), (Join-Path $Principal 'instantanes'), (Join-Path $Principal 'formation'), (Join-Path $Principal 'tri-copies'))
 # Journaux triés : copiés plus bas, saisie par saisie ; relevés mensuels (toutes les saisies d'un mois) laissés de côté
 if ($tri) { $exclusDossiers += 'instantanes'; foreach ($j in $tri.Keys) { $exclusDossiers += (Join-Path $Principal ('modules\' + $j + '\evenements')) } }
+# Copies de la sauvegarde du DPI : celles des services choisis seulement, si la copie est limitée à des services
+$dpiPrincipal = Join-Path $Principal 'sauvegarde-dpi'; $dpiSecours = Join-Path $Secours 'sauvegarde-dpi'; $dpiGardes = $null
+function Rangement([string]$service) {
+  if ($service -match '^[A-Za-z0-9_-]{1,40}$' -and $service -notmatch '^x-' -and $service -notmatch '^(con|prn|aux|nul|com\d|lpt\d)$') { return $service }
+  $x = 'x-' + ([System.BitConverter]::ToString($utf8.GetBytes($service)) -replace '-', '').ToLowerInvariant()
+  return $x.Substring(0, [Math]::Min(122, $x.Length))
+}
+if ($tri -and (Test-Path -LiteralPath $dpiPrincipal)) {
+  $dpiGardes = @($services | ForEach-Object { Rangement $_ })
+  foreach ($x in Get-ChildItem -LiteralPath $dpiPrincipal -Directory) { if ($dpiGardes -notcontains $x.Name) { $exclusDossiers += $x.FullName } }
+}
 $exclusFichiers = @('*.crswap', 'copie-partielle.json', 'saisies-changees.txt', 'saisies-changees-verifiees.txt', 'miroir-etat.json', 'deplace.json', 'DONNEES-DEPLACEES-LISEZMOI.txt', 'FORMATION-LISEZMOI.txt')
 $options = @('/R:2', '/W:5', '/FFT', '/NP', '/NDL', '/NJH', ('/LOG+:' + $Detail), '/XF') + $exclusFichiers + @('/XD') + $exclusDossiers
 Ecrire-Journal ('Copie de ' + $Principal + ' vers ' + $Secours)
@@ -263,6 +277,25 @@ if ($tri) {
   foreach ($j in $reduits.Keys) { $releves = Join-Path $Secours ('modules\' + $j + '\instantanes'); if (Test-Path -LiteralPath $releves) { Remove-Item -LiteralPath $releves -Recurse -Force } }
   Ecrire-Journal ('Copie limitée à des services : ' + $absents.Count + ' saisie(s) laissée(s) de côté, ' + $retires + ' retirée(s) de la copie')
   if ($erreursTri) { Ecrire-Journal ('ÉCHEC du tri pour ' + $erreursTri + ' saisie(s)'); exit 2 }
+}
+
+# Copies périmées de la sauvegarde du DPI (même règle que Tessera : sauvegarde-dpi.js, « perimees »)
+if ((Test-Path -LiteralPath $dpiPrincipal) -and (Test-Path -LiteralPath $dpiSecours)) {
+  $jours = 7; $x = Lire-Json (Join-Path $dpiPrincipal 'garde.json'); if ($x -and $x -ne 'illisible' -and [string]$x.jours -match '^([1-9]|[12]\d|30)$') { $jours = [int]$x.jours }
+  $motifDpi = '^\d{8}-\d{6}-[0-9a-f]{32}\.tdpi$'; $demain = (Get-Date).ToUniversalTime().AddDays(1).ToString('yyyyMMdd-HHmmss'); $n = 0
+  foreach ($d in Get-ChildItem -LiteralPath $dpiSecours -Directory) {
+    $source = Join-Path $dpiPrincipal $d.Name; if (-not (Test-Path -LiteralPath $source)) { continue }
+    $ici = @([System.IO.Directory]::GetFiles($source, '*.tdpi') | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Where-Object { $_ -match $motifDpi -and [string]::CompareOrdinal($_.Substring(0, 15), $demain) -le 0 } | Sort-Object)
+    if (-not $ici.Count) { continue }
+    $presentes = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($x in $ici) { [void]$presentes.Add($x) }
+    $limite = [datetime]::MinValue; if (-not [datetime]::TryParseExact($ici[-1].Substring(0, 15), 'yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$limite)) { continue }
+    $limite = $limite.AddDays(-$jours).ToString('yyyyMMdd-HHmmss'); $horsTri = $null -ne $dpiGardes -and $dpiGardes -notcontains $d.Name
+    foreach ($f in [System.IO.Directory]::GetFiles($d.FullName, '*.tdpi')) {
+      $x = [System.IO.Path]::GetFileName($f); if ($x -notmatch $motifDpi) { continue }
+      if ($(if ($horsTri) { $presentes.Contains($x) } else { -not $presentes.Contains($x) -and [string]::CompareOrdinal($x.Substring(0, 15), $limite) -lt 0 })) { try { [System.IO.File]::Delete($f); $n++ } catch { Ecrire-Journal ('Copie de la sauvegarde du DPI non retirée : ' + $x) } }
+    }
+  }
+  if ($n) { Ecrire-Journal ($n.ToString() + ' ancienne(s) copie(s) de la sauvegarde du DPI retirée(s)') }
 }
 
 # Dossier de secours : son propre état

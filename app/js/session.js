@@ -2613,6 +2613,20 @@
     // Sans contenu : clé préparée (pièces jointes chiffrées d'abord), contenu chiffré ensuite par `contenuMessage`
     return contenu === undefined ? { cles: cles } : { cles: cles, ct: C.b64(await C.chiffrerJSON(k, contenu, 'msg:' + id)) };
   };
+  // ---------------------------------------------------------- Copie chiffrée de la sauvegarde du DPI (0.154.0)
+  /** Partie publique remise au gardien : { g, publique }, tirée de la génération courante de la clé du module Secours du DPI. */
+  Session.prototype.cleSauvegardeDpi = async function () {
+    var D = SIC.sauvegardeDpi, jeu = this.trousseau && this.trousseau[D.CLE], g = v2(this) && !this.formation && jeu && jeu.courante, o = g ? await jeu.octetsDe(g) : null;
+    if (!o) throw new Error('La clé du module Secours du DPI n’est pas encore créée ou remise : activez le module, puis reconnectez-vous.');
+    return { g: g, publique: (await D.paire(o, g)).publique };
+  };
+  /** Ouvre une copie de la sauvegarde du DPI du service `service` ; `titre` : son nom et ses dates seulement. */
+  Session.prototype.ouvrirSauvegardeDpi = async function (octets, service, titre) {
+    var D = SIC.sauvegardeDpi, e = D.lireEntete(octets || new Uint8Array(0)), jeu = this.trousseau && this.trousseau[D.CLE], o = jeu && jeu.octetsDe ? await jeu.octetsDe(e.g) : null;
+    if (e.service !== service) throw new Error('Cette copie appartient à un autre service : elle n’est pas ouverte.');
+    if (!o) throw new Error('Copie illisible avec vos clés : elle a été faite pour une clé que vous n’avez pas.');
+    return D.ouvrir(octets, (await D.paire(o, e.g)).privee, titre);
+  };
   Session.prototype.contenuMessage = async function (id, contenu) {
     var k = this.clesMessages && this.clesMessages[id];
     if (!k) throw new Error('Clé du message absente.');

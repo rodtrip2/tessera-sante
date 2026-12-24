@@ -431,6 +431,7 @@ dialog.large { width: min(1150px, calc(100vw - 32px)); }
 .carte-alerte textarea { width: 100%; font: inherit; }
 .etiquette { font-size: .9rem; margin-bottom: 4px; }
 .pile.serre { gap: 4px; }
+.texte-ok { color: var(--ok); }
 .texte-bad { color: var(--bad); font-weight: 600; }
 ul.vigilance li.urgent { color: var(--bad); font-weight: 600; }
 
@@ -2009,6 +2010,7 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .se-corps { flex: 1 1 320px; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .se-corps summary { cursor: pointer; font-size: .85rem; padding: 4px 0; }
 .se-corps > .badge { justify-self: start; }
+.dpi-document { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; max-height: 65vh; overflow: auto; }
 .se-chambres { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .se-marque { font-size: .85rem; font-weight: 650; color: var(--warn); }
 .se-fait .se-marque { color: var(--ok); }

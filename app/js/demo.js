@@ -47,7 +47,7 @@
       cfg('services', [{ code: 'U1', libelle: 'Unité 1 (fictive)' }, { code: 'U2', libelle: 'Unité 2 (fictive)' }]);
       cfg('etablissement', 'Établissement fictif de démonstration');
       cfg('poles', [{ code: 'PSM', libelle: 'Pôle santé mentale (fictif)', services: ['U1', 'U2'] }]);   // 0.27.2
-      cfg('gardien', { actif: true, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '\\\\serveur-b\\secours\\Tessera', seuil: 20 }, echanges: { relais: '\\\\poste-infirmier\\relais-tessera', navette: true, delai: 2, frequence: 2, cles: ['A1B2C3D4'] }, usb: { delai: 72, frequence: 240, chiffree: true, cles: ['0A0A0A0A', '0B0B0B0B'] }, usbDepose: true, enregistreLe: new Date().toISOString() });   // chemin fictif
+      cfg('gardien', { actif: true, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '\\\\serveur-b\\secours\\Tessera', seuil: 20 }, echanges: { relais: '\\\\poste-infirmier\\relais-tessera', navette: true, delai: 2, frequence: 2, cles: ['A1B2C3D4'] }, usb: { delai: 72, frequence: 240, chiffree: false, cles: ['0A0A0A0A', '0B0B0B0B'] }, usbDepose: true, dpi: { frequence: 60, garde: 7, delai: 36, sources: [{ poste: 'POSTE-IDE-1', service: 'U1', dossier: 'C:\\SauvegardeDPI (fictif)' }] }, enregistreLe: new Date().toISOString() });   // chemin fictif
       cfg('copieLocale', { 'demo-copie-2': { nom: 'Bureau infirmier (fictif)', services: ['U1'], jours: 7, personnel: true } });
       cfg('modulesServices', { controles: { tous: false, services: ['U1'] }, audits: { tous: false, services: ['U1', 'U2'] } });   // modules Contrôles et Audits (désactivés par défaut) activés pour la démonstration
       // Chambres et lits (0.29.0) : Unité 1 (chambres doubles et simples, deux CSI, pièces dont un espace d'apaisement
@@ -178,6 +178,7 @@
         'documents-fichiers': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)' },
         'synchro-caldav': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Essai avec le serveur de messagerie simulé (fictif)' },
         'copie-cle-usb': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Essai avec deux clés (fictif)' },
+        'copie-sauvegarde-dpi': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Essai avec une sauvegarde fictive', dpoInforme: jourIso(-2) },
         entretiens: { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)', dpoInforme: jourIso(-4) },
         'dossier-clinique': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         prescriptions: { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },

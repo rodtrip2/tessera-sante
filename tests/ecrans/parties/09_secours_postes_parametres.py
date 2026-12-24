@@ -42,6 +42,12 @@ with parcours() as (a, ctx, nav):
     dp.get_by_label('Motif (obligatoire)').select_option('Poste en panne ou inaccessible'); dp.get_by_label('J’ai vérifié avec l’équipe').check(); dp.get_by_role('button', name='Enregistrer').click(); time.sleep(1.2)
     verifier(a.locator('[data-poste=autre]').count() == 0 and dp.count() == 0, 'postes : patient repris après vérification, traitements de nouveau validés ici')
     a.evaluate("SIC.ui.ouvrirFenetre('secours', 'incident')"); time.sleep(1)
+    # Sauvegarde du DPI (0.154.0) : copies fictives de l'Unité 1, lues pendant l'incident, ouverture inscrite au journal
+    a.evaluate("SIC.ui.ouvrirFenetre('secours', 'sauvegarde')"); sdp = a.locator('[data-sauvegarde-dpi=U1]'); sdp.locator('[data-dpi=document]').first.wait_for(timeout=15000)
+    verifier(sdp.locator('[data-dpi=document]').count() == 2 and '1 version précédente' in sdp.inner_text() and a.locator('[data-sauvegarde-dpi]').count() == 1, 'sauvegarde du DPI : documents du service en incident, dernière version d’abord'); capture(a, 'sauvegarde-dpi')
+    sdp.get_by_role('button', name=re.compile('^Ouvrir Plan de soins')).first.click(); dp.locator('.dpi-document').wait_for(timeout=15000)
+    verifier('Patient A (fictif)' in dp.inner_text() and a.evaluate("SIC.ui.App.session.evts.filter(e => e.type === 'SECOURS_SAUVEGARDE').length") == 1, 'sauvegarde du DPI : document lu, ouverture inscrite au journal'); capture(a, 'sauvegarde-dpi-document'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    a.evaluate("SIC.ui.ouvrirFenetre('secours', 'incident')"); time.sleep(1)
     # Comptes provisoires (0.147.0) : créé par le cadre pendant l'incident, fermé avec un motif ; celui du jeu fictif, validé par l'administrateur
     pcp = a.locator('[data-panneau=comptes-provisoires]'); verifier(pcp.locator('[data-compte="dr.remplacant"]').count() == 1, 'comptes provisoires : compte du jeu fictif affiché au cadre')
     a.get_by_role('button', name='Créer un compte provisoire…').click(); time.sleep(0.5)

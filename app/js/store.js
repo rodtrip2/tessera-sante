@@ -563,7 +563,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies', 'echange-gardien'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -971,7 +971,7 @@
   // déplacement des données vers un nouveau dossier. Les saisies (fichiers jamais modifiés) sont réunies dans les
   // deux sens ; le coffre retenu est celui de plus haute révision ; les autres fichiers, le plus récent.
   var INSTANTANES = ['instantanes', 'socle/instantanes', 'modules/*/instantanes'];
-  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence', 'tri-copies', 'echange-gardien']);
+  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi']);
   function exclu(chemin, exclus) {
     var p = chemin.split('/');
     return exclus.some(function (e) { var q = e.split('/'); return q.length === p.length && q.every(function (x, i) { return x === '*' || x === p[i]; }); });
@@ -1011,6 +1011,40 @@
     await w.write(octets); await w.close();
     return octets.length;
   }
+
+  // ------------------------------------------------------------ Copies chiffrées de la sauvegarde du DPI (0.154.0)
+  // Écrites par le gardien (sauvegarde-dpi.js) ; Tessera les liste, les lit, et les porte vers une copie en un seul sens.
+  /** Noms des copies d'un service (sous-dossier `rang`), [] si aucune. */
+  Dossier.prototype.nomsSauvegardeDpi = async function (rang) {
+    var l = [];
+    try { for await (var x of (await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], false)).values()) if (x.kind === 'file' && SIC.sauvegardeDpi.dateNom(x.name) !== null) l.push(x.name); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    return l;
+  };
+  /** Contenu d'une copie ; `debut` : ses premiers octets seulement (titre). null si elle n'existe pas. */
+  Dossier.prototype.lireSauvegardeDpi = async function (rang, nom, debut) {
+    if (SIC.sauvegardeDpi.dateNom(nom) === null) return null;
+    try { var f = await (await (await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], false)).getFileHandle(nom)).getFile(); return new Uint8Array(await (debut ? f.slice(0, debut) : f).arrayBuffer()); }
+    catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
+  };
+  Dossier.prototype.ecrireSauvegardeDpi = async function (rang, nom, octets) { await this.ecrireFichier(await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], true), nom, octets); };
+  /**
+   * Porte les copies vers `autre` : ajout, puis retrait des périmées (mêmes règles que miroir-robocopy.ps1) ; `rangs` :
+   * services gardés dans cette copie, null pour tous. Jamais en sens inverse. Renvoie le nombre de copies ajoutées.
+   */
+  Dossier.prototype.porterSauvegardesDpi = async function (autre, rangs) {
+    var D = SIC.sauvegardeDpi, jours = D.GARDE, l = [], n = 0, racine;
+    try { racine = await this.sousDossier([D.DOSSIER], false); } catch (e) { if (e.name === 'NotFoundError') return 0; throw e; }
+    try { var g = JSON.parse(new TextDecoder().decode(await this.lireFichier(racine, 'garde.json'))).jours; if (Number.isInteger(g) && g >= 1 && g <= 30) jours = g; } catch (e) { /* durée par défaut */ }
+    for await (var x of racine.values()) if (x.kind === 'directory') l.push(x.name);
+    for (var i = 0; i < l.length; i++) {
+      var voulu = !rangs || rangs.indexOf(l[i]) >= 0, ici = await this.nomsSauvegardeDpi(l[i]), la = await autre.nomsSauvegardeDpi(l[i]);
+      if (!voulu && !la.length) continue;
+      if (voulu) for (var j = 0; j < ici.length; j++) if (la.indexOf(ici[j]) < 0) { var o = await this.lireSauvegardeDpi(l[i], ici[j]); if (o) { await autre.ecrireSauvegardeDpi(l[i], ici[j], o); n++; } }
+      var retirer = voulu ? D.perimees(ici, la, jours, Date.now()) : la.filter(function (x) { return ici.indexOf(x) >= 0; }), dir = retirer.length ? await autre.sousDossier([D.DOSSIER, l[i]], false) : null;
+      for (var k = 0; k < retirer.length; k++) await dir.removeEntry(retirer[k]);
+    }
+    return n;
+  };
 
   /** Rôle d'un dossier dans le couple principal / secours, ou dossier abandonné après un déplacement. */
   Dossier.prototype.lireEtatMiroir = async function () {
@@ -1125,6 +1159,7 @@
         await autre.archiverCoffre(cb); await autre.ecrireFichier(autre.handle, 'coffre.json', new TextEncoder().encode(JSON.stringify(ca, null, 1)));
       }
     }
+    try { res.versAutre += await this.porterSauvegardesDpi(autre, options.services ? options.services.map(SIC.sauvegardeDpi.rangement) : null); } catch (e) { res.sauvegardeDpi = e.message || String(e); }   // n'empêche pas la copie des saisies
     var maintenant = new Date().toISOString();
     var etat = { derniere: maintenant, poste: options.poste || '', versAutre: res.versAutre, depuisAutre: res.depuisAutre };
     // Plusieurs dossiers de secours possibles (serveur, copie locale de chaque poste désigné, copie robocopy) :
@@ -1419,6 +1454,7 @@
     await cible.ecrireEtatMiroir({ role: 'secours', type: 'local', id: options.id, autre: this.nom, poste: options.poste || '', derniere: new Date().toISOString() });
     var partielle = await this.lireCopiePartielle();
     if (partielle) await cible.ecrireCopiePartielle(partielle, null);
+    if (SIC.sauvegardeDpi) await this.porterSauvegardesDpi(cible, null);
     // Coffre en dernier : une copie interrompue n'en a pas et ne s'ouvre pas
     await ecrire('coffre.json', new TextEncoder().encode(JSON.stringify(coffre, null, 1)));
     return n + 1;

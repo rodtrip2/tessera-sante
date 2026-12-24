@@ -72,8 +72,8 @@ Remove-Item (Join-Path $data 'LIRE_POUR_RECUPERER.txt'); 1..5 | ForEach-Object {
 New-Item -ItemType Directory (Join-Path $data 'exports') -Force | Out-Null; 'en clair (fictif)' | Set-Content (Join-Path $data 'exports\export-fictif.csv')
 function Regler-Usb([string]$usb) { Regler ((Reglages 'true' 1).Replace(',"exports"', ',"usb":' + $usb + ',"exports"')) }
 $r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 6 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé USB : rien tant que l''administrateur ne l''active pas'
-Regler-Usb '{"actif":true}'; $r = Gardien @('-Action', 'preparer-a', '-Cle', $cleA); Verifier ($r.Code -eq 3 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé sans BitLocker : refusée par défaut'
-Regler-Usb '{"actif":true,"chiffree":false}'
+Regler-Usb '{"actif":true,"chiffree":true}'; $r = Gardien @('-Action', 'preparer-a', '-Cle', $cleA); Verifier ($r.Code -eq 3 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé sans BitLocker : refusée quand il est exigé'
+Regler-Usb '{"actif":true}'
 $r = Gardien @('-Action', 'usb', '-Cle', $cleA); Verifier ($r.Code -eq 6 -and @(Get-ChildItem $cleA).Count -eq 0) 'clé non préparée : rien n''y est écrit'
 $r = Gardien @('-Action', 'preparer-a', '-Cle', $cleA); $r = Gardien @('-Action', 'usb', '-Cle', $cleA); $t = (Resultat-De 'usb').texte
 $sur = Join-Path $cleA 'Tessera\data\modules\agenda\evenements\2026\12'
@@ -93,10 +93,53 @@ $r = Gardien @('-Action', 'usb', '-Cle', $cleB); Verifier ($r.Code -eq 3 -and -n
 Regler-Usb '{"actif":true,"chiffree":false,"cles":["A1B2C3D4"]}'; $r = Gardien @('-Action', 'usb', '-Cle', $cleB); Verifier ($r.Code -eq 3 -and (Resultat-De 'usb').texte -match 'non autoris') 'clé absente de la liste : refusée'
 Regler-Usb '{"actif":true,"chiffree":false}'
 
+# ------------------------------------------------------------------ Copie chiffrée de la sauvegarde du DPI (documents fictifs)
+2..4 | ForEach-Object { $f = Join-Path $saisies ('saisie-fictive-' + $_ + '.enc'); 'fictif ' + $_ | Set-Content $f; (Get-Item $f).LastWriteTime = $date }
+$dpi = Join-Path $base 'sauvegarde du DPI'; New-Item -ItemType Directory (Join-Path $dpi 'plans') -Force | Out-Null
+$plan = Join-Path $dpi 'plans\Plan de soins été (fictif).txt'; $gros = Join-Path $dpi 'Export (fictif).bin'; $octets = New-Object byte[] 9000000; (New-Object Random 7).NextBytes($octets)
+[System.IO.File]::WriteAllText($plan, 'Plan fictif, version 1', $UTF8); [System.IO.File]::WriteAllBytes($gros, $octets); foreach ($f in $plan, $gros) { [System.IO.File]::SetLastWriteTimeUtc($f, (Get-Date).ToUniversalTime().AddHours(-1)) }
+$essaiJs = Join-Path $base 'dpi.js'
+[System.IO.File]::WriteAllText($essaiJs, @'
+const [,, depot, action, dossier, vers] = process.argv, fs = require('fs'), path = require('path');
+const D = require(path.join(depot, 'app/js/sauvegarde-dpi.js')), cle = new Uint8Array(32).fill(5);
+(async () => {
+  const p = await D.paire(cle, 4);
+  if (action === 'cle') return process.stdout.write(p.publique + ' ' + await D.repere(p.publique));
+  for (const f of fs.readdirSync(dossier).sort()) { const r = await D.ouvrir(new Uint8Array(fs.readFileSync(path.join(dossier, f))), p.privee); const n = path.join(vers, r.nom); fs.mkdirSync(path.dirname(n), { recursive: true }); fs.writeFileSync(n, r.octets); console.log(r.service + '|' + r.poste + '|' + encodeURIComponent(r.nom)); }
+})().catch((e) => { console.error(e.message); process.exit(1); });
+'@, $UTF8)
+$cleDpi = (& node $essaiJs $depot 'cle' | Out-String).Trim().Split(' ')
+function Regler-Dpi([string]$poste, [int]$garde) { Regler ((Reglages 'true' 1).Replace(',"exports"', ',"dpi":{"actif":true,"frequence":60,"garde":' + $garde + ',"delai":36,"cle":{"g":4,"publique":"' + $cleDpi[0] + '"},"sources":[{"poste":"' + $poste + '","service":"U1","rangement":"U1","dossier":"' + $dpi.Replace('\', '\\') + '"}]},"exports"')) }
+$copies = Join-Path $data 'sauvegarde-dpi\U1'
+function Copies-Dpi([string]$d) { return @(Get-ChildItem $d -Filter '*.tdpi' -ErrorAction SilentlyContinue) }
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 6 -and -not (Test-Path $copies)) 'sauvegarde du DPI : rien tant que l''administrateur ne l''active pas'
+Regler-Dpi 'AUTRE-POSTE' 7; $r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 6 -and -not (Test-Path $copies)) 'sauvegarde du DPI : rien sur un poste non désigné'
+$avant = @(Get-ChildItem $dpi -Recurse -File | ForEach-Object { $_.FullName + $_.Length + $_.LastWriteTimeUtc.Ticks + (Get-FileHash $_.FullName).Hash }) -join '|'
+Regler-Dpi $env:COMPUTERNAME 7; $r = Gardien @('-Action', 'dpi'); Write-Host (Resultat-De 'dpi').texte
+Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -match '^2 document' -and (Copies-Dpi $copies).Count -eq 2) 'sauvegarde du DPI : deux documents chiffrés'
+Verifier ($avant -eq (@(Get-ChildItem $dpi -Recurse -File | ForEach-Object { $_.FullName + $_.Length + $_.LastWriteTimeUtc.Ticks + (Get-FileHash $_.FullName).Hash }) -join '|')) 'sauvegarde du DPI : original inchangé'
+$ouvert = Join-Path $base 'dpi-ouvert'; $s = & node $essaiJs $depot 'ouvrir' $copies $ouvert | Out-String; Write-Host $s
+Verifier ($LASTEXITCODE -eq 0 -and (Get-FileHash (Join-Path $ouvert 'Export (fictif).bin')).Hash -eq (Get-FileHash $gros).Hash -and [System.IO.File]::ReadAllText((Join-Path $ouvert 'plans\Plan de soins été (fictif).txt'), $UTF8) -eq 'Plan fictif, version 1' -and $s -match ('U1\|' + $env:COMPUTERNAME)) 'sauvegarde du DPI : copies rouvertes par Tessera à l''identique'
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -match '^0 document') 'sauvegarde du DPI : rien de nouveau, rien de refait'
+# Nouvelle version, ancienne copie périmée, fichier tenu par le logiciel du DPI
+$vieille = '20200101-080000-' + ('a' * 32) + '.tdpi'; 'fictif' | Set-Content (Join-Path $copies $vieille)
+[System.IO.File]::WriteAllText($plan, 'Plan fictif, version 2', $UTF8); [System.IO.File]::SetLastWriteTimeUtc($plan, (Get-Date).ToUniversalTime().AddMinutes(-30))
+$tenu = Join-Path $dpi 'En cours (fictif).txt'; 'x' | Set-Content $tenu; [System.IO.File]::SetLastWriteTimeUtc($tenu, (Get-Date).ToUniversalTime().AddMinutes(-20)); $verrou = [System.IO.File]::Open($tenu, 'Open', 'ReadWrite', 'None')
+$r = Gardien @('-Action', 'dpi'); $verrou.Dispose(); Remove-Item $tenu
+Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -match '^1 document' -and (Resultat-De 'dpi').texte -match '1 fichier\(s\) en cours' -and (Copies-Dpi $copies).Count -eq 3 -and -not (Test-Path (Join-Path $copies $vieille))) 'sauvegarde du DPI : nouvelle version ajoutée, précédente gardée, périmée retirée, fichier tenu laissé'
+# Copie de secours : ajout, périmée retirée ; dossier principal vidé : rien n'est retiré
+New-Item -ItemType Directory (Join-Path $secours 'sauvegarde-dpi\U1') -Force | Out-Null; 'fictif' | Set-Content (Join-Path $secours ('sauvegarde-dpi\U1\' + $vieille))
+Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); $la = Join-Path $secours 'sauvegarde-dpi\U1'
+Verifier ((Copies-Dpi $la).Count -eq 3 -and -not (Test-Path (Join-Path $la $vieille))) 'sauvegarde du DPI : copies portées dans le dossier de secours, périmée retirée'
+Get-ChildItem $copies -Filter '*.tdpi' | Remove-Item
+Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); Verifier ((Copies-Dpi $la).Count -eq 3) 'sauvegarde du DPI : dossier principal vidé, le secours garde ses copies'
+foreach ($f in Get-ChildItem $dpi -Recurse -File) { [System.IO.File]::SetLastWriteTimeUtc($f.FullName, (Get-Date).ToUniversalTime().AddDays(-3)) }
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'non renouvel') 'sauvegarde du DPI non renouvelée : signalée'
+
 # ------------------------------------------------------------------ Fenêtre
 $images = Join-Path $base 'images'; New-Item -ItemType Directory $images | Out-Null
 [void](Gardien @('-UneFois')); $r = Gardien @('-Captures', $images)
-Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 8) 'fenêtre : les huit pages s''affichent'
+Verifier ($r.Code -eq 0 -and @(Get-ChildItem $images -Filter '*.png').Count -eq 9) 'fenêtre : les neuf pages s''affichent'
 
 # Le gardien comme sur un poste : ouvert par l'ouverture de session, il travaille seul
 Remove-Item (Join-Path $moi 'etat.json'), (Join-Path $moi 'journal.txt') -Force
