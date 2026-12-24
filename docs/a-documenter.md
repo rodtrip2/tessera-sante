@@ -4,6 +4,19 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.151.0 — Gardien des postes, premier lot (décisions du porteur du 24 décembre 2026)
+
+- **Fichiers** : `kit/outils/gardien.ps1` (nouveau), `app/js/gardien.js` et `app/js/ui-gardien.js` (réglages communs), `app/img/gardien.ico` (icône de Tessera en bleu), `installer-poste.ps1` (ouverture avec la session), `mettre-a-jour-outil.ps1` (dossier `gardien` créé à côté de `app` et `data`), `tests/gardien.test.js`, `tests/gardien-windows.ps1` (essai réel sous Windows PowerShell 5.1, tâche « outils-windows »).
+- **Réglage** `gardien` (Paramètres → Données et conservation → Sauvegardes et exports), désactivé par défaut, exclu de l'export des réglages : `actif`, `frequences` (copie locale 30 min, secours 15 min, intégrité 60 min ; 5 à 1440), `secours.chemin`, `secours.seuil` (20 ; 1 à 1000), `enregistreLe`.
+- **Dépôt des réglages** : « Enregistrer pour les postes… », choix du dossier `Tessera\gardien` ; un seul fichier `reglages-gardien.json`, relu après écriture, sans mot de passe ni donnée de patient. Sans droit d'écriture : « Télécharger le fichier », remis à la personne qui l'a. Dossier en lecture seule pour les agents : droit Windows à régler une fois, Tessera ne peut pas le faire. Le gardien signale dans sa page Réglages si la session peut modifier ce fichier.
+- **Gardien** : programme PowerShell, sans .exe, sans droit d'administrateur, sans clé, sans connexion. Fenêtre (Vue d'ensemble, Copie locale, Copie de secours, Intégrité, Réglages, Journal) et icône près de l'horloge. Ouvert avec la session si les réglages communs l'activent ; il remplace alors les passages de `installer-poste.ps1 -Session`, qui reprennent si l'agent le quitte. Réglages relus toutes les 15 minutes ; réseau coupé : derniers réglages reçus.
+  - *Copie de secours* : `miroir-robocopy.ps1`, un seul poste à chaque échéance (verrou `tri-copies/gardien.verrou`, retiré même si le poste s'arrête).
+  - *Intégrité sans clé* : empreintes de l'application du poste, coffre lisible et jamais revenu en arrière, saisies changées (relevées par les copies), saisies présentes dans le secours seulement, fichiers inconnus.
+  - *Poste installé par un administrateur* : l'application est mise à jour par la tâche Windows ; le gardien signale si elle n'a pas abouti depuis 3 jours. Poste déjà installé : relancer l'installation pour ajouter le gardien.
+- **Limites** : sur un poste installé sans administrateur, les scripts sont lus sur le réseau ; si la session s'ouvre sans réseau, le gardien ne s'ouvre pas (Tessera reste utilisable avec la copie). La signature du coffre et des marques d'effacement n'est vérifiée que par Tessera. Le gardien ne corrige aucune saisie : la restauration se fait dans Tessera (0.150.0).
+- **Reste à faire** : échanges sans réseau (dossier relais, clé navette) par le gardien, copie complète sur clé USB, copie chiffrée de la sauvegarde du DPI (ces deux dernières livrées désactivées, sur avis), signature des scripts.
+- **À valider** : service informatique (PowerShell dans la session des agents, dossier `gardien`, charge des copies) ; responsable de la sécurité informatique (scripts non signés, réglages communs modifiables par qui a l'écriture sur le dossier) ; essai sur un vrai poste. À ajouter au kit (09, 10, 14, 15) et au guide d'installation.
+
 ## 0.142.0 — Installation du dossier réseau (décisions du porteur du 24 décembre 2026)
 
 - **Fichiers** : `kit/outils/installer-tessera.cmd` (nouveau), `kit/outils/mettre-a-jour-outil.ps1` (`-Installer`, `-Lanceur`), `tests/outils-windows.ps1` et tâche « outils-windows » de `tests.yml` (essai réel sous Windows PowerShell 5.1).

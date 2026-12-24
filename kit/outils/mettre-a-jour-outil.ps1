@@ -543,11 +543,17 @@ function Terminer-Installation {
     if ($Simulation) { Write-Host ('Le dossier des données sera créé : ' + $dossierData) }
     else { New-Item -ItemType Directory -Path $dossierData | Out-Null; Ecrire-Journal ('Dossier des données créé : ' + $dossierData) }
   }
+  $dossierGardien = Join-Path $parent 'gardien'
+  if (-not (Test-Path -LiteralPath $dossierGardien)) {
+    if ($Simulation) { Write-Host ('Le dossier des réglages communs du gardien sera créé : ' + $dossierGardien) }
+    else { New-Item -ItemType Directory -Path $dossierGardien | Out-Null; Ecrire-Journal ('Dossier des réglages communs du gardien créé : ' + $dossierGardien) }
+  }
   if ($Simulation) { return }
   Write-Host ''
   Write-Host 'Comptes qui peuvent modifier les dossiers (droits Windows ; ceux du partage lui-même sont à vérifier à part) :'
   Indiquer-Droits $parent 'le compte de mise à jour seul'
   Indiquer-Droits $Destination 'le compte de mise à jour seul'
+  Indiquer-Droits $dossierGardien 'l''administrateur de Tessera seul (lecture pour les agents)'
   Indiquer-Droits $dossierData 'les agents habilités, et eux seuls'
   Write-Host ''
   if ($DONNEES) { Write-Host 'Installation complète : le dossier des données est fixé pour tous les agents. Relancer ce fichier pour chaque mise à jour ; sur chaque poste, lancer « installer-ce-poste.cmd » depuis ce dossier.' }

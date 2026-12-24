@@ -26,6 +26,10 @@
 # Copie des données sur le poste (-CopieDonnees, facultative) : copie chiffrée tenue à jour par miroir-robocopy.ps1 dans
 # la session de l'agent. Postes désignés seulement : accord du délégué à la protection des données, disque chiffré.
 #
+# Gardien (gardien.ps1, facultatif) : ouvert avec la session si l'administrateur l'a activé dans Tessera (fichier
+# « gardien\reglages-gardien.json » du dossier réseau). Il remplace alors les passages ci-dessus ; quitté par l'agent, ils
+# reprennent jusqu'à la fin de la session.
+#
 # -Retirer : enlève Tessera du poste, sans toucher aux données.
 # Codes de sortie : 0 = fait ; 1 = dossier réseau inaccessible ; 2 = erreur ou refus. Windows PowerShell 5.1.
 
@@ -43,7 +47,9 @@ param(
   # Dossier réseau de Tessera (vide = dossier de ce script)
   [string]$Reseau = '',
   # Un seul passage, sans rester en attente (tests)
-  [switch]$UneFois
+  [switch]$UneFois,
+  # Passage demandé par le gardien lui-même : ne pas l'ouvrir de nouveau
+  [switch]$SansGardien
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +61,7 @@ $PROGRAMMES = Join-Path $env:ProgramFiles 'Tessera Sante'
 $NOM_TACHE = 'TesseraSante - mise a jour du poste'
 $NOM_DEMARRAGE = 'Tessera Sante - mise a jour.lnk'
 $NOM_BUREAU = 'Tessera Santé.lnk'
-$SCRIPTS = @('installer-poste.ps1', 'copie-locale-outil.ps1', 'miroir-robocopy.ps1')
+$SCRIPTS = @('installer-poste.ps1', 'copie-locale-outil.ps1', 'miroir-robocopy.ps1', 'gardien.ps1')
 
 # ------------------------------------------------------------------ Outils communs
 function Dire([string]$texte) { Write-Host $texte }
@@ -193,8 +199,19 @@ function Copier-Donnees([string]$scripts, [string]$racine) {
   $data = Join-Path $racine 'data'
   if (-not (Test-Path -LiteralPath $PROFIL)) { New-Item -ItemType Directory -Path $PROFIL -Force | Out-Null }
   try {
+    if (-not (Test-Path -LiteralPath $data)) { New-Item -ItemType Directory -Path $data | Out-Null }
     & (Join-Path $scripts 'miroir-robocopy.ps1') -Type local -Principal (Dossier-Donnees-Reseau (Join-Path $racine 'app')) -Secours $data -Journal (Join-Path $PROFIL 'copie-donnees.log') | ForEach-Object { Dire $_ }
-  } catch { Dire ('Copie des données : ' + $_.Exception.Message) }
+    $script:codeDonnees = $LASTEXITCODE
+  } catch { Dire ('Copie des données : ' + $_.Exception.Message); $script:codeDonnees = 2 }
+}
+function Lancer-Gardien([string]$scripts, [string]$racine) {
+  # Vrai si le gardien a tenu la session jusqu'à ce que l'agent le quitte ; faux s'il n'est pas activé
+  $f = Join-Path $scripts 'gardien.ps1'
+  if ($UneFois -or $SansGardien -or -not (Test-Path -LiteralPath $f)) { return $false }
+  if (-not (Test-Path -LiteralPath (Join-Path $Reseau 'gardien\reglages-gardien.json')) -and -not (Test-Path -LiteralPath (Join-Path $PROFIL 'gardien\reglages-recus.json'))) { return $false }
+  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  & $ps -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $f -Reseau $Reseau -Racine $racine | Out-Null
+  return ($LASTEXITCODE -eq 0)
 }
 function Suivre-Session {
   $admin = Lire-Reglages $PROGRAMMES
@@ -202,21 +219,22 @@ function Suivre-Session {
     # Poste converti depuis : le démarrage et le raccourci de cet agent sont remplacés par ceux du poste
     Enlever (Join-Path (Dossier-Special 'Startup') $NOM_DEMARRAGE)
     Enlever (Join-Path (Dossier-Special 'DesktopDirectory') $NOM_BUREAU)
-    if (-not $admin.copieDonnees) { return 0 }
-    $racine = $COMMUN; $scripts = $PROGRAMMES; $reglages = $admin; $Reseau = $admin.reseau
+    $racine = $COMMUN; $scripts = $PROGRAMMES; $reglages = $admin; $Reseau = $admin.reseau; $script:Reseau = $admin.reseau
   } else {
     $racine = ''
     foreach ($d in @($COMMUN, $PUBLICS, $PROFIL)) { $reglages = Lire-Reglages $d; if ($reglages) { $racine = $d; break } }
     if (-not $racine) { return 0 }
     $scripts = $Reseau
   }
-  $jour = ''
+  $jour = ''; $quitte = $false; $pire = 0
   while ($true) {
+    if (-not $quitte) { $quitte = Lancer-Gardien $scripts $racine }
     if (-not $admin -and $jour -ne (Get-Date -Format 'yyyyMMdd') -and (Test-Path -LiteralPath (Join-Path $Reseau 'app\index.html'))) {
-      if ((Mettre-A-Jour $scripts $racine (Join-Path $racine 'journal-poste.log')) -eq 0) { $jour = Get-Date -Format 'yyyyMMdd' }
-    }
-    if ($reglages.copieDonnees) { Copier-Donnees $scripts $racine }
-    if ($UneFois) { return 0 }
+      if ((Mettre-A-Jour $scripts $racine (Join-Path $racine 'journal-poste.log')) -eq 0) { $jour = Get-Date -Format 'yyyyMMdd' } else { $pire = 2 }
+    } elseif (-not $admin -and $UneFois) { $pire = 1 }
+    if ($reglages.copieDonnees) { $script:codeDonnees = 0; Copier-Donnees $scripts $racine; if ($pire -eq 0) { $pire = $(if ($script:codeDonnees -eq 1) { 2 } else { $script:codeDonnees }) } }
+    if ($UneFois) { return $pire }
+    if ($admin -and -not $reglages.copieDonnees) { return 0 }   # application tenue à jour par la tâche Windows
     Start-Sleep -Seconds 900
   }
 }
@@ -299,7 +317,7 @@ function Installer-Avec-Administrateur {
 
   # 4. Raccourcis du poste, à la place de ceux des agents
   Raccourci-Bureau (Dossier-Special 'CommonDesktopDirectory') $app
-  if ($CopieDonnees) { Raccourci-Demarrage (Dossier-Special 'CommonStartup') (Join-Path $PROGRAMMES 'installer-poste.ps1') } else { Enlever (Join-Path (Dossier-Special 'CommonStartup') $NOM_DEMARRAGE) }
+  Raccourci-Demarrage (Dossier-Special 'CommonStartup') (Join-Path $PROGRAMMES 'installer-poste.ps1')   # copie des données et gardien
   $profils = @(Get-ChildItem -LiteralPath (Split-Path -Parent $env:PUBLIC) -Directory -Force | Where-Object { -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) })
   foreach ($p in $profils) {
     Enlever (Join-Path $p.FullName ('AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\' + $NOM_DEMARRAGE))

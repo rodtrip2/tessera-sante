@@ -269,6 +269,8 @@
     miroir: { attendu: false, nom: '' },
     // Services copiés sur chaque poste qui a une copie locale ({ <copie>: { services, jours, personnel } }) ; vide : tout est copié
     copieLocale: {},
+    // Gardien des postes (0.151.0, gardien.js) : réglages communs enregistrés pour les postes ; désactivé par défaut
+    gardien: { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, enregistreLe: '' },
     // Comptes provisoires créés pendant un incident (0.147.0) : jours avant la suspension d'un compte non validé, et
     // décisions prises (fermeture par le cadre, refus par l'administrateur)
     comptesProvisoires: { jours: 7 }, comptesProvisoiresDecisions: { liste: {} },
@@ -2305,7 +2307,7 @@
   ];
   // Prêts de droits et demandes de comptes (0.31.0) : propres aux agents de l'établissement, jamais exportés ;
   // fonctions soumises à avis (13 novembre 2026) : décisions et avis propres à chaque établissement
-  var REGLAGES_EXCLUS = { modulesEtablissement: 1, permissionsModules: 1, compteursRegistre: 1, registreFige: 1, derniersClasseur: 1, registreFigeMesures: 1, rapportsAnnuels: 1, miroir: 1, copieLocale: 1, comptesProvisoiresDecisions: 1, delegations: 1, comptesDemandes: 1, remisesRefusees: 1, validations: 1, comptesPoles: 1, rolesServices: 1 };
+  var REGLAGES_EXCLUS = { modulesEtablissement: 1, permissionsModules: 1, compteursRegistre: 1, registreFige: 1, derniersClasseur: 1, registreFigeMesures: 1, rapportsAnnuels: 1, miroir: 1, copieLocale: 1, gardien: 1, comptesProvisoiresDecisions: 1, delegations: 1, comptesDemandes: 1, remisesRefusees: 1, validations: 1, comptesPoles: 1, rolesServices: 1 };
   var REGLAGES_SUPPLEMENTAIRES = { imagesDecompte: {} };   // paramètres sans valeur par défaut dans CONFIG_DEFAUT
 
   function groupeDeCle(cle) { return GROUPES_REGLAGES.filter(function (g) { return g.cles.indexOf(cle) >= 0; })[0] || null; }
