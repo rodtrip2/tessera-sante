@@ -3671,10 +3671,12 @@
       }
     } catch (e) { res.interruption = e; res.duree = horloge() - t0; return res; }   // journal momentanément illisible : les autres sont lus quand même
     if (r.interrompu) res.interruption = new Error(r.interrompu);
-    // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort)
+    // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort).
+    // Une saisie de ce poste lue pendant sa propre écriture (fichier encore vide) n'est jamais relue : elle en sort dès
+    // qu'elle est enregistrée, sinon le contrôle d'intégrité la signalerait à tort jusqu'à la reconnexion (0.148.0)
     var lus = {}; r.evenements.forEach(function (e) { lus[e.id + '.enc'] = true; });
-    var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom]) parNom[x.nom] = x; });
-    r.rejetes.forEach(function (x) { var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
+    var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom] && !j.connus.has(x.nom)) parNom[x.nom] = x; });
+    r.rejetes.forEach(function (x) { if (j.connus.has(x.nom)) return; var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
     j.rejetes = Object.keys(parNom).map(function (n) { return parNom[n]; });
     var t1 = horloge();
     r.evenements = await verifierLues(s, j, r.evenements);
