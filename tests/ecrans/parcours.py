@@ -53,6 +53,13 @@ def fenetre(a, nom, premier=True):
     # La fenêtre retrouve l'onglet laissé : les vérifications partent du premier onglet
     if premier and a.locator('nav.onglets button').count(): a.locator('nav.onglets button').first.click(); time.sleep(1)
 
+def attendre_parti(loc, delai=30):
+    # Attend la fin d'une opération qui fait disparaître un élément (remise de clés : journaux relus ensuite, plus ou moins
+    # vite selon la machine). Sans exception : la vérification qui suit donne le verdict
+    fin = time.time() + delai
+    while loc.count() and time.time() < fin: time.sleep(0.3)
+    time.sleep(0.5)
+
 def onglets(a): return a.locator('nav.onglets button').all_inner_texts()
 
 with sync_playwright() as p:
@@ -1349,9 +1356,9 @@ with sync_playwright() as p:
     pr = a.locator('section.panneau', has=a.locator('h2', has_text='Clés à remettre'))
     verifier(pr.count() == 1 and 'Bénévole Un (fictif)' in pr.inner_text(), 'clés à remettre : demande de compte du cadre listée, avec son auteur')
     capture(a, 'cles-a-remettre')
-    pr.locator('button', has_text='Créer le compte').click(); time.sleep(3)
+    pr.locator('button', has_text='Créer le compte').click(); attendre_parti(pr.locator('button', has_text='Créer le compte'))
     pr = a.locator('section.panneau', has=a.locator('h2', has_text='Clés à remettre'))
-    if pr.count() and pr.locator('button', has_text='Tout remettre').count(): pr.locator('button', has_text='Tout remettre').click(); time.sleep(3)   # clés du prêt du cadre
+    if pr.count() and pr.locator('button', has_text='Tout remettre').count(): pr.locator('button', has_text='Tout remettre').click(); attendre_parti(pr)   # clés du prêt du cadre
     logins = a.evaluate("SIC.ui.App.session.comptes.filter(c => (c.roles || []).indexOf('INTERVENANT') >= 0).map(c => c.login)")
     verifier(len(logins) == 1 and a.locator('h2', has_text='Clés à remettre').count() == 0, 'intervenant extérieur : compte créé après la confirmation de l’administrateur (' + ', '.join(logins) + ')')
     verifier(a.locator('.bandeau-pret').count() >= 1, 'prêts de démonstration : « Vous remplacez… », « Pendant votre absence… »')
@@ -2126,7 +2133,7 @@ with sync_playwright() as p:
     pr = a.locator('section.panneau', has=a.locator('h2', has_text='Clés à remettre'))
     verifier(pr.count() == 1 and 'Agent Essai (fictif)' in pr.inner_text() and 'prêt de droits' in pr.inner_text(), 'remises de clés : panneau « Clés à remettre » (agent, clés, origine)')
     capture(a, 'remises-cles')
-    pr.locator('button', has_text='Tout remettre').click(); time.sleep(3)
+    pr.locator('button', has_text='Tout remettre').click(); attendre_parti(pr)
     r2 = a.evaluate("""(() => { const s = SIC.ui.App.session; return { attente: s.remisesAConfirmer().length, trace: s.evts.filter(e => e.type === 'COMPTE' && e.data.action === 'REMISES_CLES').length }; })()""")
     verifier(r2['attente'] == 0 and r2['trace'] >= 1 and a.locator('h2', has_text='Clés à remettre').count() == 0, 'remises de clés : confirmation, clés remises, trace au journal (' + str(r2) + ')')
     # Refus (0.72.0) : un second prêt du cadre est refusé par le bouton « Refuser » ; le prêt est annulé et marqué refusé,
@@ -2144,7 +2151,7 @@ with sync_playwright() as p:
     a.locator('.bandeau-apercu', has_text='attendent votre confirmation').locator('button', has_text='Voir').click(); time.sleep(1.2)
     pr = a.locator('section.panneau', has=a.locator('h2', has_text='Clés à remettre'))
     verifier(r3 >= 1 and pr.locator('tr', has_text='Agent Refus (fictif)').locator('button', has_text='Refuser').count() == 1, 'remises de clés : bouton « Refuser » proposé (' + str(r3) + ')')
-    pr.locator('tr', has_text='Agent Refus (fictif)').locator('button', has_text='Refuser').click(); time.sleep(3)
+    pr.locator('tr', has_text='Agent Refus (fictif)').locator('button', has_text='Refuser').click(); attendre_parti(pr.locator('tr', has_text='Agent Refus (fictif)'))
     r4 = a.evaluate("""(() => { const s = SIC.ui.App.session, p = s.etat.config.delegations.prets.find(x => x.id === 'pret-refus'); return { attente: s.remisesAConfirmer().length, refuse: !!(p && p.annule && p.refuse), trace: s.evts.filter(e => e.type === 'COMPTE' && e.data.action === 'REMISES_REFUSEES').length }; })()""")
     verifier(r4['attente'] == 0 and r4['refuse'] and r4['trace'] == 1, 'remises de clés : refus, prêt annulé et marqué refusé, trace au journal (' + str(r4) + ')')
     fenetre(a, 'Équipe', False); a.locator('nav.onglets button', has_text='Prêts de droits').click(); time.sleep(1)
@@ -2176,7 +2183,7 @@ with sync_playwright() as p:
     verifier(ps.count() == 1 and 'sans en avoir le droit' in ps.inner_text(), 'droits à la lecture : réglage listé dans le panneau « Signature des saisies »')
     # Autres saisies (0.74.0) : une annulation écrite sans en avoir le droit n'annule rien (agent sans rôle, dont le prêt
     # a été refusé ; l'agent du premier prêt, confirmé, a reçu le rôle de cadre et annulerait de plein droit)
-    r7 = a.evaluate("""(async () => { const s = SIC.ui.App.session, cible = s.evts.find(e => e.type === 'CONFIG' && !e.lot);
+    r7 = a.evaluate("""(async () => { const s = SIC.ui.App.session, cible = s.evts.find(e => e.type === 'CONFIG' && !e.lot && e.data.cle === 'delegations');   // réglage du socle : son journal est lu par tous
       const avant = s.saisiesHorsDroit().length;
       const autre = new SIC.Session(SIC.ui.App.dossier); await autre.chargerCoffre(); await autre.connexionMotDePasse('agent.refus', 'mot de passe agent refus');
       await autre.enregistrer('ANNULATION', { cible: cible.id, motif: 'hors droit (fictif)' }, undefined, { sansControle: true });

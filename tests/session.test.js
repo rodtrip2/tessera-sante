@@ -526,6 +526,29 @@ test('Vérification d’un administrateur (déblocage du choix du dossier) sans 
   await assert.rejects(Session.verifierAdministrateur(d, '', 'AAAA-BBBB-CCCC-DDDD-EEEE'), /Code de secours incorrect/);
 });
 
+test('Saisie lue par ce poste pendant sa propre écriture : pas de fausse alerte « fichier illisible » (0.148.0)', async () => {
+  const { racine, admin } = await nouveauDossier();
+  const origine = Fichier.prototype.createWritable;
+  let lue = 0;
+  Fichier.prototype.createWritable = async function () {
+    // Lecture de fond qui tombe entre la création du fichier (0 octet) et la fin de son écriture
+    if (!lue && /\.enc$/.test(this.name)) { lue = 1; await admin.synchroniser(); lue += admin.rejetes.length; }
+    return origine.call(this);
+  };
+  try { await admin.enregistrer('PATIENT', { patientId: 'P', prenom: 'Test (fictif)' }); } finally { Fichier.prototype.createWritable = origine; }
+  assert.equal(lue, 2);   // le fichier vide a bien été vu
+  await admin.synchroniser(); await admin.verifierIntegrite();
+  assert.equal(admin.rejetes.length, 0);
+  assert.equal(admin.anomaliesIntegrite(), false);
+  // Un fichier resté vide (écriture d'un autre poste interrompue) est toujours signalé
+  const e = await admin.enregistrer('PATIENT', { patientId: 'P', prenom: 'Essai (fictif)' });
+  const f = dossierMois(racine, e).e.get(e.id + '.enc'); f.data = new Uint8Array();
+  const autre = await connecter(racine, 'admin', 'mot de passe solide');
+  await autre.synchroniser(); await autre.verifierIntegrite();
+  assert.equal(autre.rejetes.length, 1);
+  assert.ok(autre.anomaliesIntegrite());
+});
+
 test('Lecture d’une saisie en échec passager : relue à la synchronisation suivante, sans rester signalée illisible', async () => {
   const { racine, admin } = await nouveauDossier();
   await admin.enregistrer('PATIENT', { patientId: 'P1', nom: 'P1 (fictif)' });

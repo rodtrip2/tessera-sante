@@ -3046,6 +3046,7 @@
    * listeManquants: [], acquis }.
    */
   Session.prototype.verifierIntegrite = async function () {
+    await finLecture(this);
     var s = this, js = journaux(this), etat = this.etat || { manquants: [], manquantsAcquis: [] }, voulues = await absencesVoulues(this);
     var journalDe = {};
     js.forEach(function (j) { j.evts.forEach(function (e) { journalDe[e.id] = j.nom; }); });
@@ -3155,7 +3156,9 @@
   function oublierSaisies(s, ids) {
     if (!Object.keys(ids).length) return 0;
     var n = 0;
-    journaux(s).forEach(function (j) { var a = j.evts.length; j.evts = j.evts.filter(function (e) { return !ids[e.id]; }); n += a - j.evts.length; });
+    function garde(x) { return !ids[x.nom.replace(/\.enc$/, '')]; }   // fichier effacé pendant sa lecture
+    s.rejetes = s.rejetes.filter(garde);
+    journaux(s).forEach(function (j) { j.rejetes = j.rejetes.filter(garde); var a = j.evts.length; j.evts = j.evts.filter(function (e) { return !ids[e.id]; }); n += a - j.evts.length; });
     s.evts = s.evts.filter(function (e) { return !ids[e.id]; });
     return n;
   }
@@ -3211,7 +3214,13 @@
    * Retourne { archive, code, patients, saisies, fichiers, reecrits, gardees }.
    */
   Session.prototype.effacerEchues = async function (options) {
-    options = options || {};
+    if (this.exclusif) throw new Error('Un effacement est déjà en cours.');
+    this.exclusif = true;
+    try { await finLecture(this); return await effacerEchues.call(this, options || {}); } finally { this.exclusif = false; }
+  };
+  /** Attend la fin des lectures du dossier en cours : jusque-là, des fichiers sont connus sans que leurs saisies soient chargées. */
+  async function finLecture(s) { while (s.dansSynchro) await s.fileSynchro.catch(function () {}); }
+  async function effacerEchues(options) {
     var CVm = CV(), V = socle('validations', './validations.js'), cfg = config(this), s = this;
     if (this.formation) throw new Error('L’effacement se fait sur les données réelles (quittez le mode formation).');
     if (!this.peut('INTEGRITE')) throw new Error('Réservé à l’administrateur.');
@@ -3279,7 +3288,7 @@
     await this.enregistrer('INTEGRITE', data);
     await this.verifierIntegrite();
     return { archive: cheminArchive, code: code, patients: r.patients.length, objets: (r.objets || []).length, saisies: p.saisies, fichiers: fichiers.length, reecrits: reecrits.length, gardees: p.gardees.length };
-  };
+  }
 
   /**
    * Filtre des marques d'effacement (tests d'attaque, 0.109.0) : une marque n'est suivie (fichiers supprimés du dossier de
@@ -3625,8 +3634,10 @@
    * journaux, ou une lecture commencée avant un changement de clés ou de jeu (formation), pouvaient laisser la session
    * sans patients ni mesures jusqu'à la reconnexion (défaut signalé par le porteur le 7 novembre 2026).
    */
-  Session.prototype.synchroniser = function () {
+  Session.prototype.synchroniser = function (options) {
     var s = this;
+    // Lecture de fond pendant un effacement de données (0.148.0) : remise à plus tard, elle lirait des fichiers en cours de retrait
+    if (options && options.fond && s.exclusif) return Promise.resolve(0);
     // Appel fait pendant une synchronisation (jeu de formation changé depuis un autre poste) : lecture immédiate,
     // sinon elle attendrait la fin de celle qui l'a demandée ; les journaux changés écartent l'ancienne lecture.
     if (s.dansSynchro) return synchroniserUneFois(s);
@@ -3671,10 +3682,12 @@
       }
     } catch (e) { res.interruption = e; res.duree = horloge() - t0; return res; }   // journal momentanément illisible : les autres sont lus quand même
     if (r.interrompu) res.interruption = new Error(r.interrompu);
-    // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort)
+    // Fichiers illisibles : liste tenue à jour à chaque lecture (un fichier relu avec succès en sort).
+    // Une saisie de ce poste lue pendant sa propre écriture (fichier encore vide) n'est jamais relue : elle en sort dès
+    // qu'elle est enregistrée, sinon le contrôle d'intégrité la signalerait à tort jusqu'à la reconnexion (0.148.0)
     var lus = {}; r.evenements.forEach(function (e) { lus[e.id + '.enc'] = true; });
-    var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom]) parNom[x.nom] = x; });
-    r.rejetes.forEach(function (x) { var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
+    var parNom = {}; j.rejetes.forEach(function (x) { if (!lus[x.nom] && !j.connus.has(x.nom)) parNom[x.nom] = x; });
+    r.rejetes.forEach(function (x) { if (j.connus.has(x.nom)) return; var a = parNom[x.nom]; x.essais = (a && a.essais || 0) + 1; x.journal = j.nom; parNom[x.nom] = x; });
     j.rejetes = Object.keys(parNom).map(function (n) { return parNom[n]; });
     var t1 = horloge();
     r.evenements = await verifierLues(s, j, r.evenements);
@@ -3895,14 +3908,41 @@
   /** Tri d'une copie locale limitée à des services (copie-locale.js) ; null si elle est complète. */
   async function triCopie(s, miroir) {
     var CL = SIC.copieLocale, em = CL && s.etat ? await miroir.lireEtatMiroir() : null, sel = em && CL.selection(config(s), em.id);
-    if (!sel) return null;
-    var index = {};
+    return sel ? { services: sel.services, trier: trieurDe(s, sel) } : null;
+  }
+  function trieurDe(s, sel) {
+    var CL = SIC.copieLocale, index = {};
     s.evts.forEach(function (e) { index[e.id] = e; });
-    return { services: sel.services, trier: CL.trieur(sel, { etat: s.etat, maintenant: Date.now(), evenement: function (id) { return index[id] || null; }, services: function (e) {
+    return CL.trieur(sel, { etat: s.etat, maintenant: Date.now(), evenement: function (id) { return index[id] || null; }, services: function (e) {
       var m = moduleDe(e.type), f = m && m.saisies && (m.saisies.services || m.saisies.cibles);
       try { return f ? f(etatDe(s, m) || {}, e) : null; } catch (x) { return null; }
-    } }) };
+    } });
   }
+  /**
+   * Tient à jour, dans le dossier principal, la liste de tri de chaque copie limitée à des services (0.148.0) : le script
+   * robocopy et le gardien, sans clé, trient d'après elle. Écrite seulement si elle change ; ce que cet agent ne peut pas
+   * lire reste dans l'état d'avant. Retourne le nombre de listes écrites ou retirées.
+   */
+  Session.prototype.trierCopies = async function () {
+    var s = this, CL = SIC.copieLocale, n = 0;
+    if (!CL || !this.cle || !this.etat || this.formation || !v2(this)) return 0;
+    var cfg = config(this), em = await this.dossier.lireEtatMiroir();
+    if (em && em.role === 'secours') return 0;                       // sur une copie : la liste se tient dans le dossier principal
+    var tris = await this.dossier.lireTris(), ids = Object.keys(cfg.copieLocale || {}).filter(function (id) { return CL.ID_COPIE.test(id) && CL.selection(cfg, id); }), connus = null;
+    for (var i = 0; i < ids.length; i++) {
+      var sel = CL.selection(cfg, ids[i]), lu = tris[ids[i]] === undefined ? null : CL.lireListe(tris[ids[i]]);
+      if (!connus) {
+        connus = [];
+        journaux(this).forEach(function (j) { var p = prefixeJournal(s, j.nom); if (/^modules\//.test(p)) j.evts.forEach(function (e) { connus.push(p + N.cheminEvenement(e.id + '.enc')); }); });
+      }
+      var l = CL.nouvelleListe(lu && lu.chemins, connus, trieurDe(this, sel)), t = CL.ecrireListe(l, sel.services, new Date().toISOString()), neuf = CL.lireListe(t);
+      if (lu && lu.services === neuf.services && lu.chemins.join() === neuf.chemins.join()) continue;
+      if (!this.cle) return n;
+      await this.dossier.ecrireTri(ids[i], t); n++;
+    }
+    for (var k in tris) if (ids.indexOf(k) < 0) { await this.dossier.ecrireTri(k, null); n++; }
+    return n;
+  };
   /** Saisies laissées volontairement hors de la copie ouverte (0.146.0) : elles ne comptent pas comme des anomalies. */
   async function absencesVoulues(s) {
     var l = !s.formation && SIC.copieLocale ? await s.dossier.lireCopiePartielle() : null;

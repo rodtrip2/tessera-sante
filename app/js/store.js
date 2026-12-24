@@ -563,7 +563,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -971,7 +971,7 @@
   // déplacement des données vers un nouveau dossier. Les saisies (fichiers jamais modifiés) sont réunies dans les
   // deux sens ; le coffre retenu est celui de plus haute révision ; les autres fichiers, le plus récent.
   var INSTANTANES = ['instantanes', 'socle/instantanes', 'modules/*/instantanes'];
-  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence']);
+  var EXCLUS_MIROIR = INSTANTANES.concat(['formation', 'modules/*/formation', 'exports', 'documents-presence', 'tri-copies']);
   function exclu(chemin, exclus) {
     var p = chemin.split('/');
     return exclus.some(function (e) { var q = e.split('/'); return q.length === p.length && q.every(function (x, i) { return x === '*' || x === p[i]; }); });
@@ -1023,6 +1023,20 @@
   Dossier.prototype.lireDeplacement = async function () {
     var o = await this.lireFichier(this.handle, 'deplace.json');
     try { return o ? JSON.parse(new TextDecoder().decode(o)) : null; } catch (e) { return { vers: '?', le: null }; }
+  };
+
+  /** Listes de tri des copies faites sans Tessera (0.148.0, copie-locale.js) : { <copie>: texte }. */
+  Dossier.prototype.lireTris = async function () {
+    var r = {}, d;
+    try { d = await this.sousDossier(['tri-copies'], false); } catch (e) { if (e.name === 'NotFoundError') return r; throw e; }
+    for await (var x of d.values()) { var m = x.kind === 'file' && /^([\w-]{1,80})\.txt$/.exec(x.name); if (m) r[m[1]] = new TextDecoder().decode(await (await x.getFile()).arrayBuffer()); }
+    return r;
+  };
+  /** `texte` nul : liste retirée, la copie redevient complète. */
+  Dossier.prototype.ecrireTri = async function (id, texte) {
+    var d = await this.sousDossier(['tri-copies'], true);
+    if (texte === null) { try { await d.removeEntry(id + '.txt'); } catch (e) { if (e.name !== 'NotFoundError') throw e; } return; }
+    await this.ecrireFichier(d, id + '.txt', new TextEncoder().encode(texte));
   };
 
   /** Chemins des saisies laissées volontairement hors de cette copie (`copie-partielle.json`) ; null si elle est complète. */

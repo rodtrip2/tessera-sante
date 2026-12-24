@@ -69,6 +69,30 @@
     };
   }
 
+  // Liste de tri d'une copie faite sans Tessera (0.148.0) : `tri-copies/<copie>.txt` dans le dossier principal, lue sans clé
+  // par kit/outils/miroir-robocopy.ps1 (et par le gardien). Elle ne donne que les saisies qui n'ont pas leur place dans la
+  // copie : ni patient, ni regroupement par patient. Une saisie qui n'y est pas est copiée.
+  var ENTETE = /^tessera-tri 1 \S+ services=[\w.,-]*$/, LIGNE = /^modules\/[a-z][\w.@-]{0,100}\/evenements\/(?:\d+\/){0,3}[\w.@-]{8,200}\.enc$/i, ID_COPIE = /^[\w-]{1,80}$/;
+  function ecrireListe(chemins, services, date) {
+    var l = chemins.filter(function (c) { return LIGNE.test(c); }).sort();
+    return ['tessera-tri 1 ' + date + ' services=' + services.filter(function (x) { return /^[\w.-]+$/.test(x); }).join(',')].concat(l, ['fin ' + l.length, '']).join('\n');
+  }
+  /** { services, chemins }, ou null si la liste est absente, coupée ou d'une autre forme. */
+  function lireListe(texte) {
+    var l = String(texte || '').split(/\r?\n/);
+    if (l[l.length - 1] === '') l.pop();
+    var tete = l.shift() || '', fin = l.pop();
+    if (!ENTETE.test(tete) || fin !== 'fin ' + l.length || !l.every(function (c) { return LIGNE.test(c); })) return null;
+    return { services: tete.split('services=')[1], chemins: l };
+  }
+  /** Nouvelle liste : `place(chemin)` faux → absente, vrai → copiée, null → comme avant. `connus` : saisies lues par la session. */
+  function nouvelleListe(avant, connus, place) {
+    var r = {};
+    (avant || []).forEach(function (c) { r[c] = 1; });
+    connus.forEach(function (c) { var p = place(c); if (p === false) r[c] = 1; else if (p === true) delete r[c]; });
+    return Object.keys(r).sort();
+  }
+
   /** Saisies volontairement absentes de la copie : { ids: Set, parAgent: { <journal>|<agent>: n } } depuis la liste des chemins. */
   function absences(chemins) {
     var r = { ids: new Set(), parAgent: {} };
@@ -80,5 +104,5 @@
     });
     return r;
   }
-  return { JOURS: JOURS, PERSONNEL: PERSONNEL, selection: selection, patientGarde: patientGarde, trieur: trieur, absences: absences };
+  return { JOURS: JOURS, PERSONNEL: PERSONNEL, selection: selection, patientGarde: patientGarde, trieur: trieur, ID_COPIE: ID_COPIE, ecrireListe: ecrireListe, lireListe: lireListe, nouvelleListe: nouvelleListe, absences: absences };
 });
