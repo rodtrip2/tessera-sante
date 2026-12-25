@@ -2,7 +2,7 @@
 
 ## 0.157.2 — 25 décembre 2026
 
-**Documentation à jour** pour les versions 0.142.0 à 0.157.1 : nouveau document 22 du kit (gardien des postes) ; guides, fiches par interlocuteur, architecture, fiche technique et inventaire cryptographique complétés ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`. Essai automatique ajouté : un médecin provisoire prescrit et écrit une observation.
+**Documentation à jour** pour les versions 0.142.0 à 0.157.1 : nouveau document 22 du kit (gardien des postes) ; guides, fiches par interlocuteur, architecture, fiche technique et inventaire cryptographique complétés ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`. Essai automatique ajouté : un médecin provisoire prescrit et écrit une observation. Documents PDF : un mot en italique ne passe plus à la ligne.
 
 ## 0.157.1 — 25 décembre 2026
 
