@@ -256,6 +256,22 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 | Intégrité | Correction d'une fausse alerte : des lectures simultanées pouvaient compter deux fois une saisie en mémoire et écrire un repère trop élevé. Aucune saisie perdue ; un repère faussé avant la 0.132.0 reste signalé, l'administrateur en prend acte |
 | Veille mensuelle | Flux GitHub du 1er de chaque mois : tests unitaires et parcours des écrans avec les dernières versions de Node et de Chromium ; un ticket est ouvert en cas d'échec (0.129.1) |
 
+### Mécanismes ajoutés les 24 et 25 décembre 2026 *(existant, versions 0.142.0 à 0.157.1)*
+
+*Scripts Windows essayés sous Windows PowerShell 5.1 sur des machines GitHub ; essai sur un poste d'établissement à faire. Scripts non signés.*
+
+| Mécanisme | Mise en œuvre |
+| --- | --- |
+| Installation du dossier réseau et des postes | `installer-tessera.cmd` : `app`, outils et `data`, dossier des données fixé au second lancement. `installer-ce-poste.cmd` : copie de l'application sur le poste, sans administrateur (contrôle de tous les fichiers à chaque session) ou avec (lecture seule, tâche sous le compte système) (0.142.0, 0.143.0) |
+| Plusieurs postes sans réseau | Réglage `secours.postes`, **désactivé par défaut**. Dossier relais (chaque minute) ou clé navette : repère `echange-tessera.json`, noms des postes en clair, saisies chiffrées des 62 derniers jours. Une saisie doit s'ouvrir sous son nom et à son jour. Un élément inattendu fait refuser tout le support (0.144.0, 0.145.0) |
+| Copie limitée à des services | Tri par Tessera ouvert ; liste `tri-copies/<copie>.txt` pour robocopy et le gardien ; `copie-partielle.json` évite une fausse alerte d'intégrité. Une saisie n'est retirée de la copie que si elle est dans le dossier principal (0.146.0, 0.148.0) |
+| Comptes provisoires | Fonction soumise à avis `comptes-provisoires`, **livrée désactivée**. Un fichier signé par compte, coffre inchangé ; clés parmi celles que le cadre détient ; validation ou refus par l'administrateur (0.147.0) |
+| Copie de secours | Saisie changée jamais recopiée, suspension au-delà de 20 ; restauration depuis le secours avec mise de côté ; vérification entière avec les clés, rappel à 90 jours (0.149.0, 0.150.0, 0.155.0) |
+| Gardien des postes | `gardien.ps1`, facultatif et désactivé par défaut, sans clé ni droit d'administrateur ; réglages dans `gardien\reglages-gardien.json`, à protéger en lecture seule. Copies sur clés USB (`copie-cle-usb`) et de la sauvegarde du DPI (`copie-sauvegarde-dpi`) soumises à avis, **livrées désactivées** (0.151.0 à 0.154.0) ; document 22 du kit |
+| Essais et rapport | Environ 75 essais dans Tessera, 55 sur le poste ; dossiers provisoires effacés ; aucun nom dans le rapport, aucun envoi (0.156.0) |
+| Clés de signature d'un compte fermé | Correction : les clés créées aux changements de mot de passe sont gardées à la fermeture du compte ; auparavant, les saisies concernées étaient écartées à la relecture (0.156.0) |
+| Paramètres plus rapides | Liste des fonctions soumises à avis gardée en mémoire ; leur état reste relu à chaque fois (0.157.1) |
+
 ## 5. Dossier de données et droits
 
 - Créer un dossier dédié, par exemple `\\serveur\donnees\TesseraSante`, **un par périmètre de confidentialité** (un établissement, un pôle). Tous les modules y sont rangés.
@@ -385,6 +401,8 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - `coffre.json` est indispensable : sans lui, aucune donnée d'aucun module n'est lisible. Il doit figurer dans chaque sauvegarde.
 - Après une restauration du coffre (historique, copie sous scellé, copie complète), l'administrateur renouvelle toutes les clés avant que les agents puissent saisir : une version ancienne du coffre peut contenir des clés remises à des agents retirés depuis.
 - Tester une restauration lors de la recette, puis une fois par an.
+- **Dossier de secours** : le vérifier avant de compter dessus (*Vérifier la copie de secours…*, rappel à 90 jours). Des saisies abîmées se reprennent une à une (*Restaurer depuis un dossier de secours…*) ; le coffre a sa propre restauration.
+- **Remplacer les scripts robocopy installés avant la 0.149.0** : ils pouvaient recopier une saisie modifiée sur la bonne version.
 
 ## 11. Mise à jour et vérification
 
@@ -426,7 +444,11 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - Effacement des données échues : les sauvegardes du service informatique, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation ; un poste resté ouvert garde les données en mémoire jusqu'à sa synchronisation suivante.
 - Détection d'une version antérieure du coffre : par les postes qui ont vu une version plus récente et par l'historique du coffre ; si l'historique a aussi été supprimé, un poste neuf ne peut pas la détecter.
 - Texte « réservé au pôle » ou « réservé au service social » : masqué à l'écran, sans clé distincte ; un agent qui détient la clé du module et des compétences techniques pourrait le lire.
-- Mode secours : il ne remplace pas un réseau. Sans réseau, seul un poste désigné avec une copie locale continue ; le travail coordonné de plusieurs postes sans réseau et l'import de la sauvegarde du DPI restent à construire.
+- Mode secours : il ne remplace pas un réseau. Sans réseau, seul un poste désigné avec une copie locale continue ; plusieurs postes peuvent s'échanger leurs saisies si l'établissement l'active. L'import de la sauvegarde du DPI dans les modules reste à construire.
+- Règle « un patient, un poste » : appliquée par l'écran du plan de soins, pas revérifiée au journal ; deux attributions simultanées sur deux postes séparés ne se voient qu'après un échange.
+- Copies limitées à des services : une saisie récente d'un autre service peut arriver, chiffrée, jusqu'au classement suivant ; un poste retiré n'a pas encore ses saisies suivantes mises à l'écart.
+- Compte provisoire : un poste qui n'a pas reçu la fermeture ou le refus laisse le compte s'ouvrir ; si les clés changent pendant l'incident, il peut ne plus s'ouvrir avant sa validation.
+- Copie de la sauvegarde du DPI : une clé publique ne prouve pas l'origine d'un fichier ; documents de plus de 500 Mo laissés de côté.
 - Validation d'une même prise sur deux postes avant leur synchronisation : les deux saisies sont gardées et signalées (« ×2 »), pas empêchées.
 - Module de l'établissement non isolé (choix de l'administrateur) : il s'exécute dans la page ; l'approbation fixe son code, elle ne remplace pas sa relecture.
 
@@ -447,7 +469,10 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - [ ] Signature des saisies : panneau « Signature des saisies » sans saisie écartée après la recette ; exigence en vigueur.
 - [ ] Horloge : un poste volontairement décalé de 10 minutes affiche le bandeau d'écart.
 - [ ] Droits NTFS du sous-dossier des exports restreints ; durée de conservation des exports confirmée.
-- [ ] Sauvegarde puis restauration du dossier testées.
+- [ ] Sauvegarde puis restauration du dossier testées ; copie de secours vérifiée sans défaut.
+- [ ] Postes : installation essayée sur chaque type de poste, `tester-ce-poste.cmd` sans échec ; *Essais de Tessera* sans échec.
+- [ ] Gardien, s'il est retenu : dossier `gardien` en lecture seule pour les agents, copie de secours faite, alerte visible.
+- [ ] Plusieurs postes, s'ils sont retenus : échange par relais et par clé navette entre deux postes débranchés du réseau, puis réunion des saisies.
 - [ ] Vérification qu'aucune requête sortante n'est émise (outils de développement, onglet Réseau).
 - [ ] Mode formation : seules les données fictives s'affichent.
 - [ ] Donnée ajoutée à clé propre : un agent sans rôle coché ne déchiffre pas le journal `modules\d-<identifiant>\` ; un agent coché la lit et la modifie.

@@ -1,6 +1,6 @@
 # Fiche pour le responsable de la sécurité informatique — Tessera Santé
 
-*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 23 décembre 2026 (Tessera 0.141.0).*
+*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 25 décembre 2026 (Tessera 0.157.1).*
 
 | En bref | |
 | --- | --- |
@@ -96,6 +96,26 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 | **Modules cliniques et secours du DPI** (cinq fonctions, **livrées désactivées**) | Une clé par module ; droit contrôlé à l'écriture et à la lecture selon le contenu de la saisie ; pas d'annulation depuis le journal | 0.132 à 0.141 |
 | **Motif du bris de glace** choisi dans une liste, précisions obligatoires pour « Autre » | Relecture mensuelle plus facile | 0.141 |
 
+## 4 quinquies. Postes, copies et pannes (24 et 25 décembre 2026, versions 0.142.0 à 0.157.1)
+
+**À savoir d'abord** : les scripts Windows sont essayés sur des machines GitHub (Windows PowerShell 5.1), **jamais encore sur un poste d'établissement**, et ne sont **pas signés**. Rien ne s'installe sans un geste volontaire sur le poste ou un réglage de l'administrateur.
+
+| Mécanisme | Ce qu'il apporte, ce qu'il change | Version |
+| --- | --- | --- |
+| **Installation du dossier réseau et des postes** (`installer-tessera.cmd`, `installer-ce-poste.cmd`) | Fichiers contrôlés par empreinte. Sans administrateur : `app` modifiable par les agents, recontrôlé et réparé à chaque session. Avec administrateur : `app` en lecture seule, tâche sous le compte système, scripts dans `Program Files` jamais mis à jour depuis le réseau | 0.142, 0.143 |
+| **Travail à plusieurs postes sans réseau** (désactivé par défaut) | Saisies chiffrées portées par dossier relais ou clé USB. Ajout seul, rien d'exécuté ni remplacé ; chaque saisie doit s'ouvrir sous son nom et à son jour ; un élément inattendu fait refuser tout le support. Jamais le coffre ni les clés. En clair : noms des postes et heures | 0.144 |
+| **Nouveau poste pendant un incident** (permis si le travail à plusieurs postes est activé, désactivable) | Un infirmier peut copier sur une clé vide **toutes les données chiffrées et le coffre** ; confirmation que le poste est sain, action tracée | 0.145 |
+| **Copie limitée à des services** | Moins de données par poste ; liste des saisies laissées de côté et codes des services en clair | 0.146, 0.148 |
+| **Comptes provisoires** (fonction `comptes-provisoires`, **livrée désactivée**) | Exception à la confirmation de l'administrateur : le poste du cadre remet les clés d'une fonction, parmi celles qu'il détient. Fichier signé par le cadre, mot de passe de 80 bits, coffre inchangé, jamais cadre ni administrateur | 0.147 |
+| **Copie robocopy : saisie changée jamais recopiée** | Un rançongiciel ne remplace plus la bonne copie ; suspension au-delà de 20 saisies changées | 0.149 |
+| **Restauration depuis le secours, vérification de la copie** | Chaque fichier contrôlé avec sa clé ; ancienne version mise de côté ; action tracée avec sa cause | 0.150, 0.155 |
+| **Gardien des postes** (désactivé par défaut) | Programme PowerShell dans la session, **sans aucune clé** ni droit d'administrateur : copies, contrôle d'intégrité, alertes (document 22) | 0.151, 0.152 |
+| **Copie complète sur deux clés USB** (fonction `copie-cle-usb`, **livrée désactivée**) | Données chiffrées et coffre sur support amovible ; BitLocker non exigé par défaut, à exiger d'une case | 0.153, 0.154 |
+| **Copie chiffrée de la sauvegarde du DPI** (fonction `copie-sauvegarde-dpi`, **livrée désactivée**) | Le poste n'a qu'une clé publique ; ECDH P-256, AES-256-CBC et HMAC-SHA-256 par bloc (AES-GCM absent de PowerShell 5.1) ; ouverture tracée ; **pas encore post-quantique** | 0.154 |
+| **Essais de Tessera et du poste** | Rapport sans nom de personne, de poste ni de serveur, jamais envoyé | 0.156 |
+
+**Défaut corrigé en 0.156.0** : à la fermeture d'un compte dont l'agent avait changé son mot de passe, ses clés de signature suivantes n'étaient pas gardées ; ses saisies récentes étaient alors écartées, avec une alerte d'intégrité. Fichiers non perdus. La correction ne retrouve pas les clés d'un compte fermé avant cette version.
+
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
@@ -109,6 +129,12 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - **Essais de mot de passe** : limités sur chaque poste depuis 0.104.0, mais contournables (autre poste, navigateur vidé) ; face à une copie du coffre, PBKDF2-SHA-256 600 000 itérations, règle renforcée et second facteur y répondent.
 - **Traçabilité des consultations** : garantie par l'application ; une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace ; traces en attente (20 secondes au plus) perdues si le navigateur est fermé brutalement.
 - **Effacement** : les sauvegardes, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
+- **Réglages communs du gardien** : qui peut écrire dans le dossier `gardien` choisit la destination des copies et la clé de la sauvegarde du DPI. Ce dossier doit être en lecture seule pour les agents.
+- **Copie de la sauvegarde du DPI** : une clé publique ne prouve pas l'origine d'un fichier. Un document que Tessera ne sait pas afficher est téléchargé en clair sur le poste.
+- **Clés USB** : le numéro d'une clé s'imite, il écarte une erreur et non une attaque ; une clé branchée pendant une attaque peut être atteinte.
+- **Liste de tri des copies** : qui écrit sur le partage peut priver une copie de saisies, jamais les supprimer du dossier principal.
+- **Comptes provisoires** : un poste qui n'a pas reçu un refus laisse le compte s'ouvrir ; les saisies faites après un refus sont écartées.
+- **Poste retiré du service** : ses saisies suivantes ne sont pas encore mises à l'écart.
 - **Poste compromis** (enregistreur de frappe) et **exports ouverts sur un poste** : hors du périmètre de l'application.
 - **Second facteur** essayé avec l'authentificateur virtuel de Chrome et des clés simulées ; essai avec de vraies clés (dont deux pour un même agent) à faire en recette. Au changement de mot de passe, une clé non présentée est retirée (à réenregistrer).
 - **Marques d'effacement** : la restauration d'une copie complète dans un dossier vide, avant toute connexion, suit encore les marques de la copie (« Réparer depuis une copie » les contrôle) ; un agent qui peut écrire sur le partage peut toujours supprimer des fichiers, ce que le contrôle d'intégrité détecte et que le dossier de secours répare.
@@ -136,8 +162,14 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Saisies vérifiées gardées sur le poste (fonction `memoire-poste`, livrée désactivée) : chiffrement du disque, profils Windows partagés.
 - [ ] Modules ajoutés par l'établissement : activation, qui relit le code, cadre isolé obligatoire ou non, permissions sensibles et cliniques ; clés par service remises aussi aux rôles qui voient tous les services.
 - [ ] Modules cliniques : activation permanente ou seulement pendant une panne ; textes réservés sans clé distincte ; rôles qui activent et arrêtent le mode secours.
+- [ ] Installation des postes : avec ou sans administrateur ; pilote avec `app` modifiable ; tâche sous le compte système ; scripts non signés, gardés dans le profil des agents.
+- [ ] Gardien : activation, droits du dossier `gardien`, seuil de 20 saisies changées.
+- [ ] Plusieurs postes sans réseau : dossier relais partagé sur un poste, clés USB dédiées, noms des postes en clair ; copie complète faite par un infirmier pour un nouveau poste.
+- [ ] Comptes provisoires : remise de clés par le cadre sans confirmation préalable ; délai de suspension (7 jours).
+- [ ] Copie sur clés USB : activation, BitLocker exigé ou non, lieu de garde, alerte après 72 heures.
+- [ ] Copie de la sauvegarde du DPI : activation, algorithmes, durée de garde (7 jours).
 - [ ] Suites proposées : relecture extérieure du socle (tests d'attaque complémentaires et test de charge faits le 14 décembre 2026).
 
 ## 7. Documents de référence
 
-Fiche technique (§ 6 cryptographie, § 9 modèle de menace, § 13 limites, § 14 recette) ; inventaire cryptographique (`docs/cryptographie.md`) ; `SECURITY.md` ; procédures de secours (document 04) ; dossier de secours robocopy (document 09) ; travail hors réseau (document 10).
+Fiche technique (§ 6 cryptographie, § 9 modèle de menace, § 13 limites, § 14 recette) ; inventaire cryptographique (`docs/cryptographie.md`) ; `SECURITY.md` ; procédures de secours (document 04) ; dossier de secours robocopy (document 09) ; travail hors réseau (document 10) ; gardien des postes (document 22).

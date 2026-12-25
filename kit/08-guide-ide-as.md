@@ -175,4 +175,6 @@ Bouton **Détail** sur la ligne : tout l'historique de la mesure, saisie par sai
 
 **Toujours** : les heures saisies sont celles des **décisions et des faits**, pas l'heure de la saisie. Une saisie oubliée se fait à son heure réelle, même plus tard.
 
+**Après une mise à jour**, un bandeau propose *Voir ce qui a changé* pour votre rôle ; vous le retrouvez dans le menu **Plus ▾**.
+
 **En cas de panne** de l'outil ou du réseau : fiche papier de la procédure dégradée (procédures de secours, document 04), à ressaisir dès le retour de l'outil.

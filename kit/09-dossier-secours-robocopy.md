@@ -57,7 +57,25 @@ schtasks /Create /TN "TesseraSante - dossier de secours" /SC MINUTE /MO 15 /RU D
 
 Le même script tient à jour la copie locale des données d'un poste désigné pour le travail hors réseau (document 10), avec le paramètre `-Type local` et le dossier du disque du poste en `-Secours` (ex. `C:\TesseraSante-local`). La tâche planifiée est alors créée **sur le poste désigné** lui-même. Le script reprend l'identifiant de la copie créée par l'outil, pour que les deux tiennent à jour la même ligne du tableau des dossiers de secours.
 
+## 3 ter. Limiter la copie d'un poste à certains services (0.146.0, 0.148.0)
+
+Par défaut, une copie contient tous les services. L'administrateur peut la limiter : *Administration → Sauvegardes et exports*, ligne de la copie, **Services…**.
+
+- **Ce qui suit le service** : le dossier entier des patients suivis, les outils du service, et les données des agents affectés (facultatif). Un patient sorti est retiré de la copie après 7 jours (réglable).
+- **Toujours copiés** : comptes, réglages, messagerie, documents, saisies sans service connu.
+- **Comment le script trie sans clé** : Tessera, ouvert sur un poste relié au dossier habituel, tient une liste par copie dans `tri-copies\` : les saisies à laisser de côté, sans contenu ni nom. Le script la lit à chaque passage. Une saisie n'est retirée de la copie que si le même fichier est dans le dossier principal.
+- **Limites** : une saisie récente d'un autre service peut arriver sur le poste, chiffrée, jusqu'au classement suivant (10 minutes) ; un patient transféré arrive après ce classement ; si Tessera n'est ouvert nulle part, rien n'est reclassé. Liste absente : copie complète. Un fichier retiré du disque n'est pas effacé physiquement : garder le disque chiffré.
+- **Script à jour exigé** : celui d'avant la 0.148.0 copie tout.
+
+Garder **au moins une copie complète**, sur le serveur de secours.
+
+## 3 quater. Copie faite par le gardien des postes
+
+Le gardien (document 22) lance ce même script depuis les postes, sans tâche planifiée ni serveur : un seul poste fait la copie à chaque échéance. Mêmes contrôles, mêmes limites. Il faut qu'au moins une session soit ouverte.
+
 ## 4. Vérifications
+
+- **Tous les 90 jours** (rappel de Tessera, réglable) : *Vérifier la copie de secours…*, qui relit chaque fichier avec sa clé (document 04).
 
 - **Chaque mois** : date de la dernière copie (écran de l'outil, ou journal) ; absence de code 2 dans le journal.
 - **Chaque année**, avec le test annuel des procédures de secours : ouvrir le dossier de secours depuis un poste de test (*Changer de dossier*), se connecter, vérifier les dernières saisies, puis rouvrir le dossier principal. Ne rien saisir pendant ce test.

@@ -45,6 +45,8 @@ Les outils du kit (dossier `kit/outils/`) sont dans la même archive. Le fichier
 
 **Les sauvegardes du partage**, selon la politique de l'établissement, et éventuellement le dossier de secours (document 09).
 
+**Facultatif : deux clés USB de copie complète**, faites par le gardien des postes si l'établissement active cette fonction (document 22, § 5) : application, outils et données chiffrées, pour repartir sans le réseau.
+
 **Un administrateur fonctionnel formé** (et un suppléant) : il gère les comptes, les services, les rôles, les réglages, les imports et l'onglet « Validations » sans recourir au porteur.
 
 ## 4. Reprendre ses données, arrêter Tessera

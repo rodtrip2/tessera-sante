@@ -2,7 +2,7 @@
 
 *Plateforme de suivi et d'organisation d'un service de soins : patients, mesures d'isolement et de contention, agenda du service. Logiciel libre (licence EUPL-1.2), gratuit. Document présenté au cadre supérieur de santé et au directeur des soins.*
 
-*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 23 décembre 2026.*
+*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 25 décembre 2026.*
 
 | En bref | |
 | --- | --- |
@@ -153,6 +153,8 @@ Quand le dossier patient informatisé est indisponible, les équipes travaillent
 | Observations médicales | Observations des médecins, demandes d'examen somatique et leur réponse. |
 | Suivi social | Situation, démarches et échéances, écrites par le service social. |
 
+**Si le réseau tombe aussi**, des postes désignés continuent avec leur propre copie, chiffrée ; plusieurs postes d'un service peuvent s'échanger leurs saisies, avec une règle simple : un patient n'est suivi que sur un poste pour ses traitements. Un programme facultatif, le **gardien des postes**, tient les copies à jour et prévient en cas d'anomalie. Des **exercices de panne** sont rappelés et suivis d'un court bilan.
+
 Dans les services qui le souhaitent, la page des **chambres** permet de déplacer un patient, de noter une permission et d'enregistrer une admission ; la **barre par groupes** range les modules par usage (Unité, Patient, Équipe, Logistique, Qualité).
 
 ## 5 ter. Groupes d'agents
@@ -187,7 +189,7 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 - **Identité des patients** selon le référentiel national d'identitovigilance (nom et premier prénom de naissance, statut de l'identité), avec repérage des homonymes et des doublons.
 - **Audit du 15 novembre 2026** : sécurité, droit, fonctionnalités, ergonomie ; les points bloquants avant toute donnée réelle ont été corrigés (versions 0.71 à 0.77), dont le calcul du délai de sept jours depuis la décision du juge.
 - **Préparé pour l'avenir** (décembre 2026) : après l'avis de l'Agence nationale de la sécurité des systèmes d'information sur l'intelligence artificielle et la cryptographie, le code est analysé automatiquement à chaque modification, et un chiffrement « post-quantique » protège, une fois activé, les clés de Tessera contre les ordinateurs de demain (recommandation de l'ANSSI : d'ici fin 2030). Les clés peuvent aussi passer sur une courbe plus robuste (P-384), au choix de l'établissement. Il est livré désactivé, en attendant l'avis du responsable de la sécurité informatique.
-- **Sauvegardes et secours** : copies complètes, dossier de secours, travail hors réseau, procédure dégradée papier.
+- **Sauvegardes et secours** : copies complètes, dossier de secours vérifié et protégé contre une saisie abîmée (rançongiciel), travail hors réseau, procédure dégradée papier.
 - **Hébergement de données de santé** : les données n'étant confiées à aucun prestataire, la certification d'hébergeur de données de santé (HDS) ne devrait pas s'appliquer ; la qualification revient au délégué à la protection des données et au service informatique.
 - **RGPD** : un traitement par module, à inscrire au registre des traitements ; une analyse d'impact est probablement requise (données de santé de personnes vulnérables). **Aucune donnée réelle avant l'avis du service informatique et du délégué à la protection des données.**
 
@@ -205,7 +207,8 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 
 ## 9. État d'avancement
 
-- **Socle commun et vingt-quatre modules** : développés et vérifiés par plus de 850 tests automatiques et un parcours complet des écrans (version 0.141.0 du 23 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour.
+- **Socle commun et vingt-quatre modules** : développés et vérifiés par près de 900 tests automatiques et un parcours complet des écrans (version 0.157.1 du 25 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour. L'installation sur les postes et le gardien restent à essayer sur de vrais postes.
+- **Préparation du pilote** : une page de Tessera rassemble ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction.
 - **Documents pour chaque décideur** : délégué à la protection des données, responsable de la sécurité informatique, service informatique, ressources humaines, direction des soins et commission médicale, direction juridique, représentants du personnel (`kit/`).
 - **Kit de déploiement** : guide d'installation, procédures de secours, éléments RGPD (un traitement par module), guides utilisateur et guide pratique illustré, imports (dossier `kit/` du dépôt).
 
@@ -231,7 +234,7 @@ Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données 
 | Confusion avec le DPI | Périmètre écrit et rappelé : le DPI reste la référence clinique. |
 | Charge de saisie | Import de la liste des patients du DPI ; saisie limitée à ce que le DPI ne fournit pas. |
 | Perte des moyens de déverrouillage | Clés matérielles d'administration dont une au coffre, code de secours papier scellé, procédure testée chaque année. |
-| Indisponibilité du réseau | Travail hors réseau, procédure dégradée papier, ressaisie avec les heures réelles. |
+| Indisponibilité du réseau | Travail hors réseau, à un ou plusieurs postes ; exercices de panne ; procédure dégradée papier, ressaisie avec les heures réelles. |
 | Outil non reconnu comme support du registre | Décision institutionnelle avant la mise en production. |
 
 ## 12. Logiciel libre et gouvernance

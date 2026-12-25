@@ -1,6 +1,6 @@
 # Fiche pour le délégué à la protection des données — Tessera Santé
 
-*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 23 décembre 2026 (Tessera 0.141.0).*
+*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 25 décembre 2026 (Tessera 0.157.1).*
 
 | En bref | |
 | --- | --- |
@@ -52,6 +52,8 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - **Identifiants de connexion** masqués dans le coffre (0.104.0).
 - **Consultation tracée d'un message** : son motif n'est lu au journal que par son auteur, l'administrateur, le directeur des soins et les rôles habilités à consulter (0.112.2, 0.114.1).
 - **Modules cliniques** (0.132.0 à 0.141.0, livrés désactivés) : chaque module a sa clé et sa fonction soumise à avis ; il peut n'être ouvert que **pendant une panne du DPI**, puis se referme une fois la reprise validée ; les saisies ne s'effacent pas, elles se corrigent avec leur trace.
+- **Copies pour les pannes** (0.142.0 à 0.157.1, facultatives) : copie chiffrée sur des postes désignés, qui peut être **limitée aux services utiles** (patient sorti retiré après 7 jours, réglable) ; échanges chiffrés entre postes sans réseau ; copie complète sur deux clés USB et copie de la sauvegarde du DPI, **livrées désactivées** et soumises à votre avis. Les exports en clair ne sont jamais copiés.
+- **Rapports d'essai** : sans nom de patient, d'agent, de poste ni de serveur, jamais envoyés.
 
 ## 5. Limites à connaître
 
@@ -60,6 +62,8 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - Après un effacement, les sauvegardes du service informatique, le dossier de secours copié par robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
 - Un fichier exporté ou imprimé sort du chiffrement ; le plan de soins imprimé sur 24 heures est nominatif.
 - « Réservée au pôle » et « réservé au service social » masquent un texte à l'écran, sans clé distincte.
+- Un poste ou une clé USB volés emportent des données chiffrées ; un fichier retiré d'un disque n'est pas effacé physiquement (chiffrement du disque) ; une donnée effacée reste sur une clé jusqu'à son remplacement.
+- Un document de la sauvegarde du DPI que Tessera ne sait pas afficher est téléchargé en clair sur le poste.
 - La perte simultanée de tous les moyens de déverrouillage rend les données irrécupérables (contrepartie d'un chiffrement effectif) : deux clés d'administration et un code de secours sous scellé y répondent.
 
 ## 6. Points sur lesquels votre avis est attendu
@@ -83,8 +87,13 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Mouvements et permissions des patients, mode et destination de sortie : inscription au registre, conservation.
 - [ ] Lecture des changements de traitement tracée par agent (avec les représentants du personnel).
 - [ ] Saisies vérifiées gardées sur le poste ; modules ajoutés par l'établissement (fonctions livrées désactivées).
+- [ ] Copies sur les postes : postes désignés, services copiés, délai de 7 jours après la sortie, données des agents incluses ou non.
+- [ ] Copie complète sur clés USB : sortie de l'établissement, garde, perte ou vol, effacement.
+- [ ] Copie chiffrée de la sauvegarde du DPI (donnée clinique) : analyse d'impact, durée de garde (7 jours), rôles lecteurs, aides-soignants compris ou non.
+- [ ] Comptes provisoires créés par le cadre pendant un incident : information, délai.
+- [ ] Durée de conservation des exports (31 jours par défaut ; 1, 7 et 14 jours possibles).
 - [ ] Information des patients et des agents (mentions proposées au document 05, § 4).
 
 ## 7. Documents de référence
 
-Fiche technique (`docs/fiche-technique.md`) ; éléments RGPD et analyse d'impact (document 05) ; travail hors réseau (document 10) ; fiche projet (`docs/fiche-projet.md`).
+Fiche technique (`docs/fiche-technique.md`) ; éléments RGPD et analyse d'impact (document 05) ; travail hors réseau (document 10) ; gardien des postes (document 22) ; fiche projet (`docs/fiche-projet.md`).

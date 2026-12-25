@@ -63,7 +63,27 @@ Poser les droits sur le **dossier parent** : `app\` en hérite, et les droits so
 
 **Compte de mise à jour.** Le compte habituel d'un agent, même cadre, ne doit pas avoir le droit d'écrire dans ce dossier : une session laissée ouverte ou un poste infecté suffirait à modifier le code. Utiliser un compte dédié (ouverture de session ou *Exécuter en tant qu'autre utilisateur*), ou confier la mise à jour au service informatique.
 
+### Le plus simple : un dossier « Tessera » installé par un seul fichier (0.142.0)
+
+Pour un pilote sur le partage, application et données peuvent tenir dans **un seul dossier `Tessera`**, avec des droits différents par sous-dossier :
+
+| Dossier | Contenu | Droits NTFS |
+| --- | --- | --- |
+| `Tessera\` | Scripts d'installation et de mise à jour | Agents : lecture. Compte de mise à jour : Modifier |
+| `Tessera\app\` | L'application | Agents : **lecture seule**. Compte de mise à jour : Modifier |
+| `Tessera\data\` | Données chiffrées | **Modifier** pour les seuls agents du pilote |
+| `Tessera\gardien\` | Réglages communs du gardien (document 22, facultatif) | Agents : **lecture seule**. Administrateur : Modifier |
+
+1. Poser `installer-tessera.cmd` (dossier `kit/outils` du site publié) **seul** dans le dossier `Tessera`, puis le lancer avec le compte de mise à jour. Il télécharge et contrôle l'application et les outils, crée `data` s'il manque et indique qui peut modifier les dossiers. **Il ne change aucun droit** : les régler ensuite avec le tableau ci-dessus.
+2. Ouvrir Tessera et initialiser les données dans `data` (§ 4).
+3. **Relancer** `installer-tessera.cmd` : le dossier des données est alors fixé (§ 3 quater), et cette copie n'a plus de mode démonstration.
+4. Relancer ce même fichier pour chaque mise à jour.
+
+À la première ouverture, chaque agent désigne le dossier une fois par poste : *1. Copier le chemin*, puis *2. Ouvrir le dossier des données…*. Un dossier masqué dans l'Explorateur n'est pas protégé : seuls les droits Windows comptent. Si `data` contient d'autres données, le script le signale et ne change rien. `-SansDonnees` est à redonner à chaque lancement si le dossier ne doit pas être fixé.
+
 ### Première installation et mises à jour
+
+*Autre organisation : application et données dans deux dossiers séparés.*
 
 **Le plus simple : un seul fichier, en un double-clic** (26 novembre 2026). Télécharger `mettre-a-jour-tessera.cmd` (dossier `kit/outils` du site publié : `https://rodtrip2.github.io/tessera-sante/kit/outils/mettre-a-jour-tessera.cmd`) et le déposer **seul** dans le dossier qui recevra Tessera. Avec le compte de mise à jour (Maj + clic droit → *Exécuter en tant qu'autre utilisateur*), le lancer :
 
@@ -187,6 +207,29 @@ Fonction soumise à avis, **livrée désactivée** (*Validations*, responsable d
 - **Nouvelle version** : elle n'est utilisée qu'après approbation ; l'ancienne continue jusque-là.
 - **Catalogue** : télécharger la liste des modules gratuits publiée par le projet, puis *Comparer au catalogue…* ; Tessera ne s'y connecte jamais.
 
+## 3 sexies. Installer Tessera sur les postes (facultatif, 0.143.0)
+
+Chaque poste garde sa propre copie de l'application et ouvre **toujours** cette copie, avec ou sans réseau. Sur le poste, double-cliquer sur `installer-ce-poste.cmd`, dans le dossier réseau de Tessera.
+
+| | 1. Sans administrateur | 2. Avec un administrateur du poste |
+| --- | --- | --- |
+| **Emplacement** | `C:\Tessera`, sinon « Documents publics », sinon une copie par session Windows | `C:\Tessera\app` et `C:\Tessera\data` |
+| **Application** | Reste modifiable par les agents. Tous ses fichiers sont recontrôlés à chaque session et réparés | **Lecture seule** pour les agents |
+| **Mise à jour** | À l'ouverture de la session, puis chaque jour | Tâche Windows « TesseraSante - mise a jour du poste », sous le compte système : aucun compte à créer |
+| **Démarrage et raccourci** | Communs si Windows le permet ; sinon chaque agent lance le fichier une fois | Communs |
+| **À prévoir** | PowerShell autorisé pour les agents | L'**ordinateur** doit pouvoir lire le dossier réseau (compte `NOM-DU-POSTE$` ou « Ordinateurs du domaine ») ; vérifié à l'installation |
+
+La seconde méthode est plus sûre. La première convient à un pilote : le contrôle répare une modification, il ne l'empêche pas entre deux passages.
+
+- **Passer de la première à la seconde** : relancer l'installation et choisir 2. L'application est reprise du réseau, les données sont réunies sans rien effacer ; l'ancien dossier n'est supprimé que si chaque fichier est retrouvé à l'identique.
+- **Copie des données sur le poste** : question posée à l'installation. Réservée aux postes désignés, aux conditions du document 10, § 2. Tenue à jour toutes les 15 minutes pendant la session.
+- **Déploiement sans question** : `installer-poste.ps1 -Installer -Administrateur -SansQuestion`, avec au besoin `-CopieDonnees` et `-GroupeAgents DOMAINE\groupe`.
+- **Retirer Tessera du poste** : choix 3. Les données restent en place, à supprimer à part.
+- Les scripts posés dans `Program Files\Tessera Sante` ne se mettent pas à jour seuls : relancer l'installation quand une version le demande.
+- **Essayer le poste** : `tester-ce-poste.cmd` (document 22, § 7), sur chaque type de poste, avant le pilote.
+
+Ces scripts ont été essayés sur des machines Windows de GitHub, pas encore sur un poste d'établissement.
+
 ## 4. Initialiser le dossier (administrateur)
 
 1. Sur l'écran *Initialiser le dossier* : nom affiché, identifiant (par exemple `prenom.nom`), mot de passe d'au moins 12 caractères. Ce premier compte est **cadre de santé et administrateur**.
@@ -270,9 +313,14 @@ Chaque import est un lot unique, annulable depuis le journal, et ne crée pas de
 - [ ] Déverrouillage par le code de secours, puis génération d'un nouveau code.
 - [ ] *Intégrité du coffre* : « Coffre attesté » affiché.
 - [ ] Annulation des saisies de test depuis le journal.
+- [ ] Tessera installé sur un poste de chaque type (§ 3 sexies) ; `tester-ce-poste.cmd` sans échec, rapport gardé.
+- [ ] Copie de secours, si elle existe : *Vérifier la copie de secours…* sans défaut (document 04).
+- [ ] *Essais de Tessera* (*Administration → Réglages généraux → Options pour les développeurs*) sans échec.
 - [ ] Procédure dégradée papier imprimée et rangée dans chaque unité.
 
 ## 9. Mise en production
+
+**Page « Prêt pour le pilote »** (*Administration → Réglages généraux*, administrateur) : elle rassemble ce qui doit être fait avant les premiers vrais patients. Tessera vérifie lui-même certains points (avis enregistrés, intégrité, copies, coffre sous scellé, deux administrateurs, comptes activés, exercice de panne) ; les autres se notent avec une date, une référence et un nom, ou « sans objet » avec un motif. Un document peut être préparé pour la direction. **Rien n'est bloqué** : la décision reste à l'établissement.
 
 1. Former les agents (30 minutes par module, guide utilisateur et guide pratique).
 2. Démarrer par une unité pilote ; pour l'isolement et la contention, en parallèle de l'outil antérieur pendant quelques semaines, en comparant les échéances.

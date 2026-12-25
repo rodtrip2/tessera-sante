@@ -63,6 +63,41 @@ Si l'établissement a mis en place un **dossier de secours** (*Administration �
 2. Travailler normalement. Les saisies faites depuis la dernière synchronisation (10 minutes au plus en temps normal) peuvent manquer : les ressaisir à leur heure réelle si besoin.
 3. Au retour du dossier principal : l'administrateur l'ouvre (*Changer de dossier*), puis *Administration → Sauvegardes et exports → Synchroniser maintenant* : les saisies faites sur le dossier de secours sont reprises, rien n'est écrasé. Chaque poste rouvre ensuite le dossier principal. Avec une copie robocopy : suspendre la tâche planifiée pendant la panne et ne la réactiver qu'après cette synchronisation (document 09).
 
+## Vérifier la copie de secours — administrateur
+
+À faire **avant de compter sur une copie**, puis à chaque rappel (90 jours par défaut, réglable).
+
+1. *Administration → Sauvegardes et exports → Vérifier la copie de secours…* et choisir le dossier : serveur de secours, copie d'un poste ou `Tessera\data` d'une clé USB.
+2. Tessera ouvre chaque saisie et chaque fichier joint avec sa clé. Rien n'est écrit dans la copie. Compter plusieurs minutes par le réseau.
+3. **Sans défaut** : date et résultat gardés au journal. **Fichiers abîmés dans la copie** : le service informatique les supprime de la copie, qui les reprendra au passage suivant (le script ne remplace jamais un fichier existant), puis refaire la vérification.
+
+Un module dont l'administrateur n'a pas la clé est seulement comparé au dossier principal. Cette vérification ne remplace pas l'essai de la bascule sur les postes (« Test annuel »).
+
+## Saisies abîmées : les reprendre depuis la copie de secours — administrateur
+
+1. **Chercher d'abord la cause** avec le service informatique. Tant qu'elle agit, les fichiers remis seraient abîmés de nouveau.
+2. *Administration → Sauvegardes et exports → Restaurer depuis un dossier de secours…* : Tessera compare les deux dossiers sans rien modifier.
+3. Lire le résultat, indiquer la **cause** (liste ou « Autre »), confirmer. Un fichier n'est remplacé que si celui du dossier principal ne s'ouvre plus et que celui du secours s'ouvre. Les saisies absentes sont proposées ; une saisie effacée à la fin de sa conservation n'est jamais reprise.
+4. Les fichiers abîmés sont gardés dans `quarantaine`. Le contrôle d'intégrité est refait.
+
+Le coffre n'est pas concerné : il a sa propre restauration (« Coffre introuvable ou abîmé »).
+
+## Compte provisoire créé pendant un incident — cadre, puis administrateur
+
+*Fonction soumise à avis, livrée désactivée.* Pour un médecin ou un agent sans compte pendant une panne du dossier patient informatisé (DPI).
+
+1. **Cadre** : vérifier l'identité, puis *Secours du DPI → Incident → Créer un compte provisoire…*. Remettre en main propre le mot de passe, **montré une seule fois**.
+2. Le compte s'ouvre tout de suite sur ce poste, et sur les autres après un échange. Il a les droits de sa fonction : un médecin provisoire peut prescrire. Il ne reçoit que les clés des modules auxquels **le cadre a lui-même accès** ; Tessera indique celles qui manquent.
+3. **Administrateur**, sur le dossier habituel : *Administration → Comptes → Comptes provisoires*, *Valider…* ou *Refuser…* avec un motif. Sans réponse, le compte est suspendu 7 jours après la fin de l'incident (réglable). Les saisies restent, avec la mention « compte provisoire ».
+
+**Attention** : un poste qui n'a pas encore reçu une fermeture ou un refus laisse le compte s'ouvrir.
+
+## Difficulté sur un poste : premier geste
+
+1. Dans Tessera, *Administration → Réglages généraux → Options pour les développeurs → Essais de Tessera* (bouton présent aussi avant la connexion et dans *À propos*).
+2. Sur un poste Windows, `tester-ce-poste.cmd`, dans le dossier réseau de Tessera.
+3. Lire les échecs, en tête du rapport, avec leur cause probable. Relire le rapport avant de le transmettre : il ne contient aucun nom et n'est envoyé à personne.
+
 ## Dossier réseau ou application indisponible — procédure dégradée
 
 **Agenda** : imprimer chaque semaine l'agenda du service et la liste des tâches (impression du navigateur), à garder dans l'unité ; en cas de panne, travailler sur cette version papier et reporter au retour ce qui doit l'être (tâches faites, check-lists).
@@ -109,7 +144,13 @@ Le fichier `coffre.json` contient les copies protégées des clés (une par modu
 
 ## Perte du dossier entier
 
-Si un dossier de secours existe, l'ouvrir et l'utiliser (paragraphe ci-dessus), puis le **déplacer** vers un nouveau dossier principal (*Administration → Sauvegardes et exports → Déplacer les données*) et en recréer un autre comme secours. Sinon :
+Si un dossier de secours existe, l'ouvrir et l'utiliser (paragraphe ci-dessus), puis le **déplacer** vers un nouveau dossier principal (*Administration → Sauvegardes et exports → Déplacer les données*) et en recréer un autre comme secours. **Avec une clé USB de copie complète** (document 22, § 5) :
+
+1. Prendre un poste **sain**, confirmé par le service informatique. Choisir la clé la plus récente, sans la laisser branchée ensuite.
+2. Copier le dossier `Tessera` de la clé sur le nouveau partage ou sur le disque du poste, ouvrir `app`, puis désigner `data`.
+3. *Vérifier la copie de secours…* sur `data`, puis suivre la procédure du dossier de secours. Ressaisir ce qui date d'après la clé.
+
+Sinon :
 
 1. Créer un dossier vide sur le partage (droits limités aux agents habilités) et l'ouvrir dans l'outil.
 2. Sur l'écran d'initialisation, *Restaurer une copie de sauvegarde dans ce dossier* : choisir la dernière copie de sauvegarde complète téléchargée par l'administrateur.
@@ -184,3 +225,5 @@ Deux agents ont modifié la même donnée en même temps (par exemple deux heure
 ## Test annuel
 
 Une fois par an, avec le service informatique : restaurer une sauvegarde dans un dossier de test, la déverrouiller avec la clé de sécurité du coffre puis avec le code de secours, vérifier que chaque module ouvert est lisible, et consigner le résultat. Restaurer aussi la dernière copie de sauvegarde complète dans un dossier vide, et la copie sous scellé. Renouveler ensuite le code de secours, puis refaire la copie sous scellé.
+
+**Exercice de panne du DPI** : Tessera le rappelle au cadre et à l'administrateur dans *Aujourd'hui* (180 jours par défaut, réglable) et propose un court bilan quand il est clos (document 10, § 5 bis).

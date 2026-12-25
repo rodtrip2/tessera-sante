@@ -1,5 +1,77 @@
 # Journal des modifications — Tessera Santé
 
+## 0.157.2 — 25 décembre 2026
+
+**Documentation à jour** pour les versions 0.142.0 à 0.157.1 : nouveau document 22 du kit (gardien des postes) ; guides, fiches par interlocuteur, architecture, fiche technique et inventaire cryptographique complétés ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`. Essai automatique ajouté : un médecin provisoire prescrit et écrit une observation.
+
+## 0.157.1 — 25 décembre 2026
+
+**Paramètres plus rapides** : la liste des fonctions soumises à avis n'est plus reconstruite pour chaque donnée ajoutée (environ huit fois plus rapide en démonstration).
+
+## 0.157.0 — 25 décembre 2026
+
+**« Prêt pour le pilote »** : ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction. **Exercices de panne** : rappel réglable et court bilan.
+
+## 0.156.0 — 25 décembre 2026
+
+**Options pour les développeurs** : essais de Tessera et d'un poste Windows (`tester-ce-poste.cmd`), avec un rapport sans aucun nom. **Correction** : les clés de signature d'un compte fermé sont toutes gardées ; des saisies de ce compte pouvaient être écartées à la relecture.
+
+## 0.155.0 — 24 décembre 2026
+
+**Vérifier la copie de secours** : relecture entière avec les clés, date et résultat gardés, rappel réglable. **« Ce qui a changé »**, montré une fois à chaque agent selon son rôle.
+
+## 0.154.0 — 24 décembre 2026
+
+**Gardien : copie chiffrée de la sauvegarde du DPI** (fonction soumise à avis `copie-sauvegarde-dpi`, **livrée désactivée**), lisible dans Secours du DPI. BitLocker des clés USB non exigé par défaut.
+
+## 0.153.0 — 24 décembre 2026
+
+**Gardien : copie complète sur deux clés USB** en alternance (fonction soumise à avis `copie-cle-usb`, **livrée désactivée**).
+
+## 0.152.0 — 24 décembre 2026
+
+**Gardien : échanges sans réseau** par dossier relais ou clé navette. Parcours des écrans découpé en parties parallèles.
+
+## 0.151.0 — 24 décembre 2026
+
+**Gardien des postes** (facultatif, désactivé par défaut) : copies, contrôle d'intégrité et alertes, sans aucune clé ; réglages communs préparés dans Tessera.
+
+## 0.150.0 — 24 décembre 2026
+
+**Restaurer les saisies abîmées** depuis le dossier de secours, avec la cause et la mise de côté des fichiers remplacés.
+
+## 0.149.0 — 24 décembre 2026
+
+**Script robocopy** : une saisie changée n'est plus recopiée sur la bonne copie ; copie suspendue au-delà d'un seuil. **Script des postes et serveurs à remplacer.**
+
+## 0.148.0 — 24 décembre 2026
+
+**Tri par service** pour robocopy et le gardien, sans clé. Correction de fausses alertes d'intégrité.
+
+## 0.147.0 — 24 décembre 2026
+
+**Comptes provisoires** créés par le cadre pendant un incident, validés ensuite par l'administrateur (fonction soumise à avis `comptes-provisoires`, **livrée désactivée**).
+
+## 0.146.0 — 24 décembre 2026
+
+**Copie locale limitée à des services**, au choix de l'administrateur ; patient sorti retiré de la copie après 7 jours, réglable.
+
+## 0.145.0 — 24 décembre 2026
+
+**Préparer un nouveau poste** pendant un incident, depuis un poste qui fonctionne.
+
+## 0.144.0 — 24 décembre 2026
+
+**Travail à plusieurs postes sans réseau** (désactivé par défaut) : postes déclarés, « un patient, un poste », échanges par dossier relais ou clé navette.
+
+## 0.143.0 — 24 décembre 2026
+
+**Installation des postes** : `installer-ce-poste.cmd`, avec ou sans administrateur, conversion et retrait.
+
+## 0.142.0 — 24 décembre 2026
+
+**Installation du dossier réseau** : `installer-tessera.cmd`, dossier des données fixé seul. Conservation des exports : 1, 7 et 14 jours ajoutés.
+
 ## 0.141.0 — 23 décembre 2026
 
 **Fin des transmissions ciblées ; documentation à jour.** Actions saisies en lignes, choisies dans une liste (soins du rôle propre, cochés « au plan », ou autres actions) ; **transmission de groupe** depuis un événement de l'agenda, avec un résultat pour chaque patient présent ; soin prescrit « **fait maintenant** », avec ses mesures ; motif du bris de glace choisi dans une liste. Documents, kit et guides mis à jour pour les versions 0.112.2 à 0.141.0 ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`.
