@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.162.0', date: '2026-12-25', lignes: [
+      { roles: ['IDE', 'SECRETAIRE', 'CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'recueil', onglet: 'venues', fonction: 'information-medicale', texte: 'Information médicale : les venues en hôpital de jour ou de nuit se relèvent en une seule page par jour, avec les patients attendus en premier.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'validations', texte: 'Information médicale : hospitalisation à temps partiel, à activer service par service dans les réglages du module.' }
+    ] },
     { version: '0.161.1', date: '2026-12-25', lignes: [
       { roles: ['SECRETAIRE'], module: 'recueil', onglet: 'actes', fonction: 'information-medicale', texte: 'Information médicale : vous pouvez relever les actes ambulatoires de vos services, un par un ou à partir de l’agenda, et coder le suivi des patients.' }
     ] },

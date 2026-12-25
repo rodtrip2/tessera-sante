@@ -9,8 +9,8 @@
  * - `RECUEIL_ACTE` { id, patientId, service, date, nature, lieu, modalite, categorie, nombre, liberal, agenda } : la dernière
  *   saisie d'un même `id` remplace la précédente, qui reste au journal. `agenda` : événement d'où vient l'acte.
  * - `RECUEIL_ACTE_RETRAIT` { id, motif } : acte saisi par erreur ; { agenda, motif } : événement qui ne donne pas d'acte.
- * - `RECUEIL_SUIVI` { patientId, service, du, dp, da, legal, codePostal } : codage du suivi, valable pour tous les actes du
- *   patient dans ce service à partir de `du`, jusqu'au codage suivant ; les actes plus anciens prennent le premier codage.
+ * - `RECUEIL_SUIVI` { patientId, service, du, dp, da, legal, codePostal } : codage du suivi, valable pour tous les actes (et
+ *   venues à temps partiel) du patient dans ce service à partir de `du`, jusqu'au codage suivant ; les actes plus anciens prennent le premier codage.
  * Un patient hospitalisé à temps plein, en soins post-aigus ou en centre de crise ne donne jamais d'acte ambulatoire.
  */
 (function (root, factory) {
@@ -82,6 +82,12 @@
       if (r || !l.length) return r;
       return l.filter(function (x) { return x.du === l[0].du; }).pop();
     }
+    /** Mode légal à une date : celui du codage du suivi, sinon celui de la fiche. */
+    function legalAu(fiche, sv, jour, op) {
+      if (sv && sv.legal) return sv.legal;
+      var modes = (fiche.modes || []).filter(function (m) { return typeof m.date === 'number' && H.jourDe(m.date) <= jour; }), m = modes[modes.length - 1], r = (m && op.legaux[m.mode]) || '';
+      return fiche.detenu && r && r !== '1' ? '6' : r;
+    }
     /** Le patient était-il hospitalisé à temps plein ce jour-là ? Le jour d'entrée et le jour de sortie n'empêchent pas un acte. */
     function hospitalise(fiche, jour, o) {
       return (fiche.sejours || []).some(function (sj) {
@@ -90,9 +96,9 @@
     }
     /** Acte complété : { ..., um, forme, dp, da, legal, codePostal, points, officiel }. `o` : { config, maintenant, ids }. */
     function completer(st, fiche, a, o) {
-      var op = H.options(o.config, a.service), sv = suivi(st, o.ids || [fiche.id], a.service, a.date), points = [], modes = (fiche.modes || []).filter(function (m) { return typeof m.date === 'number' && H.jourDe(m.date) <= a.date; }), m = modes[modes.length - 1];
+      var op = H.options(o.config, a.service), sv = suivi(st, o.ids || [fiche.id], a.service, a.date), points = [];
       var r = Object.assign({}, a, { um: op.umAmbu, forme: op.formeAmbu, secteur: op.secteur, officiel: op, suivi: sv, dp: sv ? sv.dp : null, da: sv ? sv.da : [], codePostal: sv ? sv.codePostal : '' });
-      r.legal = (sv && sv.legal) || (m && op.legaux[m.mode]) || ''; if (fiche.detenu && r.legal && r.legal !== '1' && !(sv && sv.legal)) r.legal = '6';
+      r.legal = legalAu(fiche, sv, a.date, op);
       function point(quoi, libelle) { points.push({ quoi: quoi, libelle: libelle }); }
       if (!op.ambulatoire || !r.um) point('unite', 'Numéro de l’unité médicale à régler');
       if (!fiche.ipp) point('fiche', 'Numéro du patient (IPP) manquant'); else if (String(fiche.ipp).length > 20) point('fiche', 'Numéro du patient trop long (20 caractères au plus)');
@@ -142,7 +148,7 @@
         if (d.codePostal && !H.postal(d.codePostal)) throw new Error(H.AIDE_POSTAL);
       }
     }
-    return { appliquer: appliquer, suivi: suivi, hospitalise: hospitalise, completer: completer, lignes: lignes, officiels: officiels, controler: controler, COLONNES: COLONNES };
+    return { appliquer: appliquer, suivi: suivi, legalAu: legalAu, hospitalise: hospitalise, completer: completer, lignes: lignes, officiels: officiels, controler: controler, COLONNES: COLONNES };
   }
   return { FORMES: FORMES, NATURES: NATURES, LIEUX: LIEUX, MODALITES: MODALITES, CATEGORIES: CATEGORIES, SANS_LIEU: SANS_LIEU, GROUPES: GROUPES, MOTIFS_RETRAIT: MOTIFS_RETRAIT, ROLES: ROLES, AGENDA: AGENDA, trouver: trouver, defaut: defaut, creer: creer };
 });

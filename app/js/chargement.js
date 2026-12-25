@@ -45,7 +45,7 @@
     'ui-formations',
     'ui-heures',
     'ui-clinique',
-    'ui-prescriptions', 'ui-pancarte', 'ui-plan-soins', 'ui-impression-soins', 'ui-secours', 'ui-postes', 'ui-restauration', 'ui-gardien', 'ui-sauvegarde-dpi', 'ui-comptes-provisoires', 'ui-transmissions-ciblees', 'ui-observations', 'ui-social', 'ui-recueil', 'ui-recueil-actes',
+    'ui-prescriptions', 'ui-pancarte', 'ui-plan-soins', 'ui-impression-soins', 'ui-secours', 'ui-postes', 'ui-restauration', 'ui-gardien', 'ui-sauvegarde-dpi', 'ui-comptes-provisoires', 'ui-transmissions-ciblees', 'ui-observations', 'ui-social', 'ui-recueil', 'ui-recueil-actes', 'ui-recueil-venues',
     'ui-listes-soins',
     'ui-conges',
     'ui-messagerie',

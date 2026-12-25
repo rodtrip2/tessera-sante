@@ -4,7 +4,7 @@
  *
  * Prépare le recueil d'informations médicalisé en psychiatrie (RIM-P) pour le département d'information médicale : Tessera
  * n'envoie rien : il produit des tableaux et, si le FINESS est réglé, les fichiers au format officiel. Champ : psychiatrie à temps complet (ce fichier) et actes
- * ambulatoires (`recueil-actes.js`, 0.161.0).
+ * ambulatoires (`recueil-actes.js`, 0.161.0), hôpital de jour et de nuit (`recueil-venues.js`, 0.162.0).
  * Sources : guide méthodologique de production du RIM-P 2026 (Agence technique de l'information sur l'hospitalisation,
  * ATIH), notice « Nouveautés PMSI 2027 » (formats de psychiatrie inchangés), instruction de 2022 sur le recueil des mesures
  * d'isolement et de contention (types A à E, motifs).
@@ -21,13 +21,13 @@
  * Fonction « information-medicale » de l'onglet Validations, livrée désactivée. Le dossier patient reste la référence.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./mouvements.js'), require('./module-clinique.js'), require('./module-transmissions.js'), require('./module-patients.js'), require('./recueil-actes.js'));
-  else (root.SIC = root.SIC || {}).recueil = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.mouvements, root.SIC.clinique, root.SIC.transmissionsCiblees, root.SIC.patients, root.SIC.recueilActes);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, MV, K, T, PT, Actes) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./mouvements.js'), require('./module-clinique.js'), require('./module-transmissions.js'), require('./module-patients.js'), require('./recueil-actes.js'), require('./recueil-venues.js'));
+  else (root.SIC = root.SIC || {}).recueil = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.mouvements, root.SIC.clinique, root.SIC.transmissionsCiblees, root.SIC.patients, root.SIC.recueilActes, root.SIC.recueilVenues);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, MV, K, T, PT, Actes, Venues) {
   'use strict';
 
   var MODULE = 'recueil', FONCTION = 'information-medicale', LECTURE = 'RECUEIL_LECTURE';
-  var TYPES_CODAGE = ['RECUEIL_SEQUENCE', 'RECUEIL_SEJOUR', 'RECUEIL_MESURE', 'RECUEIL_RELECTURE', 'RECUEIL_SUIVI'], TYPES_ACTES = ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT'], TYPES = ['RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES, ['RECUEIL_FICHIER']);
+  var TYPES_CODAGE = ['RECUEIL_SEQUENCE', 'RECUEIL_SEJOUR', 'RECUEIL_MESURE', 'RECUEIL_RELECTURE', 'RECUEIL_SUIVI'], TYPES_ACTES = ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT'], TYPES_VENUES = ['RECUEIL_PRISE', 'RECUEIL_PRISE_RETRAIT', 'RECUEIL_VENUE', 'RECUEIL_VENUE_RETRAIT'], TYPES = ['RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES, TYPES_VENUES, ['RECUEIL_FICHIER']);
   var HEURE = 36e5, JOUR = 24 * HEURE, texte = T.texte, local = T.local, AVQ = K.AVQ;
 
   // ------------------------------------------------------------ Codes du recueil (guide méthodologique)
@@ -93,6 +93,9 @@
     // Actes ambulatoires (0.161.0) : activés service par service ; une unité médicale n'a qu'une forme d'activité, d'où un numéro à part
     res.ambulatoire = objet(r[service]).ambulatoire === true; res.umAmbu = propre(r[service], 'umAmbu', RE_UM);
     res.formeAmbu = trouver(Actes.FORMES, objet(r[service]).formeAmbu) ? r[service].formeAmbu : '30';
+    // Temps partiel (0.162.0) : même principe
+    res.partiel = objet(r[service]).partiel === true; res.umPartiel = propre(r[service], 'umPartiel', RE_UM);
+    res.formePartiel = trouver(Venues.FORMES, objet(r[service]).formePartiel) ? r[service].formePartiel : '20';
     // Correspondances : communes à l'établissement
     res.legaux = Object.assign({}, LEGAL_DEFAUT); Object.keys(objet(et.legaux)).forEach(function (k) { var v = et.legaux[k]; if (v === '' || trouver(LEGAUX, v)) res.legaux[k] = v; });
     res.sorties = Object.assign({}, SORTIES_DEFAUT); Object.keys(objet(et.sorties)).forEach(function (k) { var v = et.sorties[k]; if (v === '' || couple(v, SORTIES)) res.sorties[k] = v; });
@@ -107,12 +110,13 @@
   function appliquer(st, e) {
     var d = e.data || {}, qui = { le: e.at, par: e.by, nom: texte(d.nom, 80) }, x;
     if (e.type === 'RECUEIL_FICHIER') {
-      x = { service: texte(d.service, 40), du: texte(d.du, 7), au: texte(d.au, 7), nombre: Math.max(0, Math.round(+d.nombre) || 0), incompletes: Math.max(0, Math.round(+d.incompletes) || 0), genre: d.genre === 'actes' ? 'actes' : 'sequences' };
+      x = { service: texte(d.service, 40), du: texte(d.du, 7), au: texte(d.au, 7), nombre: Math.max(0, Math.round(+d.nombre) || 0), incompletes: Math.max(0, Math.round(+d.incompletes) || 0), genre: ['actes', 'venues'].indexOf(d.genre) >= 0 ? d.genre : 'sequences' };
       st.fichiers.push(Object.assign(x, qui));
       (Array.isArray(d.sequences) ? d.sequences : []).forEach(function (s) { if (Array.isArray(s) && s[0] && date(s[1])) st.transmises[s[0] + '|' + s[1]] = { empreinte: texte(s[2], 40), le: e.at }; });
       return;
     }
     if (/^RECUEIL_(ACTE|SUIVI)/.test(e.type)) { A.appliquer(st, e, qui); return; }
+    if (/^RECUEIL_(PRISE|VENUE)/.test(e.type)) { V.appliquer(st, e, qui); return; }
     if (!d.patientId || !d.sejour) return;
     var k = d.patientId + '|' + d.sejour;
     x = st.sejours[k] || (st.sejours[k] = { patientId: d.patientId, sejour: d.sejour, avq: [], sequences: [], bords: [], mesures: {}, relectures: [] });
@@ -122,7 +126,7 @@
     else if (e.type === 'RECUEIL_MESURE') { if (d.mesure) x.mesures[d.mesure] = Object.assign({ type: trouver(TYPES_MESURE, d.typeMesure) ? d.typeMesure : '', detail: lireDetail(d.detail) }, qui); }
     else if (e.type === 'RECUEIL_RELECTURE') { if (date(d.du)) x.relectures.push(Object.assign({ du: d.du, empreinte: texte(d.empreinte, 40) }, qui)); }
   }
-  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { sejours: {}, fichiers: [], transmises: {}, actes: {}, suivis: {}, agenda: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { sejours: {}, fichiers: [], transmises: {}, actes: {}, suivis: {}, agenda: {}, prises: {}, venues: {}, absences: {} }; }, appliquer: appliquer }); }
 
   /** Saisies d'un séjour ; `ids` : la fiche et celles fusionnées avec elle. */
   function saisies(st, ids, sejour) {
@@ -352,8 +356,8 @@
     var a = (r.dependance.evaluation || { avq: {} }).avq, avq = r.forme === '04' ? {} : a, o = r.officiel;
     return champ(o.finess, 9) + champ(o.finessGeo, 9) + 'P12' + champ(f.ipp, 20) + champ(jma(f.naissance), 8) + ({ M: '1', F: '2', I: '3' }[f.sexe] || ' ') + champ(r.codePostal, 5) + champ(r.forme, 4) + champ(sj.iep, 20)
       + champ(jma(r.debutPassage), 8) + champ(r.entree && r.entree.mode, 1) + champ(r.entree && r.entree.precision, 1) + champ(r.derniere ? jma(r.au) : '', 8) + champ(r.sortie && r.sortie.mode, 1) + champ(r.sortie && r.sortie.precision, 1)
-      + champ(r.um, 4) + champ(o.secteur, 5) + champ(r.legal, 1) + ' ' + champ(jma(r.du), 8) + champ(jma(r.au), 8) + champ(r.jours, 3, true) + '000' + champ(r.isolement || 0, 3, true)
-      + AVQ.map(function (v) { return champ(avq[v.code], 1); }).join('') + ' ' + champ(sansPoint(r.dp), 8) + champ(r.da.length, 2, true) + '00' + r.da.map(function (x) { return champ(sansPoint(x), 8); }).join('');
+      + champ(r.um, 4) + champ(o.secteur, 5) + champ(r.legal, 1) + ' ' + champ(jma(r.du), 8) + champ(jma(r.au), 8) + champ(r.jours, 3, true) + champ(r.demi || 0, 3, true) + champ(r.isolement || 0, 3, true)
+      + AVQ.map(function (v) { return champ(avq[v.code], 1); }).join('') + (r.scolaire ? 'S' : ' ') + champ(sansPoint(r.dp), 8) + champ(r.da.length, 2, true) + '00' + r.da.map(function (x) { return champ(sansPoint(x), 8); }).join('');
   }
   var LEGAL_FICHCOMP = { 1: 'A', 5: 'A', 3: 'B', 4: 'B', 6: 'B', 7: 'C', 8: 'D' };
   /** Une période terminée d'isolement ou de contention, en une ligne de 113 caractères. */
@@ -377,12 +381,14 @@
   }
 
   var AIDE_POSTAL = 'Code postal : cinq caractères. À l’étranger : 99 puis le code du pays de l’Insee. Commune inconnue : le département puis 999. Inconnu : 99100.';
-  var A = Actes.creer({ texte: texte, date: date, jourDe: jourDe, lireCode: lireCode, lireCodes: lireCodes, legalConnu: function (v) { return !!trouver(LEGAUX, v); }, postal: function (v) { return RE_POSTAL.test(v || ''); }, AIDE_POSTAL: AIDE_POSTAL,
-    options: options, sequences: sequences, defautDiagnostics: defautDiagnostics, champ: champ, jma: jma, fr: fr, sansPoint: sansPoint, SEXE: { M: '1', F: '2', I: '3' } });
+  var AIDES = { texte: texte, date: date, jourDe: jourDe, lireCode: lireCode, lireCodes: lireCodes, legalConnu: function (v) { return !!trouver(LEGAUX, v); }, postal: function (v) { return RE_POSTAL.test(v || ''); }, AIDE_POSTAL: AIDE_POSTAL,
+    options: options, sequences: sequences, defautDiagnostics: defautDiagnostics, champ: champ, jma: jma, fr: fr, sansPoint: sansPoint, SEXE: { M: '1', F: '2', I: '3' },
+    couple: couple, ENTREES: ENTREES, SORTIES: SORTIES, plus: plus, finDeMois: finDeMois, ligneRps: ligneRps };
+  var A = Actes.creer(AIDES), V = Venues.creer(AIDES, A);
 
   // ------------------------------------------------------------ Droits et contrôles
   function peut(type, roles, config) { return D.peut(roles, type, config); }
-  var REFUS = { RECUEIL_AVQ: 'de coter la dépendance', RECUEIL_ACTE: 'de saisir les actes ambulatoires', RECUEIL_ACTE_RETRAIT: 'de retirer un acte ambulatoire', RECUEIL_SUIVI: 'de coder le suivi', RECUEIL_FICHIER: 'de préparer le fichier pour l’information médicale' };
+  var REFUS = { RECUEIL_AVQ: 'de coter la dépendance', RECUEIL_ACTE: 'de saisir les actes ambulatoires', RECUEIL_ACTE_RETRAIT: 'de retirer un acte ambulatoire', RECUEIL_PRISE: 'd’ouvrir ou de modifier une prise en charge à temps partiel', RECUEIL_PRISE_RETRAIT: 'de retirer une prise en charge à temps partiel', RECUEIL_VENUE: 'de relever les venues', RECUEIL_VENUE_RETRAIT: 'de retirer une venue', RECUEIL_SUIVI: 'de coder le suivi', RECUEIL_FICHIER: 'de préparer le fichier pour l’information médicale' };
   function controler(type, d, ctx) {
     var cfg = (ctx && ctx.config) || {}, c = (ctx && ctx.compte) || {}, t = (ctx && ctx.maintenant) || Date.now(), auj = jourDe(t), x;
     if (!fonctionActive(cfg)) throw new Error('Information médicale : fonction désactivée par l’établissement (onglet « Validations »).');
@@ -390,6 +396,7 @@
     if (!d.service) throw new Error('Service manquant.');
     if (type === 'RECUEIL_FICHIER') { if (!/^\d{4}-\d{2}$/.test(d.du || '') || !/^\d{4}-\d{2}$/.test(d.au || '') || d.du > d.au) throw new Error('Période du fichier invalide.'); return; }
     if (/^RECUEIL_(ACTE|SUIVI)/.test(type)) { A.controler(type, d, ctx); return; }
+    if (/^RECUEIL_(PRISE|VENUE)/.test(type)) { V.controler(type, d, ctx); return; }
     if (!d.patientId || !d.sejour) throw new Error('Patient ou séjour manquant.');
     if (type === 'RECUEIL_AVQ') {
       if (!date(d.date)) throw new Error('Indiquez la date de l’évaluation.');
@@ -421,13 +428,14 @@
     { code: 'recueil.dependance', libelle: 'Coter la dépendance (activités de la vie quotidienne)', types: [LECTURE, 'RECUEIL_AVQ'] },
     { code: 'recueil.coder', libelle: 'Coder et relire les séquences : diagnostics, entrée, sortie, motifs d’isolement et de contention', types: [LECTURE].concat(TYPES_CODAGE.filter(function (t) { return t !== 'RECUEIL_SUIVI'; })) },
     { code: 'recueil.actes', libelle: 'Saisir les actes ambulatoires (services qui en relèvent)', types: [LECTURE].concat(TYPES_ACTES) },
-    { code: 'recueil.suivi', libelle: 'Coder le suivi ambulatoire : diagnostics, mode légal, code postal', types: [LECTURE, 'RECUEIL_SUIVI'] },
+    { code: 'recueil.venues', libelle: 'Relever les venues à temps partiel : hôpital de jour ou de nuit (services qui en accueillent)', types: [LECTURE].concat(TYPES_VENUES) },
+    { code: 'recueil.suivi', libelle: 'Coder le suivi (ambulatoire, temps partiel) : diagnostics, mode légal, code postal', types: [LECTURE, 'RECUEIL_SUIVI'] },
     { code: 'recueil.fichier', libelle: 'Préparer le fichier pour le département d’information médicale', types: [LECTURE, 'RECUEIL_FICHIER'] }
   ];
-  var MEDECIN = [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES);
+  var MEDECIN = [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES, TYPES_VENUES);
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: [], rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_ACTES), SECRETAIRE: [LECTURE, 'RECUEIL_SUIVI'].concat(TYPES_ACTES), CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
+    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_ACTES, TYPES_VENUES), SECRETAIRE: [LECTURE, 'RECUEIL_SUIVI'].concat(TYPES_ACTES, TYPES_VENUES), CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.recueil : undefined; },
     appartenance: 'acces'
@@ -438,22 +446,22 @@
     libelle: 'Information médicale',
     version: '0.1.0',
     dessin: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 17v-3', 'M12.5 17v-6', 'M16 17v-4'], theme: 'soins',
-    groupes: [{ groupe: 'patient', rang: 6, libelle: 'Information médicale', onglets: ['patient', 'journal'] }, { groupe: 'unite', rang: 7, libelle: 'Information médicale', onglets: ['sequences', 'dependance', 'actes'] }],
+    groupes: [{ groupe: 'patient', rang: 6, libelle: 'Information médicale', onglets: ['patient', 'journal'] }, { groupe: 'unite', rang: 7, libelle: 'Information médicale', onglets: ['sequences', 'dependance', 'venues', 'actes'] }],
     icone: 'IM',
     acces: ACCES,
     droits: D,
     clesBrisDeGlace: true,
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: ['RECUEIL_FICHIER'] },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { recueil: T.controlerReglage } },
-    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance' }, { code: 'actes', libelle: 'Actes ambulatoires', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).ambulatoire; }); } }, { code: 'patient', libelle: 'Séquences du patient' }] },
+    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance' }, { code: 'venues', libelle: 'Temps partiel', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).partiel; }); } }, { code: 'actes', libelle: 'Actes ambulatoires', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).ambulatoire; }); } }, { code: 'patient', libelle: 'Séquences du patient' }] },
     avis: [{ code: FONCTION, libelle: 'Information médicale : recueil de psychiatrie (RIM-P) préparé pour le département d’information médicale', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
-      description: 'Séquences des séjours de psychiatrie à temps complet et actes ambulatoires, dans les services réglés. Séquences calculées à partir des séjours, des modes de soins et des mesures d’isolement et de contention ; dépendance, diagnostics et motifs des mesures codés par les rôles réglés. Le recueil est placé sous la responsabilité du médecin de l’information médicale : à activer avec son accord et selon ses consignes. Tessera ne transmet rien : il prépare des tableaux, et des fichiers au format de l’ATIH si l’établissement donne son numéro FINESS, en clair, sans nom ni prénom mais avec les numéros du patient et du séjour, enregistrés sur le poste de l’agent. Le dossier patient informatisé reste la référence : risque de double saisie. Désactivé : module masqué, données conservées.',
+      description: 'Séquences des séjours de psychiatrie à temps complet, venues en hôpital de jour ou de nuit et actes ambulatoires, dans les services réglés. Séquences calculées à partir des séjours, des modes de soins et des mesures d’isolement et de contention ; dépendance, diagnostics et motifs des mesures codés par les rôles réglés. Le recueil est placé sous la responsabilité du médecin de l’information médicale : à activer avec son accord et selon ses consignes. Tessera ne transmet rien : il prépare des tableaux, et des fichiers au format de l’ATIH si l’établissement donne son numéro FINESS, en clair, sans nom ni prénom mais avec les numéros du patient et du séjour, enregistrés sur le poste de l’agent. Le dossier patient informatisé reste la référence : risque de double saisie. Désactivé : module masqué, données conservées.',
       ou: 'Administration → Information médicale ; Rôles et accès' }],
     migrations: [],
     fournitures: [],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }, { fourniture: 'isocont.periodes', version: 1, obligatoire: false }, { fourniture: 'clinique.staff', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, FORMES: FORMES, LEGAUX: LEGAUX, ENTREES: ENTREES, SORTIES: SORTIES, TYPES_MESURE: TYPES_MESURE, MOTIFS_MESURE: MOTIFS_MESURE, CONTEXTE_MESURE: CONTEXTE_MESURE, DETAIL_MESURE: DETAIL_MESURE, AVQ: AVQ, AIDE_POSTAL: AIDE_POSTAL, actes: A, COLONNES: COLONNES, LIB_ETATS: LIB_ETATS, DEFAUT: DEFAUT,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, FORMES: FORMES, LEGAUX: LEGAUX, ENTREES: ENTREES, SORTIES: SORTIES, TYPES_MESURE: TYPES_MESURE, MOTIFS_MESURE: MOTIFS_MESURE, CONTEXTE_MESURE: CONTEXTE_MESURE, DETAIL_MESURE: DETAIL_MESURE, AVQ: AVQ, AIDE_POSTAL: AIDE_POSTAL, actes: A, venues: V, COLONNES: COLONNES, LIB_ETATS: LIB_ETATS, DEFAUT: DEFAUT,
     options: options, couple: couple, fonctionActive: fonctionActive, reduire: reduire, saisies: saisies, sequences: sequences, joursIsolement: joursIsolement, dependance: dependance, defautDiagnostics: defautDiagnostics, completer: completer, etat: etat, lignesSequences: lignesSequences, lignesMesures: lignesMesures, officiels: officiels, chaines: chaines, RE_FINESS: RE_FINESS, RE_SECTEUR: RE_SECTEUR, RE_UM: RE_UM, peut: peut, controler: controler, trouver: trouver, jourDe: jourDe, plus: plus, ecart: ecart };
 });

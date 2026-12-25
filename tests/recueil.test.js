@@ -8,7 +8,7 @@ globalThis.self = globalThis;
 globalThis.SIC = Object.assign(globalThis.SIC || {}, { rules: require('../app/js/rules.js'), crypto: require('../app/js/crypto.js'), validations: require('../app/js/validations.js') });
 SIC.noyauJournal = require('../app/js/noyau-journal.js'); SIC.model = require('../app/js/model.js'); SIC.modules = require('../app/js/modules.js');
 require('../app/js/module-isocont.js');
-const R = require('../app/js/module-recueil.js'), RA = require('../app/js/recueil-actes.js');
+const R = require('../app/js/module-recueil.js'), RA = require('../app/js/recueil-actes.js'), RV = require('../app/js/recueil-venues.js');
 const ETAT = { etat: 'accord', date: '2026-12-22', auteur: 'Directeur des soins (fictif)', dpoInforme: '2026-12-21' };
 const CFG = { validations: { etats: { 'information-medicale': ETAT } }, services: [{ code: 'U1', libelle: 'U1' }, { code: 'U2', libelle: 'U2' }], recueil: { U1: { um: '1001' }, U2: { um: '1002' } } };
 const ms = (x) => new Date(x).getTime(), iso = (x) => new Date(x).toISOString(), MAINTENANT = ms('2026-04-10T12:00');
@@ -137,6 +137,7 @@ test('Format officiel : positions de l’ATIH (RPS P12, FICHCOMP 19), séquences
   assert.throws(() => essai('RECUEIL_SEJOUR', { du: '2026-01-10', codePostal: '750' }, ['CADRE']), /Code postal/); assert.equal(R.options({ recueil: { '*': { finess: '12' } } }, 'U1').finess, '');
 });
 
+const VENUES = ['RECUEIL_PRISE', 'RECUEIL_PRISE_RETRAIT', 'RECUEIL_VENUE', 'RECUEIL_VENUE_RETRAIT'];
 const AMBU = Object.assign({}, CFG, { recueil: { '*': { finess: '999999999' }, U1: { um: '1001' }, U2: { champ: 'aucun', ambulatoire: true, umAmbu: '2001', formeAmbu: '30', secteur: '99G01' } } });
 const acte = (o) => Object.assign({ id: 'A1', patientId: 'P1', service: 'U2', date: '2026-02-10', nature: 'E', lieu: 'L01', modalite: 'P', categorie: 'I', nombre: 1, liberal: false }, o);
 const evA = (type, data, le) => ({ v: 1, id: 'a' + (++n), at: iso(le || '2026-02-11T10:00'), by: 'ide', type, data });
@@ -150,7 +151,7 @@ test('Acte ambulatoire : règles de la grille EDGARX, droits, service concerné 
   assert.throws(() => essai('RECUEIL_ACTE', acte({ service: 'U1' }), ['IDE'], AMBU), /ne relève pas/); assert.throws(() => essai('RECUEIL_ACTE', acte({ date: '2026-05-01' }), ['IDE'], AMBU), /à venir/);
   const s = { patientId: 'P1', service: 'U2', du: '2026-02-01', dp: { code: 'F20.0' }, da: [], legal: '1', codePostal: '75001' }; essai('RECUEIL_SUIVI', s, ['MEDECIN'], AMBU); essai('RECUEIL_SUIVI', s, ['SECRETAIRE'], AMBU);
   // La secrétaire code les actes et leur suivi, jamais les séquences d'hospitalisation (0.161.1)
-  R.TYPES.forEach((t) => assert.equal(R.peut(t, ['SECRETAIRE'], AMBU), ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT', 'RECUEIL_SUIVI'].includes(t), t));
+  R.TYPES.forEach((t) => assert.equal(R.peut(t, ['SECRETAIRE'], AMBU), ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT', 'RECUEIL_SUIVI'].concat(VENUES).includes(t), t));
   assert.equal(R.peut('RECUEIL_SUIVI', ['IDE'], AMBU), false);
   assert.throws(() => essai('RECUEIL_SUIVI', s, ['IDE'], AMBU), /rôle/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { codePostal: '75' }), ['CADRE'], AMBU), /Code postal/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { dp: { code: 'Y49.3' } }), ['CADRE'], AMBU), /cause externe/);
   assert.deepEqual([R.options(CFG, 'U1').ambulatoire, R.options(AMBU, 'U2').umAmbu], [false, '2001']);
@@ -183,15 +184,62 @@ test('Acte ambulatoire : fichier au format officiel P14, tableau sans nom, actes
   const t = R.actes.lignes(l); assert.equal(t[0].length, t[1].length); assert.doesNotMatch(JSON.stringify(t), /nomfictif/i);
 });
 
+const HDJ = Object.assign({}, CFG, { recueil: { '*': { finess: '999999999' }, U1: { um: '1001' }, U2: { champ: 'aucun', partiel: true, umPartiel: '3001', formePartiel: '20', secteur: '99G01' } } });
+const prise = (o) => Object.assign({ id: 'T1', patientId: 'P1', service: 'U2', iep: 'HDJ1', entree: '2026-01-08', modeEntree: '8', sortie: '', modeSortie: '', scolaire: false, jours: [1, 4] }, o);
+const venue = (o) => Object.assign({ prise: 'T1', patientId: 'P1', service: 'U2', date: '2026-01-08', typeVenue: '1', modalite: '4' }, o);
+const suiviHdj = (o) => evA('RECUEIL_SUIVI', Object.assign({ patientId: 'P1', service: 'U2', du: '2026-01-08', dp: { code: 'F20.0' }, da: [], legal: '1', codePostal: '75001' }, o));
+const seqHdj = (evts, f, cfg) => { const st = R.reduire(evts); return R.venues.sequences(st, f || fiche(), Object.values(st.prises)[0], { config: cfg || HDJ, maintenant: MAINTENANT, ids: ['P1'] }); };
+
+test('Temps partiel : séquences par mois et par mode légal, journées et demi-journées comptées une seule fois', () => {
+  const v = (date, typeVenue) => evA('RECUEIL_VENUE', venue({ date, typeVenue: typeVenue || '1' }));
+  const evts = [evA('RECUEIL_PRISE', prise({ sortie: '2026-02-26', modeSortie: '8' })), suiviHdj({})].concat(['2026-01-08', '2026-01-12', '2026-01-31', '2026-02-02', '2026-02-26'].map((d, i) => v(d, i % 2 ? '2' : '1')));
+  assert.deepEqual(seqHdj(evts).map((q) => [q.du, q.au, q.jours, q.demi, q.derniere, q.points.length]), [['2026-01-08', '2026-01-31', 2, 1, false, 0], ['2026-01-31', '2026-02-26', 1, 1, true, 0]]);
+  // Le mode légal change le 12 janvier : la venue de ce jour compte dans la nouvelle séquence
+  const l = seqHdj(evts.concat([suiviHdj({ du: '2026-01-12', legal: '7' })])); assert.deepEqual(l.map((q) => [q.du, q.legal, q.jours + q.demi]), [['2026-01-08', '1', 1], ['2026-01-12', '7', 2], ['2026-01-31', '7', 2]]);
+  // Première venue le dernier jour d'un mois : comptée dans la seule séquence qui la contient
+  assert.deepEqual(seqHdj([evA('RECUEIL_PRISE', prise({ entree: '2026-01-31', sortie: '2026-02-05', modeSortie: '8' })), suiviHdj({}), v('2026-01-31')]).map((q) => [q.du, q.jours]), [['2026-01-31', 1]]);
+  // Hôpital de nuit : des nuitées, jamais de demi-journées
+  const nuit = JSON.parse(JSON.stringify(HDJ)); nuit.recueil.U2.formePartiel = '21'; assert.deepEqual(seqHdj(evts, null, nuit).map((q) => [q.jours, q.demi]), [[3, 0], [2, 0]]);
+  // Prise en charge en cours : dernière séquence ouverte ; une venue retirée disparaît, puis l'absence est notée
+  const st = R.reduire([evA('RECUEIL_PRISE', prise()), v('2026-01-08'), evA('RECUEIL_VENUE_RETRAIT', { prise: 'T1', date: '2026-01-08', motif: 'Erreur de saisie' })]); assert.deepEqual([R.venues.venuesDe(st, 'T1').length, !!st.absences['T1|2026-01-08']], [0, true]);
+  const c = seqHdj([evA('RECUEIL_PRISE', prise())]).pop(); assert.deepEqual([c.au, c.close], ['', false]);
+});
+
+test('Temps partiel : droits, contrôles de saisie, points à compléter', () => {
+  const st = R.reduire([evA('RECUEIL_PRISE', prise()), evA('RECUEIL_VENUE', venue({ date: '2026-01-12' }))]);
+  const saisir = (type, d, r) => R.controler(type, d, { config: HDJ, compte: { roles: [r || 'IDE'] }, maintenant: MAINTENANT, etat: st }), ko = (type, d, re) => assert.throws(() => saisir(type, d), re);
+  ['IDE', 'CADRE', 'MEDECIN', 'SECRETAIRE'].forEach((r) => saisir('RECUEIL_VENUE', venue(), r)); ['AS', 'ADMIN'].forEach((r) => assert.throws(() => saisir('RECUEIL_VENUE', venue(), r), /rôle/));
+  ko('RECUEIL_VENUE', venue({ date: '2026-01-02' }), /en dehors/); ko('RECUEIL_VENUE', venue({ date: '2030-01-01' }), /à venir/); ko('RECUEIL_VENUE', venue({ typeVenue: '3' }), /journée/); ko('RECUEIL_VENUE', venue({ modalite: '' }), /modalité/); ko('RECUEIL_VENUE', venue({ prise: 'X' }), /introuvable/); ko('RECUEIL_VENUE', venue({ patientId: 'P2' }), /ne correspond pas/);
+  ko('RECUEIL_PRISE', prise({ id: 'T2', entree: '2026-02-01' }), /déjà une prise en charge/); ko('RECUEIL_PRISE', prise({ entree: '2026-01-15' }), /en dehors de ces dates/); ko('RECUEIL_PRISE', prise({ sortie: '2026-01-01' }), /précéder/); ko('RECUEIL_PRISE', prise({ id: 'T3', patientId: 'P2', service: 'U1' }), /temps partiel/);
+  ko('RECUEIL_PRISE_RETRAIT', { id: 'T1', patientId: 'P1', service: 'U2', motif: 'x' }, /venues/); ko('RECUEIL_VENUE_RETRAIT', { prise: 'T1', patientId: 'P1', service: 'U2', date: '2026-01-12' }, /motif/);
+  assert.deepEqual(seqHdj([evA('RECUEIL_PRISE', prise({ iep: '' }))])[0].points.map((p) => p.quoi).filter((x, i, l) => l.indexOf(x) === i), ['prise', 'suivi']);
+  // Hospitalisation à temps plein au même moment : venue signalée
+  const h = fiche({ sejours: [sejour({ entree: '2026-01-10', sortie: '2026-01-20' })] }); assert.ok(seqHdj([evA('RECUEIL_PRISE', prise()), suiviHdj({}), evA('RECUEIL_VENUE', venue({ date: '2026-01-12' }))], h)[0].points.some((p) => p.quoi === 'venue'));
+  assert.equal(R.options(CFG, 'U1').partiel, false);
+});
+
+test('Temps partiel : fichiers officiels RPS P12 et FICHCOMP 18, tableaux sans nom', () => {
+  const f = fiche({ nom: 'NOMFICTIF' }), l = seqHdj([evA('RECUEIL_PRISE', prise({ sortie: '2026-01-15', modeSortie: '8', scolaire: true })), suiviHdj({ da: [{ code: 'Z59.0' }] }), evA('RECUEIL_VENUE', venue()), evA('RECUEIL_VENUE', venue({ date: '2026-01-15', typeVenue: '2', modalite: '1' }))], f).map((r) => ({ f, r }));
+  const o = R.venues.officiels(l), x = o.rps[0], pos = (s, a, b) => s.slice(a - 1, b).trimEnd();
+  assert.equal(x.length, 154 + 8);
+  assert.deepEqual([[19, 21], [56, 59], [60, 79], [80, 87], [88, 88], [90, 97], [98, 98], [100, 103], [104, 108], [109, 109], [111, 118], [119, 126], [127, 129], [130, 132], [133, 135], [136, 141], [142, 142], [143, 150], [151, 152], [153, 154], [155, 162]].map((p) => pos(x, p[0], p[1])),
+    ['P12', '20', 'HDJ1', '08012026', '8', '15012026', '8', '3001', '99G01', '1', '08012026', '15012026', '001', '001', '000', '', 'S', 'F200', '01', '00', 'Z590']);
+  assert.deepEqual(o.venues, ['99999999918HDJ1                20  080120261' + '04 ', '99999999918HDJ1                20  150120262' + '01 ']); o.venues.forEach((y) => assert.equal(y.length, 47));
+  assert.deepEqual(R.venues.officiels(seqHdj([evA('RECUEIL_PRISE', prise())], f).map((r) => ({ f, r }))).rps, []);
+  const t = R.venues.lignes(l), tv = R.venues.lignesVenues(l); assert.equal(t[0].length, t[1].length); assert.deepEqual([tv.length, tv[1].length], [3, tv[0].length]); assert.doesNotMatch(JSON.stringify([t, tv]), /nomfictif/i);
+});
+
 test('Jeu de démonstration : saisies acceptées, tous les états montrés', () => {
-  const PT = SIC.modules.obtenir('patients'), IC = SIC.modules.obtenir('isocont'); SIC.recueil = R; SIC.recueilActes = RA; require('../app/js/demo.js');
+  const PT = SIC.modules.obtenir('patients'), IC = SIC.modules.obtenir('isocont'); SIC.recueil = R; SIC.recueilActes = RA; SIC.recueilVenues = RV; require('../app/js/demo.js');
   const l = SIC.donneesFictives({}), cfg = {}; l.filter((e) => e.type === 'CONFIG').forEach((e) => { cfg[e.data.cle] = e.data.valeur; });
   const roles = { 'demo-a': ['IDE'], 'demo-d': ['CADRE'] }, maintenant = Date.now(), saisies = l.filter((e) => R.TYPES.includes(e.type)); assert.ok(saisies.length > 10);
-  saisies.forEach((e) => R.controler(e.type, e.data, { compte: { id: e.by, roles: roles[e.by] }, config: cfg, maintenant }));
+  saisies.forEach((e, i) => R.controler(e.type, e.data, { compte: { id: e.by, roles: roles[e.by] }, config: cfg, maintenant, etat: R.reduire(saisies.slice(0, i)) }));
   const st = R.reduire(l), vus = {}, periodes = SIC.modules.lire('isocont.periodes', IC.saisies.reduire(l), {});
   Object.values(PT.saisies.reduire(l).fiches).forEach((f) => (f.sejours || []).forEach((sj) => R.sequences(f, sj, { config: cfg, maintenant }).forEach((q) => {
     const r = R.completer(st, f, sj, q, { config: cfg, maintenant, periodes: periodes.filter((x) => x.patientId === f.id) }); (vus[R.etat(r)] = vus[R.etat(r)] || []).push([f.id, r.du, r.au, r.jours, r.isolement].concat(r.points.map((p) => p.libelle)).join(' ; '));
   })));
   if (process.env.VOIR) console.log(JSON.stringify(vus, null, 1));
   assert.deepEqual(Object.keys(R.LIB_ETATS).filter((k) => !vus[k]), []);
+  // Hôpital de jour : une prise en charge entièrement codée, une autre à compléter, un jour de l'agenda à relever
+  const fs = PT.saisies.reduire(l).fiches, points = Object.values(st.prises).map((p) => R.venues.sequences(st, fs[p.patientId], p, { config: cfg, maintenant }).reduce((x, q) => x + q.points.length, 0)); assert.equal(points.length, 2); assert.equal(points[0], 0); assert.ok(points[1] > 0);
 });
