@@ -32,7 +32,7 @@ function preparerSocle() {
   SIC.validations = require('../app/js/validations.js');
   SIC.conservation = require('../app/js/conservation.js');
   // Modules livrés : identifiants, types de saisie, fournitures et préfixes déjà pris
-  ['isocont', 'patients', 'agenda', 'vehicules', 'travaux', 'retours', 'controles', 'audits', 'formations', 'heures', 'clinique', 'prescriptions', 'secours', 'transmissions', 'observations', 'social', 'conges', 'messagerie', 'documents', 'salles', 'infos', 'equipe', 'suivi', 'vue']
+  ['isocont', 'patients', 'agenda', 'vehicules', 'travaux', 'retours', 'controles', 'audits', 'formations', 'heures', 'clinique', 'prescriptions', 'secours', 'transmissions', 'observations', 'social', 'recueil', 'conges', 'messagerie', 'documents', 'salles', 'infos', 'equipe', 'suivi', 'vue']
     .forEach((m) => { try { require('../app/js/module-' + m + '.js'); } catch (e) { /* module livré qui demande l'interface : ignoré */ } });
   return SIC;
 }

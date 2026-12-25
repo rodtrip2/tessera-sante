@@ -17,7 +17,10 @@ with parcours() as (a, ctx, nav):
     verifier(dp.locator('.im-grille thead tr').count() == 2 and 'Ne plus donner' in dp.locator('.im-page').inner_text() and dp.locator('.im-signatures span').count() == 6, 'plan imprimé : identité répétée, traitements arrêtés, signatures'); capture(a, 'plan-imprime')
     a.keyboard.press('Escape'); time.sleep(0.5)
     a.evaluate("SIC.ui.enregistrerConfig([['secours', { modules: { '*': { prescriptions: 'incident' } }, postes: { '*': { actif: true } } }]])"); time.sleep(1); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(1)
-    verifier(a.locator('.barre-groupes button', has_text='Patient').count() == 0 and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : module réservé aux incidents absent de la barre')
+    # Le groupe Patient garde l'information médicale (0.160.0), qui n'est pas réservée aux incidents : plus aucun onglet de prescriptions
+    if a.locator('.barre-groupes button', has_text='Patient').count(): groupe('Patient')
+    og = ' '.join(onglets(a)); print('    onglets :', og)
+    verifier('Prescription' not in og and 'Plan de soins' not in og and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : module réservé aux incidents absent de la barre'); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(0.8)
     a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); capture(a, 'secours-activer')
     dp.locator('select').first.select_option('U1'); dp.locator('select').nth(1).select_option('Panne du DPI')
     dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(0.5)

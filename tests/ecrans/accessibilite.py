@@ -137,6 +137,10 @@ with sync_playwright() as p:
         for o, l in (('service', 'Démarches sociales du service'), ('patient', 'Suivi social du patient')):
             a.evaluate("SIC.ui.ouvrirFenetre('social', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
         a.get_by_role('button', name='Nouvelle démarche').click(); time.sleep(0.6); analyser(a, 'Nouvelle démarche sociale' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Information médicale (0.160.0)
+        for o, l in (('sequences', 'Séquences du service'), ('patient', 'Séquences du patient'), ('dependance', 'Dépendance')):
+            a.evaluate("SIC.ui.ouvrirFenetre('recueil', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
+        a.get_by_role('button', name=re.compile('^(Coter|Réévaluer)')).first.click(); time.sleep(0.6); analyser(a, 'Cotation de la dépendance' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
         a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)

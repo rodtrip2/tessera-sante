@@ -85,6 +85,36 @@
     return res;
   }
 
+  /**
+   * Périodes continues d'isolement et de contention (0.160.0, module Information médicale) : une mesure est coupée par ses
+   * levées temporaires, par une suspension en soins somatiques et par un changement entre espace dédié et chambre.
+   * [{ mesure, patientId, service, nature, dedie, debut, fin (null si en cours), motif }]. options : { patients: [ids] }.
+   */
+  function periodes(st, options) {
+    var res = [], o = options || {};
+    if (!st || !st.mesures) return res;
+    Object.keys(st.mesures).forEach(function (k) {
+      var m = st.mesures[k];
+      if (m.annulee || (o.patients && o.patients.indexOf(m.patientId) < 0)) return;
+      var segs = Array.isArray(m.segments) && m.segments.length ? m.segments : [{ debut: m.debut, service: m.service, csi: m.csi }], fin = typeof m.fin === 'number' ? m.fin : Infinity, l = [];
+      segs.forEach(function (sg, i) {
+        if (sg.nature === 'somatique' && sg.mode === 'suspension') return;
+        var x = { debut: Math.max(sg.debut, m.debut), fin: i + 1 < segs.length ? Math.min(segs[i + 1].debut, fin) : fin, service: sg.service, dedie: !!sg.csi }, der = l[l.length - 1];
+        if (x.fin <= x.debut) return;
+        if (der && der.fin === x.debut && der.dedie === x.dedie) der.fin = x.fin; else l.push(x);
+      });
+      (m.pauses || []).forEach(function (p) {
+        var a = p.debut, b = typeof p.reprise === 'number' ? p.reprise : Infinity;
+        l = l.reduce(function (r, x) {
+          if (b <= x.debut || a >= x.fin) return r.concat([x]);
+          return r.concat(a > x.debut ? [Object.assign({}, x, { fin: a })] : [], b < x.fin ? [Object.assign({}, x, { debut: b })] : []);
+        }, []);
+      });
+      l.forEach(function (x) { res.push({ mesure: m.id, patientId: m.patientId, service: x.service, nature: m.type, dedie: x.dedie, debut: x.debut, fin: x.fin === Infinity ? null : x.fin, motif: m.motifRecours || '' }); });
+    });
+    return res.sort(function (a, b) { return a.debut - b.debut; });
+  }
+
   var contrat = {
     // Identité
     id: 'isocont',
@@ -137,6 +167,7 @@
       { nom: 'isocont.echeancesJLD', version: 1, libelle: 'les échéances des mesures d’isolement et de contention', niveau: 'clinique', acces: 'jld', lire: echeancesJLD,
         champs: ['date', 'nature', 'typeMesure', 'service', 'mesure', 'patientId', 'statut'] },
       { nom: 'isocont.enCours', version: 1, libelle: 'les mesures d’isolement et de contention en cours', niveau: 'clinique', acces: 'lecture', lire: enCours, champs: ['patientId', 'service', 'lieu', 'csi', 'type', 'debut'] },
+      { nom: 'isocont.periodes', version: 1, libelle: 'les périodes d’isolement et de contention', niveau: 'clinique', acces: 'lecture', lire: periodes, champs: ['mesure', 'patientId', 'service', 'nature', 'dedie', 'debut', 'fin', 'motif'] },
       { nom: 'isocont.occupationsCSI', version: 1, libelle: 'l’occupation des chambres d’isolement', niveau: 'ordinaire', acces: 'lecture', lire: occupationsCSI, champs: ['service', 'lieu', 'debut', 'fin'] }
     ],
 

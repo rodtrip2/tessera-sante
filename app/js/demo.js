@@ -28,7 +28,7 @@
     var periodes = [['M', 7], ['AM', 14], ['N', 21]];
     if (reel) {
       // Jeu de formation : mêmes services, CSI et postes que les données réelles, contenu fictif.
-      ['mouvements', 'services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'pilote', 'etiquettesCommunes', 'barreModules', 'groupesBarre', 'prescriptions', 'planSoins', 'pancarte', 'secours', 'transmissions', 'observations', 'social', 'aujourdhui', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations', 'connexions', 'identitePatients', 'conservation', 'modulesEtablissement', 'permissionsModules'].forEach(function (k) {
+      ['mouvements', 'services', 'libelleJuge', 'modulesServices', 'fichePatient', 'importPatients', 'patientsListe', 'patientsChamps', 'champsAjoutes', 'reglagesDonnees', 'capacites', 'vuesEnsemble', 'psychologues', 'largeursColonnes', 'vehicules', 'vehiculesInformation', 'travaux', 'messagerie', 'salles', 'infos', 'poles', 'chambres', 'delegations', 'charteIntervenants', 'groupes', 'medecins', 'suiviMedical', 'agenda', 'lieuxCSI', 'periodes', 'periodesService', 'modesHospitalisation', 'parametres', 'delaiModeHospiHeures', 'decompte', 'inactiviteMinutes', 'pauses', 'imagesDecompte', 'colonnesPatients', 'casParticuliers', 'qualite', 'statsMethode', 'informateursTiers', 'lieuIsolement', 'organisationJLD', 'verificationVersion', 'listes', 'vigilance', 'affichage', 'roles', 'surveillance', 'exports', 'validations', 'pilote', 'etiquettesCommunes', 'barreModules', 'groupesBarre', 'prescriptions', 'planSoins', 'pancarte', 'secours', 'transmissions', 'observations', 'social', 'recueil', 'aujourdhui', 'boitesMail', 'comptesPoles', 'controles', 'audits', 'formalites', 'formations', 'heures', 'rolesServices', 'accesClinique', 'consultations', 'connexions', 'identitePatients', 'conservation', 'modulesEtablissement', 'permissionsModules'].forEach(function (k) {
         if (reel[k] !== undefined) cfg(k, reel[k]);
       });
       // Alertes : seules les mesures saisies pendant la formation les déclenchent.
@@ -187,6 +187,7 @@
         transmissions: { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         observations: { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         'suivi-social': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
+        'information-medicale': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord du médecin de l’information médicale (démonstration, fictif)', dpoInforme: jourIso(-2) },
         'comptes-provisoires': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)' },
         'secours-dpi': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         heures: { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)', dpoInforme: jourIso(-4) },
@@ -198,6 +199,8 @@
       } });
       // Secours du DPI (0.135.0) : prescriptions toujours ouvertes dans la démonstration (par défaut : seulement pendant un incident)
       cfg('secours', { modules: { '*': { prescriptions: 'toujours', transmissions: 'toujours', observations: 'toujours', social: 'toujours' } }, postes: { '*': { actif: true } } });
+      // Information médicale (0.160.0) : l'unité 2 n'a pas encore de numéro d'unité médicale
+      cfg('recueil', { '*': { finess: '999999999' }, U1: { um: '1001', forme: '01', secteur: '99G01' } });
       // Conservation des données (ANS-5, 0.103.0, fictif) : durées courtes pour montrer un patient échu
       cfg('conservation', { patientsAns: 1, registreAns: 2, organisationMois: 12 });
       // Catégories : préréglages de l'établissement, une catégorie ajoutée pour tous, une propre à l'Unité 2 (fictives)
@@ -269,9 +272,9 @@
     // Identité des patients (ANS-4, 0.102.0, fictif) : statuts du RNIV, prénom utilisé, lieu de naissance ; nom de
     // naissance qui fait de deux patients de l'Unité 1 des homonymes (BRAVO) ; identité douteuse ; fiche créée sans IPP
     // aux mêmes traits qu'une autre (doublon possible, Unité 2)
-    [['P01', { statutIdentite: 'qualifiee', nomNaissance: 'ALPHA (fictif)', lieuNaissance: 'Angers (fictif)' }],
-      ['P02', { statutIdentite: 'validee', prenomUtilise: 'Dom' }],
-      ['P03', { statutIdentite: 'validee', nomNaissance: 'BRAVO (fictif)', lieuNaissance: 'Nantes (fictif)' }],
+    [['P01', { statutIdentite: 'qualifiee', sexe: 'F', nomNaissance: 'ALPHA (fictif)', lieuNaissance: 'Angers (fictif)' }],
+      ['P02', { statutIdentite: 'validee', sexe: 'M', prenomUtilise: 'Dom' }],
+      ['P03', { statutIdentite: 'validee', sexe: 'M', nomNaissance: 'BRAVO (fictif)', lieuNaissance: 'Nantes (fictif)' }],
       ['P04', { statutIdentite: 'recuperee', sexe: 'F' }],
       ['P05', { statutIdentite: 'provisoire', identiteDouteuse: true }],
       ['P06', { statutIdentite: 'validee', sexe: 'M' }]].forEach(function (x) { ajouter(t(-24 * 278), 'PATIENT', Object.assign({ patientId: x[0] }, x[1])); });
@@ -479,7 +482,7 @@
         }
   } });
   // Fichiers des parties propres aux modules (chargés à la demande avec demo.js ; même liste que chargement.js)
-  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-documents'];
+  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-documents'];
   SIC.demo = {
     FICHIERS: FICHIERS,
     /** Parties du jeu de démonstration (socle et modules), rangées par rang. */

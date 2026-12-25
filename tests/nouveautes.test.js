@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const N = require('../app/js/nouveautes.js'), M = require('../app/js/model.js'), V = require('../app/js/validations.js');
 require('../app/js/module-secours.js');   // déclare ses fonctions soumises à avis
+require('../app/js/module-recueil.js');
 const VERSION = /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'version.js'), 'utf8'))[1];
 
 test('Nouveautés : textes bien formés, version la plus récente en tête, rôles, modules et fonctions connus', () => {
