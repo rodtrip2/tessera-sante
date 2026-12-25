@@ -3,7 +3,8 @@
  * Module Information médicale — contrat et logique (0.160.0, demande du porteur du 25 décembre 2026 ; cadrage du 20 décembre).
  *
  * Prépare le recueil d'informations médicalisé en psychiatrie (RIM-P) pour le département d'information médicale : Tessera
- * n'envoie rien : il produit des tableaux et, si le FINESS est réglé, les fichiers au format officiel. Champ de cette version : patients de psychiatrie à temps complet.
+ * n'envoie rien : il produit des tableaux et, si le FINESS est réglé, les fichiers au format officiel. Champ : psychiatrie à temps complet (ce fichier) et actes
+ * ambulatoires (`recueil-actes.js`, 0.161.0).
  * Sources : guide méthodologique de production du RIM-P 2026 (Agence technique de l'information sur l'hospitalisation,
  * ATIH), notice « Nouveautés PMSI 2027 » (formats de psychiatrie inchangés), instruction de 2022 sur le recueil des mesures
  * d'isolement et de contention (types A à E, motifs).
@@ -20,13 +21,13 @@
  * Fonction « information-medicale » de l'onglet Validations, livrée désactivée. Le dossier patient reste la référence.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./mouvements.js'), require('./module-clinique.js'), require('./module-transmissions.js'), require('./module-patients.js'));
-  else (root.SIC = root.SIC || {}).recueil = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.mouvements, root.SIC.clinique, root.SIC.transmissionsCiblees, root.SIC.patients);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, MV, K, T, PT) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./mouvements.js'), require('./module-clinique.js'), require('./module-transmissions.js'), require('./module-patients.js'), require('./recueil-actes.js'));
+  else (root.SIC = root.SIC || {}).recueil = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.mouvements, root.SIC.clinique, root.SIC.transmissionsCiblees, root.SIC.patients, root.SIC.recueilActes);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, MV, K, T, PT, Actes) {
   'use strict';
 
   var MODULE = 'recueil', FONCTION = 'information-medicale', LECTURE = 'RECUEIL_LECTURE';
-  var TYPES_CODAGE = ['RECUEIL_SEQUENCE', 'RECUEIL_SEJOUR', 'RECUEIL_MESURE', 'RECUEIL_RELECTURE'], TYPES = ['RECUEIL_AVQ'].concat(TYPES_CODAGE, ['RECUEIL_FICHIER']);
+  var TYPES_CODAGE = ['RECUEIL_SEQUENCE', 'RECUEIL_SEJOUR', 'RECUEIL_MESURE', 'RECUEIL_RELECTURE', 'RECUEIL_SUIVI'], TYPES_ACTES = ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT'], TYPES = ['RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES, ['RECUEIL_FICHIER']);
   var HEURE = 36e5, JOUR = 24 * HEURE, texte = T.texte, local = T.local, AVQ = K.AVQ;
 
   // ------------------------------------------------------------ Codes du recueil (guide méthodologique)
@@ -39,9 +40,9 @@
     { code: '6', libelle: 'Mutation (autre unité du même établissement)', suites: CHAMPS_HOPITAL }, { code: '7', libelle: 'Transfert (autre établissement)', suites: CHAMPS_HOPITAL }, { code: '0', libelle: 'Transfert provisoire', suites: CHAMPS_HOPITAL }];
   var SORTIES = [{ code: '8', libelle: 'Domicile', suites: [['', 'Domicile'], ['7', 'Structure médico-sociale']], facultatif: true },
     { code: '6', libelle: 'Mutation (autre unité du même établissement)', suites: CHAMPS_HOPITAL }, { code: '7', libelle: 'Transfert (autre établissement)', suites: CHAMPS_HOPITAL }, { code: '0', libelle: 'Transfert provisoire', suites: CHAMPS_HOPITAL },
-    { code: '4', libelle: 'Sortie sans autorisation', suites: [], facultatif: true }, { code: '9', libelle: 'Décès', suites: [], facultatif: true }];
-  // Modes de sortie proposés par Tessera (mouvements.js). « Contre avis médical » n'a pas de code propre : laissé à l'agent
-  var SORTIES_DEFAUT = { 'Domicile': '8', 'Transfert vers un autre établissement': '7', 'Mutation vers un service sans Tessera': '6', 'Structure médico-sociale': '8/7', 'Décès': '9' };
+    { code: '4', libelle: 'Sortie sans autorisation, dont contre avis médical', suites: [], facultatif: true }, { code: '9', libelle: 'Décès', suites: [], facultatif: true }];
+  // Modes de sortie proposés par Tessera (mouvements.js). « Sans autorisation » comprend les fugues et les sorties contre avis médical (guide, § 2.1.1)
+  var SORTIES_DEFAUT = { 'Domicile': '8', 'Transfert vers un autre établissement': '7', 'Mutation vers un service sans Tessera': '6', 'Structure médico-sociale': '8/7', 'Sortie contre avis médical': '4', 'Décès': '9' };
   // Isolement et contention : types et motifs du fichier complémentaire
   var TYPES_MESURE = [{ code: 'A', libelle: 'Isolement en espace dédié', nature: 'Isolement' }, { code: 'B', libelle: 'Isolement en espace non dédié (chambre comprise)', nature: 'Isolement' },
     { code: 'C', libelle: 'Contention mécanique non ambulatoire (au lit, au fauteuil…)', nature: 'Contention' }, { code: 'E', libelle: 'Contention mécanique ambulatoire (vêtement…)', nature: 'Contention' }, { code: 'D', libelle: 'Autre contention mécanique', nature: 'Contention' }];
@@ -89,6 +90,9 @@
     res.delaiAvq = premier('delaiAvq', function (v) { return Number.isInteger(v) && v >= 0 && v <= 365; }, DEFAUT.delaiAvq);
     res.rappel = premier('rappel', function (v) { return Number.isInteger(v) && v >= 0 && v <= 31; }, DEFAUT.rappel);
     ['detailMesures', 'relectureExigee'].forEach(function (k) { res[k] = premier(k, function (v) { return typeof v === 'boolean'; }, DEFAUT[k]); });
+    // Actes ambulatoires (0.161.0) : activés service par service ; une unité médicale n'a qu'une forme d'activité, d'où un numéro à part
+    res.ambulatoire = objet(r[service]).ambulatoire === true; res.umAmbu = propre(r[service], 'umAmbu', RE_UM);
+    res.formeAmbu = trouver(Actes.FORMES, objet(r[service]).formeAmbu) ? r[service].formeAmbu : '30';
     // Correspondances : communes à l'établissement
     res.legaux = Object.assign({}, LEGAL_DEFAUT); Object.keys(objet(et.legaux)).forEach(function (k) { var v = et.legaux[k]; if (v === '' || trouver(LEGAUX, v)) res.legaux[k] = v; });
     res.sorties = Object.assign({}, SORTIES_DEFAUT); Object.keys(objet(et.sorties)).forEach(function (k) { var v = et.sorties[k]; if (v === '' || couple(v, SORTIES)) res.sorties[k] = v; });
@@ -103,11 +107,12 @@
   function appliquer(st, e) {
     var d = e.data || {}, qui = { le: e.at, par: e.by, nom: texte(d.nom, 80) }, x;
     if (e.type === 'RECUEIL_FICHIER') {
-      x = { service: texte(d.service, 40), du: texte(d.du, 7), au: texte(d.au, 7), nombre: Math.max(0, Math.round(+d.nombre) || 0), incompletes: Math.max(0, Math.round(+d.incompletes) || 0) };
+      x = { service: texte(d.service, 40), du: texte(d.du, 7), au: texte(d.au, 7), nombre: Math.max(0, Math.round(+d.nombre) || 0), incompletes: Math.max(0, Math.round(+d.incompletes) || 0), genre: d.genre === 'actes' ? 'actes' : 'sequences' };
       st.fichiers.push(Object.assign(x, qui));
       (Array.isArray(d.sequences) ? d.sequences : []).forEach(function (s) { if (Array.isArray(s) && s[0] && date(s[1])) st.transmises[s[0] + '|' + s[1]] = { empreinte: texte(s[2], 40), le: e.at }; });
       return;
     }
+    if (/^RECUEIL_(ACTE|SUIVI)/.test(e.type)) { A.appliquer(st, e, qui); return; }
     if (!d.patientId || !d.sejour) return;
     var k = d.patientId + '|' + d.sejour;
     x = st.sejours[k] || (st.sejours[k] = { patientId: d.patientId, sejour: d.sejour, avq: [], sequences: [], bords: [], mesures: {}, relectures: [] });
@@ -117,7 +122,7 @@
     else if (e.type === 'RECUEIL_MESURE') { if (d.mesure) x.mesures[d.mesure] = Object.assign({ type: trouver(TYPES_MESURE, d.typeMesure) ? d.typeMesure : '', detail: lireDetail(d.detail) }, qui); }
     else if (e.type === 'RECUEIL_RELECTURE') { if (date(d.du)) x.relectures.push(Object.assign({ du: d.du, empreinte: texte(d.empreinte, 40) }, qui)); }
   }
-  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { sejours: {}, fichiers: [], transmises: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { sejours: {}, fichiers: [], transmises: {}, actes: {}, suivis: {}, agenda: {} }; }, appliquer: appliquer }); }
 
   /** Saisies d'un séjour ; `ids` : la fiche et celles fusionnées avec elle. */
   function saisies(st, ids, sejour) {
@@ -371,15 +376,20 @@
     return res;
   }
 
+  var AIDE_POSTAL = 'Code postal : cinq caractères. À l’étranger : 99 puis le code du pays de l’Insee. Commune inconnue : le département puis 999. Inconnu : 99100.';
+  var A = Actes.creer({ texte: texte, date: date, jourDe: jourDe, lireCode: lireCode, lireCodes: lireCodes, legalConnu: function (v) { return !!trouver(LEGAUX, v); }, postal: function (v) { return RE_POSTAL.test(v || ''); }, AIDE_POSTAL: AIDE_POSTAL,
+    options: options, sequences: sequences, defautDiagnostics: defautDiagnostics, champ: champ, jma: jma, fr: fr, sansPoint: sansPoint, SEXE: { M: '1', F: '2', I: '3' } });
+
   // ------------------------------------------------------------ Droits et contrôles
   function peut(type, roles, config) { return D.peut(roles, type, config); }
-  var REFUS = { RECUEIL_AVQ: 'de coter la dépendance', RECUEIL_FICHIER: 'de préparer le fichier pour l’information médicale' };
+  var REFUS = { RECUEIL_AVQ: 'de coter la dépendance', RECUEIL_ACTE: 'de saisir les actes ambulatoires', RECUEIL_ACTE_RETRAIT: 'de retirer un acte ambulatoire', RECUEIL_SUIVI: 'de coder le suivi', RECUEIL_FICHIER: 'de préparer le fichier pour l’information médicale' };
   function controler(type, d, ctx) {
     var cfg = (ctx && ctx.config) || {}, c = (ctx && ctx.compte) || {}, t = (ctx && ctx.maintenant) || Date.now(), auj = jourDe(t), x;
     if (!fonctionActive(cfg)) throw new Error('Information médicale : fonction désactivée par l’établissement (onglet « Validations »).');
     if (!peut(type, c.roles, cfg)) throw new Error('Votre rôle ne permet pas ' + (REFUS[type] || 'de coder les séquences') + '.');
     if (!d.service) throw new Error('Service manquant.');
     if (type === 'RECUEIL_FICHIER') { if (!/^\d{4}-\d{2}$/.test(d.du || '') || !/^\d{4}-\d{2}$/.test(d.au || '') || d.du > d.au) throw new Error('Période du fichier invalide.'); return; }
+    if (/^RECUEIL_(ACTE|SUIVI)/.test(type)) { A.controler(type, d, ctx); return; }
     if (!d.patientId || !d.sejour) throw new Error('Patient ou séjour manquant.');
     if (type === 'RECUEIL_AVQ') {
       if (!date(d.date)) throw new Error('Indiquez la date de l’évaluation.');
@@ -400,7 +410,7 @@
       } else if (type === 'RECUEIL_SEJOUR') {
         if (d.entree && !couple(d.entree, ENTREES)) throw new Error('Mode d’entrée ou provenance inconnus.');
         if (d.sortie && !couple(d.sortie, SORTIES)) throw new Error('Mode de sortie ou destination inconnus.');
-        if (d.codePostal && !RE_POSTAL.test(d.codePostal)) throw new Error('Code postal : cinq caractères (pour l’étranger, 99 puis le code du pays de l’Insee).');
+        if (d.codePostal && !RE_POSTAL.test(d.codePostal)) throw new Error(AIDE_POSTAL);
       } else if (!texte(d.empreinte)) throw new Error('Séquence à relire introuvable.');
     }
   }
@@ -409,13 +419,14 @@
   var ACCES = [
     { code: 'recueil.consulter', libelle: 'Consulter le recueil pour l’information médicale', types: [LECTURE] },
     { code: 'recueil.dependance', libelle: 'Coter la dépendance (activités de la vie quotidienne)', types: [LECTURE, 'RECUEIL_AVQ'] },
-    { code: 'recueil.coder', libelle: 'Coder et relire les séquences : diagnostics, entrée, sortie, motifs d’isolement et de contention', types: [LECTURE].concat(TYPES_CODAGE) },
+    { code: 'recueil.coder', libelle: 'Coder et relire les séquences et le suivi ambulatoire : diagnostics, entrée, sortie, motifs d’isolement et de contention', types: [LECTURE].concat(TYPES_CODAGE) },
+    { code: 'recueil.actes', libelle: 'Saisir les actes ambulatoires (services qui en relèvent)', types: [LECTURE].concat(TYPES_ACTES) },
     { code: 'recueil.fichier', libelle: 'Préparer le fichier pour le département d’information médicale', types: [LECTURE, 'RECUEIL_FICHIER'] }
   ];
-  var MEDECIN = [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_CODAGE);
+  var MEDECIN = [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES);
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: [], rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'], CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
+    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_ACTES), CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.recueil : undefined; },
     appartenance: 'acces'
@@ -426,22 +437,22 @@
     libelle: 'Information médicale',
     version: '0.1.0',
     dessin: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 17v-3', 'M12.5 17v-6', 'M16 17v-4'], theme: 'soins',
-    groupes: [{ groupe: 'patient', rang: 6, libelle: 'Information médicale', onglets: ['patient', 'journal'] }, { groupe: 'unite', rang: 7, libelle: 'Information médicale', onglets: ['sequences', 'dependance'] }],
+    groupes: [{ groupe: 'patient', rang: 6, libelle: 'Information médicale', onglets: ['patient', 'journal'] }, { groupe: 'unite', rang: 7, libelle: 'Information médicale', onglets: ['sequences', 'dependance', 'actes'] }],
     icone: 'IM',
     acces: ACCES,
     droits: D,
     clesBrisDeGlace: true,
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: ['RECUEIL_FICHIER'] },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { recueil: T.controlerReglage } },
-    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance' }, { code: 'patient', libelle: 'Séquences du patient' }] },
+    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance' }, { code: 'actes', libelle: 'Actes ambulatoires', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).ambulatoire; }); } }, { code: 'patient', libelle: 'Séquences du patient' }] },
     avis: [{ code: FONCTION, libelle: 'Information médicale : recueil de psychiatrie (RIM-P) préparé pour le département d’information médicale', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
-      description: 'Séquences des séjours de psychiatrie à temps complet calculées à partir des séjours, des modes de soins et des mesures d’isolement et de contention ; dépendance, diagnostics et motifs des mesures codés par les rôles réglés. Le recueil est placé sous la responsabilité du médecin de l’information médicale : à activer avec son accord et selon ses consignes. Tessera ne transmet rien : il prépare des tableaux, et des fichiers au format de l’ATIH si l’établissement donne son numéro FINESS, en clair, sans nom ni prénom mais avec les numéros du patient et du séjour, enregistrés sur le poste de l’agent. Le dossier patient informatisé reste la référence : risque de double saisie. Désactivé : module masqué, données conservées.',
+      description: 'Séquences des séjours de psychiatrie à temps complet et actes ambulatoires, dans les services réglés. Séquences calculées à partir des séjours, des modes de soins et des mesures d’isolement et de contention ; dépendance, diagnostics et motifs des mesures codés par les rôles réglés. Le recueil est placé sous la responsabilité du médecin de l’information médicale : à activer avec son accord et selon ses consignes. Tessera ne transmet rien : il prépare des tableaux, et des fichiers au format de l’ATIH si l’établissement donne son numéro FINESS, en clair, sans nom ni prénom mais avec les numéros du patient et du séjour, enregistrés sur le poste de l’agent. Le dossier patient informatisé reste la référence : risque de double saisie. Désactivé : module masqué, données conservées.',
       ou: 'Administration → Information médicale ; Rôles et accès' }],
     migrations: [],
     fournitures: [],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }, { fourniture: 'isocont.periodes', version: 1, obligatoire: false }, { fourniture: 'clinique.staff', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, FORMES: FORMES, LEGAUX: LEGAUX, ENTREES: ENTREES, SORTIES: SORTIES, TYPES_MESURE: TYPES_MESURE, MOTIFS_MESURE: MOTIFS_MESURE, CONTEXTE_MESURE: CONTEXTE_MESURE, DETAIL_MESURE: DETAIL_MESURE, AVQ: AVQ, COLONNES: COLONNES, LIB_ETATS: LIB_ETATS, DEFAUT: DEFAUT,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, FORMES: FORMES, LEGAUX: LEGAUX, ENTREES: ENTREES, SORTIES: SORTIES, TYPES_MESURE: TYPES_MESURE, MOTIFS_MESURE: MOTIFS_MESURE, CONTEXTE_MESURE: CONTEXTE_MESURE, DETAIL_MESURE: DETAIL_MESURE, AVQ: AVQ, AIDE_POSTAL: AIDE_POSTAL, actes: A, COLONNES: COLONNES, LIB_ETATS: LIB_ETATS, DEFAUT: DEFAUT,
     options: options, couple: couple, fonctionActive: fonctionActive, reduire: reduire, saisies: saisies, sequences: sequences, joursIsolement: joursIsolement, dependance: dependance, defautDiagnostics: defautDiagnostics, completer: completer, etat: etat, lignesSequences: lignesSequences, lignesMesures: lignesMesures, officiels: officiels, chaines: chaines, RE_FINESS: RE_FINESS, RE_SECTEUR: RE_SECTEUR, RE_UM: RE_UM, peut: peut, controler: controler, trouver: trouver, jourDe: jourDe, plus: plus, ecart: ecart };
 });

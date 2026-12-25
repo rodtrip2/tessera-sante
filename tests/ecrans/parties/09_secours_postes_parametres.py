@@ -19,7 +19,7 @@ with parcours() as (a, ctx, nav):
     a.evaluate("SIC.ui.enregistrerConfig([['secours', { modules: { '*': { prescriptions: 'incident' } }, postes: { '*': { actif: true } } }]])"); time.sleep(1); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(1)
     # Le groupe Patient garde l'information médicale (0.160.0), qui n'est pas réservée aux incidents : plus aucun onglet de prescriptions
     if a.locator('.barre-groupes button', has_text='Patient').count(): groupe('Patient')
-    og = ' '.join(onglets(a)); print('    onglets :', og)
+    og = ' '.join(onglets(a))
     verifier('Prescription' not in og and 'Plan de soins' not in og and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : module réservé aux incidents absent de la barre'); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(0.8)
     a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); capture(a, 'secours-activer')
     dp.locator('select').first.select_option('U1'); dp.locator('select').nth(1).select_option('Panne du DPI')

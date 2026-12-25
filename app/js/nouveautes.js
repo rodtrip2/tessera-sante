@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.161.0', date: '2026-12-25', lignes: [
+      { roles: ['IDE', 'CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'recueil', onglet: 'actes', fonction: 'information-medicale', texte: 'Information médicale : les services concernés relèvent leurs actes ambulatoires, un par un ou à partir de l’agenda, et préparent le fichier du mois.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'validations', texte: 'Information médicale : actes ambulatoires, à activer service par service dans les réglages du module.' }
+    ] },
     { version: '0.160.0', date: '2026-12-25', lignes: [
       { roles: ['IDE'], module: 'recueil', onglet: 'dependance', fonction: 'information-medicale', texte: 'Nouvelle fenêtre « Information médicale » : la dépendance de chaque patient se cote en six activités, et se reprend en un geste si rien n’a changé.' },
       { roles: ['CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'recueil', onglet: 'sequences', fonction: 'information-medicale', texte: 'Nouvelle fenêtre « Information médicale » : les séquences du mois sont calculées à partir des séjours, avec ce qui reste à coder pour le département d’information médicale.' },
