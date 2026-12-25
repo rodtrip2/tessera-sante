@@ -32,7 +32,7 @@
     ajouter(-3.2, 'RECUEIL_SEJOUR', 'P03', { du: jour(entrees.P03), entree: '8', sortie: '', codePostal: '75001' }, true);
     // Actes ambulatoires de l'unité 2 (0.161.0) : suivi codé, suivi à coder, démarche sans lieu, téléphone, groupe
     function acte(id, p, h, nature, lieu, modalite, categorie, nombre) { c.ajouter(t(h), 'RECUEIL_ACTE', { id: id, patientId: p, service: c.U2, date: jour(h), nature: nature, lieu: lieu, modalite: modalite, categorie: categorie, nombre: nombre, liberal: false, agenda: '', nom: CADRE }, 'demo-d'); }
-    acte('AC-DEMO1', 'P07', -26, 'E', 'L01', 'P', 'I', 1); acte('AC-DEMO2', 'P07', -25, 'D', 'LNA', 'A', 'A', 1); acte('AC-DEMO3', 'P08', -50, 'EF', 'L07', 'P', 'X', 2); acte('AC-DEMO4', 'P10', -27, 'G', 'L11', 'P', 'Y', 2);
+    acte('AC-DEMO1', 'P07', -26, 'E', 'L01', 'P', 'I', 1); acte('AC-DEMO2', 'P07', -25, 'D', 'LNA', 'A', 'A', 1); acte('AC-DEMO3', 'P08', -50, 'EF', 'L07', 'P', 'X', 2); acte('AC-DEMO4', 'P07', -27, 'G', 'L11', 'P', 'Y', 2);
     c.ajouter(t(-49), 'PATIENT', { patientId: 'P08', sexe: 'F' }); c.ajouter(t(-49), 'PATIENT', { patientId: 'P07', sexe: 'M' });
     c.rdv({ nature: 'entretien', titre: 'Entretien de suivi (fictif)', debut: t(-46), fin: t(-45), lieu: 'CMP (fictif)', service: c.U2, patients: ['P08'] });   // à relever d'après l'agenda
     c.ajouter(t(-24), 'RECUEIL_SUIVI', { patientId: 'P08', service: c.U2, du: jour(-50), dp: { code: 'F31.7', libelle: 'Code de démonstration (fictif)' }, da: [], legal: '1', codePostal: '75001', nom: CADRE }, 'demo-d');
