@@ -2123,3 +2123,8 @@ progress { width: 100%; accent-color: var(--accent); }
 .liste-essais .essai { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .liste-essais .essai .badge { justify-self: start; }
 .essai-detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; color: var(--ink-2); }
+/* Analyse de la sauvegarde du DPI (0.159.0), page autonome */
+main.analyse-dpi { max-width: 1100px; }
+.analyse-dpi textarea { width: 100%; font: .82rem/1.45 var(--mono); }
+.analyse-dpi progress { width: 100%; }
+.analyse-dpi label.case span { overflow-wrap: anywhere; }

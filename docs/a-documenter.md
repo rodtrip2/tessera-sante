@@ -26,3 +26,12 @@ Demande du porteur du 25 décembre 2026 (« Poste retiré et historique des conn
 - écran « Postes et connexions » : Réglages généraux pour l'administrateur, onglet des Paramètres pour les rôles lecteurs quand la fonction est activée.
 
 **À valider** : relecture par l'IDE ou le cadre seulement (direction des soins) ; durée de 6 mois, rôles lecteurs, heure de fin, information des agents (délégué à la protection des données, responsable de la sécurité informatique, représentants du personnel).
+
+## 0.159.0 — Analyse de la sauvegarde du DPI (25 décembre 2026)
+
+- **Décision du porteur** (25 décembre 2026) : un outil analyse sur place la sauvegarde du DPI, telle quelle, sans la transmettre ; rangé dans ce dépôt sous forme de page autonome, pas dans un dépôt séparé.
+- **Fichiers** : `app/analyse-dpi.html` (règles de sécurité sans aucune connexion), `app/js/analyse-dpi/` : `masque.js` (liste fermée de mots lisibles), `pdf-lecture.js` (lecteur PDF minimal), `analyse.js` (formats, relevé, rapport), `exemples.js` (sauvegarde fictive), `ecran.js` ; tests `tests/analyse-dpi.test.js` ; lien dans Paramètres, Options pour les développeurs.
+- **Formats lus** : PDF, Word, Excel, LibreOffice, RTF, HTML, XML, JSON, HL7 version 2, tableaux en texte, texte, archives ZIP. Seulement reconnus : images, anciens `.doc` et `.xls`, bases, impressions. PDF protégés ou numérisés : signalés, non lus.
+- **Règles** : lettres « A », chiffres « 9 » ; un intitulé inconnu n'est lisible que s'il est coché un par un ; ses chiffres restent masqués. Limite : un nom de famille identique à un mot du vocabulaire du soin (« Médecin ») resterait lisible. Dates d'écriture des fichiers et mots connus du soin présents dans l'exemple de mise en page : lisibles.
+- **À reprendre dans** : `docs/fiche-technique.md`, `docs/architecture.md` (§ 7 septdecies, préparation de l'import), `kit/22` (essai d'un poste), `kit/13` et `kit/14` (information préalable), `docs/evolutions-futures.md` (import de la sauvegarde).
+- **À valider** : usage sur une vraie sauvegarde (service informatique, délégué à la protection des données).

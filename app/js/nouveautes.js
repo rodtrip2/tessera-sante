@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.159.0', date: '2026-12-25', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'Une page à part décrit la structure de la sauvegarde du DPI, sur le poste et sans réseau, avec les noms, dates et numéros masqués. Paramètres, Options pour les développeurs.' }
+    ] },
     { version: '0.158.0', date: '2026-12-25', lignes: [
       { roles: ['IDE', 'CADRE'], module: 'secours', onglet: 'postes', fonction: 'secours-dpi', texte: 'Poste retiré : ce qui y a été saisi après son retrait n’entre plus seul dans les dossiers. Relisez ces saisies dans « Postes du service », puis acceptez-les ou écartez-les.' },
       { roles: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'], module: 'admin', onglet: 'cadre-connexions', fonction: 'historique-connexions', texte: 'La page « Postes et connexions » montre les postes utilisés et les connexions des agents de vos services. Elle sert à la sécurité, pas au temps de travail.' },
