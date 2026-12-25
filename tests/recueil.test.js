@@ -111,12 +111,30 @@ test('Isolement et contention : périodes lues dans Isocont sans les pauses, typ
   const detail = {}; R.DETAIL_MESURE.forEach((x) => { detail[x.code] = '0'; }); detail.violence = '2';
   r = completer([ev('RECUEIL_MESURE', { mesure: 'C1', typeMesure: 'C', detail }), ev('RECUEIL_MESURE', { mesure: 'M1', detail })], f, sj, 0, p.concat([c]));
   assert.ok(!r.points.some((x) => x.quoi === 'mesures')); const l = R.lignesMesures([{ f, sj, r }]); assert.equal(l.length, 5); assert.ok(l.every((x) => x.length === l[0].length));
-  const H = 36e5, s = R.suites([{ mesure: 'a', debut: 0, fin: H }, { mesure: 'b', debut: 48 * H, fin: 49 * H }, { mesure: 'c', debut: 97 * H, fin: null }]); assert.deepEqual(Object.values(s), [1, 1, 2]);
+  const H = 36e5, s = R.chaines([{ mesure: 'a', nature: 'Isolement', debut: 0, fin: H }, { mesure: 'b', nature: 'Isolement', debut: 48 * H, fin: 49 * H }, { mesure: 'c', nature: 'Isolement', debut: 97 * H, fin: null }, { mesure: 'd', nature: 'Contention', type: 'C', debut: 0, fin: H }, { mesure: 'e', nature: 'Contention', type: 'E', debut: H, fin: 2 * H }]);
+  assert.deepEqual(['a|0', 'b|' + 48 * H, 'c|' + 97 * H, 'd|0', 'e|' + H].map((k) => [s[k].debut / H, s[k].fin === null ? null : s[k].fin / H]), [[0, 49], [0, 49], [97, null], [0, 1], [1, 2]]);
 });
 
 test('Fichier : aucun nom ni prénom, une colonne par valeur, points à compléter visibles', () => {
   const f = fiche({ nom: 'NOMFICTIF', prenom: 'Prénomfictif' }), r = completer([], f, sejour({ sortie: '2026-01-20' }), 0), l = R.lignesSequences([r]);
   assert.equal(l[1].length, l[0].length); assert.doesNotMatch(JSON.stringify(l), /nomfictif/i); assert.equal(l[1][l[0].indexOf('IPP')], '0001'); assert.equal(l[1][l[0].indexOf('Sexe')], '2'); assert.match(l[1][l[1].length - 1], /Diagnostic/);
+});
+
+test('Format officiel : positions de l’ATIH (RPS P12, FICHCOMP 19), séquences incomplètes et mesures en cours écartées', () => {
+  const cfg = Object.assign({}, CFG, { recueil: { '*': { finess: '999999999' }, U1: { um: '1001', secteur: '99G01', finessGeo: '999999998' } } }), f = fiche(), sj = sejour({ sortie: '2026-01-20', modeSortie: 'Domicile' }), t = (x) => ms('2026-01-12T' + x), detail = {}; R.DETAIL_MESURE.forEach((x) => { detail[x.code] = '0'; }); detail.violence = '2'; detail.connu = '1';
+  const periodes = [{ mesure: 'M1', patientId: 'P1', nature: 'Isolement', dedie: true, debut: t('08:00'), fin: t('10:30') }, { mesure: 'M1', patientId: 'P1', nature: 'Isolement', dedie: false, debut: t('10:30'), fin: t('12:00') }];
+  const e = [ev('RECUEIL_AVQ', { date: '2026-01-11', avq: AVQ }), ev('RECUEIL_SEQUENCE', { du: '2026-01-10', dp: { code: 'F20.0' }, da: [{ code: 'Z59.0' }] }), ev('RECUEIL_MESURE', { mesure: 'M1', detail })], bord = ev('RECUEIL_SEJOUR', { du: '2026-01-10', entree: '8/5', codePostal: '75001' });
+  const lire = (evts, p) => { const o = { config: cfg, maintenant: MAINTENANT, ids: ['P1'], periodes: p }; return { f, sj, r: R.completer(R.reduire(evts), f, sj, seqs(f, sj, cfg)[0], o) }; };
+  const manque = lire(e.concat([ev('RECUEIL_SEJOUR', { du: '2026-01-10', entree: '8/5' })]), periodes); assert.deepEqual(manque.r.points.map((x) => x.libelle), ['Code postal de résidence à saisir']); assert.equal(R.officiels([manque]).ecartees, 1);
+  const o = R.officiels([lire(e.concat([bord]), periodes)]), l = o.rps[0], pos = (x, a, b) => x.slice(a - 1, b);
+  assert.equal(l.length, 154 + 8);
+  assert.deepEqual([[1, 9], [10, 18], [19, 21], [22, 41], [42, 49], [50, 50], [51, 55], [56, 59], [60, 79], [80, 87], [88, 89], [90, 97], [98, 99], [100, 103], [104, 108], [109, 109], [111, 118], [119, 126], [127, 135], [136, 141], [143, 150], [151, 154], [155, 162]].map((x) => pos(l, x[0], x[1]).trimEnd()),
+    ['999999999', '999999998', 'P12', '0001', '03021980', '2', '75001', '01', '7900001', '10012026', '85', '20012026', '8', '1001', '99G01', '1', '10012026', '20012026', '010000001', '121132', 'F200', '0100', 'Z590']);
+  assert.equal(o.fichcomp.length, 2); o.fichcomp.forEach((x) => assert.equal(x.length, 113)); const m = o.fichcomp[1];
+  assert.deepEqual([[10, 11], [12, 31], [39, 39], [40, 51], [52, 63], [71, 71], [72, 83], [84, 95], [96, 113]].map((x) => pos(m, x[0], x[1]).trimEnd()), ['19', '7900001', 'B', '120120261030', '120120261200', '1', '120120260800', '120120261200', '20000000000000001A']);
+  assert.equal(pos(m, 64, 70), pos(o.fichcomp[0], 64, 70)); assert.notEqual(pos(m, 32, 38), pos(o.fichcomp[0], 32, 38));
+  const cours = R.officiels([lire(e.concat([bord]), [Object.assign({}, periodes[0], { fin: null })])]); assert.deepEqual([cours.fichcomp.length, cours.enCours], [0, 1]);
+  assert.throws(() => essai('RECUEIL_SEJOUR', { du: '2026-01-10', codePostal: '750' }, ['CADRE']), /Code postal/); assert.equal(R.options({ recueil: { '*': { finess: '12' } } }, 'U1').finess, '');
 });
 
 test('Jeu de démonstration : saisies acceptées, tous les états montrés', () => {

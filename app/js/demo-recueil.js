@@ -22,14 +22,14 @@
     function diag(p, du, h, dp, da) { ajouter(h, 'RECUEIL_SEQUENCE', p, { du: du, dp: { code: dp, libelle: 'Code de démonstration (fictif)' }, da: (da || []).map(function (x) { return { code: x, libelle: 'Code de démonstration (fictif)' }; }), legal: '' }, true); }
     // P01 : toutes les séquences codées, dépendance à jour, entrée codée
     avq('P01', -24 * 40 + 3, [2, 1, 1, 1, 3, 2]); avq('P01', -5, [1, 1, 1, 1, 2, 2]);
-    ajouter(-24 * 39, 'RECUEIL_SEJOUR', 'P01', { du: jour(entrees.P01), entree: '8/5', sortie: '' }, true);
+    ajouter(-24 * 39, 'RECUEIL_SEJOUR', 'P01', { du: jour(entrees.P01), entree: '8/5', sortie: '', codePostal: '75001' }, true);
     bornes('P01').forEach(function (du, i) { diag('P01', du, -4 + i / 10, 'F20.0', i ? ['Z59.0'] : []); });
     // P02 : première séquence codée, dépendance jamais cotée dans la séquence en cours
     avq('P02', -24 * 35 + 4, [2, 2, 1, 1, 3, 1]); diag('P02', jour(entrees.P02), -3.5, 'F31.1');
-    ajouter(-3.4, 'RECUEIL_SEJOUR', 'P02', { du: jour(entrees.P02), entree: '6/1', sortie: '' }, true);
+    ajouter(-3.4, 'RECUEIL_SEJOUR', 'P02', { du: jour(entrees.P02), entree: '6/1', sortie: '', codePostal: '75001' }, true);
     // P03 : dépendance ancienne ; P05 : jamais cotée ; P04 (unité 2) : cotée
     avq('P03', -24 * 59, [1, 1, 1, 1, 2, 1]); diag('P03', jour(entrees.P03), -3.3, 'F20.0');
-    ajouter(-3.2, 'RECUEIL_SEJOUR', 'P03', { du: jour(entrees.P03), entree: '8', sortie: '' }, true);
+    ajouter(-3.2, 'RECUEIL_SEJOUR', 'P03', { du: jour(entrees.P03), entree: '8', sortie: '', codePostal: '75001' }, true);
     avq('P04', -24 * 19, [3, 2, 2, 1, 4, 3]);
   } });
   // Relectures : elles portent l'empreinte de la séquence, donc calculées une fois tout le reste du jeu connu

@@ -250,9 +250,10 @@ with parcours() as (a, ctx, nav):
     dim.get_by_role('button', name=re.compile('^Marquer comme relue')).click(); time.sleep(1); verifier('Relue le' in dim.inner_text() and dim.locator('.badge', has_text='Relue').count() == 1, 'séquence relue'); capture(a, 'information-medicale-sequence'); a.keyboard.press('Escape'); time.sleep(0.6)
     fdim = []; suivi_dim = lambda d: fdim.append(d); a.on('download', suivi_dim)
     a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.8); verifier('ne contiennent aucun nom' in dim.inner_text() and 'à compléter' in dim.inner_text(), 'fichier : bilan et mise en garde'); capture(a, 'information-medicale-fichier')
-    dim.get_by_role('button', name='Enregistrer les fichiers').click(); time.sleep(2.5); a.remove_listener('download', suivi_dim)
-    tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]
-    verifier(len(tdim) == 2 and 'Diagnostic principal' in tdim[0] and 'F311' in tdim[0] and 'ALPHA' not in tdim[0] and 'Type de mesure' in tdim[1], 'fichier : deux tableaux, sans nom')
+    dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(3000); a.remove_listener('download', suivi_dim)   # wait_for_timeout : les téléchargements ne sont signalés que pendant un appel
+    tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; print('    fichiers :', [d.suggested_filename for d in fdim])
+    verifier(len(tdim) >= 3 and 'Diagnostic principal' in tdim[0] and 'F311' in tdim[0] and 'ALPHA' not in tdim[0] and 'Type de mesure' in tdim[1], 'fichier : deux tableaux, sans nom')
+    verifier(len(tdim) >= 3 and tdim[2].startswith('999999999999999999P12') and all((len(x) - 154) % 8 == 0 for x in tdim[2].splitlines()), 'fichier : séquences complètes au format officiel')
     a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P02'); time.sleep(0.8)
     a.locator('.im-sequence summary').first.click() if not a.locator('.im-sequence details[open]').count() else None; a.get_by_role('button', name=re.compile('^Compléter la mesure')).first.click(); time.sleep(0.6)
     dim.get_by_role('button', name=re.compile('^Répondre « Non »')).click(); verifier(all(v == '0' for v in dim.locator('fieldset select').evaluate_all('l => l.map(x => x.value)')), 'motifs d’une mesure : questions restantes à « Non »'); capture(a, 'information-medicale-mesure')

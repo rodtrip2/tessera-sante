@@ -200,7 +200,7 @@
       // Secours du DPI (0.135.0) : prescriptions toujours ouvertes dans la démonstration (par défaut : seulement pendant un incident)
       cfg('secours', { modules: { '*': { prescriptions: 'toujours', transmissions: 'toujours', observations: 'toujours', social: 'toujours' } }, postes: { '*': { actif: true } } });
       // Information médicale (0.160.0) : l'unité 2 n'a pas encore de numéro d'unité médicale
-      cfg('recueil', { U1: { um: '1001', forme: '01' } });
+      cfg('recueil', { '*': { finess: '999999999' }, U1: { um: '1001', forme: '01', secteur: '99G01' } });
       // Conservation des données (ANS-5, 0.103.0, fictif) : durées courtes pour montrer un patient échu
       cfg('conservation', { patientsAns: 1, registreAns: 2, organisationMois: 12 });
       // Catégories : préréglages de l'établissement, une catégorie ajoutée pour tous, une propre à l'Unité 2 (fictives)

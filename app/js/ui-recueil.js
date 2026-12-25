@@ -123,11 +123,12 @@
     return { el: h('div', { class: 'grille-2' }, h('label', {}, titre, m), lp), sel: m, lire: function () { return m.value ? m.value + (p.value && !lp.hidden ? '/' + p.value : '') : ''; } };
   }
   function modaleSejour(f, sj, r, apres) {
-    var e = champBord('Mode d’entrée', 'Provenance', R.ENTREES, r.entree), so = r.derniere ? champBord('Mode de sortie', 'Destination', R.SORTIES, r.sortie) : null;
-    return U.modale('Entrée et sortie — ' + RX.nomP(f), h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Entrée le ' + fr(r.debutPassage) + (r.derniere ? ', sortie le ' + fr(r.au) + (sj.modeSortie ? ' (' + sj.modeSortie + ')' : '') : '') + '.' }), e.el, so ? so.el : h('small', { class: 'muted', text: 'La sortie se code sur la dernière séquence du séjour.' })),
+    var e = champBord('Mode d’entrée', 'Provenance', R.ENTREES, r.entree), so = r.derniere ? champBord('Mode de sortie', 'Destination', R.SORTIES, r.sortie) : null, cp = h('input', { type: 'text', maxlength: 5, class: 'champ-court', autocomplete: 'off', value: r.codePostal || '' });
+    return U.modale('Entrée et sortie — ' + RX.nomP(f), h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Entrée le ' + fr(r.debutPassage) + (r.derniere ? ', sortie le ' + fr(r.au) + (sj.modeSortie ? ' (' + sj.modeSortie + ')' : '') : '') + '.' }), e.el, so ? so.el : h('small', { class: 'muted', text: 'La sortie se code sur la dernière séquence du séjour.' }),
+      h('label', {}, 'Code postal de résidence', cp), h('small', { class: 'muted', text: 'Pour une résidence à l’étranger : 99, puis le code du pays de l’Insee.' + (r.officiel.finess ? '' : ' Facultatif : demandé seulement par le format officiel.') })),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         var b = R.saisies(st(), RX.idsDe(f), sj.id).bords.filter(function (y) { return y.du === r.debutPassage; }).pop();
-        await s().enregistrer('RECUEIL_SEJOUR', { patientId: f.id, sejour: sj.id, service: r.service, du: r.debutPassage, entree: e.lire(), sortie: so ? so.lire() : b ? b.sortie : '', nom: RX.moi() });
+        await s().enregistrer('RECUEIL_SEJOUR', { patientId: f.id, sejour: sj.id, service: r.service, du: r.debutPassage, entree: e.lire(), sortie: so ? so.lire() : b ? b.sortie : '', codePostal: cp.value.trim().toUpperCase(), nom: RX.moi() });
         U.toast('Entrée et sortie enregistrées.'); if (apres) apres();
       } }], { focus: e.sel });
   }
@@ -215,16 +216,18 @@
 
   // ------------------------------------------------------------ Fichier pour l'information médicale
   function modaleFichier() {
-    var depuis = h('select', {}, h('option', { value: vue.mois, text: 'Le mois de ' + moisClair(vue.mois) }), h('option', { value: vue.mois.slice(0, 4) + '-01', text: 'Depuis janvier ' + vue.mois.slice(0, 4) })), bilan = h('div', { class: 'pile serre', 'aria-live': 'polite' }), l = [];
+    var depuis = h('select', {}, h('option', { value: vue.mois, text: 'Le mois de ' + moisClair(vue.mois) }), h('option', { value: vue.mois.slice(0, 4) + '-01', text: 'Depuis janvier ' + vue.mois.slice(0, 4) })), bilan = h('div', { class: 'pile serre', 'aria-live': 'polite' }), l = [], off = null;
     function maj() {
       l = duService(depuis.value, vue.mois).filter(function (y) { return y.r.close && peut(y.f, y.r.service, 'RECUEIL_FICHIER'); });
       var inc = l.filter(function (y) { return y.r.points.length; }).length, nr = l.filter(function (y) { return !y.r.points.length && R.etat(y.r) !== 'relue'; }).length;
       bilan.replaceChildren(h('p', {}, h('b', { text: l.length + (l.length > 1 ? ' séquences terminées' : ' séquence terminée') }), inc ? ', dont ' + inc + ' à compléter' : '', nr ? (inc ? ' et ' : ', dont ') + nr + ' à relire' : '', '.'));
-      if (inc || nr) bilan.appendChild(h('p', { class: 'alerte', text: 'Elles figurent dans le fichier avec leurs points à compléter. L’information médicale ne pourra pas les utiliser telles quelles.' }));
+      off = R.officiels(l);
+      if (l.length && l[0].r.officiel.finess) bilan.appendChild(h('p', { text: 'Format officiel de l’ATIH : ' + off.rps.length + (off.rps.length > 1 ? ' séquences complètes' : ' séquence complète') + ', ' + off.fichcomp.length + (off.fichcomp.length > 1 ? ' périodes' : ' période') + ' d’isolement ou de contention.' + (off.ecartees ? ' Les séquences incomplètes en sont écartées.' : '') + (off.enCours ? ' Mesures encore en cours, à reprendre dans un prochain fichier : ' + off.enCours + '.' : '') }));
+      if (inc || nr) bilan.appendChild(h('p', { class: 'alerte', text: 'Elles figurent dans les tableaux avec leurs points à compléter. L’information médicale ne pourra pas les utiliser telles quelles.' }));
     }
     depuis.addEventListener('change', maj); maj();
     return U.modale('Fichier pour l’information médicale', h('div', { class: 'pile' }, h('p', { class: 'muted', text: mesServices().map(U.libService).join(', ') }), h('label', {}, 'Période', depuis), bilan,
-      h('p', { class: 'info', text: 'Deux tableaux sont enregistrés sur ce poste : les séquences, puis l’isolement et la contention. Ils ne contiennent aucun nom, mais les numéros des patients et leurs diagnostics, en clair. Remettez-les par la voie prévue par l’établissement, puis supprimez-les du poste.' })),
+      h('p', { class: 'info', text: 'Deux tableaux sont enregistrés sur ce poste : les séquences, puis l’isolement et la contention. Le numéro FINESS réglé dans l’administration y ajoute les mêmes données au format officiel. Ces fichiers ne contiennent aucun nom, mais les numéros des patients et leurs diagnostics, en clair. Remettez-les par la voie prévue par l’établissement, puis supprimez-les du poste.' })),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer les fichiers', classe: 'primaire', action: async function () {
         if (!l.length) throw new Error('Aucune séquence terminée sur cette période.');
         var par = {}, enc = new TextEncoder(), suffixe = (depuis.value === vue.mois ? '' : depuis.value + '_') + vue.mois + '.csv';
@@ -234,7 +237,9 @@
         for (var sv in par) await s().enregistrer('RECUEIL_FICHIER', { service: sv, du: depuis.value, au: vue.mois, nombre: par[sv].length, incompletes: par[sv].filter(function (y) { return y.r.points.length; }).length, sequences: par[sv].map(function (y) { return [y.sj.id, y.r.du, y.r.empreinte]; }), nom: RX.moi() });
         U.telechargerOctets('information-medicale_sequences_' + suffixe, enc.encode(SIC.csv.ecrire(R.lignesSequences(l.map(function (y) { return y.r; })))), 'text/csv;charset=utf-8');
         U.telechargerOctets('information-medicale_isolement-contention_' + suffixe, enc.encode(SIC.csv.ecrire(R.lignesMesures(l))), 'text/csv;charset=utf-8');
-        U.toast('Deux fichiers enregistrés sur ce poste.');
+        if (off.rps.length) U.telechargerOctets('information-medicale_RPS-P12_' + suffixe.replace('.csv', '.txt'), enc.encode(off.rps.join('\r\n') + '\r\n'), 'text/plain;charset=us-ascii');
+        if (off.fichcomp.length) U.telechargerOctets('information-medicale_FICHCOMP-19_' + suffixe.replace('.csv', '.txt'), enc.encode(off.fichcomp.join('\r\n') + '\r\n'), 'text/plain;charset=us-ascii');
+        U.toast('Fichiers enregistrés sur ce poste.');
       } }]);
   }
 
@@ -296,7 +301,8 @@
     var etab = portee === '*', brut = (cfg().recueil || {})[portee], o = R.options(cfg(), etab ? undefined : portee);
     function coche(t, v) { var c = h('input', { type: 'checkbox', checked: !!v }); return { c: c, el: h('label', { class: 'case' }, c, h('span', { text: t })) }; }
     function sel(l, v) { return h('select', {}, l.map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === v }); })); }
-    var champ = sel([['psy', 'Psychiatrie, temps complet'], ['aucun', 'Non concerné']], o.champ), forme = sel(R.FORMES.map(function (x) { return [x.code, x.code + ' — ' + x.libelle]; }), o.forme), um = h('input', { type: 'text', maxlength: 20, value: o.um });
+    var champ = sel([['psy', 'Psychiatrie, temps complet'], ['aucun', 'Non concerné']], o.champ), forme = sel(R.FORMES.map(function (x) { return [x.code, x.code + ' — ' + x.libelle]; }), o.forme), um = h('input', { type: 'text', maxlength: 4, value: o.um }), secteur = h('input', { type: 'text', maxlength: 5, placeholder: 'Ex. 99G01', value: o.secteur });
+    var finess = h('input', { type: 'text', maxlength: 9, inputmode: 'numeric', value: o.finess }), geo = h('input', { type: 'text', maxlength: 9, inputmode: 'numeric', value: ((cfg().recueil || {})[portee] || {}).finessGeo || '' });
     var delai = h('input', { type: 'number', min: 0, max: 365, value: o.delaiAvq }), rappel = h('input', { type: 'number', min: 0, max: 31, value: o.rappel }), det = coche('Demander les motifs de chaque mesure d’isolement et de contention', o.detailMesures), rel = coche('Exiger la relecture de toutes les séquences avant de préparer le fichier', o.relectureExigee);
     var legaux = {}, sorties = {}, optS = [['', 'À coder par l’agent']];
     R.SORTIES.forEach(function (x) { optS.push([x.code, x.code + ' — ' + x.libelle]); x.suites.filter(function (y) { return y[0]; }).forEach(function (y) { optS.push([x.code + '/' + y[0], x.code + '/' + y[0] + ' — ' + x.libelle + ', ' + y[1].toLowerCase()]); }); });
@@ -307,13 +313,19 @@
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Information médicale' }), h('label', { class: 'en-ligne' }, 'Portée', h('select', { onchange: function (e) { portee = e.target.value; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x, text: x === '*' ? 'Tout l’établissement' : U.libService(x), selected: x === portee }); }))),
       !etab ? h('p', { class: 'muted', text: brut ? 'Ce service a ses propres réglages.' : 'Ce service suit les réglages de l’établissement ; enregistrer lui en donne de propres.' }) : null,
       h('p', { class: 'info', text: 'Demandez au département d’information médicale le numéro et la forme d’activité de chaque unité, et faites-lui relire les correspondances. Un changement s’applique aussi aux séquences passées.' }),
-      h('div', { class: 'grille-2' }, h('label', {}, 'Champ du recueil', champ), h('label', {}, 'Forme d’activité', forme), etab ? null : h('label', {}, 'Numéro de l’unité médicale', um)),
+      h('div', { class: 'grille-2' }, h('label', {}, 'Champ du recueil', champ), h('label', {}, 'Forme d’activité', forme), etab ? null : h('label', {}, 'Numéro de l’unité médicale', um), etab ? h('label', {}, 'Numéro FINESS d’inscription', finess) : h('label', {}, 'Secteur (facultatif)', secteur), h('label', {}, 'Numéro FINESS géographique, s’il est différent', geo)),
+      etab ? h('small', { class: 'muted', text: 'FINESS : numéro national de l’établissement. Une fois renseigné, Tessera prépare aussi les fichiers au format officiel et demande le code postal de résidence.' }) : null,
       h('label', { class: 'en-ligne' }, 'Redemander la dépendance après', delai, 'jours (0 : seulement à chaque séquence)'), h('label', { class: 'en-ligne' }, 'Rappeler les séquences du mois précédent à partir du', rappel, 'du mois'), det.el, rel.el, correspondances,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
         var v = { champ: champ.value, forme: forme.value, delaiAvq: Number(delai.value), rappel: Number(rappel.value), detailMesures: det.c.checked, relectureExigee: rel.c.checked };
         if (delai.value === '' || !Number.isInteger(v.delaiAvq) || v.delaiAvq < 0 || v.delaiAvq > 365) { U.alerte('Le délai de réévaluation va de 0 à 365 jours.'); return; }
         if (rappel.value === '' || !Number.isInteger(v.rappel) || v.rappel < 0 || v.rappel > 31) { U.alerte('Le jour du rappel va de 0 à 31.'); return; }
-        if (!etab) v.um = um.value.trim();
+        var g = geo.value.trim().toUpperCase(), fi = finess.value.trim().toUpperCase(), se = secteur.value.trim().toUpperCase(), nu = um.value.trim().toUpperCase();
+        if ((g && !R.RE_FINESS.test(g)) || (etab && fi && !R.RE_FINESS.test(fi))) { U.alerte('Un numéro FINESS compte neuf caractères.'); return; }
+        if (!etab && se && !R.RE_SECTEUR.test(se)) { U.alerte('Secteur : le département, une lettre (G, I, P, Z ou D), puis deux chiffres.'); return; }
+        if (!etab && nu && !R.RE_UM.test(nu)) { U.alerte('Numéro de l’unité médicale : quatre lettres ou chiffres au plus.'); return; }
+        v.finessGeo = g; if (etab) v.finess = fi;
+        if (!etab) { v.um = nu; v.secteur = se; }
         else { v.legaux = {}; Object.keys(legaux).forEach(function (k) { v.legaux[k] = legaux[k].value; }); v.sorties = {}; Object.keys(sorties).forEach(function (k) { v.sorties[k] = sorties[k].value; }); }
         ecrire(v);
       } }, 'Enregistrer'), brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, etab ? 'Reprendre les réglages proposés' : 'Revenir aux réglages de l’établissement') : null));
@@ -326,7 +338,7 @@
       function noter(l, jour, element, contenu) { res.push({ libelle: element + ' du ' + fr(jour), entete: entete, cellules: [fr(jour), element, contenu, RX.auteur(l.par, l.nom)] }); }
       x.avq.forEach(function (a) { noter(a, a.date, 'Dépendance', R.AVQ.map(function (v) { return v.libelle + ' ' + a.avq[v.code]; }).join(', ') + ' (' + K.score(a.avq) + ' sur 24)'); });
       x.sequences.forEach(function (a) { noter(a, a.du, 'Diagnostics codés', [a.dp ? 'principal : ' + code(a.dp) : '', a.da.length ? 'associés : ' + a.da.map(code).join(' ; ') : '', a.legal ? 'mode légal : ' + nom(R.LEGAUX, a.legal) : ''].filter(Boolean).join(' | ')); });
-      x.bords.forEach(function (a) { noter(a, a.du, 'Entrée et sortie codées', ['entrée : ' + bord(R.ENTREES, R.couple(a.entree, R.ENTREES)), a.sortie ? 'sortie : ' + bord(R.SORTIES, R.couple(a.sortie, R.SORTIES)) : ''].filter(Boolean).join(' | ')); });
+      x.bords.forEach(function (a) { noter(a, a.du, 'Entrée et sortie codées', ['entrée : ' + bord(R.ENTREES, R.couple(a.entree, R.ENTREES)), a.sortie ? 'sortie : ' + bord(R.SORTIES, R.couple(a.sortie, R.SORTIES)) : '', a.codePostal ? 'code postal : ' + a.codePostal : ''].filter(Boolean).join(' | ')); });
       Object.keys(x.mesures).forEach(function (k) { var a = x.mesures[k]; noter(a, T.local(new Date(a.le).getTime()).slice(0, 10), 'Motifs d’une mesure', [a.type ? nom(R.TYPES_MESURE, a.type) : ''].concat(R.DETAIL_MESURE.filter(function (c) { return a.detail[c.code] && a.detail[c.code] !== '0'; }).map(function (c) { return c.libelle + ' : ' + c.valeurs.filter(function (v) { return v[0] === a.detail[c.code]; })[0][1].toLowerCase(); })).filter(Boolean).join(' | ')); });
     });
     return res;
