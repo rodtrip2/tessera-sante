@@ -155,7 +155,10 @@
   function panneaux() {
     return [h('section', { class: 'panneau pile', 'data-essais': '' }, h('h2', { text: 'Essais de Tessera' }), bloc(function (codes) { lancer(codes, U.rendreContenu); })), erreurs(),
       h('section', { class: 'panneau pile' }, h('h2', { text: 'Essais du poste' }),
-        h('p', { text: 'Ce que le navigateur ne voit pas : Windows, PowerShell, droits sur les dossiers, démarrage, copies, gardien, clés USB, sauvegarde du DPI. Dans le dossier réseau de Tessera, double-cliquez sur « tester-ce-poste.cmd », ou utilisez le bouton « Tester ce poste » du gardien (page Réglages). Un second rapport est créé sur le bureau, sans nom d’agent ni de patient.' }))];
+        h('p', { text: 'Ce que le navigateur ne voit pas : Windows, PowerShell, droits sur les dossiers, démarrage, copies, gardien, clés USB, sauvegarde du DPI. Dans le dossier réseau de Tessera, double-cliquez sur « tester-ce-poste.cmd », ou utilisez le bouton « Tester ce poste » du gardien (page Réglages). Un second rapport est créé sur le bureau, sans nom d’agent ni de patient.' })),
+      h('section', { class: 'panneau pile', 'data-analyse-dpi': '' }, h('h2', { text: 'Structure de la sauvegarde du DPI' }),
+        h('p', { text: 'Une page à part lit le dossier de sauvegarde du DPI sur ce poste, sans réseau, et prépare un rapport de structure où les noms, dates et numéros sont masqués. Elle s’essaie d’abord avec une sauvegarde fictive.' }),
+        h('div', { class: 'actions gauche' }, h('a', { class: 'btn', href: 'analyse-dpi.html', target: '_blank', rel: 'noopener' }, 'Ouvrir la page d’analyse')))];
   }
   /** Fenêtre des essais : avant la connexion, et depuis « À propos ». */
   async function modale() {

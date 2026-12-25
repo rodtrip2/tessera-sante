@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Analyse de la sauvegarde du DPI (0.159.0) : page autonome, sans connexion à Tessera ni compte. Aucune connexion sortante,
+    aucun cadre, aucune image, aucun script extérieur : les documents choisis ne peuvent pas quitter le poste.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Analyse de la sauvegarde du DPI</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icone-32.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <noscript>Cette page nécessite JavaScript.</noscript>
+  <main id="analyse" class="analyse-dpi pile"></main>
+  <script src="js/version.js"></script>
+  <script src="js/xlsx.js"></script>
+  <script src="js/analyse-dpi/masque.js"></script>
+  <script src="js/analyse-dpi/pdf-lecture.js"></script>
+  <script src="js/analyse-dpi/analyse.js"></script>
+  <script src="js/analyse-dpi/exemples.js"></script>
+  <script src="js/analyse-dpi/ecran.js"></script>
+</body>
+</html>
