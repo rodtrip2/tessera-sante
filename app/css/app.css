@@ -2153,3 +2153,30 @@ main.analyse-dpi { max-width: 1100px; }
 .im-code small:empty { display: none; }
 .im-agenda { list-style: none; margin: 0; padding: 0; }
 .im-agenda li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+
+/* Documents légaux (0.164.0) */
+.lg-filtres { flex-wrap: wrap; }
+.lg-liste { list-style: none; margin: 0; padding: 0; }
+.lg-ligne { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.lg-liste > .lg-ligne:first-child { border-top: 0; }
+.lg-ligne small { display: block; color: var(--ink-2); }
+.lg-date { flex: 0 0 150px; }
+.lg-quoi { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.lg-quoi details p { margin: 4px 0 0; color: var(--ink-2); font-size: .9rem; }
+.lg-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.lg-page > * { min-width: 0; }
+.lg-page textarea, .lg-page input[type="text"], .lg-page select { width: 100%; }
+@media (max-width: 900px) { .lg-page { grid-template-columns: minmax(0, 1fr); } }
+.lg-colonne { display: grid; gap: 10px; }
+.lg-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; margin: 0; }
+.lg-auto dt { color: var(--ink-2); font-size: .85rem; }
+.lg-auto dd { margin: 0; font-weight: 600; }
+.lg-apercu { padding: 14px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); }
+.lg-papier { max-width: 640px; min-height: 520px; margin: 0 auto; padding: 32px 28px; background: #fff; color: #111; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); font-size: .9rem; }
+.lg-papier p { margin: 0; min-height: 1.3em; white-space: pre-line; overflow-wrap: anywhere; }
+.lg-papier .lg-titre { margin: 10px 0 4px; text-align: center; font-size: 1.15rem; font-weight: 700; }
+.lg-papier .lg-gras { font-weight: 700; }
+.lg-entete { margin-bottom: 14px; white-space: pre-line; font-size: .82rem; color: #444; }
+.lg-rempli { background: #e3f1e7; }
+.lg-manque { background: #fbefcf; }
+.lg-modele { font-family: var(--mono); font-size: .85rem; }
