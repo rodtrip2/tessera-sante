@@ -276,7 +276,7 @@
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { ecrire({ textes: { pourquoi: lire(p), effets: lire(f) } }); } }, 'Enregistrer'), o.textesPropres ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire({ textes: null }); } }, 'Reprendre les textes proposés') : null));
   }
 
-  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_BILAN: 'Bilan de l’incident ou de l’exercice', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste' };
+  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_BILAN: 'Bilan de l’incident ou de l’exercice', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste', SECOURS_RELECTURE: 'Saisies d’un poste retiré relues' };
   SIC.modules.completerInterface('secours', {
     vues: { incident: vueIncident, reprise: vueReprise, postes: function () { return U.postes.vue(); }, sauvegarde: function () { return U.sauvegardeDpi.vue(); } },
     pastille: pastille, informations: informations,

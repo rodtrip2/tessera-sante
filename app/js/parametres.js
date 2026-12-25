@@ -31,7 +31,7 @@
   var RANGEMENT = {
     'admin-accueil': 'accueil',
     'admin|services': 'etablissement',
-    'admin|comptes': 'agents', 'admin|roles': 'agents', groupes: 'agents', 'admin-equipe|equipe-intervenants': 'agents', 'admin-equipe|equipe-prets': 'agents', 'admin-patients|acces-clinique': 'agents',
+    'admin|comptes': 'agents', 'admin|roles': 'agents', 'admin|connexions': 'agents', 'cadre-connexions': 'agents', groupes: 'agents', 'admin-equipe|equipe-intervenants': 'agents', 'admin-equipe|equipe-prets': 'agents', 'admin-patients|acces-clinique': 'agents',
     'admin|securite': 'securite',
     'admin|sauvegardes': 'donnees', 'admin-patients|conservation': 'donnees', 'admin-patients|consultations': 'donnees', journal: 'donnees',
     'admin|affichage': 'affichage', 'cadre-aujourdhui': 'affichage',

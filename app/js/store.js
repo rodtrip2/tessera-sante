@@ -504,16 +504,17 @@
   // consultations\AAAA\MM\<agent>-<n>-<aléa>.json : un lot de traces, chiffré et signé, jamais modifié ; un mois entier
   // est supprimé à la fin de la durée de conservation (consultations.js). consultations\reperes\<agent>.enc : dernier
   // numéro de lot écrit par l'agent (chiffré par la clé de plateforme).
+  // `rep` : autre registre tenu de la même façon (« connexions », 0.158.0).
   function partiesMois(mois) { var m = /^(\d{4})-(\d{2})$/.exec(mois || ''); if (!m) throw new Error('Mois inattendu : ' + mois); return [m[1], m[2]]; }
-  Dossier.prototype.ecrireConsultation = async function (mois, nom, objet) {
+  Dossier.prototype.ecrireConsultation = async function (mois, nom, objet, rep) {
     if (!/^[a-zA-Z0-9_-]+\.json$/.test(nom)) throw new Error('Nom de lot inattendu.');
-    var dir = await this.sousDossier(['consultations'].concat(partiesMois(mois)), true);
+    var dir = await this.sousDossier([rep || 'consultations'].concat(partiesMois(mois)), true);
     await this.ecrireFichier(dir, nom, new TextEncoder().encode(JSON.stringify(objet)), true);
   };
   /** Lots d'un mois : [{ nom, objet }] (fichier illisible : objet null). */
-  Dossier.prototype.lireConsultations = async function (mois) {
+  Dossier.prototype.lireConsultations = async function (mois, rep) {
     var dir, res = [];
-    try { dir = await this.sousDossier(['consultations'].concat(partiesMois(mois)), false); } catch (e) { return res; }
+    try { dir = await this.sousDossier([rep || 'consultations'].concat(partiesMois(mois)), false); } catch (e) { return res; }
     for await (var f of dir.values()) {
       if (f.kind !== 'file' || !/\.json$/.test(f.name)) continue;
       var o = await this.lireFichier(dir, f.name), objet = null;
@@ -523,9 +524,9 @@
     return res;
   };
   /** Mois qui ont des traces (« AAAA-MM »), triés. */
-  Dossier.prototype.moisConsultations = async function () {
+  Dossier.prototype.moisConsultations = async function (rep) {
     var res = [], racine;
-    try { racine = await this.sousDossier(['consultations'], false); } catch (e) { return res; }
+    try { racine = await this.sousDossier([rep || 'consultations'], false); } catch (e) { return res; }
     for await (var an of racine.values()) {
       if (an.kind !== 'directory' || !/^\d{4}$/.test(an.name)) continue;
       for await (var m of an.values()) if (m.kind === 'directory' && /^\d{2}$/.test(m.name)) res.push(an.name + '-' + m.name);
@@ -533,25 +534,25 @@
     return res.sort();
   };
   /** Supprime les traces d'un mois (purge à la fin de la durée de conservation). */
-  Dossier.prototype.supprimerMoisConsultations = async function (mois) {
+  Dossier.prototype.supprimerMoisConsultations = async function (mois, rep) {
     var p = partiesMois(mois), an;
-    try { an = await this.sousDossier(['consultations', p[0]], false); } catch (e) { return; }
+    try { an = await this.sousDossier([rep || 'consultations', p[0]], false); } catch (e) { return; }
     try { await an.removeEntry(p[1], { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
     var reste = false;
     for await (var x of an.values()) { reste = !!x; if (reste) break; }
-    if (!reste) { try { await (await this.sousDossier(['consultations'], false)).removeEntry(p[0], { recursive: true }); } catch (e) { /* déjà absent */ } }
+    if (!reste) { try { await (await this.sousDossier([rep || 'consultations'], false)).removeEntry(p[0], { recursive: true }); } catch (e) { /* déjà absent */ } }
   };
-  Dossier.prototype.ecrireRepereConsultations = async function (cle, agent, repere) {
-    var dir = await this.sousDossier(['consultations', 'reperes'], true), nom = agent.replace(/[^a-zA-Z0-9_-]/g, '_') + '.enc';
-    await this.ecrireFichier(dir, nom, await C.chiffrerJSON(cle, Object.assign({ agent: agent }, repere), 'repere-consultations:' + nom));
+  Dossier.prototype.ecrireRepereConsultations = async function (cle, agent, repere, rep) {
+    var dir = await this.sousDossier([rep || 'consultations', 'reperes'], true), nom = agent.replace(/[^a-zA-Z0-9_-]/g, '_') + '.enc';
+    await this.ecrireFichier(dir, nom, await C.chiffrerJSON(cle, Object.assign({ agent: agent }, repere), 'repere-' + (rep || 'consultations') + ':' + nom));
   };
   /** Repères de tous les agents : { agent: n } (repère illisible écarté). */
-  Dossier.prototype.lireReperesConsultations = async function (cle) {
+  Dossier.prototype.lireReperesConsultations = async function (cle, rep) {
     var res = {}, dir;
-    try { dir = await this.sousDossier(['consultations', 'reperes'], false); } catch (e) { return res; }
+    try { dir = await this.sousDossier([rep || 'consultations', 'reperes'], false); } catch (e) { return res; }
     for await (var f of dir.values()) {
       if (f.kind !== 'file' || !/\.enc$/.test(f.name)) continue;
-      try { var r = await C.dechiffrerJSON(cle, await this.lireFichier(dir, f.name), 'repere-consultations:' + f.name); if (r && r.agent) res[r.agent] = +r.n || 0; } catch (e) { /* illisible */ }
+      try { var r = await C.dechiffrerJSON(cle, await this.lireFichier(dir, f.name), 'repere-' + (rep || 'consultations') + ':' + f.name); if (r && r.agent) res[r.agent] = +r.n || 0; } catch (e) { /* illisible */ }
     }
     return res;
   };
@@ -563,7 +564,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'connexions', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -1105,6 +1106,8 @@
     for (var i = 0; i < chemins.length; i++) {
       var c = chemins[i], x = a[c], y = b[c];
       if (c === 'coffre.json') continue;
+      // Mois échu d'un registre (connexions, consultations) : retiré de la copie, jamais recopié ; ici, purgé par l'administrateur
+      if (options.echu && options.echu(c)) { if (y) await y.parent.removeEntry(y.nom); continue; }
       // Clés d'un document effacé (0.34.0) : supprimées des deux côtés, jamais recopiées depuis l'autre dossier
       var ke = /^documents-cles\/(DC[0-9a-f]{8,32})\.json$/.exec(c);
       // Session (0.109.0) : seulement si l'effacement du document figure au journal du module ; une marque « .efface »

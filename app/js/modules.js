@@ -67,8 +67,8 @@
     return 0;
   }
   function versionSocle() { var g = typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null); return (g && g.SIC && g.SIC.VERSION) || ''; }
-  // Préfixes des clés propres du socle (données ajoutées, traces des consultations)
-  var PREFIXES_SOCLE = ['d-', 'r-'];
+  // Préfixes des clés propres du socle (données ajoutées, traces des consultations, historique des connexions)
+  var PREFIXES_SOCLE = ['d-', 'r-', 'h-'];
   /**
    * Clés propres déclarées sans code (0.123.0) : une clé par service, nommée `<prefixe>s.<code>`,
    * remise aux agents affectés au service qui ont droit au module ; `journal(type, data)` range la saisie d'un service

@@ -39,7 +39,7 @@
     'ui-audits',
     'ui-formalites',
     'ui-acces-clinique',
-    'ui-consultations',
+    'ui-consultations', 'ui-connexions',
     'ui-identite',
     'ui-conservation',
     'ui-formations',
