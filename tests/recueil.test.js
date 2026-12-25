@@ -8,7 +8,7 @@ globalThis.self = globalThis;
 globalThis.SIC = Object.assign(globalThis.SIC || {}, { rules: require('../app/js/rules.js'), crypto: require('../app/js/crypto.js'), validations: require('../app/js/validations.js') });
 SIC.noyauJournal = require('../app/js/noyau-journal.js'); SIC.model = require('../app/js/model.js'); SIC.modules = require('../app/js/modules.js');
 require('../app/js/module-isocont.js');
-const R = require('../app/js/module-recueil.js');
+const R = require('../app/js/module-recueil.js'), RA = require('../app/js/recueil-actes.js');
 const ETAT = { etat: 'accord', date: '2026-12-22', auteur: 'Directeur des soins (fictif)', dpoInforme: '2026-12-21' };
 const CFG = { validations: { etats: { 'information-medicale': ETAT } }, services: [{ code: 'U1', libelle: 'U1' }, { code: 'U2', libelle: 'U2' }], recueil: { U1: { um: '1001' }, U2: { um: '1002' } } };
 const ms = (x) => new Date(x).getTime(), iso = (x) => new Date(x).toISOString(), MAINTENANT = ms('2026-04-10T12:00');
@@ -91,7 +91,7 @@ test('Droits et contrôles : livré désactivé ; infirmier cote, cadre et méde
   ['AS', 'SECRETAIRE', 'ADMIN'].forEach((r) => assert.throws(() => essai('RECUEIL_AVQ', a, [r]), /rôle/, r)); assert.throws(() => essai('RECUEIL_FICHIER', { du: '2026-01', au: '2026-01' }, ['MEDECIN']), /rôle/);
   assert.throws(() => essai('RECUEIL_AVQ', { date: '2026-01-11', avq: { habillage: 1 } }, ['IDE']), /six/); assert.throws(() => essai('RECUEIL_AVQ', { date: '2026-05-01', avq: AVQ }, ['IDE']), /à venir/);
   const refus = (o, r) => assert.throws(() => essai('RECUEIL_SEQUENCE', Object.assign({}, q, o), ['CADRE']), r);
-  refus({ dp: { code: 'X84' } }, /cause externe/); refus({ dp: { code: 'bouffée' } }, /CIM-10/); refus({ dp: null, da: [{ code: 'F20.0' }] }, /principal/); refus({ da: [{ code: 'F20.0' }] }, /répété/); refus({ legal: '2' }, /inconnu/);
+  refus({ dp: { code: 'X84' } }, /cause externe/); refus({ dp: { code: 'bouffée' } }, /CIM-10/); refus({ dp: null, da: [{ code: 'F20.0' }] }, /principal/); refus({ da: [{ code: 'F20.0' }] }, /répété/); refus({ legal: '2' }, /inconnu/); assert.equal(R.options({}, 'U1').sorties['Sortie contre avis médical'], '4');
   essai('RECUEIL_SEJOUR', { du: '2026-01-10', entree: '6/1' }, ['CADRE']); assert.throws(() => essai('RECUEIL_SEJOUR', { du: '2026-01-10', entree: '6/9' }, ['CADRE']), /inconnus/);
   assert.deepEqual(SIC.validations.catalogue().filter((x) => x.module === 'recueil').map((x) => [x.code, x.existante]), [['information-medicale', false]]);
 });
@@ -137,8 +137,51 @@ test('Format officiel : positions de l’ATIH (RPS P12, FICHCOMP 19), séquences
   assert.throws(() => essai('RECUEIL_SEJOUR', { du: '2026-01-10', codePostal: '750' }, ['CADRE']), /Code postal/); assert.equal(R.options({ recueil: { '*': { finess: '12' } } }, 'U1').finess, '');
 });
 
+const AMBU = Object.assign({}, CFG, { recueil: { '*': { finess: '999999999' }, U1: { um: '1001' }, U2: { champ: 'aucun', ambulatoire: true, umAmbu: '2001', formeAmbu: '30', secteur: '99G01' } } });
+const acte = (o) => Object.assign({ id: 'A1', patientId: 'P1', service: 'U2', date: '2026-02-10', nature: 'E', lieu: 'L01', modalite: 'P', categorie: 'I', nombre: 1, liberal: false }, o);
+const evA = (type, data, le) => ({ v: 1, id: 'a' + (++n), at: iso(le || '2026-02-11T10:00'), by: 'ide', type, data });
+const lireActes = (evts, f) => { const st = R.reduire(evts); return Object.values(st.actes).map((a) => ({ f, r: R.actes.completer(st, f, a, { config: AMBU, maintenant: MAINTENANT, ids: [f.id] }) })); };
+
+test('Acte ambulatoire : règles de la grille EDGARX, droits, service concerné seulement', () => {
+  const ok = (o) => assert.equal(RA.defaut(acte(o)), ''), ko = (o, r) => assert.match(RA.defaut(acte(o)), r);
+  ok({}); ok({ nature: 'D', lieu: 'LNA', modalite: 'A', categorie: 'A' }); ok({ categorie: 'X', nombre: 2, liberal: true }); ok({ modalite: 'M', nombre: 2 });
+  ko({ nature: '' }, /nature/); ko({ nature: 'R' }, /sans lieu/); ko({ lieu: 'LNA' }, /lieu/); ko({ categorie: 'Y' }, /deux/); ko({ modalite: 'M' }, /deux/); ko({ nombre: 10 }, /1 à 9/); ko({ liberal: true }, /médecins/);
+  ['IDE', 'CADRE', 'MEDECIN'].forEach((r) => essai('RECUEIL_ACTE', acte(), [r], AMBU)); ['AS', 'SECRETAIRE', 'ADMIN'].forEach((r) => assert.throws(() => essai('RECUEIL_ACTE', acte(), [r], AMBU), /rôle/));
+  assert.throws(() => essai('RECUEIL_ACTE', acte({ service: 'U1' }), ['IDE'], AMBU), /ne relève pas/); assert.throws(() => essai('RECUEIL_ACTE', acte({ date: '2026-05-01' }), ['IDE'], AMBU), /à venir/);
+  const s = { patientId: 'P1', service: 'U2', du: '2026-02-01', dp: { code: 'F20.0' }, da: [], legal: '1', codePostal: '75001' }; essai('RECUEIL_SUIVI', s, ['MEDECIN'], AMBU);
+  assert.throws(() => essai('RECUEIL_SUIVI', s, ['IDE'], AMBU), /rôle/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { codePostal: '75' }), ['CADRE'], AMBU), /Code postal/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { dp: { code: 'Y49.3' } }), ['CADRE'], AMBU), /cause externe/);
+  assert.deepEqual([R.options(CFG, 'U1').ambulatoire, R.options(AMBU, 'U2').umAmbu], [false, '2001']);
+});
+
+test('Acte ambulatoire : codage du suivi selon la date, correction, retrait, agenda, patient hospitalisé', () => {
+  const f = fiche(), suivi = (du, code) => evA('RECUEIL_SUIVI', { patientId: 'P1', service: 'U2', du, dp: { code }, da: [], legal: '1', codePostal: '75001' });
+  const s = [suivi('2026-02-05', 'F20.0'), suivi('2026-03-01', 'F31.1')], a = (o) => evA('RECUEIL_ACTE', acte(o));
+  const dps = lireActes(s.concat([a({ id: 'A0', date: '2026-01-20' }), a({}), a({ id: 'A2', date: '2026-03-01' })]), f).map((y) => y.r.dp.code); assert.deepEqual(dps, ['F20.0', 'F20.0', 'F31.1']);
+  let st = R.reduire([a({ agenda: 'P1|1|entretien' }), a({ nombre: 2, agenda: 'P1|1|entretien' })]); assert.deepEqual([st.actes.A1.nombre, st.actes.A1.modifie, !!st.agenda['P1|1|entretien']], [2, true, true]);
+  st = R.reduire([a({ agenda: 'P1|1|entretien' }), evA('RECUEIL_ACTE_RETRAIT', { id: 'A1', motif: 'Déjà relevé' })]); assert.deepEqual([st.actes, st.agenda], [{}, {}]);
+  assert.ok(R.reduire([evA('RECUEIL_ACTE_RETRAIT', { agenda: 'P1|2|activite', motif: 'Acte non réalisé' })]).agenda['P1|2|activite']);
+  assert.throws(() => essai('RECUEIL_ACTE_RETRAIT', { id: 'A1' }, ['IDE'], AMBU), /motif/);
+  // Séjour du 1er au 20 février dans l'unité 1 : jamais d'acte pendant, permis le jour d'entrée et le jour de sortie
+  const h = fiche({ sejours: [sejour({ entree: '2026-02-01', sortie: '2026-02-20' })] }), o = { config: AMBU, maintenant: MAINTENANT };
+  assert.deepEqual(['2026-01-31', '2026-02-01', '2026-02-02', '2026-02-19', '2026-02-20'].map((j) => R.actes.hospitalise(h, j, o)), [false, false, true, true, false]);
+  const lg = fiche({ sejours: [sejour({ entree: '2026-01-10', sortie: '2026-02-20' })] }); assert.equal(R.actes.hospitalise(lg, '2026-01-31', o), true);   // coupure de fin de mois
+  assert.ok(lireActes(s.concat([a({})]), h)[0].r.points.some((p) => p.quoi === 'acte'));
+  // Accueil familial thérapeutique : les actes restent permis
+  assert.equal(R.actes.hospitalise(h, '2026-02-10', { config: { recueil: { U1: { forme: '04' } } }, maintenant: MAINTENANT }), false);
+});
+
+test('Acte ambulatoire : fichier au format officiel P14, tableau sans nom, actes incomplets écartés', () => {
+  const f = fiche({ nom: 'NOMFICTIF' }), s = evA('RECUEIL_SUIVI', { patientId: 'P1', service: 'U2', du: '2026-02-01', dp: { code: 'F20.0' }, da: [{ code: 'Z59.0' }], legal: '1', codePostal: '75001' });
+  const l = lireActes([s, evA('RECUEIL_ACTE', acte({ nature: 'D', lieu: 'LNA', modalite: 'A', categorie: 'A' }))], f), o = R.actes.officiels(l), x = o.raa[0], pos = (a, b) => x.slice(a - 1, b).trimEnd();
+  assert.equal(x.length, 96 + 8);
+  assert.deepEqual([[1, 9], [10, 18], [19, 21], [22, 41], [42, 49], [50, 50], [51, 55], [56, 59], [60, 63], [64, 68], [69, 69], [70, 77], [78, 79], [80, 82], [83, 83], [84, 84], [85, 85], [86, 86], [87, 94], [95, 96], [97, 104]].map((p) => pos(p[0], p[1])),
+    ['999999999', '999999999', 'P14', '0001', '03021980', '2', '75001', '30', '2001', '99G01', '1', '10022026', 'D', 'LNA', 'A', 'A', '1', '', 'F200', '01', 'Z590']);
+  assert.deepEqual(R.actes.officiels(lireActes([evA('RECUEIL_ACTE', acte())], f)), { raa: [], ecartes: 1 });
+  const t = R.actes.lignes(l); assert.equal(t[0].length, t[1].length); assert.doesNotMatch(JSON.stringify(t), /nomfictif/i);
+});
+
 test('Jeu de démonstration : saisies acceptées, tous les états montrés', () => {
-  const PT = SIC.modules.obtenir('patients'), IC = SIC.modules.obtenir('isocont'); SIC.recueil = R; require('../app/js/demo.js');
+  const PT = SIC.modules.obtenir('patients'), IC = SIC.modules.obtenir('isocont'); SIC.recueil = R; SIC.recueilActes = RA; require('../app/js/demo.js');
   const l = SIC.donneesFictives({}), cfg = {}; l.filter((e) => e.type === 'CONFIG').forEach((e) => { cfg[e.data.cle] = e.data.valeur; });
   const roles = { 'demo-a': ['IDE'], 'demo-d': ['CADRE'] }, maintenant = Date.now(), saisies = l.filter((e) => R.TYPES.includes(e.type)); assert.ok(saisies.length > 10);
   saisies.forEach((e) => R.controler(e.type, e.data, { compte: { id: e.by, roles: roles[e.by] }, config: cfg, maintenant }));

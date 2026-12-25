@@ -52,3 +52,20 @@ Demande du porteur du 25 décembre 2026 (« Développe le module atih »), d'apr
 - **Limites** : fichiers officiels jamais essayés avec les logiciels de contrôle de l'ATIH ; ni ambulatoire, ni temps partiel, ni médecine, chirurgie, obstétrique ; actes et transports non recueillis ; formes d'activité et numéros d'unité non datés (un changement s'applique aussi au passé).
 - **À reprendre dans** : `docs/architecture.md` (nouvelle section, liste des modules de `CLAUDE.md`), `docs/fiche-technique.md`, `docs/fiche-projet.md`, `docs/evolutions-futures.md`, `kit/13`, `kit/14`, `kit/17`, guides IDE et cadre, `CHANGELOG.md`.
 - **À valider** : accord et consignes du médecin de l'information médicale (correspondances des modes légaux, de sortie, comptage de l'isolement aux jours limites, règle des 48 heures entre deux mesures, type de chaque contention, forme et voie de remise du tableau) ; qui code les diagnostics ; patient détenu en soins sans consentement codé « personne détenue » ; « sortie contre avis médical » laissée à coder par l'agent ; essai des fichiers officiels avec les logiciels de l'ATIH ; double saisie avec le DPI ; durée de conservation (délégué à la protection des données).
+
+## 0.161.0 — Information médicale : actes ambulatoires
+
+Suite demandée par le porteur le 25 décembre 2026 (« Oui, continue »). Même fonction « information-medicale », livrée désactivée ; les actes s'activent en plus **service par service**.
+
+- **Fichiers** : `app/js/recueil-actes.js` (règles), `ui-recueil-actes.js` (écrans), onglet « Actes ambulatoires » visible seulement si un service en relève.
+- **Saisies** : `RECUEIL_ACTE` (un acte par patient ; corriger remplace, l'ancien reste au journal), `RECUEIL_ACTE_RETRAIT` (acte retiré, ou événement de l'agenda écarté, motif obligatoire), `RECUEIL_SUIVI` (diagnostics, mode légal, code postal, valables pour tous les actes du patient dans le service à partir d'une date). `RECUEIL_FICHIER` porte `genre: 'actes'`.
+- **Réglages par service** : `ambulatoire`, `formeAmbu` (codes 30 à 33), `umAmbu` (numéro à part : une unité médicale n'a qu'une forme d'activité).
+- **Règles** (guide du RIM-P 2026, appendice 2, grille EDGARX) : nature, lieu, modalité, métier, nombre d'intervenants ; démarche, réunion et téléexpertise sans lieu ; plusieurs patients seulement pour un groupe ; jamais d'acte pendant une hospitalisation à temps plein, en soins post-aigus ou en centre de crise (jours d'entrée et de sortie permis) ; activité réalisée seulement.
+- **Agenda** : entretiens, activités et accompagnements terminés des 14 derniers jours proposés, à relever ou à écarter.
+- **Patient d'un autre service** : trouvé par son numéro exact ou sa date de naissance ; seuls son nom et son service s'affichent.
+- **Fichier** : tableau, et format officiel RAA P14 (96 caractères, 8 par diagnostic associé) si le FINESS est réglé ; actes incomplets écartés.
+- **Droits par défaut** : actes pour les infirmiers, cadres et médecins ; suivi codé par les cadres et médecins ; à ouvrir par l'établissement aux aides-soignants, psychologues et assistants sociaux.
+- **Correction de la 0.160.0** : « sortie contre avis médical » codée 4 par défaut (guide, § 2.1.1) ; le point correspondant de « À valider » tombe.
+- **Limites** : établissements anciennement financés par dotation (pas les cliniques) ; un patient en hôpital de jour la même demi-journée n'est pas détecté ; un acte incomplet n'empêche pas les autres.
+- **À reprendre dans** : mêmes documents que la 0.160.0.
+- **À valider** : forme d'activité et numéro d'unité de chaque service, délai de 14 jours, métiers qui relèvent, codage du suivi par patient plutôt que par acte (médecin de l'information médicale) ; recherche d'un patient d'un autre service (délégué à la protection des données).
