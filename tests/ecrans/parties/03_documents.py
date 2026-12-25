@@ -112,7 +112,7 @@ with parcours() as (a, ctx, nav):
     a.locator('nav.onglets button', has_text='Corbeille').click(); time.sleep(1.5)
     verifier('Ancienne note' in a.locator('main').inner_text() and 'effacé dans 5 jour(s)' in a.locator('main').inner_text(), 'corbeille : effacement définitif dans 30 jours')
     fenetre(a, 'Administration')
-    a.locator('nav.onglets button', has_text='Documents').first.click(); time.sleep(1)
+    nom_exact(a, 'nav.onglets button', 'Documents').first.click(); time.sleep(1)
     verifier(a.get_by_label('Durée de la corbeille (jours)').count() == 1, 'administration : durée de la corbeille réglable')
     fenetre(a, 'Documents')
     a.locator('nav.onglets button', has_text='Modèles').click(); time.sleep(1.5)
