@@ -93,3 +93,14 @@ Demande du porteur du 25 décembre 2026 (« Tu peux continuer sur l'hospitalisat
 - **Limites** : ateliers thérapeutiques (code 23) absents des formats 2027, non proposés ; pas de séances des établissements privés ; un passage entre deux unités à temps partiel ouvre deux prises en charge, alors que le guide y voit un seul séjour ; une venue de moins de 3 heures ne se relève pas ; fichiers jamais essayés avec les logiciels de contrôle de l'ATIH.
 - **À reprendre dans** : mêmes documents que la 0.160.0.
 - **À valider** (médecin de l'information médicale) : venue du dernier jour du mois comptée dans le mois qui se termine ; séquence d'un mois sans venue transmise à zéro ; type de venue d'une nuitée codé 1 ; modalité sur deux caractères cadrée à gauche ; réunion ou non des deux fichiers RPS.
+
+## 0.163.0 — Information médicale : isolement et contention seulement
+
+Le porteur a indiqué le 25 décembre 2026 que ces mesures « seront probablement les seules à être fournies dans un premier temps ». Réglage ajouté par Claude dans ce sens, désactivé par défaut, à confirmer par le porteur.
+
+- **Réglage** `recueil.mesuresSeules` (établissement, puis service ; le cadre règle ses services) : « Fournir seulement l’isolement et la contention ».
+- **Effet** : seules les séquences avec une mesure sont montrées ; à compléter : numéro de séjour, mode légal, type de chaque contention, motifs (si demandés). Ni dépendance, ni diagnostics, ni entrée et sortie, ni temps partiel, ni actes ambulatoires, ni leurs rappels. Rien n’est effacé : tout revient si la case est décochée.
+- **Fichiers** : tableau de l’isolement et de la contention et, si le FINESS est réglé, FICHCOMP 19 ; aucun RPS.
+- **Relecture** : l’empreinte ne porte que sur les mesures, le séjour et le mode légal ; changer le réglage fait apparaître les séquences déjà relues ou transmises comme modifiées.
+- **À reprendre dans** : mêmes documents que la 0.160.0 ; guide du cadre (réglage).
+- **À valider** (médecin de l’information médicale) : le numéro de séjour de Tessera doit être celui des résumés de séquence produits par le dossier patient informatisé.

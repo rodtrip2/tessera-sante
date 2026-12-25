@@ -59,7 +59,7 @@
       { code: 'connu', libelle: 'Patient connu', valeurs: [['0', 'Non'], ['1', 'De l’équipe qui réalise la mesure'], ['2', 'D’une autre équipe, qui a transmis des éléments']] }]);
   var DETAIL_MESURE = MOTIFS_MESURE.concat(CONTEXTE_MESURE);
   var RE_FINESS = /^[0-9][0-9AB][0-9]{7}$/, RE_SECTEUR = /^[0-9][0-9AB][GIPZD][0-9]{2}$/, RE_POSTAL = /^[0-9][0-9AB][0-9]{3}$/, RE_UM = /^[0-9A-Z]{1,4}$/i;
-  var DEFAUT = { champ: 'psy', forme: '01', um: '', delaiAvq: 30, rappel: 5, detailMesures: true, relectureExigee: false };
+  var DEFAUT = { champ: 'psy', forme: '01', um: '', delaiAvq: 30, rappel: 5, detailMesures: true, relectureExigee: false, mesuresSeules: false };
 
   function paire(x) { return { code: x[0], libelle: x[1] }; }
   function objet(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
@@ -89,13 +89,15 @@
     res.finess = propre(et, 'finess', RE_FINESS); res.finessGeo = propre(r[service], 'finessGeo', RE_FINESS) || propre(et, 'finessGeo', RE_FINESS) || res.finess;
     res.delaiAvq = premier('delaiAvq', function (v) { return Number.isInteger(v) && v >= 0 && v <= 365; }, DEFAUT.delaiAvq);
     res.rappel = premier('rappel', function (v) { return Number.isInteger(v) && v >= 0 && v <= 31; }, DEFAUT.rappel);
-    ['detailMesures', 'relectureExigee'].forEach(function (k) { res[k] = premier(k, function (v) { return typeof v === 'boolean'; }, DEFAUT[k]); });
+    ['detailMesures', 'relectureExigee', 'mesuresSeules'].forEach(function (k) { res[k] = premier(k, function (v) { return typeof v === 'boolean'; }, DEFAUT[k]); });
     // Actes ambulatoires (0.161.0) : activés service par service ; une unité médicale n'a qu'une forme d'activité, d'où un numéro à part
     res.ambulatoire = objet(r[service]).ambulatoire === true; res.umAmbu = propre(r[service], 'umAmbu', RE_UM);
     res.formeAmbu = trouver(Actes.FORMES, objet(r[service]).formeAmbu) ? r[service].formeAmbu : '30';
     // Temps partiel (0.162.0) : même principe
     res.partiel = objet(r[service]).partiel === true; res.umPartiel = propre(r[service], 'umPartiel', RE_UM);
     res.formePartiel = trouver(Venues.FORMES, objet(r[service]).formePartiel) ? r[service].formePartiel : '20';
+    // Isolement et contention seulement (0.163.0) : le reste du recueil est laissé de côté, ses réglages sont gardés
+    if (res.mesuresSeules) { res.ambulatoire = false; res.partiel = false; }
     // Correspondances : communes à l'établissement
     res.legaux = Object.assign({}, LEGAL_DEFAUT); Object.keys(objet(et.legaux)).forEach(function (k) { var v = et.legaux[k]; if (v === '' || trouver(LEGAUX, v)) res.legaux[k] = v; });
     res.sorties = Object.assign({}, SORTIES_DEFAUT); Object.keys(objet(et.sorties)).forEach(function (k) { var v = et.sorties[k]; if (v === '' || couple(v, SORTIES)) res.sorties[k] = v; });
@@ -272,6 +274,7 @@
   function empreinte(v) { var s = JSON.stringify(v), a = 0x811c9dc5, b = 0x1000193; for (var i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); b = Math.imul(b + s.charCodeAt(i), 2654435761) ^ (b >>> 13); } return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'); }
   /**
    * `o` : { config, maintenant, ids, periodes (du patient, null si l'agent ne lit pas Isocont) }.
+   * Avec le réglage « isolement et contention seulement », seul ce que demande leur fichier est à compléter (`mesuresSeules`).
    * Rend la séquence complétée de : dependance, dp, da, legal, entree, sortie, isolement, mesures, points, relecture, transmise.
    */
   function completer(st, fiche, sj, seq, o) {
@@ -292,30 +295,38 @@
     r.mesures = periodesDe(typees, seq).map(function (p) { p.chaine = ch[p.mesure + '|' + p.debut]; return p; });
     r.codePostal = b ? b.codePostal : ''; r.officiel = op;
 
-    if (!seq.um) point('unite', 'Numéro de l’unité médicale à régler');
-    if (!fiche.ipp) point('fiche', 'Numéro du patient (IPP) manquant');
-    if (!sj.iep) point('fiche', 'Numéro du séjour manquant');
-    if (texte(fiche.ipp, 99).length > 20 || texte(sj.iep, 99).length > 20) point('fiche', 'Numéro du patient ou du séjour trop long (20 caractères au plus)');
-    if (op.finess && !r.codePostal) point('sejour', 'Code postal de résidence à saisir');
-    if (!date(fiche.naissance)) point('fiche', 'Date de naissance manquante');
-    if (!fiche.sexe) point('fiche', 'Sexe manquant');
-    if (!r.legal) point('sequence', 'Mode légal de soins à préciser');
-    if (!ent) point('sejour', 'Mode d’entrée à coder'); else if (!ent.precision && !trouver(ENTREES, ent.mode).facultatif) point('sejour', 'Provenance à préciser');
-    if (seq.derniere) { if (!sor) point('sejour', 'Mode de sortie à coder'); else if (!sor.precision && !trouver(SORTIES, sor.mode).facultatif) point('sejour', 'Destination à préciser'); }
-    // Facultative en accueil familial thérapeutique
-    if (seq.forme !== '04') { if (!r.dependance.evaluation) point('dependance', 'Dépendance à coter'); else if (!r.dependance.faite) point('dependance', 'Dépendance à confirmer pour cette séquence'); else if (r.dependance.ancienne) point('dependance', 'Dépendance à réévaluer'); }
-    var df = defautDiagnostics(r.dp, r.da); if (df) point('sequence', df);
+    r.mesuresSeules = op.mesuresSeules;
+    if (r.mesuresSeules) {
+      if (r.mesures.length && !sj.iep) point('fiche', 'Numéro du séjour manquant');
+      if (r.mesures.length && texte(sj.iep, 99).length > 20) point('fiche', 'Numéro du séjour trop long (20 caractères au plus)');
+      if (r.mesures.length && !r.legal) point('sequence', 'Mode légal de soins à préciser');
+    } else pointsSequence();
     if (plein && !o.periodes) point('isolement', 'Isolement et contention : votre rôle ne lit pas ces mesures');
     var sansType = {}, sansDetail = {}; r.mesures.forEach(function (m) { if (!m.type) sansType[m.mesure] = 1; else if (op.detailMesures && !m.complete) sansDetail[m.mesure] = 1; });
     if (Object.keys(sansType).length) point('mesures', 'Type de contention à préciser');
     if (Object.keys(sansDetail).length) point('mesures', 'Motifs à compléter pour ' + Object.keys(sansDetail).length + (Object.keys(sansDetail).length > 1 ? ' mesures' : ' mesure'));
     r.points = points; r.close = !!seq.au;
     r.valeurs = valeurs(fiche, sj, r);
-    r.empreinte = empreinte([r.valeurs, r.mesures.map(function (m) { return [m.mesure, m.type, m.debut, m.fin, DETAIL_MESURE.map(function (k) { return m.detail[k.code] || ''; })]; })]);
+    r.empreinte = empreinte([r.mesuresSeules ? [sj.iep || '', r.legal] : r.valeurs, r.mesures.map(function (m) { return [m.mesure, m.type, m.debut, m.fin, DETAIL_MESURE.map(function (k) { return m.detail[k.code] || ''; })]; })]);
     var rel = dans(x.relectures, seq), tr = ((st && st.transmises) || {})[sj.id + '|' + seq.du] || null;
     r.relecture = rel ? Object.assign({ aJour: rel.empreinte === r.empreinte }, rel) : null;
     r.transmise = tr ? Object.assign({ aJour: tr.empreinte === r.empreinte }, tr) : null;
     return r;
+    function pointsSequence() {
+      if (!seq.um) point('unite', 'Numéro de l’unité médicale à régler');
+      if (!fiche.ipp) point('fiche', 'Numéro du patient (IPP) manquant');
+      if (!sj.iep) point('fiche', 'Numéro du séjour manquant');
+      if (texte(fiche.ipp, 99).length > 20 || texte(sj.iep, 99).length > 20) point('fiche', 'Numéro du patient ou du séjour trop long (20 caractères au plus)');
+      if (op.finess && !r.codePostal) point('sejour', 'Code postal de résidence à saisir');
+      if (!date(fiche.naissance)) point('fiche', 'Date de naissance manquante');
+      if (!fiche.sexe) point('fiche', 'Sexe manquant');
+      if (!r.legal) point('sequence', 'Mode légal de soins à préciser');
+      if (!ent) point('sejour', 'Mode d’entrée à coder'); else if (!ent.precision && !trouver(ENTREES, ent.mode).facultatif) point('sejour', 'Provenance à préciser');
+      if (seq.derniere) { if (!sor) point('sejour', 'Mode de sortie à coder'); else if (!sor.precision && !trouver(SORTIES, sor.mode).facultatif) point('sejour', 'Destination à préciser'); }
+      // Facultative en accueil familial thérapeutique
+      if (seq.forme !== '04') { if (!r.dependance.evaluation) point('dependance', 'Dépendance à coter'); else if (!r.dependance.faite) point('dependance', 'Dépendance à confirmer pour cette séquence'); else if (r.dependance.ancienne) point('dependance', 'Dépendance à réévaluer'); }
+      var df = defautDiagnostics(r.dp, r.da); if (df) point('sequence', df);
+    }
   }
   /** 'cours', 'completer', 'relire', 'modifiee' (depuis la relecture) ou 'relue'. */
   function etat(r) { return !r.close ? 'cours' : r.points.length ? 'completer' : !r.relecture ? 'relire' : r.relecture.aJour ? 'relue' : 'modifiee'; }
@@ -374,7 +385,7 @@
     var res = { rps: [], fichcomp: [], ecartees: 0, enCours: 0 };
     l.forEach(function (y) {
       if (!y.r.close || y.r.points.length || !y.r.officiel.finess) { res.ecartees++; return; }
-      res.rps.push(ligneRps(y.f, y.sj, y.r));
+      if (!y.r.mesuresSeules) res.rps.push(ligneRps(y.f, y.sj, y.r));
       y.r.mesures.forEach(function (m) { if (typeof m.fin !== 'number') res.enCours++; else res.fichcomp.push(ligneFichcomp(y.sj, y.r, m)); });
     });
     return res;
@@ -453,7 +464,7 @@
     clesBrisDeGlace: true,
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: ['RECUEIL_FICHIER'] },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { recueil: T.controlerReglage } },
-    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance' }, { code: 'venues', libelle: 'Temps partiel', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).partiel; }); } }, { code: 'actes', libelle: 'Actes ambulatoires', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).ambulatoire; }); } }, { code: 'patient', libelle: 'Séquences du patient' }] },
+    vues: { onglets: [{ code: 'sequences', libelle: 'Séquences du service' }, { code: 'dependance', libelle: 'Dépendance', visible: function (c) { var l = (c && c.services) || []; return !l.length || l.some(function (x) { return !options(c, x.code).mesuresSeules; }); } }, { code: 'venues', libelle: 'Temps partiel', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).partiel; }); } }, { code: 'actes', libelle: 'Actes ambulatoires', visible: function (c) { return Object.keys(objet(c && c.recueil)).some(function (k) { return options(c, k).ambulatoire; }); } }, { code: 'patient', libelle: 'Séquences du patient' }] },
     avis: [{ code: FONCTION, libelle: 'Information médicale : recueil de psychiatrie (RIM-P) préparé pour le département d’information médicale', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
       description: 'Séquences des séjours de psychiatrie à temps complet, venues en hôpital de jour ou de nuit et actes ambulatoires, dans les services réglés. Séquences calculées à partir des séjours, des modes de soins et des mesures d’isolement et de contention ; dépendance, diagnostics et motifs des mesures codés par les rôles réglés. Le recueil est placé sous la responsabilité du médecin de l’information médicale : à activer avec son accord et selon ses consignes. Tessera ne transmet rien : il prépare des tableaux, et des fichiers au format de l’ATIH si l’établissement donne son numéro FINESS, en clair, sans nom ni prénom mais avec les numéros du patient et du séjour, enregistrés sur le poste de l’agent. Le dossier patient informatisé reste la référence : risque de double saisie. Désactivé : module masqué, données conservées.',
       ou: 'Administration → Information médicale ; Rôles et accès' }],
