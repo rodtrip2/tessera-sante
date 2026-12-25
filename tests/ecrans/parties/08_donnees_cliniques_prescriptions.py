@@ -284,4 +284,25 @@ with parcours() as (a, ctx, nav):
     tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; verifier(len(tdim) == 4 and not any('HOTEL' in x for x in tdim) and tdim[2].startswith('999999999999999999P12') and tdim[3].startswith('999999999187900208') and all(len(x) == 47 for x in tdim[3].splitlines()), 'fichiers du temps partiel : tableaux sans nom, RPS et détail des venues')
     a.locator('tr[data-partiel^=TP-DEMO1]').last.get_by_role('button', name=re.compile('^Venues')).click(); time.sleep(0.6); dim.get_by_role('button', name=re.compile('^Retirer la venue')).last.click(); time.sleep(0.6); dim.get_by_label('Motif').select_option('Erreur de saisie'); dim.get_by_role('button', name='Retirer', exact=True).click(); time.sleep(1.2)
     verifier(not a.evaluate("!!SIC.ui.recueil.etat().venues['TP-DEMO1']['%s']" % jven), 'venue retirée'); a.keyboard.press('Escape'); time.sleep(0.6)
+    # Isolement et contention seulement (0.163.0) : écrans, fichiers et onglets limités à ces mesures, puis retour au recueil complet
+    a.evaluate("async () => { const r = JSON.parse(JSON.stringify(SIC.ui.config().recueil)); r['*'].mesuresSeules = true; await SIC.ui.enregistrerConfig([['recueil', r]]); }"); time.sleep(1.5)
+    a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'sequences')"); time.sleep(1.2)
+    # Le mois affiché est resté celui de la séquence relue : revenir au mois en cours, où sont les mesures de la démonstration
+    jmois = a.get_by_label('Mois', exact=True); jmois.fill(a.evaluate("SIC.recueil.jourDe(Date.now()).slice(0, 7)")); jmois.dispatch_event('change'); time.sleep(0.8)
+    a.get_by_role('button', name=re.compile('^Toutes')).click(); time.sleep(0.8)
+    for _ in range(3):
+        if a.locator('tr[data-sequence]', has_text='période').count(): break
+        a.get_by_role('button', name='Mois précédent').click(); time.sleep(0.8)
+    tseul = a.locator('main').inner_text(); verifier('Isolement et contention, ' in tseul and 'Diagnostic principal' not in tseul and a.locator('tr[data-sequence]', has_text='période').count() >= 1 and a.get_by_role('tab', name='Dépendance').count() == 0, 'isolement et contention seulement : liste limitée aux mesures'); capture(a, 'information-medicale-isolement-seul')
+    a.locator('tr[data-sequence]', has_text='période').first.get_by_role('button', name=re.compile('^Ouvrir')).click(); time.sleep(0.8)
+    verifier('Dépendance' not in dim.inner_text() and 'Jours de présence' not in dim.inner_text() and 'Isolement et contention' in dim.inner_text(), 'isolement et contention seulement : rien d’autre à coder')
+    dim.get_by_role('button', name=re.compile('^(Modifier|Préciser) le mode légal')).click(); time.sleep(0.6); verifier(dim.get_by_label('Diagnostic principal : code CIM-10').count() == 0 and dim.get_by_label('Mode légal de soins').count() == 1, 'isolement et contention seulement : mode légal corrigé sans diagnostic'); a.keyboard.press('Escape'); time.sleep(0.5); a.keyboard.press('Escape'); time.sleep(0.6)
+    a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.6); capture(a, 'information-medicale-fichier-isolement-seul'); tfic = dim.inner_text()
+    verifier('Un tableau de l’isolement et de la contention' in tfic and 'Deux tableaux' not in tfic, 'isolement et contention seulement : un seul tableau annoncé')
+    # Selon le jour du mois, la démonstration n'a pas toujours de mesure dans une séquence terminée
+    if not re.search(r'\b0 séquence terminée', tfic):
+        fdim.clear(); a.on('download', suivi_dim); dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(2500); a.remove_listener('download', suivi_dim)
+        tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; verifier(1 <= len(tdim) <= 2 and 'Type de mesure' in tdim[0] and 'Diagnostic principal' not in tdim[0] and all(len(x) == 113 for y in tdim[1:] for x in y.splitlines()), 'isolement et contention seulement : aucun fichier de séquences')
+    else: a.keyboard.press('Escape'); time.sleep(0.6)
+    a.evaluate("async () => { const r = JSON.parse(JSON.stringify(SIC.ui.config().recueil)); delete r['*'].mesuresSeules; await SIC.ui.enregistrerConfig([['recueil', r]]); }"); time.sleep(1.5)
     a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)

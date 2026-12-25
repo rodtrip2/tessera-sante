@@ -137,6 +137,23 @@ test('Format officiel : positions de l’ATIH (RPS P12, FICHCOMP 19), séquences
   assert.throws(() => essai('RECUEIL_SEJOUR', { du: '2026-01-10', codePostal: '750' }, ['CADRE']), /Code postal/); assert.equal(R.options({ recueil: { '*': { finess: '12' } } }, 'U1').finess, '');
 });
 
+test('Isolement et contention seulement : rien d’autre à compléter, fichier officiel de ces seules mesures', () => {
+  const cfg = (o) => Object.assign({}, CFG, { recueil: { '*': Object.assign({ finess: '999999999' }, o), U1: { um: '1001', ambulatoire: true, partiel: true } } }), seul = cfg({ mesuresSeules: true });
+  const f = fiche(), sj = sejour({ sortie: '2026-01-20' }), t = (x) => ms('2026-01-12T' + x), detail = {}; R.DETAIL_MESURE.forEach((x) => { detail[x.code] = '0'; });
+  const p = [{ mesure: 'C1', patientId: 'P1', nature: 'Contention', debut: t('08:00'), fin: t('10:30') }], e = [ev('RECUEIL_MESURE', { mesure: 'C1', typeMesure: 'C', detail })];
+  const lire = (evts, periodes, c, s) => { const o = { config: c || seul, maintenant: MAINTENANT, ids: ['P1'], periodes }; return { f, sj: s || sj, r: R.completer(R.reduire(evts), f, s || sj, seqs(f, s || sj, o.config)[0], o) }; };
+  assert.equal(R.options(CFG, 'U1').mesuresSeules, false); assert.deepEqual([R.options(cfg(), 'U1').ambulatoire, R.options(seul, 'U1').ambulatoire, R.options(seul, 'U1').partiel], [true, false, false]);
+  assert.deepEqual(lire([], [], seul).r.points, []);                                                                     // aucune mesure : rien à demander
+  assert.deepEqual(lire([], p, seul).r.points.map((x) => x.libelle), ['Type de contention à préciser']);
+  assert.deepEqual(lire(e, p, seul, sejour({ sortie: '2026-01-20', iep: '' })).r.points.map((x) => x.libelle), ['Numéro du séjour manquant']);
+  assert.deepEqual(lire([], null, seul).r.points.map((x) => x.quoi), ['isolement']);
+  const complet = R.officiels([lire(e, p, cfg())]), o = R.officiels([lire(e, p, seul)]);
+  assert.deepEqual([complet.fichcomp.length, complet.ecartees], [0, 1]); assert.deepEqual([o.rps.length, o.fichcomp.length, o.ecartees], [0, 1, 0]); assert.equal(o.fichcomp[0].length, 113);
+  // Une saisie étrangère à ces mesures ne remet pas la relecture en cause
+  assert.equal(lire(e, p, seul).r.empreinte, lire(e.concat([ev('RECUEIL_AVQ', { date: '2026-01-11', avq: AVQ })]), p, seul).r.empreinte);
+  const onglet = R.contrat.vues.onglets.find((x) => x.code === 'dependance'); assert.deepEqual([onglet.visible(cfg()), onglet.visible(seul), onglet.visible(Object.assign({}, seul, { recueil: { U1: { mesuresSeules: true } } }))], [true, false, true]);
+});
+
 const VENUES = ['RECUEIL_PRISE', 'RECUEIL_PRISE_RETRAIT', 'RECUEIL_VENUE', 'RECUEIL_VENUE_RETRAIT'];
 const AMBU = Object.assign({}, CFG, { recueil: { '*': { finess: '999999999' }, U1: { um: '1001' }, U2: { champ: 'aucun', ambulatoire: true, umAmbu: '2001', formeAmbu: '30', secteur: '99G01' } } });
 const acte = (o) => Object.assign({ id: 'A1', patientId: 'P1', service: 'U2', date: '2026-02-10', nature: 'E', lieu: 'L01', modalite: 'P', categorie: 'I', nombre: 1, liberal: false }, o);
