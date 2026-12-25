@@ -15,6 +15,11 @@
     { version: '0.159.0', date: '2026-12-25', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'Une page à part décrit la structure de la sauvegarde du DPI, sur le poste et sans réseau, avec les noms, dates et numéros masqués. Paramètres, Options pour les développeurs.' }
     ] },
+    { version: '0.158.0', date: '2026-12-25', lignes: [
+      { roles: ['IDE', 'CADRE'], module: 'secours', onglet: 'postes', fonction: 'secours-dpi', texte: 'Poste retiré : ce qui y a été saisi après son retrait n’entre plus seul dans les dossiers. Relisez ces saisies dans « Postes du service », puis acceptez-les ou écartez-les.' },
+      { roles: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'], module: 'admin', onglet: 'cadre-connexions', fonction: 'historique-connexions', texte: 'La page « Postes et connexions » montre les postes utilisés et les connexions des agents de vos services. Elle sert à la sécurité, pas au temps de travail.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'connexions', texte: 'Un historique des connexions peut être activé, après avis, dans l’onglet Validations. Il se lit dans les Paramètres, Postes et connexions.' }
+    ] },
     { version: '0.157.0', date: '2026-12-25', lignes: [
       { roles: ['CADRE', 'ADMIN'], fonction: 'secours-dpi', texte: 'Exercice de panne : Tessera rappelle dans « Aujourd’hui » quand en refaire un, et propose un court bilan quand il est clos. Délai réglable dans les Paramètres, Mode secours.' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'pilote', texte: 'La page « Prêt pour le pilote » rassemble ce qui doit être fait avant les premiers vrais patients, avec un document pour la direction.' }

@@ -51,10 +51,10 @@ const essai = (evts, type, d, roles, config) => S.controler(type, Object.assign(
 const deux = () => [poste('PA01'), poste('PB02')];
 
 test('Désactivé par défaut ; réglages de l’établissement puis du service, bornés', () => {
-  assert.deepEqual(PO.options({}, 'U1'), { actif: false, regle: 'traitements', alerte: 30, motif: true, verification: true, nouveau: true });
+  assert.deepEqual(PO.options({}, 'U1'), { actif: false, regle: 'traitements', alerte: 30, motif: true, verification: true, nouveau: true, ecart: true, motifEcart: true });
   const c = { secours: { postes: { '*': { actif: true, alerte: 60 }, U2: { actif: false, regle: 'tout', alerte: 2, motif: false } } } };
-  assert.deepEqual(PO.options(c, 'U1'), { actif: true, regle: 'traitements', alerte: 60, motif: true, verification: true, nouveau: true });
-  assert.deepEqual(PO.options(c, 'U2'), { actif: false, regle: 'tout', alerte: 30, motif: false, verification: true, nouveau: true });
+  assert.deepEqual(PO.options(c, 'U1'), { actif: true, regle: 'traitements', alerte: 60, motif: true, verification: true, nouveau: true, ecart: true, motifEcart: true });
+  assert.deepEqual(PO.options(c, 'U2'), { actif: false, regle: 'tout', alerte: 30, motif: false, verification: true, nouveau: true, ecart: true, motifEcart: true });
   assert.throws(() => essai([], 'SECOURS_POSTE', { poste: 'PA01', etat: 'ajoute', libelle: 'A' }, null, Object.assign({}, CFG, { secours: {} })), /désactivé/);
 });
 
@@ -117,6 +117,49 @@ test('Nouvelles des postes : la plus récente de chacun, jamais une date à veni
   const r = PO.reunirNouvelles({ PA01: x('02:00'), PB02: x('02:50') }, { PA01: x('02:30'), PB02: x('09:00'), '../x': x('02:00'), PC03: { le: 'x' } }, t);
   assert.deepEqual(Object.keys(r).sort(), ['PA01', 'PB02']); assert.equal(r.PA01.le, x('02:30').le); assert.equal(r.PB02.le, x('02:50').le);
   assert.equal(PO.fraicheur(r.PA01.le, t, 30).retard, true); assert.equal(PO.fraicheur(r.PB02.le, t, 30).retard, false); assert.equal(PO.fraicheur(undefined, t, 30).retard, true);
+});
+
+// ------------------------------------------------------------ Poste retiré (0.158.0)
+const retrait = (h, id, o) => ev(h, 'SECOURS_POSTE', Object.assign({ poste: id, etat: 'retire', motif: 'Poste perdu (fictif)' }, o));
+const sur = (id, h, type, data) => Object.assign(ev(h, type || 'MESURE', Object.assign({ patientId: 'P1' }, data)), { poste: id });
+
+test('Poste retiré : ses saisies suivantes sont à relire, pas celles d’avant ni celles des autres postes', () => {
+  const avant = sur('PA01', '02:30'), apres = sur('PA01', '03:30'), autre = sur('PB02', '03:30'), compte = sur('PA01', '03:40', 'COMPTE'), sans = ev('03:50', 'MESURE', {});
+  const evts = [...deux(), avant, retrait('03:00', 'PA01'), apres, autre, compte, sans], lus = (l, c) => PO.saisiesRetirees(S.reduire(l), c || CFG, l);
+  assert.deepEqual(lus(evts).map((x) => [x.e.id, x.poste, x.service, x.decision]), [[apres.id, 'PA01', 'U1', null]]);
+  assert.deepEqual(lus(evts, { secours: { postes: { U1: { actif: true, ecart: false } } } }), [], 'mise à l’écart désactivée par le service');
+  assert.deepEqual(lus(evts, { secours: {} }), [], 'plusieurs postes désactivés');
+  const relu = [...evts, ev('04:00', 'SECOURS_RELECTURE', { saisies: [apres.id], decision: 'ecarter', motif: 'Erreur de saisie' })];
+  assert.equal(lus(relu)[0].decision.decision, 'ecarter');
+  assert.equal(lus([...relu, ev('04:10', 'SECOURS_RELECTURE', { saisies: [apres.id], decision: 'accepter' })])[0].decision.decision, 'accepter', 'on peut revenir sur une mise à l’écart');
+});
+
+test('Poste retiré : remis en service par un autre poste seulement ; retiré quand plus aucun service ne le déclare', () => {
+  const st = (l) => S.reduire(l), base = [...deux(), poste('PA01', { service: 'U2' })];
+  assert.equal(PO.retireLe(st([...base, retrait('03:00', 'PA01')]), 'PA01'), '', 'encore déclaré dans U2');
+  const l = [...base, retrait('03:00', 'PA01'), retrait('03:10', 'PA01', { service: 'U2' })];
+  assert.ok(PO.retireLe(st(l), 'PA01'));
+  const seul = Object.assign(ev('03:20', 'SECOURS_POSTE', { poste: 'PA01', etat: 'ajoute', libelle: 'A' }), { poste: 'PA01' });
+  assert.ok(PO.retireLe(st([...l, seul]), 'PA01'), 'il ne se remet pas lui-même en service');
+  const remis = [...l, ev('03:30', 'SECOURS_POSTE', { poste: 'PA01', etat: 'ajoute', libelle: 'A' })];
+  assert.equal(PO.retireLe(st(remis), 'PA01'), '');
+  const c = { validations: CFG.validations, services: CFG.services, secours: { postes: { '*': { actif: true } } } }, pendant = sur('PA01', '03:15'), ensuite = sur('PA01', '03:45');
+  assert.deepEqual(PO.saisiesRetirees(st(remis), c, [pendant, ensuite]).map((x) => x.e.id), [pendant.id]);
+  const ici = (type, d) => S.controler(type, Object.assign({ service: 'U1' }, d), { compte: { id: 'x', roles: ['IDE'], services: ['U1'] }, etat: st(l), config: CFG, posteLocal: 'PA01' });
+  assert.throws(() => ici('SECOURS_POSTE', { poste: 'PA01', etat: 'ajoute', libelle: 'A' }), /a été retiré/);
+  assert.throws(() => ici('SECOURS_RELECTURE', { saisies: ['e1'], decision: 'accepter' }), /depuis un autre poste/);
+});
+
+test('Relecture : IDE et cadre, motif pour écarter (réglable) ; administration non relue repérée', () => {
+  const r = (d, roles, config) => essai([], 'SECOURS_RELECTURE', Object.assign({ saisies: ['e1'], decision: 'accepter' }, d), roles, config);
+  r(); r({}, ['CADRE']);
+  assert.throws(() => r({ decision: 'ecarter' }), /pourquoi/);
+  r({ decision: 'ecarter', motif: 'Erreur de saisie' });
+  r({ decision: 'ecarter' }, null, Object.assign({}, CFG, { secours: { postes: { U1: { actif: true, motifEcart: false } } } }));
+  assert.throws(() => r({ saisies: [] }), /Aucune saisie/); assert.throws(() => r({ decision: 'effacer' }), /inconnu/);
+  const x = { e: sur('PA01', '03:30', 'ADMINISTRATION'), decision: null };
+  assert.equal(PO.priseARelire([x], ['P1']), x); assert.equal(PO.priseARelire([x], ['P2']), null);
+  assert.equal(PO.priseARelire([Object.assign({}, x, { decision: { decision: 'ecarter' } })], ['P1']), null);
 });
 
 // ------------------------------------------------------------ Échanges de fichiers
@@ -237,4 +280,27 @@ test('Nouveau poste : support qui lâche pendant la copie, pas de coffre, poste 
   let k = 0; const d = new Dossier(cle, 'reseau');
   await assert.rejects(admin.preparerPoste(d, { service: 'U1', libelle: 'Poste C' }, () => { if (++k === 3) throw new Error('Clé retirée (fictif)'); }), /Clé retirée/);
   assert.ok(!cle.e.has('coffre.json')); assert.equal(PO.postes(admin.etatModule('secours'), 'U1').length, 0);
+});
+
+test('Poste retiré, dossiers réels : saisie absente des dossiers, puis reprise une fois acceptée ou laissée de côté', async () => {
+  const { admin, ra, a } = await postes(), pause = () => new Promise((ok) => setTimeout(ok, 5));
+  const jour = new Date().toISOString().slice(0, 10);
+  await admin.enregistrer('CONFIG', { cle: 'validations', valeur: { etats: { 'secours-dpi': Object.assign({}, ETAT, { date: jour, dpoInforme: jour }) } } });
+  await admin.enregistrer('CONFIG', { cle: 'secours', valeur: { postes: { U1: { actif: true } } } });
+  const declarer = (etat) => admin.enregistrer('SECOURS_POSTE', { service: 'U1', poste: 'PA01', etat, libelle: 'Poste A (fictif)' });
+  a.posteLocal = 'PA01';
+  await declarer('ajoute'); await nouveau(a, 'AVANT'); await pause();
+  await declarer('retire'); await pause();
+  const e1 = await nouveau(a, 'APRES1'), e2 = await nouveau(a, 'APRES2');
+  assert.equal(e1.poste, 'PA01', 'la saisie porte son poste');
+  await admin.synchroniserMiroir(new Dossier(ra, 'reseau'));
+  assert.ok(admin.etat.patients.AVANT); assert.ok(!admin.etat.patients.APRES1 && !admin.etat.patients.APRES2);
+  assert.deepEqual(admin.retirees.map((x) => x.e.id).sort(), [e1.id, e2.id].sort());
+  assert.deepEqual(admin.manquantsReels(), [], 'une saisie à relire n’est pas une saisie manquante');
+  await admin.enregistrer('SECOURS_RELECTURE', { service: 'U1', saisies: [e1.id], decision: 'accepter' });
+  await admin.enregistrer('SECOURS_RELECTURE', { service: 'U1', saisies: [e2.id], decision: 'ecarter', motif: 'Erreur de saisie' });
+  assert.ok(admin.etat.patients.APRES1 && !admin.etat.patients.APRES2);
+  const relu = await ouvrir(ra); await admin.synchroniserMiroir(new Dossier(ra, 'reseau')); await relu.synchroniser();
+  assert.ok(relu.etat.patients.APRES1 && !relu.etat.patients.APRES2, 'même résultat sur le poste');
+  assert.ok(relu.evts.some((e) => e.id === e2.id), 'la saisie écartée reste au journal');
 });

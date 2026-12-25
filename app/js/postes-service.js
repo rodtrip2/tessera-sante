@@ -8,6 +8,9 @@
  * tout de suite ici, et l'autre commence quand il reçoit la nouvelle, jamais l'inverse. Reprendre un patient à un poste
  * qui ne répond plus demande de vérifier ce qui y a été donné.
  * La chambre ne sert qu'à proposer le poste : un patient qui change de chambre garde le sien.
+ * Poste retiré (0.158.0) : ce qu'il a saisi sans réseau après son retrait est mis à l'écart, donc absent des dossiers, jusqu'à
+ * ce qu'un agent autorisé le relise et l'accepte ou l'écarte. Chaque saisie faite sur une copie locale porte le poste
+ * (`poste`, session.js) ; le fichier reste au journal dans tous les cas.
  * Désactivé par défaut (`config.secours.postes`). Fichiers échangés entre les postes : store.js (`echangerAvec`).
  */
 (function (root, factory) {
@@ -15,7 +18,10 @@
   else (root.SIC = root.SIC || {}).postesService = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var TYPES = ['SECOURS_POSTE', 'SECOURS_REPARTITION', 'SECOURS_ATTRIBUTION'];
+  var TYPES = ['SECOURS_POSTE', 'SECOURS_REPARTITION', 'SECOURS_ATTRIBUTION', 'SECOURS_RELECTURE'];
+  // Traces techniques et prises d'acte : jamais mises à l'écart
+  var JAMAIS_A_PART = { COMPTE: 1, INTEGRITE: 1 };
+  var MOTIFS_ECART = ['Déjà saisi sur un autre poste', 'Erreur de saisie', 'Origine douteuse'];
   var REGLES = { traitements: 'Les traitements', tout: 'Les traitements, les soins, les surveillances et les examens', aucune: 'Rien (déconseillé : risque de donner deux fois)' };
   var MOTIFS = ['Poste en panne ou inaccessible', 'Erreur de répartition', 'Réorganisation du service'];
   var MOTIF_ID = /^[\w-]{4,60}$/;
@@ -27,22 +33,27 @@
   /** Réglages d'un service : les siens, sinon ceux de l'établissement (« * »), sinon ceux de Tessera. */
   function options(config, service) {
     var v = objet(objet(config && config.secours).postes), o = Object.assign({}, objet(v['*']), objet(propre(v, service || '*'))), n = Math.round(+o.alerte);
-    return { actif: o.actif === true, regle: propre(REGLES, o.regle) ? o.regle : 'traitements', alerte: n >= 5 && n <= 240 ? n : 30, motif: o.motif !== false, verification: o.verification !== false, nouveau: o.nouveau !== false };
+    return { actif: o.actif === true, regle: propre(REGLES, o.regle) ? o.regle : 'traitements', alerte: n >= 5 && n <= 240 ? n : 30, motif: o.motif !== false, verification: o.verification !== false, nouveau: o.nouveau !== false, ecart: o.ecart !== false, motifEcart: o.motifEcart !== false };
   }
 
   // ------------------------------------------------------------ Reconstitution de l'état
-  function etatInitial() { return { postes: {}, repartition: {}, attributions: {} }; }
+  function etatInitial() { return { postes: {}, repartition: {}, attributions: {}, retraits: {}, relectures: {} }; }
   function appliquer(st, e) {
     var d = e.data || {}, nom = texte(d.nom, 80), quoi = { le: e.at, par: e.by, nom: nom }, l;
     if (!d.service) return;
     if (e.type === 'SECOURS_POSTE') {
       if (!MOTIF_ID.test(d.poste || '') || ['ajoute', 'retire'].indexOf(d.etat) < 0) return;
+      if (d.etat === 'ajoute' && e.poste === d.poste && retireLe(st, d.poste)) return;   // un poste retiré ne se remet pas lui-même en service
+      suivreRetrait(st, d, e.at);
       l = st.postes[d.service] = st.postes[d.service] || {};
       l[d.poste] = Object.assign({ id: d.poste, libelle: texte(d.libelle, 40) || (l[d.poste] || {}).libelle || d.poste, retire: d.etat === 'retire', motif: texte(d.motif) }, quoi);
     } else if (e.type === 'SECOURS_REPARTITION') {
       var c = {};
       Object.keys(objet(d.chambres)).slice(0, 300).forEach(function (k) { if (MOTIF_ID.test(d.chambres[k])) c[k] = d.chambres[k]; });
       st.repartition[d.service] = Object.assign({ chambres: c }, quoi);
+    } else if (e.type === 'SECOURS_RELECTURE') {
+      if (['accepter', 'ecarter'].indexOf(d.decision) < 0) return;
+      (Array.isArray(d.saisies) ? d.saisies : []).slice(0, 2000).forEach(function (id) { if (typeof id === 'string' && id) st.relectures[id] = Object.assign({ decision: d.decision, motif: texte(d.motif) }, quoi); });
     } else if (e.type === 'SECOURS_ATTRIBUTION') {
       if (!MOTIF_ID.test(d.poste || '')) return;
       (Array.isArray(d.patients) ? d.patients : []).slice(0, 300).forEach(function (x) {
@@ -54,6 +65,43 @@
         st.attributions[x.id] = Object.assign({ poste: d.poste, service: d.service, motif: texte(d.motif), conflit: conflit }, quoi);
       });
     }
+  }
+
+  // ------------------------------------------------------------ Poste retiré : saisies mises à l'écart (0.158.0)
+  /**
+   * Un poste peut servir à plusieurs services : il est retiré quand plus aucun ne le déclare. `retraits[poste]` :
+   * { services: { service: vrai }, periodes: [{ du, au (null : toujours retiré), service (dernier à l'avoir retiré) }] }.
+   */
+  function suivreRetrait(st, d, at) {
+    var r = st.retraits[d.poste] = st.retraits[d.poste] || { services: {}, periodes: [] }, p = r.periodes[r.periodes.length - 1];
+    if (d.etat === 'ajoute') { r.services[d.service] = true; if (p && !p.au) p.au = at; return; }
+    if (!r.services[d.service]) return;
+    delete r.services[d.service];
+    if (!Object.keys(r.services).length) r.periodes.push({ du: at, au: null, service: d.service });
+  }
+  /** Date du retrait d'un poste qui n'est plus déclaré nulle part ; '' sinon. */
+  function retireLe(st, id) { var r = propre(objet(st && st.retraits), id), p = r && r.periodes[r.periodes.length - 1]; return p && !p.au ? p.du : ''; }
+  /**
+   * Saisies faites sur un poste pendant qu'il était retiré : [{ e, poste, service, decision (null : à relire) }]. `evts` :
+   * saisies lues, avec leur `poste`. Seulement si le service qui a retiré le poste a activé la mise à l'écart.
+   */
+  function saisiesRetirees(st, config, evts) {
+    var suivis = {}, n = 0, res = [], retraits = objet(st && st.retraits);
+    Object.keys(retraits).forEach(function (id) {
+      var l = retraits[id].periodes.filter(function (p) { var o = options(config, p.service); return o.actif && o.ecart; });
+      if (l.length) { suivis[id] = l; n++; }
+    });
+    if (!n) return res;
+    evts.forEach(function (e) {
+      var l = e.poste && !JAMAIS_A_PART[e.type] && propre(suivis, e.poste);
+      if (!l) return;
+      for (var i = 0; i < l.length; i++) if (e.at >= l[i].du && (!l[i].au || e.at < l[i].au)) { res.push({ e: e, poste: e.poste, service: l[i].service, decision: propre(st.relectures, e.id) || null }); return; }
+    });
+    return res;
+  }
+  /** Une administration de ce patient attend-elle d'être relue ? Donner sans le savoir ferait donner deux fois. */
+  function priseARelire(retirees, idsPatient) {
+    return retirees.filter(function (x) { return !x.decision && /^ADMINISTRATION/.test(x.e.type) && idsPatient.indexOf((x.e.data || {}).patientId) >= 0; })[0] || null;
   }
 
   // ------------------------------------------------------------ Lecture
@@ -134,9 +182,17 @@
       if (!MOTIF_ID.test(d.poste || '')) throw new Error('Ce poste n’a pas d’identifiant : créez d’abord sa copie locale des données.');
       if (d.etat === 'retire') { valide(d.poste); return; }
       if (d.etat !== 'ajoute') throw new Error('Choix inconnu.');
+      if (ctx.posteLocal && ctx.posteLocal === d.poste && retireLe(st, d.poste)) throw new Error('Ce poste a été retiré : il se remet en service depuis un autre poste, ou ici une fois Tessera relié au dossier habituel.');
       var nom = texte(d.libelle, 40);
       if (!nom) throw new Error('Donnez un nom au poste.');
       if (postes(st, d.service).some(function (p) { return p.id !== d.poste && p.libelle.toLowerCase() === nom.toLowerCase(); })) throw new Error('Un autre poste du service porte déjà ce nom.');
+      return;
+    }
+    if (type === 'SECOURS_RELECTURE') {
+      if (!Array.isArray(d.saisies) || !d.saisies.length || d.saisies.length > 2000) throw new Error('Aucune saisie à relire.');
+      if (['accepter', 'ecarter'].indexOf(d.decision) < 0) throw new Error('Choix inconnu.');
+      if (ctx.posteLocal && retireLe(st, ctx.posteLocal)) throw new Error('Ce poste a été retiré : la relecture se fait depuis un autre poste.');
+      if (d.decision === 'ecarter' && o.motifEcart && !texte(d.motif)) throw new Error('Indiquez pourquoi ces saisies sont écartées.');
       return;
     }
     if (type === 'SECOURS_REPARTITION') {
@@ -157,6 +213,6 @@
     });
   }
 
-  return { TYPES: TYPES, REGLES: REGLES, MOTIFS: MOTIFS, options: options, etatInitial: etatInitial, appliquer: appliquer, postes: postes, poste: poste, libelle: libelle, attribution: attribution, propose: propose,
+  return { TYPES: TYPES, REGLES: REGLES, MOTIFS: MOTIFS, MOTIFS_ECART: MOTIFS_ECART, retireLe: retireLe, saisiesRetirees: saisiesRetirees, priseARelire: priseARelire, options: options, etatInitial: etatInitial, appliquer: appliquer, postes: postes, poste: poste, libelle: libelle, attribution: attribution, propose: propose,
     applicable: applicable, blocage: blocage, forcee: forcee, fraicheur: fraicheur, reunirNouvelles: reunirNouvelles, controler: controler };
 });

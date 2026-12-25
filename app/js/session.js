@@ -18,6 +18,8 @@
   function CP() { return socle('comptesProvisoires', './comptes-provisoires.js'); }
   /** Traçabilité des consultations des dossiers patients (lot ANS-3, 0.101.0) : consultations.js. */
   function CS() { return socle('consultations', './consultations.js'); }
+  /** Historique des connexions (0.158.0) : connexions.js ; registre tenu comme celui des consultations. */
+  function CX() { return socle('connexions', './connexions.js'); }
   /** Conservation et effacement des données échues (lot ANS-5, 0.103.0) : conservation.js. */
   function CV() { return socle('conservation', './conservation.js'); }
   /**
@@ -285,7 +287,7 @@
       if (base && RS.aDesRoles(cfg, base)) c = RS.compteDans(base, cfg, cib[0]);
       comptes = comptes.map(function (x) { return RS.aDesRoles(cfg, x) ? RS.compteDans(x, cfg, cib[0]) : x; });
     }
-    m.saisies.controler(type, data || {}, { etat: etatDe(s, m), config: cfg, peut: function (t) { return s.peut(t); },
+    m.saisies.controler(type, data || {}, { etat: etatDe(s, m), config: cfg, posteLocal: s.posteLocal || '', peut: function (t) { return s.peut(t); },
       compte: c ? Object.assign({}, c, { groupes: G ? G.de(cfg, c.id) : [] }) : null, comptes: comptes });
   }
   /** Services que vise une saisie (contrat du module : `saisies.cibles`) ; aucun pour le journal du socle. */
@@ -330,7 +332,7 @@
       // l'agenda (une clé de liste par agent), Équipe (coordonnées), Documents (partages)…
       .concat(clesDesModules(s))
       // Traçabilité des consultations (0.101.0) : clés de lecture des traces, par service et pour l'établissement
-      .concat(CS() && s.etat ? CS().clesNecessaires(config(s)) : []);
+      .concat(CS() && s.etat ? CS().clesNecessaires(config(s)) : [], CX() && s.etat ? CX().clesNecessaires(config(s)) : []);
   }
   function clesDesModules(s) {
     var r = [];
@@ -1035,6 +1037,7 @@
       var mc = moduleDeCle(nom);
       if (mc) return typeof mc.cles.remise === 'function' ? !!mc.cles.remise(nom, compte, cfg, !!(regles[mc.id] && regles[mc.id](compte))) : !!(regles[mc.id] && regles[mc.id](compte));
       // Traçabilité des consultations (0.101.0) : clés de lecture des traces, remises aux rôles lecteurs réglés
+      if (CX() && CX().estCle(nom)) { var Mh = socle('model', './model.js'); return CX().aDroitCle(nom, compte, cfg, !!(Mh && Mh.voitTousServices(compte.roles, cfg))); }
       if (CS() && CS().estCle(nom)) { var Mx = socle('model', './model.js'); return CS().aDroitCle(nom, compte, cfg, !!(Mx && Mx.voitTousServices(compte.roles, cfg))); }
       // Module de référence (Patients) : sa clé suit les droits aux modules qui en dépendent
       var m = SIC.modules && SIC.modules.obtenir(nom);
@@ -1114,6 +1117,7 @@
     if (/^t-a\./.test(nom)) return 'Mes tâches (liste de l’agent)';
     if (/^k-/.test(nom)) return 'Documents : partage (' + nom.slice(2) + ')';
     if (/^m-/.test(nom)) return 'Messagerie : destinataires (' + nom.slice(2) + ')';
+    if (CX() && CX().estCle(nom)) return 'Historique des connexions (' + (nom === CX().CLE_ETAB ? 'établissement' : nom.slice(4)) + ')';
     if (CS() && CS().estCle(nom)) return 'Registre des consultations des dossiers (' + (nom === CS().CLE_ETAB ? 'établissement' : nom.slice(4)) + ')';
     return nom;
   }
@@ -1190,7 +1194,7 @@
 
   function oublierJournaux(s) {
     s.epoque = (s.epoque || 0) + 1;
-    s.journauxActifs = null; s.evts = []; s.rejetes = []; s.etat = null; s.integrite = null; s.exclus = null;
+    s.journauxActifs = null; s.evts = []; s.rejetes = []; s.etat = null; s.integrite = null; s.exclus = null; s.aPart = null; s.retirees = null;
   }
 
   /**
@@ -1372,6 +1376,7 @@
     A.effacerCles(this.attest); this.attest = null; this.ancre = null; this.controle = null;
     this.cle = null; this.utilisateur = null; this.comptes = []; this.connexionDouble = false;
     this.donnees = null; this.cleDonnees = null; this.formation = false; oublierJournaux(this); this.preferences = null;
+    this.connexionTracee = null;
     this.apercu = null; this.provisoires = null; this.fichierProvisoire = null; this.provisoiresEcartes = null;
   };
 
@@ -2435,6 +2440,9 @@
       prec: mesUns.length ? mesUns[mesUns.length - 1].id : null
     };
     if (typeof base === 'number') evt.base = base;
+    // Saisie faite sur la copie locale d'un poste (0.158.0) : elle porte ce poste, pour être relue s'il a été retiré entre-temps
+    var poste = options && options.poste && this.dossier.mode === 'demo' ? options.poste : this.formation ? '' : this.posteLocal;
+    if (poste) evt.poste = poste;
     // Saisie permise par un prêt de droits (0.31.0) : faite « pour le compte de » l'agent absent
     var DLp = socle('delegations', './delegations.js'), sv = this;
     if (DLp && this.etat && !(options && (options.by || options.sansControle)) && !this.apercu && type !== 'VALEUR') {
@@ -2691,26 +2699,29 @@
    * plateforme) : un lot supprimé hors de l'outil laisse un trou dans la numérotation. Règles : consultations.js.
    */
   var MAX_ATTENTE_CONSULTATIONS = 500;
-  function aadConsultation(id) { return 'consultations:' + id; }
-  function aadConsultationCle(id, nom, g) { return 'consultations:' + id + ':' + nom + ':' + g; }
-  async function ecrireLotConsultations(s, mois, traces, by) {
-    var noms = CS().clesPour(traces).filter(function (n) { return !s.clesMessagerieManquantes([n]).length; });
+  // `R` : règles du registre (consultations.js par défaut, connexions.js), qui a son dossier et ses clés de lecture
+  function repTraces(R) { return R.DOSSIER || 'consultations'; }
+  function aadConsultation(id, R) { return repTraces(R) + ':' + id; }
+  function aadConsultationCle(id, nom, g, R) { return repTraces(R) + ':' + id + ':' + nom + ':' + g; }
+  async function ecrireLotConsultations(s, mois, traces, by, R) {
+    R = R || CS();
+    var rep = repTraces(R), noms = R.clesPour(traces).filter(function (n) { return !s.clesMessagerieManquantes([n]).length; });
     if (!noms.length) throw new Error('Les clés de lecture des traces ne sont pas encore créées (elles le seront à la prochaine connexion d’un administrateur).');
-    var d = dossierActif(s), reps = await d.lireReperesConsultations(s.cle), deja = (s.derniersLotsConsultations = s.derniersLotsConsultations || {});
-    var n = Math.max(reps[by] || 0, deja[by] || 0) + 1, id = CS().nomFichier(by, n, C.hex(C.aleatoire(6))).replace(/\.json$/, '');
+    var d = dossierActif(s), reps = await d.lireReperesConsultations(s.cle, rep), dernier = (s.derniersLotsConsultations = s.derniersLotsConsultations || {}), deja = (dernier[rep] = dernier[rep] || {});
+    var n = Math.max(reps[by] || 0, deja[by] || 0) + 1, id = R.nomFichier(by, n, C.hex(C.aleatoire(6))).replace(/\.json$/, '');
     var k8 = C.aleatoire(32), cles = {};
     try {
       for (var i = 0; i < noms.length; i++) {
         var g = s.coffre.cles[noms[i]].courante;
-        cles[noms[i]] = { g: g, env: await envelopperGroupe(s, k8, noms[i], g, aadConsultationCle(id, noms[i], g)) };
+        cles[noms[i]] = { g: g, env: await envelopperGroupe(s, k8, noms[i], g, aadConsultationCle(id, noms[i], g, R)) };
       }
       var k = await C.importerCleOctets(k8);
     } finally { k8.fill(0); }
-    var objet = { v: 1, id: id, by: by, at: new Date().toISOString(), n: n, mois: mois, cles: cles, ct: C.b64(await C.chiffrerJSON(k, { traces: traces }, aadConsultation(id))) };
+    var objet = { v: 1, id: id, by: by, at: new Date().toISOString(), n: n, mois: mois, cles: cles, ct: C.b64(await C.chiffrerJSON(k, { traces: traces }, aadConsultation(id, R))) };
     await signerSaisie(s, objet);
-    await d.ecrireConsultation(mois, id + '.json', objet);
+    await d.ecrireConsultation(mois, id + '.json', objet, rep);
     deja[by] = n;
-    try { await d.ecrireRepereConsultations(s.cle, by, { n: n, at: objet.at }); } catch (e) { /* le numéro du lot suffit */ }
+    try { await d.ecrireRepereConsultations(s.cle, by, { n: n, at: objet.at }, rep); } catch (e) { /* le numéro du lot suffit */ }
     return traces.length;
   }
   /**
@@ -2756,42 +2767,43 @@
    * illisibles (fichiers abîmés), nonVerifiees (signature fausse ou absente sous exigence), ecarts (lots manquants) }.
    * Les clés servent selon les droits du compte (l'administrateur les détient toutes).
    */
-  Session.prototype.lireConsultations = async function (du, au) {
+  Session.prototype.lireConsultations = function (du, au) { return lireTraces(this, du, au, CS()); };
+  async function lireTraces(s, du, au, R) {
     var res = { traces: [], mois: [], illisibles: 0, nonVerifiees: 0, ecarts: [] };
-    if (!CS() || !this.utilisateur || !v2(this) || this.formation) return res;
-    var s = this, d = dossierActif(this), c = this.compteEffectif && this.compteEffectif(), regle = aDroitPour(this);
-    var tous = await d.moisConsultations(), lots = [], etab = !!(c && s.trousseau && s.trousseau[CS().CLE_ETAB] && regle(CS().CLE_ETAB, c));
-    function lisible(sv) { var n = CS().cleService(sv); return etab || (!!sv && !!c && !!s.trousseau && !!s.trousseau[n] && regle(n, c)); }
-    res.mois = CS().moisEntre(du, au).filter(function (m) { return tous.indexOf(m) >= 0; });
-    var ctx = SG() && this.coffre ? (await contexteSignatures(this)).ctx : null;
+    if (!R || !s.utilisateur || !v2(s) || s.formation) return res;
+    var rep = repTraces(R), d = dossierActif(s), c = s.compteEffectif && s.compteEffectif(), regle = aDroitPour(s);
+    var tous = await d.moisConsultations(rep), lots = [], etab = !!(c && s.trousseau && s.trousseau[R.CLE_ETAB] && regle(R.CLE_ETAB, c));
+    function lisible(sv) { var n = R.cleService(sv); return etab || (!!sv && !!c && !!s.trousseau && !!s.trousseau[n] && regle(n, c)); }
+    res.mois = R.moisEntre(du, au).filter(function (m) { return tous.indexOf(m) >= 0; });
+    var ctx = SG() && s.coffre ? (await contexteSignatures(s)).ctx : null;
     for (var i = 0; i < res.mois.length; i++) {
-      var fichiers = await d.lireConsultations(res.mois[i]);
+      var fichiers = await d.lireConsultations(res.mois[i], rep);
       for (var j = 0; j < fichiers.length; j++) {
-        var f = fichiers[j], o = f.objet, ln = CS().lireNom(f.nom);
+        var f = fichiers[j], o = f.objet, ln = R.lireNom(f.nom);
         if (ln) lots.push(ln);
         if (!o || !o.cles || typeof o.ct !== 'string' || typeof o.id !== 'string') { res.illisibles++; continue; }
-        var noms = Object.keys(o.cles).filter(function (n) { return CS().estCle(n) && s.trousseau && s.trousseau[n] && c && regle(n, c); }), contenu = null;
+        var noms = Object.keys(o.cles).filter(function (n) { return R.estCle(n) && s.trousseau && s.trousseau[n] && c && regle(n, c); }), contenu = null;
         for (var k = 0; k < noms.length && !contenu; k++) {
           try {
-            var e = o.cles[noms[k]], oc = await this.trousseau[noms[k]].octetsDe(e.g);
+            var e = o.cles[noms[k]], oc = await s.trousseau[noms[k]].octetsDe(e.g);
             if (!oc) continue;
-            var k8 = await ouvrirGroupe(oc, noms[k], e.g, e.env, aadConsultationCle(o.id, noms[k], e.g)), cle = await C.importerCleOctets(k8);
+            var k8 = await ouvrirGroupe(oc, noms[k], e.g, e.env, aadConsultationCle(o.id, noms[k], e.g, R)), cle = await C.importerCleOctets(k8);
             k8.fill(0);
-            contenu = await C.dechiffrerJSON(cle, C.deb64(o.ct), aadConsultation(o.id));
+            contenu = await C.dechiffrerJSON(cle, C.deb64(o.ct), aadConsultation(o.id, R));
           } catch (err) { contenu = null; }
         }
         if (!contenu) continue;
         var verifie = ctx ? await SG().verifierSaisie(o, ctx) : 'ancienne';
         if (['ok', 'provisoire', 'ancienne'].indexOf(verifie) < 0) res.nonVerifiees++;
         // Un lot peut concerner plusieurs services : seules les traces des services du lecteur sont gardées
-        (contenu.traces || []).forEach(function (t) { var x = CS().trace(t); if (x && lisible(x.service)) res.traces.push(Object.assign(x, { agent: o.by, verifie: verifie })); });
+        (contenu.traces || []).forEach(function (t) { var x = R.trace(t); if (x && (x.services ? etab || x.services.some(lisible) : lisible(x.service))) res.traces.push(Object.assign(x, { agent: o.by, verifie: verifie })); });
       }
     }
-    var reps = await d.lireReperesConsultations(this.cle), surs = {};
+    var reps = await d.lireReperesConsultations(s.cle, rep), surs = {};
     Object.keys(reps).forEach(function (a) { surs[a.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)] = reps[a]; });
-    res.ecarts = CS().ecarts(lots, surs, res.mois.length === tous.length);
+    res.ecarts = R.ecarts(lots, surs, res.mois.length === tous.length);
     return res;
-  };
+  }
   /** Mois de traces échus (durée de conservation réglée), à purger. */
   Session.prototype.consultationsAPurger = async function () {
     if (!CS() || !this.etat) return [];
@@ -2804,6 +2816,52 @@
     for (var i = 0; i < mois.length; i++) await this.dossier.supprimerMoisConsultations(mois[i]);
     if (mois.length && this.tracerConsultation({ ecran: 'purge', detail: 'mois supprimés : ' + mois.join(', ') })) { try { await this.ecrireConsultations(); } catch (e) { /* trace écrite plus tard */ } }
     return mois;
+  };
+  // ---------------------------------------------------------- Historique des connexions (0.158.0, connexions.js)
+  /**
+   * Inscrit la connexion de l'agent. `x` : { poste, nom, mode, version }. Sans effet si la fonction est désactivée, en mode
+   * formation ou en démonstration. Retourne vrai si elle est écrite ; la connexion n'est jamais empêchée par son inscription.
+   */
+  Session.prototype.tracerConnexion = async function (x) {
+    var R = CX(), by = idSignature(this);
+    if (!R || !by || this.formation || !v2(this) || !this.etat || !R.actif(config(this)) || this.dossier.mode === 'demo') return false;
+    var t = R.trace(Object.assign({}, x, { quoi: 'debut', at: '', session: C.hex(C.aleatoire(8)), services: by === T.SECOURS ? [] : this.utilisateur.services || [] }), Date.now());
+    if (!t) return false;
+    await ecrireLotConsultations(this, R.moisDe(t.at), [t], by, R);
+    this.connexionTracee = t;
+    return true;
+  };
+  /** Heure de fin, seulement si l'établissement la garde ; à appeler avant le verrouillage, qui efface les clés. */
+  Session.prototype.tracerDeconnexion = async function () {
+    var R = CX(), t = this.connexionTracee, by = idSignature(this);
+    this.connexionTracee = null;
+    if (!R || !t || !by || this.formation || !this.etat || !R.actif(config(this)) || !R.options(config(this)).fin) return false;
+    var f = R.trace(Object.assign({}, t, { quoi: 'fin', at: '' }), Date.now());
+    await ecrireLotConsultations(this, R.moisDe(f.at), [f], by, R);
+    return true;
+  };
+  Session.prototype.lireConnexions = function (du, au) { return lireTraces(this, du, au, CX()); };
+  Session.prototype.connexionsAPurger = async function () {
+    return CX() && this.etat ? CX().moisAPurger(await dossierActif(this).moisConsultations(CX().DOSSIER), Date.now(), CX().options(config(this)).conservationMois) : [];
+  };
+  /** Supprime les connexions échues (administrateur, données réelles) ; inscrit au journal. Retourne les mois supprimés. */
+  Session.prototype.purgerConnexions = async function () {
+    if (!gardien(this)) throw new Error('Réservé à un administrateur, sur les données réelles.');
+    var mois = await this.connexionsAPurger();
+    for (var i = 0; i < mois.length; i++) await this.dossier.supprimerMoisConsultations(mois[i], CX().DOSSIER);
+    if (mois.length) { try { await this.tracer('CONNEXIONS_PURGE', { libelle: 'Historique des connexions : mois échus supprimés (' + mois.join(', ') + ')' }); } catch (e) { /* trace facultative */ } }
+    return mois;
+  };
+  /** Démonstration : connexions fictives ([{ by, traces }]), signées par l'administrateur. */
+  Session.prototype.ecrireConnexionsFictives = async function (lots) {
+    var R = CX();
+    if (!R || !this.dossier || this.dossier.mode !== 'demo' || !attestateur(this)) return 0;
+    var n = 0;
+    for (var i = 0; i < (lots || []).length; i++) {
+      var g = R.parMois(lots[i].traces.map(function (t) { return R.trace(t); }).filter(Boolean));
+      for (var m in g) n += await ecrireLotConsultations(this, m, g[m], lots[i].by, R);
+    }
+    return n;
   };
   /** Démonstration : lots fictifs écrits au nom d'agents fictifs ([{ by, traces }]), signés par l'administrateur. */
   Session.prototype.ecrireConsultationsFictives = async function (lots) {
@@ -3582,6 +3640,14 @@
     }
     return res;
   }
+  function memesCles(a, b) { var k = Object.keys(a); return k.length === Object.keys(b).length && k.every(function (x) { return b[x]; }); }
+  /** Saisies faites sur un poste retiré, d'après le module qui tient la liste des postes (contrat : `saisiesRetirees`). */
+  function saisiesRetirees(s) {
+    var res = [];
+    if (s.formation || !SIC.modules || !s.etats) return res;
+    SIC.modules.liste().forEach(function (m) { if (typeof m.saisiesRetirees === 'function' && s.etats[m.id]) res = res.concat(m.saisiesRetirees(s.etats[m.id], config(s), s.evts)); });
+    return res;
+  }
   Session.prototype.recalculer = function (info) {
     var s0 = this;
     this.histoComptes = null;
@@ -3590,13 +3656,16 @@
     if (Mo) Mo.definirControleConfig(function (st, e) { return autoriseConfigLue(s0, st, e); });
     try {
       // Les saisies hors droit sont retirées avant le calcul (une annulation hors droit n'annule rien) ; leur retrait
-      // peut changer les réglages en vigueur : deux reprises au plus
-      for (var tour = 0; tour < 3; tour++) {
-        var ex = this.exclus || {}, n = Object.keys(ex).length;
-        recalculerEtats(this, n ? this.evts.filter(function (e) { return !ex[e.id]; }) : this.evts);
-        var neuf = saisiesHorsDroit(this), cles = Object.keys(neuf);
-        if (cles.length === n && cles.every(function (k) { return ex[k]; })) break;
-        this.exclus = neuf;
+      // peut changer les réglages en vigueur : trois reprises au plus
+      // Même principe pour les saisies d'un poste retiré, à relire ou écartées (0.158.0)
+      for (var tour = 0; tour < 4; tour++) {
+        var ex = this.exclus || {}, part = this.aPart || {}, n = Object.keys(ex).length + Object.keys(part).length;
+        recalculerEtats(this, n ? this.evts.filter(function (e) { return !ex[e.id] && !part[e.id]; }) : this.evts);
+        var neuf = saisiesHorsDroit(this), retirees = saisiesRetirees(this), neufPart = {};
+        retirees.forEach(function (x) { if (!x.decision || x.decision.decision !== 'accepter') neufPart[x.e.id] = true; });
+        this.retirees = retirees;
+        if (memesCles(neuf, ex) && memesCles(neufPart, part)) break;
+        this.exclus = neuf; this.aPart = neufPart;
       }
     } finally { if (Mo) Mo.definirControleConfig(null); }
     joindreProvisoires(this);   // état de chaque compte d'après les décisions et les incidents lus
@@ -3968,14 +4037,24 @@
     return (s.absencesVoulues = l && l.length ? SIC.copieLocale.absences(l) : null);
   }
   /** Maillons manquants du chaînage, sans ceux laissés volontairement hors de cette copie. */
-  Session.prototype.manquantsReels = function () { var a = this.absencesVoulues, l = (this.etat && this.etat.manquants) || []; return a ? l.filter(function (x) { return !a.ids.has(x.manque); }) : l; };
+  Session.prototype.manquantsReels = function () { var a = this.absencesVoulues, part = this.aPart || {}, l = ((this.etat && this.etat.manquants) || []).filter(function (x) { return !part[x.manque]; }); return a ? l.filter(function (x) { return !a.ids.has(x.manque); }) : l; };
+  /** Registres purgés par mois (0.158.0) : ce fichier est-il échu ? Il est alors retiré de la copie et n'en revient jamais. */
+  function moisEchu(s) {
+    if (!s.etat) return null;
+    var cfg = config(s), t = Date.now();
+    return function (c) {
+      var m = /^(connexions|consultations)\/(\d{4})\/(\d{2})\//.exec(c), R = m && (m[1] === 'connexions' ? CX() : CS());
+      if (!R) return false;
+      return R.moisAPurger([m[2] + '-' + m[3]], t, m[1] === 'connexions' ? R.options(cfg).conservationMois : R.options(cfg).conservationAns).length > 0;
+    };
+  }
   /** Synchronise le dossier des données et le dossier de secours ; relit les saisies venues du secours. */
   Session.prototype.synchroniserMiroir = async function (miroir, options) {
     options = options || {};
     if (!this.cle || !this.coffre) throw new Error('Session fermée.');
     await this.controlerMiroir(miroir);
     var tri = options.type === 'local' ? await triCopie(this, miroir) : null;
-    var r = await this.dossier.synchroniserAvec(miroir, { trier: tri && tri.trier, services: tri && tri.services, type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '', filtreEffacements: await filtreEffacements(this), documentEfface: documentEfface(this) });
+    var r = await this.dossier.synchroniserAvec(miroir, { echu: moisEchu(this), trier: tri && tri.trier, services: tri && tri.services, type: options.type, poste: options.poste || (this.utilisateur && this.utilisateur.nom) || '', filtreEffacements: await filtreEffacements(this), documentEfface: documentEfface(this) });
     if (r.marquesRefusees.length) { try { await this.tracer('MIROIR', { libelle: r.marquesRefusees.length + ' marque(s) d’effacement non authentique(s) ignorée(s) (dossier « ' + miroir.nom + ' ») : aucune saisie supprimée' }); } catch (e) { /* trace facultative */ } }
     if (r.depuisAutre) {
       try { await this.tracer('MIROIR_REPRISE', { libelle: r.depuisAutre + ' fichier(s) repris du dossier de secours « ' + miroir.nom + ' »' }); } catch (e) { /* trace facultative */ }
