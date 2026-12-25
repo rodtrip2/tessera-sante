@@ -264,5 +264,5 @@
   });
   /** Motif d'hospitalisation d'un séjour (feuille de staff), pour la liste des patients : undefined si l'agent n'y a pas accès. */
   function motif(f, sejourId) { if (!disponible() || !f || !acces(f).ok) return undefined; var x = SIC.modules.lire('clinique.staff', st(), { patientId: f.id, sejour: sejourId }); return x ? x.motif || '' : ''; }
-  U.clinique = { modaleSejour: modaleSejour, blocFiche: blocFiche, acces: acces, disponible: disponible, motif: motif };
+  U.clinique = { modaleSejour: modaleSejour, blocFiche: blocFiche, acces: acces, disponible: disponible, motif: motif, listeCim: listeCim, staff: function (f, sejourId) { return disponible() && acces(f).ok ? K.sejour(st(), f.id, sejourId).staff : null; } };
 })();

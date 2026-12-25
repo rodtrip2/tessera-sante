@@ -12,6 +12,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.160.0', date: '2026-12-25', lignes: [
+      { roles: ['IDE'], module: 'recueil', onglet: 'dependance', fonction: 'information-medicale', texte: 'Nouvelle fenêtre « Information médicale » : la dépendance de chaque patient se cote en six activités, et se reprend en un geste si rien n’a changé.' },
+      { roles: ['CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'recueil', onglet: 'sequences', fonction: 'information-medicale', texte: 'Nouvelle fenêtre « Information médicale » : les séquences du mois sont calculées à partir des séjours, avec ce qui reste à coder pour le département d’information médicale.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'validations', texte: 'Le module « Information médicale » prépare le recueil de psychiatrie (RIM-P), sans rien transmettre. Il est livré désactivé, dans l’onglet Validations.' }
+    ] },
     { version: '0.159.0', date: '2026-12-25', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'Une page à part décrit la structure de la sauvegarde du DPI, sur le poste et sans réseau, avec les noms, dates et numéros masqués. Paramètres, Options pour les développeurs.' }
     ] },
