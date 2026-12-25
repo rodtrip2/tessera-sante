@@ -69,3 +69,4 @@ Suite demandée par le porteur le 25 décembre 2026 (« Oui, continue »). Même
 - **Limites** : établissements anciennement financés par dotation (pas les cliniques) ; un patient en hôpital de jour la même demi-journée n'est pas détecté ; un acte incomplet n'empêche pas les autres.
 - **À reprendre dans** : mêmes documents que la 0.160.0.
 - **À valider** : forme d'activité et numéro d'unité de chaque service, délai de 14 jours, métiers qui relèvent, codage du suivi par patient plutôt que par acte (médecin de l'information médicale) ; recherche d'un patient d'un autre service (délégué à la protection des données).
+- **Essai d'un poste** (`kit/outils/tester-poste.ps1`) : le ménage final arrête les programmes restés ouverts sur le dossier d'essai (navigateur sans fenêtre) et insiste une dizaine de secondes ; un dossier restait parfois en place.

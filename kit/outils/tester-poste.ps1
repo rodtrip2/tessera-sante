@@ -77,7 +77,9 @@ function Effacer-Essais {
   $restes = 0
   foreach ($d in $script:aEffacer) {
     if ((Split-Path -Leaf $d) -notmatch '^essai-tessera-[0-9a-f]{10}$') { continue }
-    for ($i = 0; $i -lt 3 -and (Test-Path -LiteralPath $d); $i++) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $d) { Start-Sleep -Milliseconds 700 } }
+    # Le navigateur sans fenêtre laisse parfois un processus qui tient son profil d'essai : seuls les programmes lancés sur ce dossier sont arrêtés
+    if ($d -eq $script:temp) { try { Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.ProcessId -ne $PID -and "$($_.CommandLine)".Contains($d) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } } catch { } }
+    for ($i = 0; $i -lt 15 -and (Test-Path -LiteralPath $d); $i++) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $d) { Start-Sleep -Milliseconds 700 } }
     if (Test-Path -LiteralPath $d) { $restes++ }
   }
   $script:aEffacer = @(); return $restes
