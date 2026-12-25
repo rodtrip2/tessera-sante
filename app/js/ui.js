@@ -431,7 +431,7 @@
         App.dossier.lireDeplacement().catch(function () { return null; }),   // lecture impossible
         App.dossier.lireEtatMiroir().catch(function () { return null; })]);
       App.deplacement = lu[0] || null;
-      var em = lu[1]; App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false; App.copieServices = em && Array.isArray(em.services) ? em.services.length : 0;
+      var em = lu[1]; App.secours = em && em.role === 'secours' ? (em.type || 'serveur') : false; App.session.posteLocal = App.secours === 'local' ? em.id || '' : ''; App.copieServices = em && Array.isArray(em.services) ? em.services.length : 0;
     }
     rendre();
   }
@@ -505,6 +505,7 @@
     var choix = SIC.ui.formation.choixConnexion();
     async function apres(jeu) {
       await outilCharge(bouton);   // écrans des modules chargés pendant la saisie du mot de passe (0.117.0)
+      if (SIC.ui.connexions) await SIC.ui.connexions.inscrire();   // historique des connexions (0.158.0), s'il est activé
       await SIC.ui.formation.appliquerChoix(jeu);   // données réelles ou mode formation
       // Modules de l'établissement approuvés (0.115.0) : chargés après la connexion, empreintes vérifiées
       if (SIC.ui.modulesInstalles) await SIC.ui.modulesInstalles.chargerApresConnexion();
@@ -671,6 +672,7 @@
   async function changerDossier() {
     arreterMinuteurs();
     if (App.session && App.session.ecrireConsultations) { try { await App.session.ecrireConsultations(); } catch (e) { /* traces perdues si le partage est indisponible */ } }
+    if (App.session && App.session.connexionTracee) { try { await App.session.tracerDeconnexion(); } catch (e) { /* heure de fin inconnue */ } }
     if (App.session) App.session.verrouiller();
     // La copie locale n'a jamais remplacé le dossier habituel retenu ; un poste au choix bloqué garde aussi son dossier (« Reprendre »)
     if (App.secours !== 'local' && !(await SIC.Dossier.lireVerrou())) await SIC.Dossier.oublier();
@@ -684,8 +686,11 @@
     arreterMinuteurs();
     var s = App.session;
     function fin() { s.verrouiller(); App.message = message || null; rendre(); }
-    // Traçabilité des consultations (0.101.0) : traces en attente écrites avant l'effacement des clés
-    if (s.consultationsEnAttente && s.consultationsEnAttente.length && s.ecrireConsultations) s.ecrireConsultations().catch(function () { /* perdues si le partage est indisponible */ }).then(fin);
+    // Traces en attente des consultations (0.101.0) et heure de fin de la connexion (0.158.0) écrites avant l'effacement des clés
+    var ecritures = [];
+    if (s.consultationsEnAttente && s.consultationsEnAttente.length && s.ecrireConsultations) ecritures.push(s.ecrireConsultations().catch(function () { /* perdues si le partage est indisponible */ }));
+    if (s.connexionTracee && SIC.connexions.options(config()).fin) ecritures.push(s.tracerDeconnexion().catch(function () { /* heure de fin inconnue */ }));
+    if (ecritures.length) Promise.all(ecritures).then(fin);
     else fin();
   }
 
@@ -966,7 +971,7 @@
     if (App.fenetre === 'admin') {
       // Validations (13 novembre 2026) : fonctions soumises à avis, consultées par le cadre, modifiées par l'administrateur
       if (App.session && App.session.roles().indexOf('ADMIN') < 0 && App.session.roles().indexOf('CADRE') < 0) return [];
-      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat([['cadre-aujourdhui', GB.options(config()).active ? 'Page « Aujourd’hui » et barre' : 'Page « Aujourd’hui »']], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
+      if (App.session && App.session.roles().indexOf('ADMIN') < 0) return [['groupes', 'Groupes d’agents']].concat([['cadre-aujourdhui', GB.options(config()).active ? 'Page « Aujourd’hui » et barre' : 'Page « Aujourd’hui »']], modulesCadre().map(function (m) { return ['cadre-' + m.id, m.libelle]; }), SIC.ui.connexions && SIC.ui.connexions.lecteur() ? [['cadre-connexions', 'Postes et connexions']] : [], [['validations', 'Validations'], ['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
       return [['admin-accueil', 'Accueil'], ['admin', 'Réglages généraux'], ['validations', 'Validations'], ['admin-installes', 'Modules installés'], ['groupes', 'Groupes d’agents']].concat(modulesAdmin().map(function (x) { return ['admin-' + x[0], x[1]]; }), [['usage', 'Mesure d’usage'], ['journal', 'Journal']]);
     }
     var id = App.fenetre === 'patients' ? 'patients' : (App.session ? App.session.moduleAffiche() : null);
@@ -1408,6 +1413,7 @@
     vues['admin-accueil'] = function () { return SIC.ui.vueAccueilAdmin ? SIC.ui.vueAccueilAdmin() : vueAdmin('general'); };
     // Disposition de « Aujourd'hui » réglée par le cadre pour ses services (0.126.0)
     vues['cadre-aujourdhui'] = function () { return h('div', { class: 'pile' }, SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null, SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null); };
+    vues['cadre-connexions'] = function () { return h('div', { class: 'pile' }, SIC.ui.connexions.panneaux()); };
     modulesCadre().forEach(function (m) { vues['cadre-' + m.id] = function () { return h('div', { class: 'pile' }, m.interface.admin.cadre()); }; });
     var mAff = moduleAffiche(), vuesAff = (mAff.interface && mAff.interface.vues) || {}, vuesModule = interfaceModule().vues || {};
     var mPat = SIC.modules.obtenir('patients'), vuesPat = (mPat && mPat.interface && mPat.interface.vues) || {};
@@ -2071,6 +2077,7 @@
           ['affichage', 'Disposition et affichage', [SIC.ui.barreParGroupes ? SIC.ui.barreParGroupes.panneau() : null, panneauBarre(), SIC.ui.dispositionAujourdhui ? SIC.ui.dispositionAujourdhui.panneau() : null].filter(Boolean)],
           ['sauvegardes', 'Sauvegardes et exports', [SIC.ui.sauvegarde.panneau(), SIC.ui.miroir.panneau(), SIC.ui.gardien ? SIC.ui.gardien.panneau() : null, pExports].filter(Boolean).concat(pModule.sauvegardes, [SIC.ui.reglages.panneau()])],
           ['apropos', 'À propos', [SIC.ui.apropos.panneau(), infos, SIC.ui.version.panneau(), SIC.ui.nouveautes.panneau(), demo]],
+          ['connexions', 'Postes et connexions', SIC.ui.connexions ? SIC.ui.connexions.panneaux() : []],
           ['pilote', 'Prêt pour le pilote', SIC.ui.pilote.panneaux()],
           ['developpeurs', 'Options pour les développeurs', SIC.ui.essais.panneaux()]],
       isocont: pModule.onglets,
@@ -2861,7 +2868,7 @@
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
     boutonEnregistrer: boutonEnregistrer, enregistrerConfig: enregistrerConfig, lignesDe: lignesDe, zoneTexte: zoneTexte, periodeDepuis: periodeDepuis, changerDossier: function () { return changerDossier(); },
-    lieu: lieu, exporter: exporter, telechargerOctets: telechargerOctets, rendreContenu: rendreContenu, activerLargeurs: activerLargeurs, activerTris: activerTris, plusOptions: plusOptions, dernierChoix: dernierChoix, icone: icone, ongletsAdmin: function () { return App.fenetre === 'admin' ? onglets() : []; }, choisirOrdre: choisirOrdre, modaleAffichage: modaleAffichage, modaleMonMotDePasse: modaleMonMotDePasse, changerTheme: changerTheme, chambresTravaux: chambresTravaux,
+    journalDe: journalDe, lieu: lieu, exporter: exporter, telechargerOctets: telechargerOctets, rendreContenu: rendreContenu, activerLargeurs: activerLargeurs, activerTris: activerTris, plusOptions: plusOptions, dernierChoix: dernierChoix, icone: icone, ongletsAdmin: function () { return App.fenetre === 'admin' ? onglets() : []; }, choisirOrdre: choisirOrdre, modaleAffichage: modaleAffichage, modaleMonMotDePasse: modaleMonMotDePasse, changerTheme: changerTheme, chambresTravaux: chambresTravaux,
     demarrer: demarrer, verrouiller: verrouiller,
     retenirAccueil: function () { retenirAccueil(); }
   };

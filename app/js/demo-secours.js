@@ -23,6 +23,18 @@
     // Deux postes préparés dans l'Unité 1 (0.144.0) : la règle « un patient, un poste » ne s'applique qu'une fois un incident en cours
     ['Poste de soins (fictif)', 'Bureau infirmier (fictif)'].forEach(function (l, i) { c.ajouter(t(-24 * 20 + i), 'SECOURS_POSTE', { service: c.U1, poste: 'demo-poste-' + (i + 1), etat: 'ajoute', libelle: l, nom: 'Cadre Démo (fictif)' }); });
   } });
+  // Poste prêté, retiré il y a six heures, qui a continué de servir sans réseau (0.158.0) : trois saisies à relire une fois le
+  // travail à plusieurs postes activé (fictives)
+  (SIC.demoSession = SIC.demoSession || []).push({ id: 'poste-retire', module: 'secours', rang: 75, moment: 'cles', generer: async function (session) {
+    var h = function (x) { return new Date(Date.now() + x * 36e5).toISOString(); }, id = 'demo-pret-3', poste = { service: 'U1', poste: id, libelle: 'Poste prêté (fictif)', nom: 'Cadre Démo (fictif)' }, e = session.etatModule && session.etatModule('prescriptions');
+    if (session.formation || !e) return;
+    async function ecrire(x, type, d, surPoste) { await session.enregistrer(type, d, undefined, { at: h(x), sansControle: true, poste: surPoste ? id : '' }); }
+    await ecrire(-30, 'SECOURS_POSTE', Object.assign({ etat: 'ajoute' }, poste)); await ecrire(-6, 'SECOURS_POSTE', Object.assign({ etat: 'retire', motif: 'Poste suspect' }, poste));
+    var k = { patientId: 'P02', sejour: 'SP02', service: 'U1', nom: 'Agent B (fictif)' }, rx = Object.keys(e.prescriptions).map(function (x) { return e.prescriptions[x]; }).filter(function (p) { return p.patientId === 'P02' && p.categorie !== 'examen'; })[0], S = SIC.secours;
+    await ecrire(-5, 'MESURE', Object.assign({ id: 'ME-DEMO-PRET1', heure: S.local(Date.parse(h(-5))), valeurs: { temp: '37,2' } }, k), true);
+    await ecrire(-4.5, 'MESURE', Object.assign({ id: 'ME-DEMO-PRET2', heure: S.local(Date.parse(h(-4.5))), valeurs: { fc: '82' } }, k), true);
+    if (rx) await ecrire(-4, 'ADMINISTRATION', Object.assign({ prises: [{ id: 'AD-DEMO-PRET', rx: rx.id, saisie: rx.saisie, prevu: '', heure: S.local(Date.parse(h(-4))), etat: 'fait' }] }, k), true);
+  } });
   // Compte provisoire d'un médecin remplaçant (0.147.0), à valider ou refuser dans Administration → Comptes (fictif)
   (SIC.demoSession = SIC.demoSession || []).push({ id: 'compte-provisoire', module: 'secours', rang: 70, moment: 'cles', generer: async function (session) {
     if (session.creerCompteProvisoire) await session.creerCompteProvisoire({ nom: 'Docteur Remplaçant (fictif)', login: 'dr.remplacant', fonction: 'medecin', services: ['U1'] }, { demonstration: true });

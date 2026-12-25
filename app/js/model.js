@@ -327,6 +327,7 @@
     poles: [],             // pôles : regroupements de services (0.27.2)
     rolesServices: {},
     accesClinique: {},     // accès aux données cliniques : { '*': { presents: [rôles], bris: { roles, duree } }, <service>: ... } (phase 5)     // rôles selon le service : { compte: { service: [rôles de service] } } (phase 5, 15 novembre 2026)
+    connexions: {},        // historique des connexions (connexions.js, 0.158.0) : { conservationMois, fin, lecteurs, noms }
     consultations: {},     // traçabilité des consultations des dossiers patients (consultations.js, 0.101.0) : { conservationAns, ecrans, lecteurs }
     comptesPoles: {},      // comptes qui suivent un pôle : { compte: pôle } (14 novembre 2026)
     infos: {},             // informations du service : pièces jointes (désactivées par défaut), taille maximale (0.26.2)
@@ -2293,6 +2294,7 @@
     { code: 'boitesMail', libelle: 'Messageries du service : boîtes aux lettres et webmail', cles: ['boitesMail'] },
     { code: 'accesClinique', libelle: 'Données cliniques : rôles limités aux patients présents, bris de glace (rôles, durée)', cles: ['accesClinique'] },
     { code: 'consultations', libelle: 'Traçabilité des consultations des dossiers patients : durée de conservation, écrans tracés, rôles lecteurs', cles: ['consultations'] },
+    { code: 'connexions', libelle: 'Historique des connexions : durée de conservation, heure de fin, rôles lecteurs, noms des postes', cles: ['connexions'] },
     { code: 'heures', libelle: 'Heures supplémentaires : motifs, heures payées et plafond, enregistrement dans le logiciel de gestion du temps', cles: ['heures'] },
     { code: 'formations', libelle: 'Formations : étape d’enregistrement dans le logiciel de gestion du temps, rôles qui la confirment', cles: ['formations'] },
     { code: 'formalites', libelle: 'Formalités d’admission et de sortie : activation, liste, délais', cles: ['formalites'] },

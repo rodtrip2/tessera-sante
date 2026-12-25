@@ -42,11 +42,20 @@
   function blocage(p) {
     var f = p && RX.fiches()[p.patientId];
     if (f && f.fusionneDans) f = RX.fiches()[f.fusionneDans] || f;
+    var r = f && p.categorie === 'traitement' && PO.priseARelire(retirees(), RX.idsDe(f));
+    if (r) return { code: 'relire', texte: 'Une administration faite à ce patient sur « ' + nomPosteRetire(r) + ' », après le retrait de ce poste, attend d’être relue : relisez-la avant de valider ses traitements, pour ne pas donner deux fois.' };
     return f && actif(f.service) ? PO.blocage(st(), cfg(), contexte(f.service), f.id, p.categorie) : null;
   }
   function verifier(p) { var b = blocage(p); if (b) throw new Error(b.texte); }
   /** Rappel en tête du plan d'un patient ; null si rien n'est à dire. */
-  function rappel(f) {
+  function rappel(f) { var a = rappelPoste(f), b = rappelRelecture(f); return a || b ? h('div', { class: 'pile serre' }, b, a) : null; }
+  function rappelRelecture(f) {
+    var ids = RX.idsDe(f), l = aRelire().filter(function (x) { return ids.indexOf((x.e.data || {}).patientId) >= 0; }), prise = PO.priseARelire(l, ids);
+    if (!l.length) return null;
+    return h('div', { class: 'se-etat ' + (prise ? 'se-rouge' : 'se-ambre'), 'data-poste': 'relire' }, h('p', { text: pluriel(l.length, 'saisie de ce patient vient', 'saisies de ce patient viennent') + ' d’un poste retiré et n’' + (l.length > 1 ? 'apparaissent' : 'apparaît') + ' pas ici.' + (prise ? ' Au moins une est une administration : ses traitements ne se valident pas avant la relecture.' : '') }),
+      h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: function () { U.ouvrirFenetre('secours', 'postes'); } }, 'Relire…')));
+  }
+  function rappelPoste(f) {
     if (!actif(f.service)) return null;
     var sv = f.service, e = st(), c = contexte(sv), b = PO.blocage(e, cfg(), c, f.id, 'traitement'), a = PO.attribution(e, sv, f.id);
     if (!PO.applicable(e, cfg(), c)) return null;
@@ -56,6 +65,56 @@
       h('button', { class: 'btn', type: 'button', onclick: function () { U.ouvrirFenetre('secours', 'postes'); } }, 'Postes du service')));
   }
   function texteConflit(sv, a) { return 'Ce patient a pu être suivi sur deux postes à la fois (' + PO.libelle(st(), sv, a.conflit.poste) + ' et ' + PO.libelle(st(), sv, a.poste) + ') : vérifiez les prises validées de chaque côté.'; }
+
+  // ------------------------------------------------------------ Poste retiré : saisies à relire (0.158.0)
+  function retirees() { return (s() && !s().formation && s().retirees) || []; }
+  function aRelire() { return retirees().filter(function (x) { return !x.decision; }); }
+  function nomPosteRetire(x) { return PO.libelle(st(), x.service, x.poste); }
+  /** Ce poste, sur sa copie locale, a été retiré : date du retrait, ou ''. */
+  function moiRetire() { return local() && !demo() ? PO.retireLe(st(), idPoste()) : ''; }
+  /** Résumé du journal, sans le nom du patient, déjà dans le titre. */
+  function texteSaisie(e) { try { var t = U.journalDe(e).resume(e) || '', n = patientDe(e) + ' — '; return n.length > 3 && t.indexOf(n) === 0 ? t.slice(n.length) : t; } catch (x) { return ''; } }
+  function typeSaisie(e) { try { return U.journalDe(e).libelleType(e.type); } catch (x) { return e.type; } }
+  function patientDe(e) { var f = RX.fiches()[(e.data || {}).patientId]; return f ? RX.nomP(f) : ''; }
+  function relire(sv, l, decision) {
+    var ecarter = decision === 'ecarter', o = PO.options(cfg(), sv), motif = ecarter ? autreMotif(PO.MOTIFS_ECART, o.motifEcart) : null, prises = l.filter(function (x) { return /^ADMINISTRATION/.test(x.e.type); }).length;
+    return U.modale((ecarter ? 'Écarter ' : 'Accepter ') + pluriel(l.length, 'saisie', 'saisies'), h('div', { class: 'pile' },
+      h('p', { text: ecarter ? 'Ces saisies n’apparaîtront pas dans les dossiers. Elles restent gardées, et peuvent être acceptées plus tard.' : 'Ces saisies rejoignent les dossiers, à leur date et avec leur auteur.' }),
+      prises ? h('p', { class: 'se-etat se-rouge', text: pluriel(prises, 'administration', 'administrations') + ' : vérifiez avec l’équipe ce qui a vraiment été donné, et si ce n’a pas déjà été validé sur un autre poste.' }) : null, motif && motif.el),
+      [{ texte: 'Annuler' }, { texte: ecarter ? 'Écarter' : 'Accepter', classe: ecarter ? 'danger' : 'primaire', action: async function () {
+        await enregistrer('SECOURS_RELECTURE', { service: sv, saisies: l.map(function (x) { return x.e.id; }), decision: decision, motif: motif ? motif.lire() : '', nom: RX.moi() });
+        U.toast(ecarter ? 'Saisies écartées.' : 'Saisies acceptées.');
+      } }]);
+  }
+  function panneauRelecture(sv) {
+    var l = retirees().filter(function (x) { return x.service === sv; }), attente = l.filter(function (x) { return !x.decision; }), ecartees = l.filter(function (x) { return x.decision && x.decision.decision === 'ecarter'; });
+    if (!attente.length && !ecartees.length) return null;
+    var peutRelire = peut(sv, 'SECOURS_RELECTURE') && !moiRetire();
+    function ligne(x) {
+      var e = x.e, quoi = typeSaisie(e), qui = patientDe(e);
+      return h('li', { class: 'se-ligne', 'data-a-relire': x.decision ? 'ecartee' : 'attente' }, h('div', { class: 'se-corps' }, h('b', { text: quoi + (qui ? ' · ' + qui : '') }), h('span', { text: texteSaisie(e) }),
+        h('span', { class: 'muted', text: 'Le ' + RX.quand(e.at) + ', par ' + s().nomAuteur(e.by) + ', sur ' + nomPosteRetire(x) + (x.decision ? '. Écartée par ' + (x.decision.nom || s().nomAuteur(x.decision.par)) + (x.decision.motif ? ' (' + x.decision.motif + ')' : '') : '') })),
+        peutRelire ? h('div', { class: 'en-ligne se-actions' }, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Accepter : ' + quoi + (qui ? ', ' + qui : ''), onclick: function () { relire(sv, [x], 'accepter'); } }, 'Accepter…'),
+          x.decision ? null : h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Écarter : ' + quoi + (qui ? ', ' + qui : ''), onclick: function () { relire(sv, [x], 'ecarter'); } }, 'Écarter…')) : null);
+    }
+    return h('section', { class: 'panneau pile', 'data-panneau': 'relecture' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Saisies d’un poste retiré' + (attente.length ? ' : ' + attente.length + ' à relire' : '') }),
+        attente.length > 1 && peutRelire ? h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: function () { relire(sv, attente, 'accepter'); } }, 'Tout accepter…'), h('button', { class: 'btn', type: 'button', onclick: function () { relire(sv, attente, 'ecarter'); } }, 'Tout écarter…')) : null),
+      h('p', { class: 'muted', text: 'Faites sur un poste après son retrait, elles n’apparaissent dans aucun dossier tant qu’elles ne sont pas acceptées. Vous voyez celles des modules auxquels vous avez accès.' }),
+      attente.length ? h('ul', { class: 'rx-lignes' }, attente.slice(0, 200).map(ligne)) : null, attente.length > 200 ? h('p', { class: 'muted', text: 'Les 200 premières sont affichées.' }) : null,
+      ecartees.length ? h('details', {}, h('summary', { text: 'Écartées (' + ecartees.length + ')' }), h('ul', { class: 'rx-lignes' }, ecartees.slice(0, 200).map(ligne))) : null);
+  }
+  /** Un poste retiré se remet en service depuis un autre poste, ou depuis lui-même une fois relié au dossier habituel. */
+  function postesRetires(sv) {
+    var l = PO.postes(st(), sv, true).filter(function (p) { return p.retire; }), decl = peut(sv, 'SECOURS_POSTE');
+    return l.length ? h('details', {}, h('summary', { text: 'Postes retirés (' + l.length + ')' }), h('ul', { class: 'rx-lignes' }, l.map(function (p) {
+      return h('li', { class: 'se-ligne', 'data-poste-retire': p.id }, h('div', { class: 'se-corps' }, h('b', { text: p.libelle }), h('span', { text: 'Retiré le ' + RX.quand(p.le) + (p.nom ? ' par ' + p.nom : '') + (p.motif ? ' (' + p.motif + ')' : '') })),
+        decl && !(p.id === idPoste() && moiRetire()) ? h('div', { class: 'en-ligne se-actions' }, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Remettre en service ' + p.libelle, onclick: async function () {
+          if (!(await U.confirmer('Remettre « ' + p.libelle + ' » en service ?\n\nCe qui y sera saisi ensuite rejoindra directement les dossiers. Les saisies faites pendant son retrait restent à relire.', { ok: 'Remettre en service' }))) return;
+          try { await enregistrer('SECOURS_POSTE', { service: sv, poste: p.id, etat: 'ajoute', libelle: p.libelle, nom: RX.moi() }); U.toast('Poste remis en service.'); } catch (e) { U.alerte(e.message); }
+          U.rendreContenu();
+        } }, 'Remettre en service…')) : null);
+    }))) : null;
+  }
 
   // ------------------------------------------------------------ Déclarer, retirer, attribuer
   function dialogueDeclarer(sv) {
@@ -85,7 +144,7 @@
   }
   function dialogueRetirer(sv, p) {
     var suivis = patientsDe(sv).filter(function (f) { var a = PO.attribution(st(), sv, f.id); return a && a.poste === p.id; }).length, motif = autreMotif(['Poste en panne', 'Poste suspect', 'Poste déplacé dans un autre service'], false);
-    return U.modale('Retirer ' + p.libelle, h('div', { class: 'pile' }, h('p', { text: (suivis ? pluriel(suivis, 'patient suivi sur ce poste sera', 'patients suivis sur ce poste seront') + ' à attribuer de nouveau. ' : '') + 'Le poste retiré ne le sait qu’au prochain échange : prévenez l’équipe qui s’en sert de ne plus y valider de traitement. Ses saisies restent au journal.' }), motif.el),
+    return U.modale('Retirer ' + p.libelle, h('div', { class: 'pile' }, h('p', { text: (suivis ? pluriel(suivis, 'patient suivi sur ce poste sera', 'patients suivis sur ce poste seront') + ' à attribuer de nouveau. ' : '') + 'Le poste retiré ne le sait qu’au prochain échange : prévenez l’équipe qui s’en sert de ne plus y valider de traitement. Ses saisies déjà faites ne changent pas.' + (PO.options(cfg(), sv).ecart ? ' Celles qui y seraient faites sans réseau après ce retrait seront mises à l’écart, à relire ici.' : '') }), motif.el),
       [{ texte: 'Annuler' }, { texte: 'Retirer le poste', classe: 'danger', action: async function () { await enregistrer('SECOURS_POSTE', { service: sv, poste: p.id, etat: 'retire', libelle: p.libelle, motif: motif.lire(), nom: RX.moi() }); U.toast('Poste retiré.'); } }]);
   }
   /** Dernières prises validées connues de ce poste, pour vérifier avant de reprendre un patient. */
@@ -230,9 +289,10 @@
     fs.forEach(function (f) { var a = PO.attribution(e, sv, f.id); if (a && a.valable) compte[a.poste] = (compte[a.poste] || 0) + 1; else { aFaire++; if (!a && PO.propose(e, sv, RX.sejourEnCours(f).chambre)) proposes++; } });
     return h('div', { class: 'pile', 'data-service': sv }, U.App.service === '*' ? h('h2', { text: U.libService(sv) }) : null,
       h('p', { class: 'se-etat ' + (regle ? 'se-ambre' : 'info'), text: o.regle === 'aucune' ? 'La règle « un patient, un poste » est désactivée par l’établissement : vérifiez avant chaque traitement qu’il n’a pas été donné depuis un autre poste.' : regle ? 'Un patient, un poste : ' + PO.REGLES[o.regle].toLowerCase() + ' d’un patient se valident seulement sur le poste qui le suit, pour ne pas être donnés deux fois. Le reste se saisit partout.' : 'La règle « un patient, un poste » ne s’applique pas en ce moment : elle s’applique sans réseau, ou pendant un incident dès que des patients sont répartis entre les postes.' }),
-      h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Postes déclarés' }), decl && (!moi || moi.retire) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Déclarer ce poste…') : null, decl && o.nouveau && (ctx.local || ctx.incident) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueNouveau(sv); } }, 'Préparer un nouveau poste…') : null),
+      h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Postes déclarés' }), decl && (!moi || moi.retire) && !moiRetire() ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Déclarer ce poste…') : null, decl && o.nouveau && (ctx.local || ctx.incident) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueNouveau(sv); } }, 'Préparer un nouveau poste…') : null),
         l.length ? h('ul', { class: 'rx-lignes' }, l.map(function (p) { return h('li', { class: 'se-ligne', 'data-poste': p.id }, h('div', { class: 'se-corps' }, h('b', { text: p.libelle }), h('span', { text: pluriel(compte[p.id] || 0, 'patient suivi', 'patients suivis') }), etatPoste(p, sv)), h('div', { class: 'en-ligne se-actions' },
-          decl && p.id === ctx.poste ? h('button', { class: 'btn petit', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Renommer…') : null, decl ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer ' + p.libelle, onclick: function () { dialogueRetirer(sv, p); } }, 'Retirer…') : null)); })) : h('p', { class: 'muted', text: 'Aucun poste déclaré. Déclarez, sur chacun d’eux, les postes qui travailleront sans réseau.' })),
+          decl && p.id === ctx.poste ? h('button', { class: 'btn petit', type: 'button', onclick: function () { dialogueDeclarer(sv); } }, 'Renommer…') : null, decl ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer ' + p.libelle, onclick: function () { dialogueRetirer(sv, p); } }, 'Retirer…') : null)); })) : h('p', { class: 'muted', text: 'Aucun poste déclaré. Déclarez, sur chacun d’eux, les postes qui travailleront sans réseau.' }), postesRetires(sv)),
+      panneauRelecture(sv),
       l.length ? h('section', { class: 'panneau pile' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Patients' + (aFaire ? ' : ' + aFaire + ' à attribuer' : '') }), attr && proposes ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { attribuerSelonChambres(sv); } }, 'Attribuer selon les chambres (' + proposes + ')') : null),
         h('p', { class: 'muted', text: 'Un patient qui change de chambre garde son poste. Un patient admis pendant l’incident est à attribuer.' }),
         h('ul', { class: 'rx-lignes' }, fs.map(function (f) {
@@ -260,14 +320,16 @@
 
   /** Bandeau : échanges arrêtés, patients à attribuer, postes sans nouvelles ; null si rien n'est à faire. */
   function bandeau() {
-    if (!s() || !s().etat || s().formation || !services().length || !utile()) return null;
-    var e = st(), l = [], relancer = false; if (!e) return null;
+    if (!s() || !s().etat || s().formation || !services().length) return null;
+    var e = st(), l = [], relancer = false, lus = aRelire().filter(function (x) { return peut(x.service, 'SECOURS_RELECTURE') && services().indexOf(x.service) >= 0; }).length, retireMoi = moiRetire(); if (!e || (!lus && !retireMoi && !utile())) return null;
+    if (retireMoi) l.push('ce poste a été retiré le ' + RX.quand(retireMoi) + ', ce que vous y saisissez est mis à l’écart jusqu’à une relecture : utilisez un autre poste');
+    if (lus) l.push(pluriel(lus, 'saisie d’un poste retiré', 'saisies d’un poste retiré') + ' à relire');
     if (ech.relais && !ech.autorise) { l.push('échanges entre postes arrêtés, accès au dossier relais à autoriser'); relancer = true; } else if (ech.erreur) l.push('échanges entre postes arrêtés : ' + ech.erreur);
     if (ech.erreurGardien) l.push('échanges par le gardien arrêtés : ' + ech.erreurGardien);
     if (ech.refusees.length + ech.differentes.length) l.push('fichiers laissés de côté lors d’un échange');
     if (ech.double) l.push('un autre ordinateur (« ' + ech.double + ' ») se présente comme ce poste, son dossier de données a été recopié : n’y validez plus de traitement et préparez-le de nouveau par « Préparer un nouveau poste »');
     services().forEach(function (sv) {
-      if (!PO.applicable(e, cfg(), contexte(sv))) return;
+      if (!utile() || !PO.applicable(e, cfg(), contexte(sv))) return;
       var n = patientsDe(sv).filter(function (f) { var a = PO.attribution(e, sv, f.id); return !a || !a.valable; }).length, muets = PO.postes(e, sv).filter(function (p) { return p.id !== idPoste() && PO.fraicheur((nouvelles()[p.id] || {}).le, Date.now(), PO.options(cfg(), sv).alerte).retard; });
       if (n) l.push(U.libService(sv) + ' : ' + pluriel(n, 'patient à attribuer', 'patients à attribuer') + ' à un poste');
       if (muets.length) l.push('sans nouvelles de ' + muets.map(function (p) { return p.libelle; }).join(', '));
@@ -284,16 +346,16 @@
       var x = o[k]; return h('select', {}, [h('option', { value: '', text: sv === '*' ? defaut + ' (par défaut)' : 'Comme l’établissement' }), h('option', { value: 'oui', text: 'Oui', selected: x === true }), h('option', { value: 'non', text: 'Non', selected: x === false })]);
     };
     var corps = ['*'].concat((cfg().services || []).map(function (x) { return x.code; })).map(function (sv) {
-      var o = v[sv] || {}, c = { sv: sv, actif: ouiNon(o, 'actif', sv, 'Non'), motif: ouiNon(o, 'motif', sv, 'Oui'), verification: ouiNon(o, 'verification', sv, 'Oui'), nouveau: ouiNon(o, 'nouveau', sv, 'Oui'), alerte: h('input', { type: 'number', min: 5, max: 240, value: o.alerte || '', placeholder: sv === '*' ? '30' : 'Comme l’établissement' }),
+      var o = v[sv] || {}, c = { sv: sv, actif: ouiNon(o, 'actif', sv, 'Non'), motif: ouiNon(o, 'motif', sv, 'Oui'), verification: ouiNon(o, 'verification', sv, 'Oui'), nouveau: ouiNon(o, 'nouveau', sv, 'Oui'), ecart: ouiNon(o, 'ecart', sv, 'Oui'), motifEcart: ouiNon(o, 'motifEcart', sv, 'Oui'), alerte: h('input', { type: 'number', min: 5, max: 240, value: o.alerte || '', placeholder: sv === '*' ? '30' : 'Comme l’établissement' }),
         regle: h('select', {}, [h('option', { value: '', text: sv === '*' ? PO.REGLES.traitements + ' (par défaut)' : 'Comme l’établissement' })].concat(Object.keys(PO.REGLES).map(function (k) { return h('option', { value: k, text: PO.REGLES[k], selected: o.regle === k }); }))) };
       lignes.push(c);
       return h('details', { open: sv === '*' || Object.keys(o).length > 0 }, h('summary', { text: sv === '*' ? 'Tout l’établissement' : U.libService(sv) }), h('div', { class: 'grille-2' }, h('label', {}, 'Travail à plusieurs postes sans réseau', c.actif), h('label', {}, 'Se valide seulement sur le poste qui suit le patient', c.regle),
-        h('label', {}, 'Signaler un poste sans nouvelles après (minutes)', c.alerte), h('label', {}, 'Reprendre un patient à un autre poste : motif obligatoire', c.motif), h('label', {}, 'Reprendre un patient à un autre poste : vérification obligatoire', c.verification), h('label', {}, 'Préparer un nouveau poste pendant un incident', c.nouveau)));
+        h('label', {}, 'Signaler un poste sans nouvelles après (minutes)', c.alerte), h('label', {}, 'Reprendre un patient à un autre poste : motif obligatoire', c.motif), h('label', {}, 'Reprendre un patient à un autre poste : vérification obligatoire', c.verification), h('label', {}, 'Préparer un nouveau poste pendant un incident', c.nouveau), h('label', {}, 'Mettre à l’écart ce qui est saisi sur un poste retiré, jusqu’à relecture', c.ecart), h('label', {}, 'Écarter une saisie d’un poste retiré : motif obligatoire', c.motifEcart)));
     });
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Travail à plusieurs postes sans réseau' }), h('p', { class: 'muted', text: 'Pour un service qui garde plusieurs postes pendant une panne du réseau. Chaque poste a sa copie locale des données (Sauvegardes et exports) ; les saisies passent de l’un à l’autre par un dossier relais ou une clé USB réservée à cet usage. Les postes et les patients se répartissent dans Secours du DPI → Postes du service. À accorder avec le service informatique : dossier relais, clés USB autorisées.' }), corps,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: async function () {
         var r = {};
-        lignes.forEach(function (c) { var x = {}, n = Math.round(+c.alerte.value); ['actif', 'motif', 'verification', 'nouveau'].forEach(function (k) { if (c[k].value) x[k] = c[k].value === 'oui'; }); if (c.regle.value) x.regle = c.regle.value; if (c.alerte.value) { if (!(n >= 5 && n <= 240)) { r = null; return; } x.alerte = n; } if (r && Object.keys(x).length) r[c.sv] = x; });
+        lignes.forEach(function (c) { var x = {}, n = Math.round(+c.alerte.value); ['actif', 'motif', 'verification', 'nouveau', 'ecart', 'motifEcart'].forEach(function (k) { if (c[k].value) x[k] = c[k].value === 'oui'; }); if (c.regle.value) x.regle = c.regle.value; if (c.alerte.value) { if (!(n >= 5 && n <= 240)) { r = null; return; } x.alerte = n; } if (r && Object.keys(x).length) r[c.sv] = x; });
         if (!r) { U.alerte('Délai sans nouvelles : de 5 à 240 minutes.'); return; }
         await U.secours.ecrire({ postes: r });
       } }, 'Enregistrer')));
@@ -301,6 +363,7 @@
   function resume(e) {
     var d = e.data || {}, sv = U.libService(d.service);
     if (e.type === 'SECOURS_POSTE') return sv + ' — ' + (d.libelle || '') + (d.motif ? ' (' + d.motif + ')' : '');
+    if (e.type === 'SECOURS_RELECTURE') return sv + ' — ' + pluriel((d.saisies || []).length, 'saisie', 'saisies') + ' d’un poste retiré : ' + (d.decision === 'accepter' ? 'acceptée(s)' : 'écartée(s)') + (d.motif ? ' (' + d.motif + ')' : '');
     if (e.type === 'SECOURS_REPARTITION') return sv + ' — ' + pluriel(Object.keys(d.chambres || {}).length, 'chambre répartie', 'chambres réparties');
     return sv + ' — ' + pluriel((d.patients || []).length, 'patient', 'patients') + ' : ' + PO.libelle(st(), d.service, d.poste) + (d.motif ? ' (' + d.motif + ')' : '') + (d.verifie ? ', prises vérifiées' : '');
   }

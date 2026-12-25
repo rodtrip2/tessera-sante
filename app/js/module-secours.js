@@ -202,7 +202,7 @@
     if (!fonctionActive(cfg)) throw new Error('Secours du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
     if (!d.service) throw new Error('Choisissez le service.');
     if (c && roles.indexOf('ADMIN') < 0 && (c.services || []).indexOf(d.service) < 0) throw new Error('Vous n’êtes pas affecté à ce service.');
-    if (PO.TYPES.indexOf(type) >= 0) { PO.controler(type, d, { etat: st, config: cfg, peut: function (x) { return D.peut(roles, x, cfg); } }); return; }
+    if (PO.TYPES.indexOf(type) >= 0) { PO.controler(type, d, { etat: st, config: cfg, posteLocal: ctx && ctx.posteLocal, peut: function (x) { return D.peut(roles, x, cfg); } }); return; }
     if (type === 'SECOURS_SAUVEGARDE') {
       var V = SIC_validations();
       if (V && !V.actif(cfg, 'copie-sauvegarde-dpi')) throw new Error('Copie de la sauvegarde du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
@@ -254,12 +254,13 @@
     { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI, faire le bilan ; rappel de l’exercice de panne', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN'] },
     { code: 'secours.sauvegarde', libelle: 'Lire la copie de la sauvegarde du DPI pendant un incident (données cliniques du service)', types: [LECTURE, 'SECOURS_SAUVEGARDE'] },
     { code: 'secours.postes', libelle: 'Travail à plusieurs postes : déclarer un poste, attribuer les patients', types: [LECTURE, 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'] },
+    { code: 'secours.relire', libelle: 'Travail à plusieurs postes : relire les saisies d’un poste retiré, les accepter ou les écarter', types: [LECTURE, 'SECOURS_RELECTURE'] },
     { code: 'secours.repartir', libelle: 'Travail à plusieurs postes : régler la répartition par chambre', types: [LECTURE, 'SECOURS_REPARTITION'] }
   ];
   var MED = [LECTURE, 'SECOURS_REPRISE', MEDECIN, 'SECOURS_SAUVEGARDE'];
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: TYPES, rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_SAUVEGARDE', 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
+    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_SAUVEGARDE', 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION', 'SECOURS_RELECTURE'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.secours : undefined; },
     appartenance: 'acces'
@@ -272,6 +273,8 @@
     dessin: ['M12 3l9.5 17h-19z', 'M12 10v4', 'M12 17v.5'], theme: 'soins',
     groupes: [{ groupe: 'secours', rang: 1 }],
     icone: 'SD',
+    // Saisies d'un poste retiré (0.158.0), que le socle garde hors du calcul de tous les modules tant qu'elles ne sont pas acceptées
+    saisiesRetirees: PO.saisiesRetirees,
     // Incidents, lus par le socle pour les comptes provisoires (0.147.0) ; `clos` : heure d'arrêt en ms, null s'il est en cours
     incidents: { enCours: enCours, clos: function (st, id, service) { var i = trouver(st, id); return i && i.service === service ? (i.arret ? new Date(i.arret.le).getTime() : null) : undefined; } },
     acces: ACCES,
