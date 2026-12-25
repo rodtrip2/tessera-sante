@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.161.1', date: '2026-12-25', lignes: [
+      { roles: ['SECRETAIRE'], module: 'recueil', onglet: 'actes', fonction: 'information-medicale', texte: 'Information médicale : vous pouvez relever les actes ambulatoires de vos services, un par un ou à partir de l’agenda, et coder le suivi des patients.' }
+    ] },
     { version: '0.161.0', date: '2026-12-25', lignes: [
       { roles: ['IDE', 'CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'recueil', onglet: 'actes', fonction: 'information-medicale', texte: 'Information médicale : les services concernés relèvent leurs actes ambulatoires, un par un ou à partir de l’agenda, et préparent le fichier du mois.' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'validations', texte: 'Information médicale : actes ambulatoires, à activer service par service dans les réglages du module.' }

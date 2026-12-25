@@ -419,14 +419,15 @@
   var ACCES = [
     { code: 'recueil.consulter', libelle: 'Consulter le recueil pour l’information médicale', types: [LECTURE] },
     { code: 'recueil.dependance', libelle: 'Coter la dépendance (activités de la vie quotidienne)', types: [LECTURE, 'RECUEIL_AVQ'] },
-    { code: 'recueil.coder', libelle: 'Coder et relire les séquences et le suivi ambulatoire : diagnostics, entrée, sortie, motifs d’isolement et de contention', types: [LECTURE].concat(TYPES_CODAGE) },
+    { code: 'recueil.coder', libelle: 'Coder et relire les séquences : diagnostics, entrée, sortie, motifs d’isolement et de contention', types: [LECTURE].concat(TYPES_CODAGE.filter(function (t) { return t !== 'RECUEIL_SUIVI'; })) },
     { code: 'recueil.actes', libelle: 'Saisir les actes ambulatoires (services qui en relèvent)', types: [LECTURE].concat(TYPES_ACTES) },
+    { code: 'recueil.suivi', libelle: 'Coder le suivi ambulatoire : diagnostics, mode légal, code postal', types: [LECTURE, 'RECUEIL_SUIVI'] },
     { code: 'recueil.fichier', libelle: 'Préparer le fichier pour le département d’information médicale', types: [LECTURE, 'RECUEIL_FICHIER'] }
   ];
   var MEDECIN = [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_CODAGE, TYPES_ACTES);
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: [], rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_ACTES), CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
+    droits: { IDE: [LECTURE, 'RECUEIL_AVQ'].concat(TYPES_ACTES), SECRETAIRE: [LECTURE, 'RECUEIL_SUIVI'].concat(TYPES_ACTES), CADRE: [LECTURE].concat(TYPES), MEDECIN: MEDECIN, MEDECIN_CHEF_SERVICE: MEDECIN, MEDECIN_CHEF_POLE: MEDECIN },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.recueil : undefined; },
     appartenance: 'acces'

@@ -146,9 +146,12 @@ test('Acte ambulatoire : règles de la grille EDGARX, droits, service concerné 
   const ok = (o) => assert.equal(RA.defaut(acte(o)), ''), ko = (o, r) => assert.match(RA.defaut(acte(o)), r);
   ok({}); ok({ nature: 'D', lieu: 'LNA', modalite: 'A', categorie: 'A' }); ok({ categorie: 'X', nombre: 2, liberal: true }); ok({ modalite: 'M', nombre: 2 });
   ko({ nature: '' }, /nature/); ko({ nature: 'R' }, /sans lieu/); ko({ lieu: 'LNA' }, /lieu/); ko({ categorie: 'Y' }, /deux/); ko({ modalite: 'M' }, /deux/); ko({ nombre: 10 }, /1 à 9/); ko({ liberal: true }, /médecins/);
-  ['IDE', 'CADRE', 'MEDECIN'].forEach((r) => essai('RECUEIL_ACTE', acte(), [r], AMBU)); ['AS', 'SECRETAIRE', 'ADMIN'].forEach((r) => assert.throws(() => essai('RECUEIL_ACTE', acte(), [r], AMBU), /rôle/));
+  ['IDE', 'CADRE', 'MEDECIN', 'SECRETAIRE'].forEach((r) => essai('RECUEIL_ACTE', acte(), [r], AMBU)); ['AS', 'ADMIN'].forEach((r) => assert.throws(() => essai('RECUEIL_ACTE', acte(), [r], AMBU), /rôle/));
   assert.throws(() => essai('RECUEIL_ACTE', acte({ service: 'U1' }), ['IDE'], AMBU), /ne relève pas/); assert.throws(() => essai('RECUEIL_ACTE', acte({ date: '2026-05-01' }), ['IDE'], AMBU), /à venir/);
-  const s = { patientId: 'P1', service: 'U2', du: '2026-02-01', dp: { code: 'F20.0' }, da: [], legal: '1', codePostal: '75001' }; essai('RECUEIL_SUIVI', s, ['MEDECIN'], AMBU);
+  const s = { patientId: 'P1', service: 'U2', du: '2026-02-01', dp: { code: 'F20.0' }, da: [], legal: '1', codePostal: '75001' }; essai('RECUEIL_SUIVI', s, ['MEDECIN'], AMBU); essai('RECUEIL_SUIVI', s, ['SECRETAIRE'], AMBU);
+  // La secrétaire code les actes et leur suivi, jamais les séquences d'hospitalisation (0.161.1)
+  R.TYPES.forEach((t) => assert.equal(R.peut(t, ['SECRETAIRE'], AMBU), ['RECUEIL_ACTE', 'RECUEIL_ACTE_RETRAIT', 'RECUEIL_SUIVI'].includes(t), t));
+  assert.equal(R.peut('RECUEIL_SUIVI', ['IDE'], AMBU), false);
   assert.throws(() => essai('RECUEIL_SUIVI', s, ['IDE'], AMBU), /rôle/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { codePostal: '75' }), ['CADRE'], AMBU), /Code postal/); assert.throws(() => essai('RECUEIL_SUIVI', Object.assign({}, s, { dp: { code: 'Y49.3' } }), ['CADRE'], AMBU), /cause externe/);
   assert.deepEqual([R.options(CFG, 'U1').ambulatoire, R.options(AMBU, 'U2').umAmbu], [false, '2001']);
 });
