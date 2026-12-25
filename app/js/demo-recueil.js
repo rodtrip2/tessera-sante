@@ -2,7 +2,7 @@
 /*
  * Jeu de démonstration — Information médicale (0.160.0), tout est fictif : séquence complète et relue, relue puis modifiée,
  * à compléter ; dépendance à jour, à confirmer, jamais cotée ; mesure aux motifs renseignés ; unité 2 sans numéro d'unité
- * médicale. Chargé à la demande (chargement.js).
+ * médicale ; actes ambulatoires (unité 2) ; hôpital de jour (unité 1). Chargé à la demande (chargement.js).
  */
 (function (root) {
   'use strict';
@@ -36,6 +36,14 @@
     c.ajouter(t(-49), 'PATIENT', { patientId: 'P08', sexe: 'F' }); c.ajouter(t(-49), 'PATIENT', { patientId: 'P07', sexe: 'M' });
     c.rdv({ nature: 'entretien', titre: 'Entretien de suivi (fictif)', debut: t(-46), fin: t(-45), lieu: 'CMP (fictif)', service: c.U2, patients: ['P08'] });   // à relever d'après l'agenda
     c.ajouter(t(-24), 'RECUEIL_SUIVI', { patientId: 'P08', service: c.U2, du: jour(-50), dp: { code: 'F31.7', libelle: 'Code de démonstration (fictif)' }, da: [], legal: '1', codePostal: '75001', nom: CADRE }, 'demo-d');
+    // Hôpital de jour rattaché à l'unité 1 (0.162.0) : prise en charge codée avec une venue à relever d'après l'agenda ; une autre à compléter
+    function prise(id, p, h, iep, jours) { c.ajouter(t(h), 'RECUEIL_PRISE', { id: id, patientId: p, service: c.U1, iep: iep, entree: jour(h), modeEntree: '8', sortie: '', modeSortie: '', scolaire: false, jours: jours, nom: CADRE }, 'demo-d'); }
+    function venue(id, p, j, type, modalite) { c.ajouter(t(-24 * j + 1), 'RECUEIL_VENUE', { prise: id, patientId: p, service: c.U1, date: jour(-24 * j), typeVenue: type, modalite: modalite, nom: IDE }, 'demo-a'); }
+    prise('TP-DEMO1', 'P08', -24 * 20, '7900208', [1, 3, 5]);
+    [[20, '1', '4'], [17, '2', '3'], [13, '1', '4'], [10, '1', '4'], [6, '2', '1']].forEach(function (x) { venue('TP-DEMO1', 'P08', x[0], x[1], x[2]); });
+    c.ajouter(t(-24 * 9), 'RECUEIL_SUIVI', { patientId: 'P08', service: c.U1, du: jour(-24 * 20), dp: { code: 'F31.7', libelle: 'Code de démonstration (fictif)' }, da: [], legal: '1', codePostal: '75001', nom: CADRE }, 'demo-d');
+    c.rdv({ nature: 'activite', titre: 'Atelier d’hôpital de jour (fictif)', debut: t(-24 * 4), fin: t(-24 * 4 + 2), lieu: 'Salle d’activités (fictif)', service: c.U1, patients: ['P08'] });
+    prise('TP-DEMO2', 'P07', -48, '', []); venue('TP-DEMO2', 'P07', 2, '1', '2');
     avq('P04', -24 * 19, [3, 2, 2, 1, 4, 3]);
   } });
   // Relectures : elles portent l'empreinte de la séquence, donc calculées une fois tout le reste du jeu connu

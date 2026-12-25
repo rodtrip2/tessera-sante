@@ -78,3 +78,18 @@ Demande du porteur du 25 décembre 2026 : « Les secrétaires doivent aussi pouv
 - Les secrétaires relèvent, corrigent et retirent les actes, et codent le suivi (diagnostics, mode légal, code postal). Elles ne codent pas les séquences d'hospitalisation. Le métier de l'intervenant n'est pas prérempli : elles saisissent pour un collègue.
 - Accès `recueil.suivi`, séparé de `recueil.coder`, réglable par rôle.
 - **À valider** : le droit de lecture du module est unique, les secrétaires lisent donc aussi les séquences et la dépendance des patients de leurs services (délégué à la protection des données, médecin de l'information médicale).
+
+## 0.162.0 — Information médicale : hospitalisation à temps partiel
+
+Demande du porteur du 25 décembre 2026 (« Tu peux continuer sur l'hospitalisation à temps partiel »). Même fonction « information-medicale », livrée désactivée ; s'active en plus **service par service**.
+
+- **Fichiers** : `app/js/recueil-venues.js` (règles), `ui-recueil-venues.js` (écrans), onglet « Temps partiel » visible seulement si un service en relève.
+- **Saisies** : `RECUEIL_PRISE` (prise en charge : première et dernière venue, numéro de séjour, modes d'entrée et de sortie, jours prévus, milieu scolaire), `RECUEIL_PRISE_RETRAIT` (seulement sans venue), `RECUEIL_VENUE` (une par jour ; corriger remplace), `RECUEIL_VENUE_RETRAIT` (erreur, ou patient non venu). Diagnostics, mode légal et code postal : `RECUEIL_SUIVI`, commun aux actes et aux venues du service. `RECUEIL_FICHIER` porte `genre: 'venues'`.
+- **Réglages par service** : `partiel`, `formePartiel` (20, 20P, 20S, 21), `umPartiel`.
+- **Règles** (guide du RIM-P 2026) : séjour distinct du temps complet ; séquence par mois et par mode légal ; journée de 6 heures ou plus, demi-journée de 3 à moins de 6 heures ; nuitées comptées en journées ; dépendance et isolement non demandés ; pas de venue pendant une hospitalisation à temps plein (jours d'entrée et de sortie permis).
+- **Écrans** : « Venues du jour » (tous les patients sur une page, attendus en premier, agenda rappelé, dernière modalité reprise), jours de l'agenda sans venue sur 14 jours, liste des venues d'une séquence, fichiers. Les événements d'un patient accueilli à temps partiel dans le service ne sont plus proposés comme actes ambulatoires.
+- **Fichiers préparés** : tableaux des séquences et des venues ; si le FINESS est réglé, RPS P12 et FICHCOMP 18 (47 caractères par venue). Le RPS du temps partiel est un fichier à part de celui du temps complet.
+- **Droits par défaut** : accès `recueil.venues` pour les infirmiers, secrétaires, cadres et médecins.
+- **Limites** : ateliers thérapeutiques (code 23) absents des formats 2027, non proposés ; pas de séances des établissements privés ; un passage entre deux unités à temps partiel ouvre deux prises en charge, alors que le guide y voit un seul séjour ; une venue de moins de 3 heures ne se relève pas ; fichiers jamais essayés avec les logiciels de contrôle de l'ATIH.
+- **À reprendre dans** : mêmes documents que la 0.160.0.
+- **À valider** (médecin de l'information médicale) : venue du dernier jour du mois comptée dans le mois qui se termine ; séquence d'un mois sans venue transmise à zéro ; type de venue d'une nuitée codé 1 ; modalité sur deux caractères cadrée à gauche ; réunion ou non des deux fichiers RPS.

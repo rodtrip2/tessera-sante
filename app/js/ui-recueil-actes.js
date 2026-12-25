@@ -42,11 +42,22 @@
       var f = ficheDe(pid); if (!f || f.supprime) return;
       par[pid].forEach(function (v) {
         var ref = f.id + '|' + v.debut + '|' + v.nature, jour = R.jourDe(v.debut);
-        if (!A.AGENDA[v.nature] || svs.indexOf(v.service) < 0 || (v.fin || v.debut) > t || e.agenda[ref] || R.actes.hospitalise(f, jour, { config: cfg(), maintenant: t })) return;
+        if (!A.AGENDA[v.nature] || svs.indexOf(v.service) < 0 || (v.fin || v.debut) > t || e.agenda[ref] || U.recueilVenues.priseDe(f, v.service, jour) || R.actes.hospitalise(f, jour, { config: cfg(), maintenant: t })) return;
         l.push({ f: f, ref: ref, jour: jour, titre: v.titre, nature: A.AGENDA[v.nature], service: v.service, debut: v.debut });
       });
     });
     return l.sort(function (a, b) { return b.debut - a.debut; });
+  }
+
+  /** Patient d'un autre service, trouvé par son numéro exact ou sa date de naissance. */
+  function autreService(choisir) {
+    var rech = h('input', { type: 'text', maxlength: 20, autocomplete: 'off', placeholder: 'Numéro du patient, ou date de naissance (JJ/MM/AAAA)', 'aria-label': 'Chercher un patient d’un autre service' }), trouves = h('div', { class: 'en-ligne', 'aria-live': 'polite' });
+    function chercher() {
+      var v = rech.value.trim(), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v), l = !v ? [] : Object.keys(RX.fiches()).map(function (k) { return RX.fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && (m ? f.naissance === m[3] + '-' + m[2] + '-' + m[1] : f.ipp === v); });
+      trouves.replaceChildren.apply(trouves, l.length ? l.map(function (f) { return h('button', { type: 'button', class: 'btn petit', onclick: function () { choisir(f); rech.value = ''; trouves.replaceChildren(); } }, 'Ajouter ' + RX.nomP(f) + (f.service ? ' (' + U.libService(f.service) + ')' : '')); }) : [h('span', { class: 'muted', text: v ? 'Aucune fiche. Créez d’abord le patient dans le module Patients.' : '' })]);
+    }
+    rech.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); chercher(); } });
+    return h('details', {}, h('summary', { text: 'Patient suivi dans un autre service' }), h('div', { class: 'en-ligne' }, rech, h('button', { type: 'button', class: 'btn petit', onclick: chercher }, 'Chercher')), trouves);
   }
 
   // ------------------------------------------------------------ Saisie d'un acte
@@ -60,7 +71,6 @@
     var metier = RX.rolesDans(sv).map(function (r) { return A.ROLES[r]; }).filter(Boolean)[0] || '', init = o.acte || { date: ref.jour || R.jourDe(Date.now()), nature: ref.nature || '', lieu: der.lieu && der.lieu !== 'LNA' ? der.lieu : '', modalite: der.modalite || 'P', categorie: der.categorie || metier, nombre: der.nombre || 1, liberal: false };
     var choisis = (o.acte ? [ficheDe(o.acte.patientId)] : o.evt ? [o.evt.f] : []).filter(Boolean), fixe = choisis.length > 0;
     var selSv = h('select', {}, svs.map(function (x) { return h('option', { value: x, text: U.libService(x), selected: x === sv }); })), selP = h('select', { 'aria-label': 'Ajouter un patient' }), puces = h('div', { class: 'en-ligne' });
-    var rech = h('input', { type: 'text', maxlength: 20, autocomplete: 'off', placeholder: 'Numéro du patient, ou date de naissance (JJ/MM/AAAA)', 'aria-label': 'Chercher un patient d’un autre service' }), trouves = h('div', { class: 'en-ligne', 'aria-live': 'polite' });
     function dessiner() {
       puces.replaceChildren.apply(puces, choisis.map(function (f) { return h('span', { class: 'badge' }, RX.nomP(f), fixe ? null : h('button', { type: 'button', class: 'btn petit', 'aria-label': 'Retirer ' + RX.nomP(f), onclick: function () { choisis.splice(choisis.indexOf(f), 1); dessiner(); } }, '×')); }));
       selP.replaceChildren.apply(selP, [h('option', { value: '', text: choisis.length ? 'Ajouter un patient (groupe)' : 'Choisir le patient' })].concat(patientsDe(sv).filter(function (f) { return choisis.indexOf(f) < 0; }).map(function (f) { return h('option', { value: f.id, text: RX.nomP(f) }); })));
@@ -68,11 +78,6 @@
     function ajouter(f) { if (f && choisis.indexOf(f) < 0) choisis.push(f); dessiner(); }
     selP.addEventListener('change', function () { ajouter(ficheDe(selP.value)); });
     selSv.addEventListener('change', function () { sv = selSv.value; dessiner(); });
-    function chercher() {
-      var v = rech.value.trim(), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v), l = !v ? [] : Object.keys(RX.fiches()).map(function (k) { return RX.fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && (m ? f.naissance === m[3] + '-' + m[2] + '-' + m[1] : f.ipp === v); });
-      trouves.replaceChildren.apply(trouves, l.length ? l.map(function (f) { return h('button', { type: 'button', class: 'btn petit', onclick: function () { ajouter(f); rech.value = ''; trouves.replaceChildren(); } }, 'Ajouter ' + RX.nomP(f) + (f.service ? ' (' + U.libService(f.service) + ')' : '')); }) : [h('span', { class: 'muted', text: v ? 'Aucune fiche. Créez d’abord le patient dans le module Patients.' : '' })]);
-    }
-    rech.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); chercher(); } });
     var quand = h('input', { type: 'date', max: R.jourDe(Date.now()), value: init.date }), nature = h('select', {}, options(A.NATURES, init.nature, 'Choisir')), aide = h('small', { class: 'muted', 'aria-live': 'polite' }), lieu = h('select', {}, options(A.LIEUX.filter(function (x) { return x.code !== 'LNA'; }), init.lieu, 'Choisir')), labLieu = h('label', {}, 'Lieu où se trouvait le patient', lieu);
     var modalite = h('select', {}, options(A.MODALITES, init.modalite)), cat = h('select', {}, options(A.CATEGORIES, init.categorie, 'Choisir')), nombre = h('input', { type: 'number', min: 1, max: 9, class: 'champ-court', value: init.nombre }), lib = h('input', { type: 'checkbox', checked: init.liberal }), labLib = h('label', { class: 'case' }, lib, h('span', { text: 'Activité libérale du praticien' }));
     function sansLieu() { return A.SANS_LIEU.indexOf(nature.value) >= 0; }
@@ -80,7 +85,7 @@
     nature.addEventListener('change', maj); cat.addEventListener('change', maj); maj(); dessiner();
     return U.modale(o.acte ? 'Corriger un acte ambulatoire' : 'Acte ambulatoire', h('div', { class: 'pile' }, ref.titre ? h('p', { class: 'info', text: 'D’après l’agenda : ' + ref.titre }) : null,
       svs.length > 1 && !fixe ? h('label', {}, 'Service', selSv) : null, h('div', { role: 'group', 'aria-label': 'Patients' }, h('b', { text: 'Patient' }), puces, fixe ? null : selP,
-        fixe ? null : h('details', {}, h('summary', { text: 'Patient suivi dans un autre service' }), h('div', { class: 'en-ligne' }, rech, h('button', { type: 'button', class: 'btn petit', onclick: chercher }, 'Chercher')), trouves)),
+        fixe ? null : autreService(ajouter)),
       h('div', { class: 'grille-2' }, h('label', {}, 'Date', quand), h('label', {}, 'Nature de l’acte', nature)), aide,
       h('div', { class: 'grille-2' }, labLieu, h('label', {}, 'Modalité', modalite), h('label', {}, 'Intervenant', cat), h('label', {}, 'Nombre d’intervenants', nombre)), labLib,
       h('small', { class: 'muted', text: 'Relevez l’activité réalisée, jamais l’activité prévue. L’entretien doit être tracé dans le dossier du patient.' })),
@@ -93,6 +98,8 @@
         if (hosp.length) throw new Error(hosp.map(RX.nomP).join(', ') + ' : hospitalisé à temps plein ce jour-là. Un acte ambulatoire ne se relève pas pendant une hospitalisation.');
         var deja = o.acte ? [] : choisis.filter(function (f) { var ids = RX.idsDe(f); return Object.keys(e.actes).some(function (k) { var x = e.actes[k]; return ids.indexOf(x.patientId) >= 0 && x.service === sv && x.date === d.date && x.nature === d.nature; }); });
         if (deja.length && !(await U.confirmer(deja.map(RX.nomP).join(', ') + ' : un acte de même nature est déjà relevé ce jour-là. Est-ce bien un autre acte ?'))) return false;
+        var venus = o.acte ? [] : choisis.filter(function (f) { return U.recueilVenues.venueLe(f, d.date); });
+        if (venus.length && !(await U.confirmer(venus.map(RX.nomP).join(', ') + ' : une venue à temps partiel est relevée ce jour-là. Un acte pendant la même demi-journée ne se compte pas. L’acte a-t-il eu lieu à un autre moment ?'))) return false;
         for (var i = 0; i < choisis.length; i++) await s().enregistrer('RECUEIL_ACTE', Object.assign({ id: o.acte ? o.acte.id : identifiant(), patientId: choisis[i].id, agenda: o.acte ? o.acte.agenda : o.evt ? o.evt.ref : '' }, d));
         vue.mois = d.date.slice(0, 7); U.toast(choisis.length > 1 ? choisis.length + ' actes enregistrés.' : 'Acte enregistré.');
       } }], { large: true, focus: fixe ? nature : selP });
@@ -113,7 +120,7 @@
     var v = r.suivi, du = h('input', { type: 'date', max: R.jourDe(Date.now()), value: r.date }), cp = h('input', { type: 'text', maxlength: 5, class: 'champ-court', autocomplete: 'off', value: v ? v.codePostal : '' }), fiche = !v || !v.legal ? r.legal : '';
     var diag = C.champsDiagnostics(v ? v.dp : null, v ? v.da : []);
     var legal = h('select', {}, [h('option', { value: '', text: 'D’après la fiche du patient' + (fiche ? ' : ' + R.trouver(R.LEGAUX, fiche).libelle : ' : non précisé') })].concat(R.LEGAUX.map(function (x) { return h('option', { value: x.code, text: x.code + ' — ' + x.libelle, selected: v && v.legal ? v.legal === x.code : !r.legal && x.code === '1' }); })));
-    return U.modale('Codage du suivi — ' + RX.nomP(f), h('div', { class: 'pile' }, h('p', { class: 'info', text: 'Ce codage vaut pour tous les actes du patient dans ce service à partir de la date choisie, jusqu’au codage suivant.' }), h('label', {}, 'À partir du', du), diag.el,
+    return U.modale('Codage du suivi — ' + RX.nomP(f), h('div', { class: 'pile' }, h('p', { class: 'info', text: 'Ce codage vaut pour tous les actes et toutes les venues à temps partiel du patient dans ce service à partir de la date choisie, jusqu’au codage suivant.' }), h('label', {}, 'À partir du', du), diag.el,
       h('label', {}, 'Mode légal de soins', legal), h('label', {}, 'Code postal de résidence', cp), h('small', { class: 'muted', text: R.AIDE_POSTAL })),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         await s().enregistrer('RECUEIL_SUIVI', Object.assign({ patientId: f.id, service: r.service, du: du.value, legal: legal.value, codePostal: cp.value.trim().toUpperCase(), nom: RX.moi() }, diag.lire())); U.toast('Codage du suivi enregistré.');
@@ -165,5 +172,5 @@
             peut(r.service, 'RECUEIL_ACTE_RETRAIT') ? h('button', { type: 'button', class: 'btn petit', 'aria-label': 'Retirer l’acte : ' + t, onclick: function () { modaleRetrait({ acte: st().actes[r.id] }); } }, 'Retirer') : null));
       })))) : h('p', { class: 'info', text: tout.length ? 'Tous les actes de ce mois sont complets.' : 'Aucun acte relevé ce mois-ci.' }));
   }
-  U.recueilActes = { ecran: ecran, aRelever: aRelever, actesDe: actesDe, ouvrir: function (mois, filtre) { if (mois) vue.mois = mois; if (filtre) vue.filtre = filtre; U.ouvrirFenetre('recueil', 'actes'); } };
+  U.recueilActes = { ecran: ecran, aRelever: aRelever, actesDe: actesDe, ficheDe: ficheDe, patientsDe: patientsDe, autreService: autreService, modaleSuivi: modaleSuivi, ouvrir: function (mois, filtre) { if (mois) vue.mois = mois; if (filtre) vue.filtre = filtre; U.ouvrirFenetre('recueil', 'actes'); } };
 })();

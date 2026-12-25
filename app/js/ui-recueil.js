@@ -217,7 +217,7 @@
           return h('tr', { 'data-sequence': y.sj.id + '|' + r.du }, h('td', { text: RX.nomP(y.f) }), h('td', { text: titreSequence(r) }), h('td', { text: nom(R.LEGAUX, r.legal) }), h('td', { text: r.jours + ' j' }), h('td', { text: r.isolement === null ? '?' : r.isolement ? r.isolement + ' j' : '' }), h('td', { text: dep ? K.score(dep.avq) + ' / 24' : '' }), h('td', { text: r.dp ? r.dp.code : '' }),
             h('td', {}, badge(r), r.points.length ? h('small', { class: 'im-manques', text: r.points.map(function (p) { return p.libelle; }).join(' ; ') }) : null), h('td', { class: 'actions-ligne' }, h('button', { type: 'button', class: 'btn petit', 'aria-label': 'Ouvrir la séquence de ' + RX.nomP(y.f) + ', ' + titreSequence(r).toLowerCase(), onclick: function () { modaleSequence(y.f, y.sj, r.du); } }, 'Ouvrir')));
         })))) : h('p', { class: 'info', text: tout.length ? 'Rien dans cette liste pour ce mois.' : 'Aucune séquence pour ce mois dans les services affichés.' }),
-      h('small', { class: 'muted', text: 'Une séquence se termine à la sortie, à la fin du mois, ou quand le patient change d’unité ou de mode légal. Tessera la calcule à partir du séjour, des permissions tracées dans Patients et des mesures d’isolement et de contention. Psychiatrie à temps complet seulement. Le département d’information médicale reste responsable du recueil.' }));
+      h('small', { class: 'muted', text: 'Une séquence se termine à la sortie, à la fin du mois, ou quand le patient change d’unité ou de mode légal. Tessera la calcule à partir du séjour, des permissions tracées dans Patients et des mesures d’isolement et de contention. Hospitalisation à temps complet ; les venues à temps partiel ont leur propre onglet. Le département d’information médicale reste responsable du recueil.' }));
   }
 
   // ------------------------------------------------------------ Fichier pour l'information médicale
@@ -287,16 +287,19 @@
       if (memo.cle === cle && memo.e === e) return memo.r;
       var m = moisPlus(auj().slice(0, 7), -1), jour = +auj().slice(8);
       memo = { cle: cle, e: e, r: { avq: presents().filter(function (y) { return duAvq(y) && peut(y.f, y.r.service, 'RECUEIL_AVQ'); }),
+        venues: U.recueilVenues.aRelever(), partiel: jour >= R.options(cfg()).rappel ? U.recueilVenues.sequencesDe(m, m).filter(function (y) { return y.r.close && y.r.points.length && R.peut('RECUEIL_SUIVI', RX.rolesDans(y.r.service), cfg()) && !s().apercu; }) : [],
         actes: U.recueilActes.aRelever(), incomplets: jour >= R.options(cfg()).rappel ? U.recueilActes.actesDe(m, m).filter(function (y) { return y.r.points.length && R.peut('RECUEIL_SUIVI', RX.rolesDans(y.r.service), cfg()) && !s().apercu; }) : [],
         mois: m, sequences: duService(m, m).filter(function (y) { return y.r.close && R.etat(y.r) !== 'relue' && jour >= R.options(cfg(), y.r.service).rappel && peut(y.f, y.r.service, 'RECUEIL_SEQUENCE'); }) } };
       return memo.r;
-    } catch (x) { return { avq: [], sequences: [], actes: [], incomplets: [] }; }
+    } catch (x) { return { avq: [], sequences: [], actes: [], incomplets: [], venues: [], partiel: [] }; }
   }
   function informations() {
     var r = rappels(), l = [], j = auj();
     if (r.avq.length) l.push({ id: 'im-avq-' + j + '-' + r.avq.length, niveau: 'info', titre: 'Dépendance à coter : ' + r.avq.length + (r.avq.length > 1 ? ' patients' : ' patient'), detail: r.avq.slice(0, 6).map(function (y) { return RX.nomP(y.f); }).join(', '), ouvrir: function () { U.ouvrirFenetre('recueil', 'dependance'); } });
     if (r.sequences.length) l.push({ id: 'im-seq-' + j + '-' + r.sequences.length, niveau: 'warn', titre: 'Information médicale, ' + moisClair(r.mois) + ' : ' + r.sequences.length + (r.sequences.length > 1 ? ' séquences à compléter ou à relire' : ' séquence à compléter ou à relire'), detail: '', ouvrir: function () { vue.mois = r.mois; vue.filtre = 'toutes'; U.ouvrirFenetre('recueil', 'sequences'); } });
     if (r.actes.length) l.push({ id: 'im-act-' + j + '-' + r.actes.length, niveau: 'info', titre: 'Actes ambulatoires à relever d’après l’agenda : ' + r.actes.length, detail: '', ouvrir: function () { U.recueilActes.ouvrir('', ''); } });
+    if (r.venues.length) l.push({ id: 'im-ven-' + j + '-' + r.venues.length, niveau: 'info', titre: 'Venues à temps partiel à relever d’après l’agenda : ' + r.venues.length, detail: '', ouvrir: function () { U.recueilVenues.ouvrir('', ''); } });
+    if (r.partiel.length) l.push({ id: 'im-par-' + j + '-' + r.partiel.length, niveau: 'warn', titre: 'Temps partiel, ' + moisClair(r.mois) + ' : ' + r.partiel.length + (r.partiel.length > 1 ? ' séquences à compléter' : ' séquence à compléter'), detail: '', ouvrir: function () { U.recueilVenues.ouvrir(r.mois, 'completer'); } });
     if (r.incomplets.length) l.push({ id: 'im-inc-' + j + '-' + r.incomplets.length, niveau: 'warn', titre: 'Actes ambulatoires, ' + moisClair(r.mois) + ' : ' + r.incomplets.length + ' à compléter', detail: '', ouvrir: function () { U.recueilActes.ouvrir(r.mois, 'completer'); } });
     return l;
   }
@@ -313,6 +316,7 @@
     var champ = sel([['psy', 'Psychiatrie, temps complet'], ['aucun', 'Non concerné']], o.champ), forme = sel(R.FORMES.map(function (x) { return [x.code, x.code + ' — ' + x.libelle]; }), o.forme), um = h('input', { type: 'text', maxlength: 4, value: o.um }), secteur = h('input', { type: 'text', maxlength: 5, placeholder: 'Ex. 99G01', value: o.secteur });
     var finess = h('input', { type: 'text', maxlength: 9, inputmode: 'numeric', value: o.finess }), geo = h('input', { type: 'text', maxlength: 9, inputmode: 'numeric', value: ((cfg().recueil || {})[portee] || {}).finessGeo || '' });
     var ambu = coche('Ce service relève des actes ambulatoires', o.ambulatoire), umA = h('input', { type: 'text', maxlength: 4, value: o.umAmbu }), formeA = sel(SIC.recueilActes.FORMES.map(function (x) { return [x.code, x.code + ' — ' + x.libelle]; }), o.formeAmbu);
+    var part = coche('Ce service accueille des patients à temps partiel', o.partiel), umP = h('input', { type: 'text', maxlength: 4, value: o.umPartiel }), formeP = sel(SIC.recueilVenues.FORMES.map(function (x) { return [x.code, x.code + ' — ' + x.libelle]; }), o.formePartiel);
     var delai = h('input', { type: 'number', min: 0, max: 365, value: o.delaiAvq }), rappel = h('input', { type: 'number', min: 0, max: 31, value: o.rappel }), det = coche('Demander les motifs de chaque mesure d’isolement et de contention', o.detailMesures), rel = coche('Exiger la relecture de toutes les séquences avant de préparer le fichier', o.relectureExigee);
     var legaux = {}, sorties = {}, optS = [['', 'À coder par l’agent']];
     R.SORTIES.forEach(function (x) { optS.push([x.code, x.code + ' — ' + x.libelle]); x.suites.filter(function (y) { return y[0]; }).forEach(function (y) { optS.push([x.code + '/' + y[0], x.code + '/' + y[0] + ' — ' + x.libelle + ', ' + y[1].toLowerCase()]); }); });
@@ -325,6 +329,7 @@
       h('p', { class: 'info', text: 'Demandez au département d’information médicale le numéro et la forme d’activité de chaque unité, et faites-lui relire les correspondances. Un changement s’applique aussi aux séquences passées.' }),
       h('div', { class: 'grille-2' }, h('label', {}, 'Champ du recueil', champ), h('label', {}, 'Forme d’activité', forme), etab ? null : h('label', {}, 'Numéro de l’unité médicale', um), etab ? h('label', {}, 'Numéro FINESS d’inscription', finess) : h('label', {}, 'Secteur (facultatif)', secteur), h('label', {}, 'Numéro FINESS géographique, s’il est différent', geo)),
       etab ? h('small', { class: 'muted', text: 'FINESS : numéro national de l’établissement. Une fois renseigné, Tessera prépare aussi les fichiers au format officiel et demande le code postal de résidence.' }) : null,
+      etab ? null : h('div', { class: 'pile' }, h('h3', { text: 'Hospitalisation à temps partiel' }), part.el, h('div', { class: 'grille-2' }, h('label', {}, 'Forme d’activité à temps partiel', formeP), h('label', {}, 'Numéro de l’unité médicale à temps partiel', umP)), h('small', { class: 'muted', text: 'Hôpital de jour ou de nuit. Si le service n’a pas de lits à temps complet, choisissez aussi « Non concerné » comme champ du recueil.' })),
       etab ? null : h('div', { class: 'pile' }, h('h3', { text: 'Actes ambulatoires' }), ambu.el, h('div', { class: 'grille-2' }, h('label', {}, 'Forme d’activité ambulatoire', formeA), h('label', {}, 'Numéro de l’unité médicale ambulatoire', umA)), h('small', { class: 'muted', text: 'Une unité médicale n’a qu’une forme d’activité : l’ambulatoire a son propre numéro. Pour un CMP sans hospitalisation, choisissez aussi « Non concerné » comme champ du recueil.' })),
       h('label', { class: 'en-ligne' }, 'Redemander la dépendance après', delai, 'jours (0 : seulement à chaque séquence)'), h('label', { class: 'en-ligne' }, 'Rappeler les séquences du mois précédent à partir du', rappel, 'du mois'), det.el, rel.el, correspondances,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
@@ -336,7 +341,8 @@
         if (!etab && se && !R.RE_SECTEUR.test(se)) { U.alerte('Secteur : le département, une lettre (G, I, P, Z ou D), puis deux chiffres.'); return; }
         if (!etab && nu && !R.RE_UM.test(nu)) { U.alerte('Numéro de l’unité médicale : quatre lettres ou chiffres au plus.'); return; }
         v.finessGeo = g; if (etab) v.finess = fi;
-        if (!etab) { v.um = nu; v.secteur = se; var ua = umA.value.trim().toUpperCase(); if (ua && !R.RE_UM.test(ua)) { U.alerte('Numéro de l’unité médicale ambulatoire : quatre lettres ou chiffres au plus.'); return; } v.ambulatoire = ambu.c.checked; v.formeAmbu = formeA.value; v.umAmbu = ua; }
+        if (!etab) { v.um = nu; v.secteur = se; var ua = umA.value.trim().toUpperCase(); if (ua && !R.RE_UM.test(ua)) { U.alerte('Numéro de l’unité médicale ambulatoire : quatre lettres ou chiffres au plus.'); return; } v.ambulatoire = ambu.c.checked; v.formeAmbu = formeA.value; v.umAmbu = ua;
+          var up = umP.value.trim().toUpperCase(); if (up && !R.RE_UM.test(up)) { U.alerte('Numéro de l’unité médicale à temps partiel : quatre lettres ou chiffres au plus.'); return; } v.partiel = part.c.checked; v.formePartiel = formeP.value; v.umPartiel = up; }
         else { v.legaux = {}; Object.keys(legaux).forEach(function (k) { v.legaux[k] = legaux[k].value; }); v.sorties = {}; Object.keys(sorties).forEach(function (k) { v.sorties[k] = sorties[k].value; }); }
         ecrire(v);
       } }, 'Enregistrer'), brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, etab ? 'Reprendre les réglages proposés' : 'Revenir aux réglages de l’établissement') : null));
@@ -356,24 +362,29 @@
     function lib(l, c) { return (AC.trouver(l, c) || {}).libelle || ''; }
     function ajouter(l, jour, element, contenu) { res.push({ libelle: element + ' du ' + fr(jour), entete: entete, cellules: [fr(jour), element, contenu, RX.auteur(l.par, l.nom)] }); }
     Object.keys(etat.actes || {}).map(function (k) { return etat.actes[k]; }).filter(function (a) { return a.patientId === pt.id; }).forEach(function (a) { ajouter(a, a.date, 'Acte ambulatoire', [lib(AC.NATURES, a.nature), a.lieu === 'LNA' ? '' : lib(AC.LIEUX, a.lieu), lib(AC.MODALITES, a.modalite), lib(AC.CATEGORIES, a.categorie)].filter(Boolean).join(' | ')); });
-    Object.keys(etat.suivis || {}).forEach(function (k) { etat.suivis[k].filter(function (a) { return a.patientId === pt.id; }).forEach(function (a) { ajouter(a, a.du, 'Suivi ambulatoire codé', [a.dp ? 'principal : ' + code(a.dp) : '', a.da.length ? 'associés : ' + a.da.map(code).join(' ; ') : '', a.legal ? 'mode légal : ' + nom(R.LEGAUX, a.legal) : '', a.codePostal ? 'code postal : ' + a.codePostal : ''].filter(Boolean).join(' | ')); }); });
+    Object.keys(etat.suivis || {}).forEach(function (k) { etat.suivis[k].filter(function (a) { return a.patientId === pt.id; }).forEach(function (a) { ajouter(a, a.du, 'Suivi codé', [a.dp ? 'principal : ' + code(a.dp) : '', a.da.length ? 'associés : ' + a.da.map(code).join(' ; ') : '', a.legal ? 'mode légal : ' + nom(R.LEGAUX, a.legal) : '', a.codePostal ? 'code postal : ' + a.codePostal : ''].filter(Boolean).join(' | ')); }); });
+    var VE = SIC.recueilVenues;
+    Object.keys(etat.prises || {}).map(function (k) { return etat.prises[k]; }).filter(function (p) { return p.patientId === pt.id; }).forEach(function (p) {
+      ajouter(p, p.entree, 'Prise en charge à temps partiel', [U.libService(p.service), p.iep ? 'séjour ' + p.iep : '', 'entrée : ' + bord(R.ENTREES, R.couple(p.modeEntree, R.ENTREES)), p.sortie ? 'dernière venue le ' + fr(p.sortie) + ', ' + bord(R.SORTIES, R.couple(p.modeSortie, R.SORTIES)) : '', p.scolaire ? 'accompagnement en milieu scolaire' : ''].filter(Boolean).join(' | '));
+      R.venues.venuesDe(etat, p.id).forEach(function (v) { ajouter(v, v.date, 'Venue à temps partiel', lib(VE.TYPES_VENUE, v.type) + ' | ' + lib(VE.MODALITES, v.modalite)); });
+    });
     return res;
   }
-  var LIB = { RECUEIL_AVQ: 'Dépendance cotée', RECUEIL_SEQUENCE: 'Diagnostics codés', RECUEIL_SEJOUR: 'Entrée et sortie codées', RECUEIL_MESURE: 'Motifs d’une mesure renseignés', RECUEIL_RELECTURE: 'Séquence relue', RECUEIL_FICHIER: 'Fichier préparé pour l’information médicale', RECUEIL_ACTE: 'Acte ambulatoire relevé', RECUEIL_ACTE_RETRAIT: 'Acte ambulatoire retiré ou écarté', RECUEIL_SUIVI: 'Suivi ambulatoire codé' };
+  var LIB = { RECUEIL_AVQ: 'Dépendance cotée', RECUEIL_SEQUENCE: 'Diagnostics codés', RECUEIL_SEJOUR: 'Entrée et sortie codées', RECUEIL_MESURE: 'Motifs d’une mesure renseignés', RECUEIL_RELECTURE: 'Séquence relue', RECUEIL_FICHIER: 'Fichier préparé pour l’information médicale', RECUEIL_ACTE: 'Acte ambulatoire relevé', RECUEIL_ACTE_RETRAIT: 'Acte ambulatoire retiré ou écarté', RECUEIL_SUIVI: 'Suivi codé', RECUEIL_PRISE: 'Prise en charge à temps partiel', RECUEIL_PRISE_RETRAIT: 'Prise en charge à temps partiel retirée', RECUEIL_VENUE: 'Venue à temps partiel relevée', RECUEIL_VENUE_RETRAIT: 'Venue retirée, ou patient non venu' };
   SIC.modules.completerInterface('recueil', {
-    vues: { sequences: vueSequences, dependance: vueDependance, actes: function () { return U.recueilActes.ecran(); }, patient: vuePatient },
-    pastille: function () { var r = rappels(); return r.avq.length + r.sequences.length + r.actes.length + r.incomplets.length; }, informations: informations,
+    vues: { sequences: vueSequences, dependance: vueDependance, actes: function () { return U.recueilActes.ecran(); }, venues: function () { return U.recueilVenues.ecran(); }, patient: vuePatient },
+    pastille: function () { var r = rappels(); return r.avq.length + r.sequences.length + r.actes.length + r.incomplets.length + r.venues.length + r.partiel.length; }, informations: informations,
     admin: { onglets: function () { return [['recueil-reglages', 'Information médicale', [panneauReglages()]]]; }, cadre: function () { return [panneauReglages()]; } },
     droitAcces: droitAcces,
     journal: {
       // Le journal ne montre ni diagnostic ni cotation
       resume: function (e) {
         var d = e.data || {}, f = RX.fiches()[d.patientId];
-        if (e.type === 'RECUEIL_FICHIER') return U.libService(d.service) + ', ' + (d.du === d.au ? moisClair(d.au) : 'de ' + moisClair(d.du) + ' à ' + moisClair(d.au)) + ' : ' + d.nombre + (d.genre === 'actes' ? ' acte(s) ambulatoire(s)' : d.nombre > 1 ? ' séquences' : ' séquence') + (d.incompletes ? ', dont ' + d.incompletes + ' à compléter' : '');
+        if (e.type === 'RECUEIL_FICHIER') return U.libService(d.service) + ', ' + (d.du === d.au ? moisClair(d.au) : 'de ' + moisClair(d.du) + ' à ' + moisClair(d.au)) + ' : ' + d.nombre + (d.genre === 'actes' ? ' acte(s) ambulatoire(s)' : d.genre === 'venues' ? ' séquence(s) à temps partiel' : d.nombre > 1 ? ' séquences' : ' séquence') + (d.incompletes ? ', dont ' + d.incompletes + ' à compléter' : '');
         return (f ? RX.nomP(f) : d.patientId) + (d.du ? (e.type === 'RECUEIL_SUIVI' ? ' — à partir du ' : ' — séquence du ') + fr(d.du) : d.date ? ' — le ' + fr(d.date) : '');
       },
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.recueil = { MOD: MOD, etat: st, mesServices: mesServices, fr: fr, moisClair: moisClair, champsDiagnostics: champsDiagnostics };
+  U.recueil = { MOD: MOD, etat: st, mesServices: mesServices, fr: fr, moisClair: moisClair, champsDiagnostics: champsDiagnostics, champBord: champBord };
 })();

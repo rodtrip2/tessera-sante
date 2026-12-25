@@ -138,9 +138,11 @@ with sync_playwright() as p:
             a.evaluate("SIC.ui.ouvrirFenetre('social', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
         a.get_by_role('button', name='Nouvelle démarche').click(); time.sleep(0.6); analyser(a, 'Nouvelle démarche sociale' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         # Information médicale (0.160.0)
-        for o, l in (('sequences', 'Séquences du service'), ('patient', 'Séquences du patient'), ('actes', 'Actes ambulatoires'), ('dependance', 'Dépendance')):
+        for o, l in (('sequences', 'Séquences du service'), ('patient', 'Séquences du patient'), ('actes', 'Actes ambulatoires'), ('venues', 'Temps partiel'), ('dependance', 'Dépendance')):
             a.evaluate("SIC.ui.ouvrirFenetre('recueil', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
         a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'actes')"); time.sleep(0.9); a.get_by_role('button', name='+ Acte').click(); time.sleep(0.6); analyser(a, 'Saisie d’un acte ambulatoire' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'venues')"); time.sleep(0.9)
+        for bouton, nom in (('Venues du jour', 'Venues du jour'), ('+ Prise en charge', 'Prise en charge à temps partiel')): a.get_by_role('button', name=bouton).click(); time.sleep(0.6); analyser(a, nom + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'dependance')"); time.sleep(0.9)
         a.get_by_role('button', name=re.compile('^(Coter|Réévaluer)')).first.click(); time.sleep(0.6); analyser(a, 'Cotation de la dépendance' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
