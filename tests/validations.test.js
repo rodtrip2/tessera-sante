@@ -116,3 +116,24 @@ test('Réglage `validations` : valeur par défaut, jamais exporté vers un autre
   assert.equal(V.resume({}), 'états par défaut');
   assert.match(V.resume({ etats: { vehicules: { etat: 'avis', date: '2026-11-14', auteur: 'DPO (fictif)' } } }), /Véhicules.*activé après avis \(2026-11-14, DPO \(fictif\)\)/);
 });
+
+test('Validations : liste gardée en mémoire sans jamais figer un état ni masquer un module ajouté (0.157.1)', () => {
+  const ancien = registre.liste, l = [{ id: 'mod-a', avis: [{ code: 'fct-a', libelle: 'A', interlocuteurs: ['dpo'] }] }];
+  registre.liste = () => l.slice();
+  try {
+    assert.equal(V.fonction('fct-a').module, 'mod-a');
+    assert.equal(V.fonction('fct-b'), null);
+    l.push({ id: 'mod-b', avis: [{ code: 'fct-b', libelle: 'B', interlocuteurs: ['rssi'] }] });   // module ajouté après la connexion
+    assert.equal(V.fonction('fct-b').module, 'mod-b');
+    l.pop();
+    assert.equal(V.fonction('fct-b'), null);
+    // État relu à chaque appel, même si la configuration est modifiée sur place
+    const cfg = avec({ 'fct-a': { etat: 'avis', date: '2026-12-01', auteur: 'X (fictif)' } });
+    assert.equal(V.actif(cfg, 'fct-a'), true);
+    cfg.validations.etats['fct-a'].etat = 'desactive';
+    assert.equal(V.actif(cfg, 'fct-a'), false);
+    assert.equal(V.fonction('constructor'), null);
+    V.catalogue().pop();   // copie : la liste gardée n'est pas modifiable par l'appelant
+    assert.equal(V.fonction('fct-a').code, 'fct-a');
+  } finally { registre.liste = ancien; }
+});

@@ -135,17 +135,31 @@
     return res;
   }
   /** Catalogue complet : fonctions du socle et des modules livrés avec Tessera, puis fonctions déclarées par les modules. */
-  function catalogue() { return CATALOGUE.concat(declarees()); }
-  function fonction(code) { return catalogue().filter(function (f) { return f.code === code; })[0] || null; }
+  // Gardé en mémoire (0.157.1) tant que les modules déclarés et leurs fonctions sont les mêmes : consulté des milliers de
+  // fois pour afficher une page. L'état choisi par l'établissement, lui, est relu à chaque fois dans la configuration.
+  var garde = null;
+  function modulesDeclares() { var reg = null; try { reg = registreModules(); } catch (e) { reg = null; } return reg && typeof reg.liste === 'function' ? reg.liste() : []; }
+  function lireCatalogue() {
+    var l = modulesDeclares();
+    if (!garde || garde.avis.length !== l.length || l.some(function (m, i) { return garde.modules[i] !== m || garde.avis[i] !== m.avis || garde.tailles[i] !== (m.avis || []).length; })) {
+      garde = { modules: l.slice(), avis: l.map(function (m) { return m.avis; }), tailles: l.map(function (m) { return (m.avis || []).length; }), liste: CATALOGUE.concat(declarees()), par: Object.create(null) };
+      garde.liste.forEach(function (f) { if (!garde.par[f.code]) garde.par[f.code] = f; });
+    }
+    return garde;
+  }
+  function catalogue() { return lireCatalogue().liste.slice(); }
+  function fonction(code) { return lireCatalogue().par[code] || null; }
 
   /** Réglage lu et validé : { etats: { code: { etat, date, auteur, reference, dpoInforme } } }, codes inconnus écartés. */
+  function sources(v) { return v && typeof v === 'object' && v.etats && typeof v.etats === 'object' ? v.etats : {}; }
+  function lireEtat(src, code) {
+    var e = Object.prototype.hasOwnProperty.call(src, code) ? src[code] : null;
+    if (!e || !ETATS[e.etat]) return null;
+    return { etat: e.etat, date: dateValide(e.date), auteur: texte(e.auteur, 120), reference: texte(e.reference, 300), dpoInforme: dateValide(e.dpoInforme) };
+  }
   function normaliser(v) {
-    var src = v && typeof v === 'object' && v.etats && typeof v.etats === 'object' ? v.etats : {}, etats = {};
-    Object.keys(src).forEach(function (code) {
-      var e = src[code];
-      if (!fonction(code) || !e || !ETATS[e.etat]) return;
-      etats[code] = { etat: e.etat, date: dateValide(e.date), auteur: texte(e.auteur, 120), reference: texte(e.reference, 300), dpoInforme: dateValide(e.dpoInforme) };
-    });
+    var src = sources(v), etats = {};
+    Object.keys(src).forEach(function (code) { var e = fonction(code) ? lireEtat(src, code) : null; if (e) etats[code] = e; });
     return { etats: etats };
   }
 
@@ -153,7 +167,7 @@
   function etat(config, code) {
     var f = fonction(code);
     if (!f) return null;
-    var e = normaliser(config && config.validations).etats[code];
+    var e = lireEtat(sources(config && config.validations), code);   // seule cette fonction est lue (0.157.1)
     if (e) return Object.assign({ defaut: false }, e);
     return { etat: f.existante ? 'accord' : 'desactive', date: '', auteur: '', reference: '', dpoInforme: '', defaut: true };
   }

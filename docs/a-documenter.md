@@ -4,6 +4,12 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 23 décembre 2026 (version 0.141.0) : le contenu des versions 0.112.2 à 0.141.0 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.157.1 — Affichage des Paramètres plus rapide (25 décembre 2026)
+
+- **Constat** des essais de la 0.156.0 : chaque rubrique des Paramètres mettait environ une seconde à s'afficher.
+- **Cause** : pour chaque donnée ajoutée affichée, `validations.js` relisait toutes les fonctions soumises à avis et reconstruisait leur liste.
+- **Correction** : liste gardée en mémoire tant que les modules ne changent pas ; seul l'état de la fonction demandée est lu, toujours dans la configuration en cours (une fonction désactivée l'est aussitôt). Mesure en démonstration : 1 157 ms avant, 144 ms après. Aucune règle ni aucun écran modifié ; les autres écrans qui affichent des données ajoutées en profitent aussi.
+
 ## 0.157.0 — « Prêt pour le pilote » ; rappel et bilan de l'exercice de panne (25 décembre 2026)
 
 ### « Prêt pour le pilote »
