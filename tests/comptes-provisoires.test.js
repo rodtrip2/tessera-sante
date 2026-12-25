@@ -168,3 +168,29 @@ test('Échange entre postes : le compte passe avec ses saisies ; altéré, il es
   await (await ouvrir(autre, 'dr.prov', r.motDePasse)).verrouiller();
   const copie = await cadre.dossier.copieComplete(); assert.equal(copie.comptesProvisoires.length, 1);
 });
+
+test('Médecin provisoire : prescrit et écrit une observation, ce que le cadre qui l’a créé ne peut pas faire', async () => {
+  SIC.noyauJournal = require('../app/js/noyau-journal.js');
+  require('../app/js/module-prescriptions.js'); require('../app/js/module-observations.js');
+  const { racine, admin } = await depart(), e = { etat: 'accord', date: '2026-12-01', auteur: 'Direction (fictif)', dpoInforme: '2026-12-01' };
+  await admin.enregistrer('CONFIG', { cle: 'validations', valeur: { etats: { 'secours-dpi': e, 'comptes-provisoires': e, prescriptions: e, observations: e } } });
+  await admin.enregistrer('CONFIG', { cle: 'modulesServices', valeur: { secours: { '*': true }, prescriptions: { '*': true }, observations: { '*': true } } });
+  const poste = racine.copier(), cadre = await ouvrir(poste, 'cadre');
+  await incident(cadre);
+  const heure = SIC.secours.local(Date.now() - 6e4), k = { patientId: 'P1', sejour: 'S1', service: 'U1' };
+  const rx = Object.assign({ id: 'R1', categorie: 'traitement', liste: 'traitements', element: '', libelle: 'Produit A (fictif)', dosage: '', voie: 'PO', quantite: '1', unite: 'cp', origine: 'medicale', rythme: { type: 'heures', heures: ['08:00'] }, debut: heure }, k);
+  const obs = Object.assign({ id: 'O1', heure, nature: 'Évolution', texte: 'Apaisé (fictif)' }, k), refuse = (s, type, d) => assert.rejects(Promise.resolve().then(() => s.enregistrer(type, d)), /Votre rôle ne permet pas|médecin/);
+  await cadre.enregistrer('PATIENT', { patientId: 'P1', nom: 'Un (fictif)', service: 'U1' });
+  await refuse(cadre, 'PRESCRIPTION', rx); await refuse(cadre, 'OBSERVATION', obs);
+  for (const [i, fonction] of ['medecin', 'interne'].entries()) {
+    const r = await cadre.creerCompteProvisoire(nouveau({ fonction, login: 'dr.' + fonction }));
+    assert.deepEqual(r.manquantes, [], 'toutes les clés d’un médecin sont remises');
+    const dr = await ouvrir(poste, 'dr.' + fonction, r.motDePasse);
+    await dr.enregistrer('PRESCRIPTION', Object.assign({}, rx, { id: 'R' + i })); await dr.enregistrer('OBSERVATION', Object.assign({}, obs, { id: 'O' + i }));
+  }
+  // Admises par les autres postes, puis par le dossier principal
+  await cadre.synchroniser(); assert.equal(cadre.saisiesEcartees().length + cadre.saisiesHorsDroit().length, 0);
+  await admin.synchroniserMiroir(new Dossier(poste, 'reseau'), { type: 'local', poste: 'PC (fictif)' }); await admin.synchroniser();
+  assert.equal(admin.saisiesEcartees().length + admin.saisiesHorsDroit().length, 0);
+  assert.deepEqual([Object.keys(cadre.etatModule('prescriptions').prescriptions), Object.keys(cadre.etatModule('observations').observations)], [['R0', 'R1'], ['O0', 'O1']]);
+});

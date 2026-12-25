@@ -560,7 +560,28 @@ Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **
 
 **Unité : chambres et mouvements** (0.137.0, 0.138.0 ; module Patients, sans fonction nouvelle soumise à avis). Déplacement d'un patient sur la vue des chambres (IDE, secrétaire, cadre ; pas les aides-soignants), patients « à installer », lit occupé (inverser ou mettre en attente), chambre gardée pendant une mesure d'isolement, permissions au retour validé à la main, occupation à une date passée, onglet *Mouvements*, bouton *Admission* (statut de l'identité seulement, matricule INS jamais conservé). Liste des patients : jours d'hospitalisation, affichages du service réglés par le cadre, patients sortis dans une fenêtre, motif lu dans la feuille de staff si les données cliniques sont activées.
 
-**À faire, avec l'accord du porteur pour chaque lot** : recueil pour l'information médicale (ATIH) ; travail à plusieurs postes sans réseau et agent local facultatif (maquette d'abord) ; import de la sauvegarde du DPI (structure d'exemple attendue).
+**À faire, avec l'accord du porteur pour chaque lot** : recueil pour l'information médicale (ATIH) ; import de la sauvegarde du DPI (structure d'exemple attendue). Travail à plusieurs postes et gardien : § 7 septdecies.
+
+## 7 septdecies. Postes, copies et pannes (24 et 25 décembre 2026, versions 0.142.0 à 0.157.1)
+
+**Principe** : Tessera doit rester utilisable pendant toute panne du réseau, mode secours ou non, et **sans composant à installer**. Le gardien des postes est facultatif : il évite des gestes et continue quand Tessera est fermé. Détail des saisies, réglages et fichiers : `docs/historique-decisions.md` ; mode d'emploi : `kit/03`, `kit/09`, `kit/10`, `kit/22`.
+
+| Élément | Fonctionnement retenu |
+| --- | --- |
+| **Dossier réseau** (0.142.0) | `Tessera\app` en lecture seule, `Tessera\data` modifiable, posé et mis à jour par `installer-tessera.cmd` ; dossier des données fixé seul |
+| **Postes** (0.143.0) | `installer-ce-poste.cmd` : sans administrateur (copie recontrôlée et réparée à chaque session) ou avec (lecture seule, tâche sous le compte système) ; conversion de l'un à l'autre sans perte |
+| **Plusieurs postes sans réseau** (0.144.0, 0.145.0) | `postes-service.js`. Dossier relais ou clé navette : saisies chiffrées des 62 derniers jours, ajout seul, jamais le coffre. Règle « un patient, un poste ». Nouveau poste préparé sur une clé distincte, avec son propre identifiant |
+| **Copie limitée à des services** (0.146.0, 0.148.0) | `copie-locale.js`. Tri fait par Tessera ouvert, qui a les clés ; liste par copie (`tri-copies/<copie>.txt`) lue sans clé par robocopy et par le gardien |
+| **Comptes provisoires** (0.147.0, `comptes-provisoires`, livrée désactivée) | `comptes-provisoires.js`. Fichier à part, signé par le cadre ; clés de la fonction parmi celles du cadre ; coffre inchangé jusqu'à la validation par l'administrateur, qui garde le même identifiant interne |
+| **Copie de secours sûre** (0.149.0, 0.150.0, 0.155.0) | Saisie changée jamais recopiée, copie suspendue au-delà d'un seuil ; restauration par Tessera avec mise de côté ; vérification entière avec rappel |
+| **Gardien** (0.151.0 à 0.154.0) | `gardien.ps1`, **sans clé** ; réglages communs dans un seul fichier déposé par l'administrateur. Copie sur deux clés USB (`copie-cle-usb`) et copie chiffrée de la sauvegarde du DPI (`copie-sauvegarde-dpi`), livrées désactivées |
+| **« Ce qui a changé »** (0.155.0) | `nouveautes.js` : montré une fois à chaque agent, selon son rôle et ses fenêtres |
+| **Options pour les développeurs** (0.156.0) | `essais.js`, `tester-poste.ps1` : essais de Tessera et du poste, rapport sans aucun nom |
+| **« Prêt pour le pilote », exercices de panne** (0.157.0) | `pilote.js`, saisie `SECOURS_BILAN` : points vérifiés ou notés, rien de bloqué ; rappel et bilan des exercices |
+
+**Règles tenues** : l'original de la sauvegarde du DPI n'est jamais modifié ; aucun échange ne remplace ni n'exécute un fichier ; un support qui contient autre chose est refusé en entier ; les exports en clair ne sont jamais copiés.
+
+**Reste à faire** : essais sur de vrais postes ; signature des scripts ; saisies d'un poste retiré mises à l'écart ; enveloppe post-quantique de la copie du DPI.
 
 ## 8. Imports
 
@@ -823,6 +844,12 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Mouvements des patients | IDE, secrétaires et cadres, pas les aides-soignants ; matricule INS non conservé ; retour de permission validé à la main | 22 et 23 déc. 2026 |
 | Plan de soins et pancarte | Retard signalé à 1 heure par défaut, réglable ; unité de la glycémie réglable | 23 déc. 2026 |
 | Observations et bons somatiques | Cadre autorisé à émettre un bon ; AS en lecture ; seul l'auteur rectifie ; annulation par l'auteur ou un médecin, avec un motif | 23 déc. 2026 |
+| Poste, réseau et pilote | Installation des postes avec ou sans administrateur, `app` modifiable accepté pour le pilote ; Tessera utilisable sans réseau hors mode secours ; dossier réseau `app` et `data` | 23 et 24 déc. 2026 |
+| Plusieurs postes | Répartition par chambre ou par patient ; ajout d'un poste par les IDE pendant l'incident ; copie limitée aux services choisis par l'administrateur ; patient parti retiré après 7 jours, réglable | 23 et 24 déc. 2026 |
+| Comptes provisoires | Créés par le cadre pendant l'incident, validés ensuite par l'administrateur ; suspendus après 7 jours, réglable ; interne et praticien à diplôme hors Union européenne : mêmes droits qu'un médecin pour le moment | 23 au 25 déc. 2026 |
+| Gardien des postes | Facultatif, PowerShell sans `.exe` ; réglages communs déposés par l'administrateur ; sauvegarde du DPI copiée, jamais modifiée ; BitLocker des clés non exigé par défaut | 21 au 24 déc. 2026 |
+| Lecture de la copie du DPI | À pouvoir ouvrir aux aides-soignants (*Rôles et accès*) ; fermée pour eux par défaut | 24 déc. 2026 |
+| Aide au pilote | Vérification de la copie de secours, « Ce qui a changé », essais dans des options pour les développeurs, « Prêt pour le pilote », rappel et bilan des exercices ; retour aux trois versions juste avant le démarrage | 24 déc. 2026 |
 | Suivi social | Écrit par un rôle créé par l'établissement ; cadre : lecture et suivi des démarches ; IDE et médecins : lecture ; AS et secrétaires : aucun accès par défaut ; texte réservé masqué à l'écran | 23 déc. 2026 |
 
 **Questions restantes** : ajout de l'IPP à l'export de Sillage (à demander à l'administrateur du DPI) ; devenir du dépôt `Suivi-mesures-isocont` une fois Tessera en service.

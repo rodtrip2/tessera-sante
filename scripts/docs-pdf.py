@@ -39,7 +39,7 @@ hr { border: none; border-top: 1px solid #c9cfca; margin: 6mm 0 3mm; }
 hr + p { font-size: 8.5pt; color: #555; }
 .case { font-family: "Segoe UI Symbol", sans-serif; }
 img { display: block; max-width: 100%; max-height: 95mm; margin: 2mm auto 1mm; border: 1px solid #c9cfca; border-radius: 3px; break-inside: avoid; }
-img + em, p > em:only-child { display: block; text-align: center; font-size: 8.5pt; color: #555; margin-bottom: 3mm; }
+img + em, p.note > em { display: block; text-align: center; font-size: 8.5pt; color: #555; margin-bottom: 3mm; }
 h2 { break-before: auto; }
 .saut { break-before: page; margin: 0; }
 img[src$=".svg"] { max-height: 232mm; border: none; }
@@ -49,7 +49,9 @@ img[src$=".svg"] { max-height: 232mm; border: none; }
 def convertir(md: str) -> str:
     md = re.sub(r'^(\s*)- \[ \] ', r'\1- ☐ ', md, flags=re.M)
     md = re.sub(r'^(\s*)- \[x\] ', r'\1- ☑ ', md, flags=re.M)
-    return markdown.markdown(md, extensions=['tables', 'fenced_code', 'sane_lists'])
+    corps = markdown.markdown(md, extensions=['tables', 'fenced_code', 'sane_lists'])
+    # Paragraphe entièrement en italique : note centrée. Un mot en italique dans une phrase reste dans la phrase.
+    return re.sub(r'<p>(<em>(?:(?!</?em>|</p>).)*</em>)</p>', r'<p class="note">\1</p>', corps, flags=re.S)
 
 
 def main():

@@ -12,7 +12,7 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 
 **Gardé pour plus tard** (à développer sur demande du porteur) : reliquats des lots C, D, E et F ; module Signalement et export du droit d'accès des agents (F) ; colonnes cliniques de la Vue d'ensemble (G) ; lot H hors canaux ; effets personnels, tabac et argent de poche (K) ; étudiants, intégration, tableau de bord (L) ; formulaires sur mesure, indicateur d'activité (M) ; écran du poste de soins, accessibilité, modèles partagés (N) ; import automatique de la liste des patients (O) ; plans d'action (P) ; montée en charge (R).
 
-**État au 23 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, travail à plusieurs postes sans réseau et agent local facultatif, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
+**État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
 
 **Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q) ; échéances des certificats légaux (fin du document). Elles restent décrites ci-dessous.
 
@@ -387,8 +387,9 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 ### Secours du DPI, suite
 
 - **Import de la sauvegarde du DPI** : reprendre dans Tessera, au début d'une panne, le plan de soins et les prescriptions de la sauvegarde. Fichier lu dans le navigateur, structure à étudier sur un exemple sans donnée réelle.
-- **Plusieurs postes sans réseau** : échange entre postes par clé USB dédiée ou dossier relais ; règle « un patient = un poste » pour les traitements. Maquette d'abord.
-- **Agent local facultatif** : sauvegardes et alertes d'intégrité sans session ouverte ; Tessera reste utilisable sans lui.
+- **Plusieurs postes sans réseau, gardien des postes** : faits (0.144.0 à 0.154.0). Restent : signature des scripts, saisies d'un poste retiré mises à l'écart, enveloppe post-quantique de la copie du DPI.
+- **Historique des connexions** (idée du porteur, 23 décembre 2026) : postes et agents connectés, pour le cadre et l'administrateur. Suivi des agents : fonction à livrer désactivée, soumise à l'avis du délégué à la protection des données, du responsable de la sécurité informatique et des représentants du personnel.
+- **Signature d'un médecin ayant un numéro RPPS** (répertoire partagé des professionnels de santé ; porteur, 25 décembre 2026) : pour certains actes non développés (certificats des 24 et 72 heures, contre-signature de prescriptions…), distinguer la qualité du signataire de ses droits. Pour le moment, un interne ou un praticien à diplôme hors Union européenne a les mêmes droits qu'un médecin. Règles exactes à demander au porteur avant tout développement.
 
 ### Recueil pour l'information médicale
 

@@ -35,6 +35,7 @@ Tracer les tâches du service améliore la qualité des soins : ce qui doit êtr
 Ce que Tessera **ne fait pas** :
 
 - il ne trace pas les consultations courantes (seules exceptions : le bris de glace pour accéder au dossier d'un patient hors de son service, et la lecture d'un message chiffré, tracées pour protéger les patients) ;
+- les rapports d'essai d'un poste ne contiennent aucun nom d'agent et ne sont envoyés à personne ; Tessera ne tient pas d'historique des connexions ;
 - pour les prescriptions (module livré désactivé), chaque IDE confirme avoir lu un changement de traitement : cette confirmation est nominative, sert la sécurité du patient et ne bloque pas le travail par défaut ;
 - il ne mesure ni temps de saisie, ni nombre de clics, ni présence à l'écran ;
 - la **mesure d'usage**, prévue pour évaluer le pilote, est **anonyme** : nombre de saisies par module et par semaine et nombre d'agents ayant saisi, jamais leur identité (nombre masqué en dessous de 3 agents) ; elle est désactivée par défaut et soumise à votre avis et à celui du délégué à la protection des données ;
@@ -53,7 +54,7 @@ Ce que Tessera **ne fait pas** :
 - [ ] Données du personnel : congés, formations, heures supplémentaires, entretiens des agents (registre, conservation, frontière avec le dossier administratif ; avec les ressources humaines et le délégué à la protection des données).
 - [ ] Charte d'utilisation : usage du journal, absence d'évaluation individuelle fondée sur les traces, information des agents.
 - [ ] Traçabilité des consultations des dossiers patients (fonction soumise à avis, livrée désactivée) : l'ouverture d'un dossier patient est tracée au nom de l'agent ; finalité : protection des patients et contrôle des accès, pas l'évaluation du travail ; information des agents avant activation.
-- [ ] Modules cliniques et secours pendant une panne du dossier patient informatisé (livrés désactivés) : charge de la reprise dans le DPI, administrations et lectures nominatives, formation des équipes.
+- [ ] Modules cliniques et secours pendant une panne du dossier patient informatisé (livrés désactivés) : charge de la reprise dans le DPI, administrations et lectures nominatives, formation des équipes ; exercices de panne ; ouverture nominative de la sauvegarde du DPI.
 - [ ] Conditions du pilote : unité concernée, durée, formation, recueil des retours des agents.
 
 ## 6. Documents de référence

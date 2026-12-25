@@ -29,6 +29,8 @@ Plateforme de suivi et d'organisation d'un service de soins : un socle commun (c
 | Secours du DPI | Mode secours pendant une panne du dossier patient informatisé (DPI), reprise des saisies, plan de soins imprimé ; **désactivé par défaut**. |
 | Retours sur Tessera | Remarques et suggestions des agents sur l'outil. |
 
+Pour les pannes : copie de Tessera et des données sur des postes désignés, travail à plusieurs postes sans réseau et [gardien des postes](kit/22-gardien-des-postes.md) (facultatifs, désactivés par défaut).
+
 Au socle : administration unique, rôles selon le service, champs ajoutés, réglages des données, onglet « Validations » (fonctions soumises à l'avis du délégué à la protection des données, du responsable de la sécurité informatique ou d'autres interlocuteurs, livrées désactivées), traçabilité des consultations, conservation et effacement des données échues.
 
 Projet en cours de présentation :

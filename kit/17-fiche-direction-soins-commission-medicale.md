@@ -1,6 +1,6 @@
 # Fiche pour la direction des soins et la commission médicale — Tessera Santé
 
-*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 23 décembre 2026 (Tessera 0.141.0).*
+*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 25 décembre 2026 (Tessera 0.157.1).*
 
 | En bref | |
 | --- | --- |
@@ -60,6 +60,14 @@ Lors d'une panne du dossier patient informatisé, le mode **Secours du DPI** ouv
 | **Observations médicales** | Écrites par les médecins. Un bon somatique est émis par un IDE, un médecin ou le cadre, conclu par un médecin ; **il ne remplace pas l'appel au médecin de garde**. |
 | **Suivi social** | Écrit par le service social (rôle à créer) ; un texte peut lui être réservé. |
 
+**Si le réseau tombe aussi** (0.144.0, désactivé par défaut) : plusieurs postes d'un service peuvent continuer et s'échanger leurs saisies. Règle proposée : **un patient n'est suivi que sur un poste** pour ses traitements. Sa reprise sur un autre poste demande un motif et la vérification de ce qui a déjà été donné. Cette règle réduit le risque de double administration ; elle ne remplace pas la vigilance de l'équipe.
+
+**Comptes provisoires** (0.147.0, livrés désactivés) : pendant un incident, le cadre crée le compte d'un médecin, interne, infirmier, aide-soignant ou secrétaire qui n'en a pas, après avoir vérifié son identité. Un médecin provisoire peut prescrire. L'administrateur valide ou refuse ensuite. Pour le moment, un interne a les mêmes droits qu'un médecin.
+
+**Sauvegarde du DPI lisible dans Tessera** (0.154.0, livrée désactivée) : pendant un incident, par les rôles que vous désignez ; chaque ouverture est tracée.
+
+**Exercices de panne** (0.157.0) : rappel tous les 180 jours (réglable) et court bilan : durée, saisies reprises, difficultés, suites.
+
 **Unité** : déplacement d'un patient sur la vue des chambres, permissions, admission saisie dans Tessera (en double avec le logiciel d'admission, faute de lien pour l'instant) ; ouverts aux IDE, secrétaires et cadres.
 
 ## 5. Démarche proposée
@@ -72,7 +80,10 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 - [ ] Reconnaissance du registre produit par Tessera comme support du registre légal, ou articulation avec le registre existant.
 - [ ] Données cliniques du séjour, accès réglable aux données cliniques et bris de glace : activation ou non, services concernés (avec le délégué à la protection des données et le responsable de la sécurité informatique ; analyse d'impact).
 - [ ] Rôle « médecin » quand les médecins utiliseront Tessera ; droits par défaut du suivi médical (présences : secrétaire et cadre ; entretiens : IDE et cadre) ; délais d'alerte selon la durée d'hospitalisation.
-- [ ] **Secours du DPI** : place dans la procédure dégradée de l'établissement ; modules ouverts pendant une panne ; qui active, qui arrête, qui valide la reprise ; exercice annuel.
+- [ ] **Secours du DPI** : place dans la procédure dégradée de l'établissement ; modules ouverts pendant une panne ; qui active, qui arrête, qui valide la reprise ; rythme des exercices (180 jours proposés).
+- [ ] **Plusieurs postes sans réseau** : règle « un patient, un poste », conditions de reprise d'un patient, alerte après 30 minutes sans nouvelles.
+- [ ] **Comptes provisoires** : fonctions permises, contrôle de l'identité par le cadre, délai de 7 jours.
+- [ ] **Copie de la sauvegarde du DPI** : activation, rôles lecteurs (aides-soignants compris ou non).
 - [ ] **Prescriptions et surveillance**, avec le pharmacien et la commission médicale : qui prescrit quoi (rôle propre, liste IDE, protocoles) ; listes à importer (livret de la pharmacie, dispositifs médicaux) ; soins ouverts aux aides-soignants ; fenêtre de validation et délai de retard (1 heure) ; règles bloquantes d'intervalle et de maximum ; conversions de débit ; unité de la glycémie ; lignes de la pancarte et correction de la température selon le lieu de prise (désactivée).
 - [ ] **Transmissions, observations, suivi social** : listes (cibles, actions, natures, motifs, démarches), heures des équipes, circuit des bons somatiques avec le médecin de garde, partage des informations sociales avec l'équipe, double saisie avec le DPI.
 - [ ] **Bris de glace** : liste des motifs proposés.
@@ -87,4 +98,4 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 
 ## 7. Documents de référence
 
-Fiche projet ; guide du module Isolement et contention (document 12) ; guide pratique IDE et AS (document 08) ; éléments RGPD (document 05).
+Fiche projet ; guide du module Isolement et contention (document 12) ; guide pratique IDE et AS (document 08) ; éléments RGPD (document 05) ; travail hors réseau et mode secours (document 10).

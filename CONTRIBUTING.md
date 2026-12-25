@@ -28,7 +28,7 @@ Aucune dépendance, aucune étape de construction : HTML, CSS et JavaScript serv
 
 - **Lancer l'application** : servir la racine du dépôt (`python3 -m http.server 8765`), puis ouvrir `http://localhost:8765/app/` dans Edge ou Chrome, en **mode démonstration** (données fictives).
 - **Tests unitaires** : `npm test` (Node 20 ou plus récent). La logique métier est hors de l'interface et testée sous Node (`tests/*.test.js`).
-- **Parcours des écrans** : `npm run ecrans` (Python 3 et Playwright, serveur local sur le port 8765). Il tourne aussi sur GitHub à chaque demande de fusion : inutile de l'installer pour une petite contribution.
+- **Parcours des écrans** : `npm run ecrans` (Python 3 et Playwright, serveur local sur le port 8765). Il tourne aussi sur GitHub à chaque demande de fusion : inutile de l'installer pour une petite contribution. Il est découpé en parties indépendantes (`tests/ecrans/parties/`) : `--partie N` en lance une seule. Un nouvel écran s'ajoute à la partie qui lui correspond ; une nouvelle partie s'ajoute aussi dans `ecrans.yml`.
 
 ## 4. Visite du code
 
@@ -64,6 +64,7 @@ Le détail est dans `CLAUDE.md` § 4 et § 5. Les plus souvent oubliées :
 1. Créer une branche depuis `main` (ou une copie du dépôt, pour une contribution extérieure).
 2. Faire la modification, avec ses tests ; lancer les tests liés.
 3. Mettre à jour le numéro de version (`app/js/version.js` et `package.json`) et les empreintes (`node scripts/empreintes.mjs`).
+   Si un écran change, ajouter sa phrase en tête de `app/js/nouveautes.js` (« Ce qui a changé », montrée aux agents concernés).
 4. Noter dans `docs/a-documenter.md` ce qu'il faudra écrire dans la documentation (décisions, fichiers, saisies, réglages, points à valider), si elle n'est pas mise à jour tout de suite.
 5. Ouvrir une **demande de fusion** en français : ce qui change, ce qui reste à valider. Les tâches « tests » et « ecrans » doivent être vertes ; CodeQL analyse le code.
 6. Un mainteneur relit et fusionne par « Squash and merge », ce qui **publie la version** sur le site du projet.

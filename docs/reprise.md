@@ -1,4 +1,4 @@
-# Reprise du projet — état au 23 décembre 2026 (version 0.141.0)
+# Reprise du projet — état au 25 décembre 2026 (version 0.157.1)
 
 *Point d'entrée pour une nouvelle session de travail (nouveau projet Claude, autre outil, autre contributeur). À lire après `CLAUDE.md`, qui fait foi pour les règles. À tenir à jour à la fin de chaque grande étape.*
 
@@ -13,8 +13,9 @@
 | Règles métier d'Isocont | `docs/consignes-isocont.md` |
 | Pistes pour plus tard (ne pas développer sans demande) | `docs/evolutions-futures.md` |
 | Historique détaillé des décisions | `docs/historique-decisions.md` |
-| Documentation reportée en attente | `docs/a-documenter.md` (vide au 23 décembre 2026) |
+| Documentation reportée en attente | `docs/a-documenter.md` (vide au 25 décembre 2026) |
 | Écrire un module ; modules d'autres développeurs | `docs/modules.md`, `exemples/module-pharmacie/`, `catalogue/` |
+| Postes, copies, pannes | `docs/architecture.md` § 7 septdecies, `kit/10`, `kit/22` |
 | Contribuer, reprendre le projet | `CONTRIBUTING.md`, `kit/21-continuite-reversibilite.md` |
 | Journal des versions | `CHANGELOG.md` |
 | Signalement des failles | `SECURITY.md` |
@@ -30,7 +31,20 @@
 
 ## 3. État des chantiers
 
-**Fait récemment (15 au 23 décembre 2026)**
+**Fait récemment (24 et 25 décembre 2026)**
+- 0.142.0, 0.143.0 : installation du dossier réseau et des postes.
+- 0.144.0 à 0.148.0 : plusieurs postes sans réseau, nouveau poste, copie limitée à des services, comptes provisoires.
+- 0.149.0, 0.150.0, 0.155.0 : copie de secours protégée, restauration, vérification ; « Ce qui a changé ».
+- 0.151.0 à 0.154.0 : gardien des postes, clés USB, copie chiffrée de la sauvegarde du DPI.
+- 0.156.0, 0.157.0 : essais de Tessera et d'un poste, « Prêt pour le pilote », exercices de panne ; 0.157.1 : Paramètres plus rapides.
+- Parcours des écrans découpé en parties parallèles (`tests/ecrans/parties/`, `--partie N`) : un nouvel écran va dans la partie qui lui correspond, une partie de plus s'ajoute aussi dans `ecrans.yml`.
+
+**En attente du porteur**
+- Essai de `tester-ce-poste.cmd` sur un vrai poste, puis installation et gardien.
+- Structure de la sauvegarde du DPI, sans donnée réelle.
+- **Juste avant le pilote** : lui rappeler le retour aux trois versions (`PRODUCTION_DEPUIS_MAIN` = `non`, `CLAUDE.md` § 6).
+
+**Fait du 15 au 23 décembre 2026**
 - 0.113.0 à 0.129.0 : modules d'autres développeurs (contrat, permissions, cadre isolé, catalogue de modules gratuits), actions croisées, encarts, page « Aujourd'hui » réglable.
 - 0.116.0 à 0.119.0 : ouverture plus rapide.
 - 0.129.1 : continuité du projet, veille mensuelle (`veille.yml`).
@@ -41,7 +55,7 @@
 
 **Lots suivants, avec l'accord du porteur pour chacun**
 - Recueil pour l'information médicale (Agence technique de l'information sur l'hospitalisation, ATIH) : préparer un fichier pour le département d'information médicale, sans rien transmettre.
-- Travail à plusieurs postes sans réseau et agent local facultatif : maquette d'abord.
+- Signature des scripts ; saisies d'un poste retiré mises à l'écart ; enveloppe post-quantique de la copie du DPI.
 - Import de la sauvegarde du DPI : une structure d'exemple (sans donnée réelle) est attendue du porteur.
 - Isolement des modules du dépôt dans le cadre isolé : reporté.
 
@@ -50,6 +64,7 @@
 - Transmissions : « réservée au pôle » masquée à l'écran sans clé distincte ; lecture gardée par agent ; liste de départ des actions ; résultat exigé pour chaque patient présent dans une transmission de groupe.
 - Unité : mouvements gardés dans le module Patients ; affichage « Liste du service » ouvert par défaut.
 - Accès : motifs proposés pour le bris de glace.
+- Postes, copies et pannes : délais par défaut (vérification de la copie 90 jours, exercice 180 jours, clé USB 72 heures, sauvegarde du DPI gardée 7 jours et alerte à 36 heures), seuil de 20 saisies changées, liste des points de « Prêt pour le pilote ».
 
 **Fait auparavant (12 au 14 décembre 2026)**
 - 0.96.0 : présentation de l'interface, barre des modules en bas ou à gauche, menu « Modules ».

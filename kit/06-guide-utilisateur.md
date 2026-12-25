@@ -20,7 +20,8 @@ Un bandeau signale si l'horloge de votre poste est décalée de plus de 5 minute
 
 ## 2. L'écran
 
-- **En-tête** (une seule rangée) : liste des services (seulement ceux qui vous sont affectés), votre nom et vos rôles, *Rechercher*, *Signaler*, *Verrouiller*, et le menu **Plus ▾** : *Mot de passe*, *Exports*, *Affichage* (taille du texte, hauteur des lignes), *☾ Sombre* / *☀ Clair* (mémorisé pour votre compte), *À propos*.
+- **En-tête** (une seule rangée) : liste des services (seulement ceux qui vous sont affectés), votre nom et vos rôles, *Rechercher*, *Signaler*, *Verrouiller*, et le menu **Plus ▾** : *Mot de passe*, *Exports*, *Affichage* (taille du texte, hauteur des lignes), *☾ Sombre* / *☀ Clair* (mémorisé pour votre compte), *À propos*, *Ce qui a changé*.
+- **Après une mise à jour** : un bandeau propose *Voir ce qui a changé* pour votre rôle, une seule fois. Vous le retrouvez dans le menu **Plus ▾**.
 - **Messages pour vous** (remplacement en cours, retour d'absence, fiches à confirmer) : en entier dans *Aujourd'hui* ; dans les autres fenêtres, repliés sur une ligne (« 3 messages pour vous ») que vous dépliez d'un clic.
 - **Confirmations et messages** : Tessera demande confirmation dans sa propre fenêtre (*Annuler* / *Confirmer*, bouton rouge pour une suppression ou un refus ; Échap = Annuler) ; ses messages d'information ou d'erreur s'affichent en bas à droite et se ferment d'un clic ou d'eux-mêmes.
 - **Barre des modules**, en bas de l'écran (comme la barre des tâches de Windows) ou à gauche, à votre choix : un bouton par module ouvert à vos rôles, avec son icône — *Patients*, *Isolement et contention*, *Agenda du service*, *Administration* (administrateur). Un clic ouvre la fenêtre du module ; l'onglet que vous y aviez laissé est retrouvé. Le menu **Modules** permet de chercher un module, de l'ouvrir et de l'**épingler** dans la barre ; un clic droit sur un module de la barre le désépingle. Dans ce menu (rubrique *Disposition de la barre*) ou dans *Plus › Affichage*, choisissez la barre **en bas** ou **à gauche**, et si elle se **rétracte** d'elle-même (languette en bas, colonne d'icônes à gauche, dépliées au survol) ; ce choix vous suit sur tous les postes.
@@ -217,6 +218,14 @@ Certaines fonctions (formations, heures supplémentaires, entretiens, données c
 2. Imprimez le plan de soins sur 24 heures par précaution ; recopiez les allergies du dossier.
 3. Au retour du DPI : *Arrêter le mode secours…*, puis, dans *Reprise dans le DPI*, marquez chaque ligne *Ressaisi* ou *Rien à ressaisir…*. Le cadre ou l'administrateur valide la fin.
 
+**Pendant l'incident, si votre établissement les a activés** :
+
+- **Sauvegarde du DPI** (onglet de *Secours du DPI*) : la dernière copie se lit dans Tessera. Chaque ouverture est inscrite au journal. Si un document est téléchargé, supprimez-le du poste après lecture.
+- **Plusieurs postes sans réseau** (*Postes du service*) : un patient n'est suivi que sur **un poste** pour ses traitements. Avant de reprendre un patient suivi ailleurs, vérifiez ce qui a déjà été donné, avec l'équipe ou sur la feuille papier. Clé navette : échangez ici, puis sur l'autre poste, puis revenez.
+- **Compte provisoire** : le cadre peut créer le compte d'un médecin ou d'un agent qui n'en a pas (*Incident → Créer un compte provisoire…*).
+
+Conduite détaillée : document 10.
+
 ## 6. Isolement et contention
 
 Voir le guide du module (document 12) et le guide pratique des IDE et AS (document 08).
@@ -282,6 +291,12 @@ Sur l'écran de connexion, choisissez **Mode formation** au lieu de *Données r�
 - **Rôles par service** : depuis la fiche du compte (administrateur) ou l'annuaire de l'Équipe (cadre, pour ses agents : IDE, aide-soignant, secrétaire, intervenant) ; chaque saisie suit les droits du service concerné.
 - **Données cliniques** (*Administration → Patients → Données cliniques*) : rôles limités aux patients présents, rôles et durée du bris de glace ; relecture mensuelle des bris de glace dans la fenêtre Patients, onglet *Bris de glace* (export pour le délégué à la protection des données).
 - **Réglages par service ouverts au cadre** : organisation de l'agenda, demandes de travaux, messagerie, salles, chambres et plan du service, tableau de transmissions, formalités, contrôles (dont les contrôles périodiques : modèles, rythme, contrôle après utilisation, seuils, alerte avant péremption), grilles d'audit et auditeurs désignés, délais du Suivi médical (aussi pour les médecins chefs).
+
+- **Exercices de panne** (*Administration → Secours du DPI* ; cadre : menu des Paramètres) : rappel réglable (180 jours par défaut), bilan proposé à la fin de l'exercice.
+- **Copie de secours** (*Sauvegardes et exports*, administrateur) : *Vérifier la copie de secours…*, *Restaurer depuis un dossier de secours…*, *Services…* pour limiter la copie d'un poste (documents 04 et 09).
+- **Gardien des postes** (même page, administrateur) : copies et alertes sur les postes Windows (document 22).
+- **Prêt pour le pilote** (*Réglages généraux*, administrateur) : liste de ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction.
+- **Options pour les développeurs** (*Réglages généraux*, administrateur) : *Essais de Tessera*, à lancer en cas de difficulté ; rapport sans aucun nom, à relire puis à transmettre soi-même.
 
 ## 10. En cas de problème
 
