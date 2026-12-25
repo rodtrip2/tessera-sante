@@ -29,13 +29,18 @@ def connecter(a, identifiant, mdp):
     a.get_by_role('button', name='Se connecter').click(); time.sleep(4)
     if a.locator('button', has_text='Données réelles').count(): a.locator('button', has_text='Données réelles').first.click(); time.sleep(2)
 
+def nom_exact(a, selecteur, nom):
+    # « Documents » ne doit pas ouvrir « Documents légaux » : nom entier (suivi ou non d'un compteur) d'abord, sinon début ou partie du nom
+    exact = a.locator(selecteur, has_text=re.compile(r'^\s*' + re.escape(nom) + r'\s*\d*\+?\s*$'))
+    return exact if exact.count() else a.locator(selecteur, has_text=nom)
+
 def ouvrir_module(a, nom):
     # Barre des favoris : un module non épinglé s'ouvre par le menu « Modules »
-    b = a.locator('.barre-modules button.bouton-module:not(.bouton-menu-modules)', has_text=nom)
+    b = nom_exact(a, '.barre-modules button.bouton-module:not(.bouton-menu-modules)', nom)
     if b.count(): b.first.click()
     else:
         a.locator('.barre-modules .bouton-menu-modules').click(); time.sleep(0.6)
-        a.locator('dialog[open] .menu-module-nom', has_text=nom).first.click()
+        nom_exact(a, 'dialog[open] .menu-module-nom', nom).first.click()
     time.sleep(1.3)
 
 def module_dispo(a, nom):
