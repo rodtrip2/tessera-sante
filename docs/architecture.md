@@ -560,7 +560,7 @@ Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **
 
 **Unité : chambres et mouvements** (0.137.0, 0.138.0 ; module Patients, sans fonction nouvelle soumise à avis). Déplacement d'un patient sur la vue des chambres (IDE, secrétaire, cadre ; pas les aides-soignants), patients « à installer », lit occupé (inverser ou mettre en attente), chambre gardée pendant une mesure d'isolement, permissions au retour validé à la main, occupation à une date passée, onglet *Mouvements*, bouton *Admission* (statut de l'identité seulement, matricule INS jamais conservé). Liste des patients : jours d'hospitalisation, affichages du service réglés par le cadre, patients sortis dans une fenêtre, motif lu dans la feuille de staff si les données cliniques sont activées.
 
-**À faire, avec l'accord du porteur pour chaque lot** : recueil pour l'information médicale (ATIH) ; import de la sauvegarde du DPI (structure d'exemple attendue). Travail à plusieurs postes et gardien : § 7 septdecies.
+**À faire, avec l'accord du porteur pour chaque lot** : import de la sauvegarde du DPI (rapport d'analyse d'une vraie sauvegarde attendu, § 7 octodecies). Information médicale : faite (0.160.0 à 0.163.0). Travail à plusieurs postes et gardien : § 7 septdecies.
 
 ## 7 septdecies. Postes, copies et pannes (24 et 25 décembre 2026, versions 0.142.0 à 0.157.1)
 
@@ -581,7 +581,25 @@ Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **
 
 **Règles tenues** : l'original de la sauvegarde du DPI n'est jamais modifié ; aucun échange ne remplace ni n'exécute un fichier ; un support qui contient autre chose est refusé en entier ; les exports en clair ne sont jamais copiés.
 
-**Reste à faire** : essais sur de vrais postes ; signature des scripts ; saisies d'un poste retiré mises à l'écart ; enveloppe post-quantique de la copie du DPI.
+**Reste à faire** : essais sur de vrais postes ; signature des scripts ; enveloppe post-quantique de la copie du DPI.
+
+## 7 octodecies. Postes retirés, information médicale, documents légaux et revue générale (25 et 26 décembre 2026, versions 0.158.0 à 0.165.0)
+
+Détail des saisies, réglages, limites et points à valider : `docs/historique-decisions.md`.
+
+| Élément | Fonctionnement retenu |
+| --- | --- |
+| **Saisies d'un poste retiré** (0.158.0) | `postes-service.js`. Exclues des calculs jusqu'à leur relecture (IDE, cadre) ; une saisie écartée reste au journal ; traitements du patient bloqués tant qu'une administration est à relire |
+| **Historique des connexions** (0.158.0, `historique-connexions`, livrée désactivée) | `connexions.js`. Hors du journal pour être purgé ; jamais de durée ; 6 mois par défaut |
+| **Analyse de la sauvegarde du DPI** (0.159.0) | Page autonome `analyse-dpi.html`, rangée dans ce dépôt ; prépare l'import futur sans transmettre la sauvegarde |
+| **Information médicale** (0.160.0 à 0.163.0, module `recueil`, fonction `information-medicale` livrée désactivée) | `module-recueil.js`, `recueil-venues.js`, `recueil-actes.js`. Séquences **calculées, jamais saisies** ; isolement et contention lus dans Isocont (`isocont.periodes`) ; temps partiel et ambulatoire activés service par service ; réglage « isolement et contention seulement » |
+| **Documents légaux** (0.164.0, module `legaux`, fonction `documents-legaux` livrée désactivée) | `module-legaux.js`, `legaux-textes.js`. Échéances calculées ; modèles et destinataires réglables ; psychiatre avant directeur ; envois notés, jamais faits ; isolement et contention repris d'Isocont (`isocont.suiviJuge`, formulaires `isocont.tiers` et `isocont.jld`) |
+
+**Règles tenues** : Tessera prépare et ne transmet rien ; une information déjà saisie dans Isocont n'est jamais redemandée ; aucun certificat au préfet en demande d'un tiers ou péril imminent.
+
+**Revue générale du 26 décembre 2026** (0.165.0, demande du porteur) : sécurité, stabilité, droit, documentation. Défauts corrigés : déclarations d'effacement acceptées d'un agent sans droit, copie complète incomplète pendant une coupure, identifiants réservés dans le contenu d'une saisie, suppression en bloc quand l'agenda de la messagerie revient vide, droit manquant dans le modèle de notification.
+
+**Reste à faire** : essai des fichiers officiels avec les logiciels de l'ATIH ; prolongation de 14 jours en cas d'expertise ordonnée par le juge ; information du préfet dans le circuit des permissions de l'Agenda ; décisions et réévaluations médicales dans Isocont (à concevoir avec le porteur).
 
 ## 8. Imports
 
@@ -731,7 +749,7 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Événements | Répétition possible ; check-list de points à réaliser avant l'événement | 7 nov. 2026 |
 | Icône | Pas d'initiales écrites (« TS » connoté en psychiatrie) : rosace de tesselles de plusieurs teintes (verts, bleu pétrole, vert sauge, ambre), dont les tesselles claires dessinent un T | 7 nov. 2026 |
 | Tâches | Validation = simple coche « faite » (nom et heure gardés) | 7 nov. 2026 |
-| Alertes de l'Agenda | Types paramétrables (liste fournie modifiable, types ajoutés par l'établissement, « Autre » libre) ; saisies par l'équipe ; certificats légaux calculés plus tard | 7 nov. 2026 |
+| Alertes de l'Agenda | Types paramétrables (liste fournie modifiable, types ajoutés par l'établissement, « Autre » libre) ; saisies par l'équipe ; certificats légaux : module Documents légaux (0.164.0) | 7 nov. 2026 |
 | Patient suivi par un autre service | Les éléments de l'agenda du service B concernant un patient hospitalisé dans le service A s'affichent dans l'agenda de A : lecture seule par défaut, modification réglable, commentaire toujours possible | 7 nov. 2026 |
 | Types d'alertes par service | Liste de l'établissement, et liste propre à un service si besoin | 7 nov. 2026 |
 | Nom de l'application | « Tessera Santé » (en-tête, onglet du navigateur, application installée, À propos) | 7 nov. 2026 |
@@ -851,5 +869,8 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Lecture de la copie du DPI | À pouvoir ouvrir aux aides-soignants (*Rôles et accès*) ; fermée pour eux par défaut | 24 déc. 2026 |
 | Aide au pilote | Vérification de la copie de secours, « Ce qui a changé », essais dans des options pour les développeurs, « Prêt pour le pilote », rappel et bilan des exercices ; retour aux trois versions juste avant le démarrage | 24 déc. 2026 |
 | Suivi social | Écrit par un rôle créé par l'établissement ; cadre : lecture et suivi des démarches ; IDE et médecins : lecture ; AS et secrétaires : aucun accès par défaut ; texte réservé masqué à l'écran | 23 déc. 2026 |
+| Poste retiré, historique des connexions | Saisies relues avant de compter ; historique livré désactivé | 25 déc. 2026 |
+| Information médicale | Module dans Tessera, sans transmission ; secrétaires autorisées à coder les actes ; isolement et contention probablement fournis seuls au début | 25 déc. 2026 |
+| Documents légaux | Remplace la décision du 7 novembre qui écartait les échéances des certificats ; information nouvelle du préfet désactivée tant qu'elle n'est pas appliquée sur le terrain ; psychiatre avant directeur ; certificat joint à la saisine en isolement et en contention | 25 déc. 2026 |
 
 **Questions restantes** : ajout de l'IPP à l'export de Sillage (à demander à l'administrateur du DPI) ; devenir du dépôt `Suivi-mesures-isocont` une fois Tessera en service.

@@ -83,6 +83,7 @@ Au retour du patient : **Reprise** → heure réelle de reprise → **Enregistre
 
 *Tant que rien n'est enregistré pour le cycle, la colonne « Tiers » indique « À renseigner » ; dans l'onglet juge : « Proche à informer avant le…, comme le juge ». Pour un patient sous tutelle ou curatelle, informez aussi le tuteur ou le curateur.*
 
+> Notez le **nom** du proche et son **lien** avec le patient (« Mme X., mère ») : les deux doivent figurer au dossier.
 
 ## 6. Le décompte du juge et la traçabilité de l'envoi
 

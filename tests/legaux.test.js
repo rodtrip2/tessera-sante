@@ -238,3 +238,7 @@ test('courrier d’isolement : admission reprise de la mesure de soins en cours'
   const f = fiche('SDT', '2026-12-18T10:15'), v = L.valeurs({ ty: 'iinfo', cle: 'iinfo:M1:1', mode: 'SDT', due: null, mesure: { type: 'Isolement', debut: ms('2026-12-20T10:00') } }, { patient: f, soins: { mode: 'SDT', debut: ms('2026-12-18T10:15'), heureConnue: true, formes: [] } });
   assert.equal(v['date et heure d\'admission'], '18/12/2026 à 10 h 15'); assert.equal(v['type de mesure'], 'isolement');
 });
+
+test('notification des droits : la liste de l’article L. 3211-3 est complète', () => {
+  ['le préfet', 'le juge', 'le maire', 'commission départementale', 'commission des usagers', 'Contrôleur général', 'médecin ou d’un avocat', 'courriers', 'règlement intérieur', 'droit de vote', 'religieuses ou philosophiques'].forEach((x) => assert.ok(L.MODELES.notif.includes(x), x));
+});

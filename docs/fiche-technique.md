@@ -272,6 +272,20 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 | Clés de signature d'un compte fermé | Correction : les clés créées aux changements de mot de passe sont gardées à la fermeture du compte ; auparavant, les saisies concernées étaient écartées à la relecture (0.156.0) |
 | Paramètres plus rapides | Liste des fonctions soumises à avis gardée en mémoire ; leur état reste relu à chaque fois (0.157.1) |
 
+### Mécanismes ajoutés les 25 et 26 décembre 2026 *(existant, versions 0.158.0 à 0.165.0)*
+
+| Mécanisme | Mise en œuvre |
+| --- | --- |
+| Saisies d'un poste retiré | Champ signé `poste` sur toute saisie faite sur la copie d'un poste ; exclusion des calculs de tous les modules jusqu'à la saisie `SECOURS_RELECTURE` (0.158.0) |
+| Historique des connexions | Fonction soumise à avis `historique-connexions`, **livrée désactivée**. Dossier `connexions\AAAA\MM\`, clés `h-e` (établissement) et `h-c.<service>`, lots signés et numérotés ; conservation de 1 à 12 mois (6 par défaut), purge par mois entiers, respectée par les copies de Tessera (0.158.0) |
+| Analyse de la sauvegarde du DPI | `analyse-dpi.html`, page autonome sans connexion : PDF, Word, Excel, LibreOffice, RTF, HTML, XML, JSON, HL7 version 2, textes, ZIP ; rapport masqué (0.159.0) |
+| Information médicale | Module `recueil`, **livré désactivé** : tableaux et, si le numéro FINESS est réglé, formats officiels de l'ATIH (RPS P12, RAA P14, FICHCOMP 18 et 19). Fichiers sur le poste, jamais dans le dossier partagé des exports (0.160.0 à 0.163.0) |
+| Documents légaux | Module `legaux`, **livré désactivé** : échéances, modèles, signatures, envois notés ; aucun envoi (0.164.0) |
+| Déclarations d'effacement | Prises en compte seulement si elles sont signées par un administrateur (0.165.0) |
+| Copie complète | Une erreur de lecture autre que « fichier absent » arrête la copie ; saisies connues mais absentes de la copie recherchées sur le partage (0.165.0) |
+| Contenu des saisies | Identifiants réservés refusés à toute profondeur, 60 niveaux au plus, chaque saisie d'un lot contrôlée (0.165.0) |
+| Synchronisation avec la messagerie | Liste vide renvoyée par le serveur alors que trois éléments au moins étaient synchronisés : rien n'est supprimé, tout est renvoyé (0.165.0) |
+
 ## 5. Dossier de données et droits
 
 - Créer un dossier dédié, par exemple `\\serveur\donnees\TesseraSante`, **un par périmètre de confidentialité** (un établissement, un pôle). Tous les modules y sont rangés.
@@ -446,7 +460,11 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - Texte « réservé au pôle » ou « réservé au service social » : masqué à l'écran, sans clé distincte ; un agent qui détient la clé du module et des compétences techniques pourrait le lire.
 - Mode secours : il ne remplace pas un réseau. Sans réseau, seul un poste désigné avec une copie locale continue ; plusieurs postes peuvent s'échanger leurs saisies si l'établissement l'active. L'import de la sauvegarde du DPI dans les modules reste à construire.
 - Règle « un patient, un poste » : appliquée par l'écran du plan de soins, pas revérifiée au journal ; deux attributions simultanées sur deux postes séparés ne se voient qu'après un échange.
-- Copies limitées à des services : une saisie récente d'un autre service peut arriver, chiffrée, jusqu'au classement suivant ; un poste retiré n'a pas encore ses saisies suivantes mises à l'écart.
+- Copies limitées à des services : une saisie récente d'un autre service peut arriver, chiffrée, jusqu'au classement suivant .
+- Poste retiré : un agent sans accès au module Secours du DPI ne voit pas le retrait ; pour lui, les saisies de ce poste s'appliquent.
+- Copie complète (fichier unique) : sans les fichiers joints, les préférences et « Mes tâches », ni les historiques des connexions et des consultations ; ils sont dans la copie de secours du dossier.
+- Fichiers de l'information médicale et documents légaux en PDF : en clair sur le poste de l'agent.
+- Formats officiels de l'ATIH : jamais essayés avec les logiciels de contrôle de l'Agence.
 - Compte provisoire : un poste qui n'a pas reçu la fermeture ou le refus laisse le compte s'ouvrir ; si les clés changent pendant l'incident, il peut ne plus s'ouvrir avant sa validation.
 - Copie de la sauvegarde du DPI : une clé publique ne prouve pas l'origine d'un fichier ; documents de plus de 500 Mo laissés de côté.
 - Validation d'une même prise sur deux postes avant leur synchronisation : les deux saisies sont gardées et signalées (« ×2 »), pas empêchées.

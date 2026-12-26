@@ -1,4 +1,4 @@
-# Reprise du projet — état au 25 décembre 2026 (version 0.157.1)
+# Reprise du projet — état au 26 décembre 2026 (version 0.165.0)
 
 *Point d'entrée pour une nouvelle session de travail (nouveau projet Claude, autre outil, autre contributeur). À lire après `CLAUDE.md`, qui fait foi pour les règles. À tenir à jour à la fin de chaque grande étape.*
 
@@ -13,7 +13,7 @@
 | Règles métier d'Isocont | `docs/consignes-isocont.md` |
 | Pistes pour plus tard (ne pas développer sans demande) | `docs/evolutions-futures.md` |
 | Historique détaillé des décisions | `docs/historique-decisions.md` |
-| Documentation reportée en attente | `docs/a-documenter.md` (vide au 25 décembre 2026) |
+| Documentation reportée en attente | `docs/a-documenter.md` (vide au 26 décembre 2026) |
 | Écrire un module ; modules d'autres développeurs | `docs/modules.md`, `exemples/module-pharmacie/`, `catalogue/` |
 | Postes, copies, pannes | `docs/architecture.md` § 7 septdecies, `kit/10`, `kit/22` |
 | Contribuer, reprendre le projet | `CONTRIBUTING.md`, `kit/21-continuite-reversibilite.md` |
@@ -31,7 +31,14 @@
 
 ## 3. État des chantiers
 
-**Fait récemment (24 et 25 décembre 2026)**
+**Fait récemment (25 et 26 décembre 2026)**
+- 0.158.0 : saisies d'un poste retiré, historique des connexions (livré désactivé).
+- 0.159.0 : analyse sur place de la sauvegarde du DPI.
+- 0.160.0 à 0.163.0 : module Information médicale (livré désactivé).
+- 0.164.0 : module Documents légaux (livré désactivé).
+- 0.165.0 : revue générale, corrections, documentation à jour (`docs/architecture.md` § 7 octodecies).
+
+**Fait les 24 et 25 décembre 2026**
 - 0.142.0, 0.143.0 : installation du dossier réseau et des postes.
 - 0.144.0 à 0.148.0 : plusieurs postes sans réseau, nouveau poste, copie limitée à des services, comptes provisoires.
 - 0.149.0, 0.150.0, 0.155.0 : copie de secours protégée, restauration, vérification ; « Ce qui a changé ».
@@ -41,7 +48,9 @@
 
 **En attente du porteur**
 - Essai de `tester-ce-poste.cmd` sur un vrai poste, puis installation et gardien.
-- Structure de la sauvegarde du DPI, sans donnée réelle.
+- Rapport d'analyse d'une vraie sauvegarde du DPI (page `analyse-dpi.html`), après l'accord de l'établissement.
+- Relecture du module Information médicale par le médecin de l'information médicale, et du module Documents légaux par la direction juridique.
+- Décision sur l'information du préfet 48 heures avant une sortie non accompagnée (loi du 27 juillet 2026), dans Documents légaux et dans les permissions de l'Agenda.
 - **Juste avant le pilote** : lui rappeler le retour aux trois versions (`PRODUCTION_DEPUIS_MAIN` = `non`, `CLAUDE.md` § 6).
 
 **Fait du 15 au 23 décembre 2026**
@@ -54,9 +63,9 @@
 - 0.141.0 : documentation à jour.
 
 **Lots suivants, avec l'accord du porteur pour chacun**
-- Recueil pour l'information médicale (Agence technique de l'information sur l'hospitalisation, ATIH) : préparer un fichier pour le département d'information médicale, sans rien transmettre.
-- Signature des scripts ; saisies d'un poste retiré mises à l'écart ; enveloppe post-quantique de la copie du DPI.
-- Import de la sauvegarde du DPI : une structure d'exemple (sans donnée réelle) est attendue du porteur.
+- Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont ; prolongation de 14 jours en cas d'expertise.
+- Signature des scripts ; enveloppe post-quantique de la copie du DPI.
+- Import de la sauvegarde du DPI, une fois sa structure connue.
 - Isolement des modules du dépôt dans le cadre isolé : reporté.
 
 **Choix proposés, à confirmer par le porteur** (détail : `docs/historique-decisions.md`, « Choix de Claude, à confirmer » des versions 0.135.0 à 0.138.0 et 0.141.0)

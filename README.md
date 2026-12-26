@@ -27,6 +27,8 @@ Plateforme de suivi et d'organisation d'un service de soins : un socle commun (c
 | Observations médicales | Observations des médecins, demandes d'examen somatique ; **désactivé par défaut**. |
 | Suivi social | Situation, démarches et notes du service social ; **désactivé par défaut**. |
 | Secours du DPI | Mode secours pendant une panne du dossier patient informatisé (DPI), reprise des saisies, plan de soins imprimé ; **désactivé par défaut**. |
+| Documents légaux | Certificats, décisions et saisines des soins sans consentement, de l'isolement et de la contention : échéances, modèles, signatures, envois notés ; **désactivé par défaut**. Tessera n'envoie rien. |
+| Information médicale | Préparation du recueil d'informations médicalisé en psychiatrie (RIM-P) pour le département d'information médicale ; **désactivé par défaut**. Tessera ne transmet rien. |
 | Retours sur Tessera | Remarques et suggestions des agents sur l'outil. |
 
 Pour les pannes : copie de Tessera et des données sur des postes désignés, travail à plusieurs postes sans réseau et [gardien des postes](kit/22-gardien-des-postes.md) (facultatifs, désactivés par défaut).

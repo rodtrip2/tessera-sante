@@ -213,11 +213,11 @@
         catch (e) { SIC.ui.alerte(e.message); }
       } }, 'Télécharger la copie sous scellé')),
       h('h3', { text: 'Copie de sauvegarde complète' }),
-      h('p', { class: 'muted', text: 'Un seul fichier réunissant le coffre et toutes les saisies (chiffrées), à enregistrer sur un autre support que le partage (autre serveur, support hors ligne). Il protège contre une sauvegarde défaillante ou un rançongiciel. Restauration : dans un dossier vide, depuis l’écran d’initialisation.' }),
+      h('p', { class: 'muted', text: 'Un seul fichier réunissant le coffre et toutes les saisies (chiffrées), à enregistrer sur un autre support que le partage (autre serveur, support hors ligne). Il protège contre une sauvegarde défaillante ou un rançongiciel. N’y figurent pas les fichiers joints des documents, les préférences et « Mes tâches » de chaque agent, ni l’historique des connexions et des consultations : le dossier de secours et la sauvegarde du partage les gardent. Restauration : dans un dossier vide, depuis l’écran d’initialisation.' }),
       h('div', { class: 'actions gauche' },
         h('button', { class: 'btn', type: 'button', onclick: async function (ev) {
           var b = ev.currentTarget; b.disabled = true;
-          try { var c = await s.copieComplete(); telechargerJSON('sauvegarde-suivi-isocont_' + jourISO() + '.json', c); U.toast('Copie de sauvegarde téléchargée (' + c.fichiers.length + ' fichiers).'); remplir(); }
+          try { var c = await s.copieComplete(); telechargerJSON('sauvegarde-tessera_' + jourISO() + '.json', c); U.toast('Copie de sauvegarde téléchargée (' + c.fichiers.length + ' fichiers).'); remplir(); }
           catch (e) { SIC.ui.alerte(e.message); } finally { b.disabled = false; }
         } }, 'Télécharger une copie de sauvegarde complète'),
         h('label', { class: 'en-ligne' }, 'Rappel au tableau de bord', rappel),

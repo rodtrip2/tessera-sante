@@ -1,6 +1,6 @@
 # Fiche pour les ressources humaines — Tessera Santé
 
-*Destinataire : direction des ressources humaines de l'établissement. Objet : présenter les fonctions de Tessera Santé qui concernent les agents (équipe, congés, formations, heures supplémentaires, entretiens), leur articulation avec les outils des ressources humaines, et les points sur lesquels votre avis est attendu. Version du 16 novembre 2026 (Tessera 0.77).*
+*Destinataire : direction des ressources humaines de l'établissement. Objet : présenter les fonctions de Tessera Santé qui concernent les agents (équipe, congés, formations, heures supplémentaires, entretiens), leur articulation avec les outils des ressources humaines, et les points sur lesquels votre avis est attendu. Version du 26 décembre 2026 (Tessera 0.165.0).*
 
 | En bref | |
 | --- | --- |
@@ -36,7 +36,7 @@ Aujourd'hui, l'organisation d'une équipe se tient souvent dans des fichiers dis
 
 La traçabilité informatisée des tâches du service (échéances, check-lists, alertes, contrôles, transmissions) rend le travail de l'équipe visible et partagé : moins d'oublis, moins d'interruptions pour retrouver une information, une passation de poste plus sûre. Elle soutient la qualité des soins et réduit une part de la charge mentale des agents.
 
-Elle n'a pas pour objet l'évaluation individuelle : la consultation n'est pas tracée, la mesure d'usage de l'outil est désactivée par défaut, et l'établissement peut inscrire dans sa charte que le journal ne sert pas à l'appréciation de la valeur professionnelle, hors procédure prévue par les textes. Ce point est à fixer avec vous et avec les représentants du personnel (document 19).
+Elle n'a pas pour objet l'évaluation individuelle : la consultation des dossiers et les connexions ne sont pas tracées par défaut (deux fonctions livrées désactivées et soumises à avis), la mesure d'usage de l'outil est désactivée par défaut, et l'établissement peut inscrire dans sa charte que le journal ne sert pas à l'appréciation de la valeur professionnelle, hors procédure prévue par les textes. Ce point est à fixer avec vous et avec les représentants du personnel (document 19).
 
 ## 4. Fonctions concernées
 

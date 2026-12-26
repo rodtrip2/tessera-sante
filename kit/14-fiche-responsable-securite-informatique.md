@@ -1,6 +1,6 @@
 # Fiche pour le responsable de la sécurité informatique — Tessera Santé
 
-*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 25 décembre 2026 (Tessera 0.157.1).*
+*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 26 décembre 2026 (Tessera 0.165.0).*
 
 | En bref | |
 | --- | --- |
@@ -116,6 +116,24 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 
 **Défaut corrigé en 0.156.0** : à la fermeture d'un compte dont l'agent avait changé son mot de passe, ses clés de signature suivantes n'étaient pas gardées ; ses saisies récentes étaient alors écartées, avec une alerte d'intégrité. Fichiers non perdus. La correction ne retrouve pas les clés d'un compte fermé avant cette version.
 
+## 4 sexies. Historique des connexions, modules de psychiatrie, revue du 26 décembre 2026 (versions 0.158.0 à 0.165.0)
+
+| Mécanisme | Ce qu'il apporte, ce qu'il change | Version |
+| --- | --- | --- |
+| **Saisies d'un poste retiré** | Chaque saisie faite sur la copie d'un poste porte ce poste (champ signé). Après son retrait, ses saisies sont exclues des calculs jusqu'à leur relecture par un IDE ou le cadre | 0.158 |
+| **Historique des connexions** (fonction `historique-connexions`, **livrée désactivée**) | Dossier `connexions\AAAA\MM\`, chiffré, signé, numéroté (fichier manquant signalé) ; hors du journal pour être purgé. Échecs de connexion non inscrits : aucune clé n'est alors ouverte pour écrire | 0.158 |
+| **Analyse de la sauvegarde du DPI** (`analyse-dpi.html`) | Page à part, sans aucune connexion ; rapport masqué, liste fermée de mots lisibles | 0.159 |
+| **Information médicale**, **Documents légaux** (fonctions **livrées désactivées**) | Une clé par module. Fichiers pour l'information médicale et PDF légaux enregistrés **en clair sur le poste** | 0.160 à 0.164 |
+
+**Défauts trouvés et corrigés par la revue du 26 décembre 2026** (chacun reproduit par un essai avant sa correction) :
+
+| Défaut | Conséquence possible | Correction |
+| --- | --- | --- |
+| Une déclaration d'effacement écrite par un agent sans droit d'administrateur était prise en compte pour ignorer des saisies manquantes | Une suppression de fichiers pouvait ne pas être signalée | Seule la signature d'un administrateur compte |
+| Copie complète faite pendant une coupure du réseau | Une copie incomplète pouvait être présentée comme complète | Toute erreur de lecture arrête la copie ; elle est comparée aux saisies connues |
+| Identifiants réservés du langage refusés au premier niveau seulement | Une saisie construite à la main pouvait gêner les calculs d'un poste | Contrôle à toute profondeur, y compris dans un lot |
+| Agenda de la messagerie rendu vide par le serveur | Tâches et rendez-vous personnels supprimés aussi dans Tessera | Liste vide jugée anormale : rien n'est supprimé, tout est renvoyé |
+
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
@@ -134,7 +152,9 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - **Clés USB** : le numéro d'une clé s'imite, il écarte une erreur et non une attaque ; une clé branchée pendant une attaque peut être atteinte.
 - **Liste de tri des copies** : qui écrit sur le partage peut priver une copie de saisies, jamais les supprimer du dossier principal.
 - **Comptes provisoires** : un poste qui n'a pas reçu un refus laisse le compte s'ouvrir ; les saisies faites après un refus sont écartées.
-- **Poste retiré du service** : ses saisies suivantes ne sont pas encore mises à l'écart.
+- **Poste retiré du service** : un agent sans accès au module Secours du DPI ne voit pas le retrait, donc ces saisies s'appliquent pour lui ; une copie de Tessera modifiée pourrait ne pas écrire le poste (la signature de l'agent reste exigée).
+- **Historique des connexions** : le repère du poste est tiré au hasard par le navigateur ; une session Windows compte pour un poste. Seule l'application inscrit.
+- **Signature dans Documents légaux** : c'est celle de la saisie (clé de l'agent), pas une signature électronique qualifiée.
 - **Poste compromis** (enregistreur de frappe) et **exports ouverts sur un poste** : hors du périmètre de l'application.
 - **Second facteur** essayé avec l'authentificateur virtuel de Chrome et des clés simulées ; essai avec de vraies clés (dont deux pour un même agent) à faire en recette. Au changement de mot de passe, une clé non présentée est retirée (à réenregistrer).
 - **Marques d'effacement** : la restauration d'une copie complète dans un dossier vide, avant toute connexion, suit encore les marques de la copie (« Réparer depuis une copie » les contrôle) ; un agent qui peut écrire sur le partage peut toujours supprimer des fichiers, ce que le contrôle d'intégrité détecte et que le dossier de secours répare.
@@ -168,6 +188,8 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Comptes provisoires : remise de clés par le cadre sans confirmation préalable ; délai de suspension (7 jours).
 - [ ] Copie sur clés USB : activation, BitLocker exigé ou non, lieu de garde, alerte après 72 heures.
 - [ ] Copie de la sauvegarde du DPI : activation, algorithmes, durée de garde (7 jours).
+- [ ] Historique des connexions : activation, durée, rôles lecteurs.
+- [ ] Documents légaux et information médicale : droits de signature, fichiers en clair sur le poste.
 - [ ] Suites proposées : relecture extérieure du socle (tests d'attaque complémentaires et test de charge faits le 14 décembre 2026).
 
 ## 7. Documents de référence

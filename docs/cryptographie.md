@@ -1,6 +1,6 @@
 # Inventaire cryptographique de Tessera Santé
 
-*Version 0.157.1, 25 décembre 2026 (inventaire créé avec le lot PQ-1 de l'audit du 15 novembre 2026). Destinataires : responsable de la sécurité informatique (RSSI), service informatique (DSI ou direction du numérique, selon l'établissement), relecteurs du code. À tenir à jour à chaque changement d'algorithme ou de paramètre.*
+*Version 0.165.0, 26 décembre 2026 (inventaire créé avec le lot PQ-1 de l'audit du 15 novembre 2026). Destinataires : responsable de la sécurité informatique (RSSI), service informatique (DSI ou direction du numérique, selon l'établissement), relecteurs du code. À tenir à jour à chaque changement d'algorithme ou de paramètre.*
 
 ## 1. Principes
 
@@ -28,6 +28,7 @@
 | Signature des saisies | ECDSA P-256 / SHA-256, paire tirée de la clé personnelle, de sa courbe (P-384 / SHA-384 pour une clé en P-384, 0.108.0) | `signatures.js` | Auteur de chaque saisie du journal |
 | Identifiants de connexion (0.104.0) | SHA-256 d'un sel propre au coffre (`selIdentifiants`) et de l'identifiant (`ident` = `sha256:` + base64) | `crypto.js` (`identifiantMasque`), `store.js` | Lecture directe des identifiants dans le coffre |
 | Traces des consultations (0.101.0) | Clé AES-GCM 256 par lot, emballée par enveloppes (hybrides si la fonction post-quantique est activée) pour les clés de lecture `r-e` et `r-c.<service>` ; lot signé comme une saisie | `session.js`, `store.js` | Qui a ouvert quel dossier |
+| Historique des connexions (0.158.0, fonction `historique-connexions` livrée désactivée) | Comme les traces des consultations : clé AES-GCM 256 par lot, enveloppes pour les clés de lecture `h-e` (établissement) et `h-c.<service>` ; lot signé et numéroté | `connexions.js`, `session.js` | Qui s'est connecté, quand et sur quel poste |
 | Saisies vérifiées gardées sur le poste (0.119.0, fonction `memoire-poste` livrée désactivée) | AES-GCM 256 ; clé tirée de la clé personnelle de l'agent (HKDF-SHA-256, usage `perso:memoire-poste`) | `memoire-poste.js`, `session.js` | Copie locale lisible par le seul agent |
 | Clés par service d'un module (0.123.0) | Clé de droit `<préfixe>s.<service>`, générations comme une clé de module | `modules.js`, `session.js` | Données propres à un service |
 | Archive avant effacement (0.103.0) | Fichier chiffré AES-GCM 256 ; clé tirée par PBKDF2-SHA-256 d'un code d'ouverture de 100 bits d'aléa, affiché une fois | `session.js` | Données effacées, relisibles par Tessera |

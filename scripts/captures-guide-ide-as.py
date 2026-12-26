@@ -86,7 +86,7 @@ with sync_playwright() as p:
     a.locator('tr', has_text='HOTEL (fictif)').first.get_by_role('button', name='Tiers').click(); time.sleep(0.8)
     d = a.locator('dialog'); print('tiers labels:', d.locator('label').all_inner_texts()[:12])
     champ(d, 'Résultat').select_option(index=0)
-    q = champ(d, 'Tiers (qualité)')
+    q = champ(d, 'Tiers (nom et lien)')
     try: q.select_option(index=1)
     except Exception: q.fill('Conjoint (fictif)')
     champ(d, 'Psychiatre ayant informé').select_option(index=1); time.sleep(0.3)
