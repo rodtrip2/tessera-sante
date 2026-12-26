@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.167.0', date: '2026-12-26', lignes: [
+      { texte: 'La barre range maintenant les modules par groupes : Agenda, Unité, Équipe, Logistique… Pour retrouver un bouton par module, ouvrez le menu « Plus », puis « Disposer la barre… ».' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'affichage', texte: 'La barre et les Paramètres par groupes deviennent la présentation de départ. Pour garder l’ancienne : Paramètres, Disposition et affichage.' }
+    ] },
     { version: '0.165.0', date: '2026-12-26', lignes: [
       { roles: ['IDE', 'AS', 'CADRE'], module: 'isocont', texte: 'Information des proches : notez le nom de la personne et son lien avec le patient, les deux doivent figurer au dossier.' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', texte: 'Copie complète : si le réseau se coupe pendant la copie, Tessera l’arrête et le dit. La page précise aussi ce que cette copie ne contient pas.' }

@@ -132,7 +132,9 @@ def parcours():
         # Barre par groupes (0.130.0) : activée dans la démonstration ; le parcours ouvre les modules un par un, par leur propre
         # bouton, et vérifie les groupes à part (« Barre par groupes », plus bas)
         verifier(a.locator('.barre-groupes button').all_inner_texts()[0] == 'Aujourd’hui' and a.locator('.barre-groupes button', has_text='Logistique').count() == 1, 'démonstration : barre par groupes activée')
-        a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', Object.assign({}, SIC.ui.config().groupesBarre, { active: false })]])"); time.sleep(1.5)
+        a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', {}]])"); time.sleep(1.5)
+        verifier(a.locator('.barre-groupes button').count() > 3, 'barre par groupes : présentation de départ quand rien n’est réglé (0.167.0)')
+        a.evaluate("SIC.ui.enregistrerConfig([['groupesBarre', { active: false, dispositions: { U2: { ordre: ['agenda', 'equipe', 'unite'], masques: [], modules: { salles: ['logistique', 'agenda'] } } } }]])"); time.sleep(1.5)
         verifier(a.locator('.barre-modules .bouton-menu-modules').count() == 1 and a.locator('.barre-groupes').count() == 0, 'barre par groupes désactivée : un bouton par module, comme avant')
         yield a, ctx, nav
         nav.close()

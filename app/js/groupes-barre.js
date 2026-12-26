@@ -8,7 +8,8 @@
  * « seul » (bouton propre dans la barre), « entete » (icône fixe en haut de l'écran), « menu » (menu « Plus » de l'agent).
  * Un module qui ne déclare rien rejoint le groupe de son thème, ou « Autres modules ».
  *
- * Réglage commun `groupesBarre` (journal du socle) : { active (désactivée par défaut), dispositions: { '*' | <service>:
+ * Réglage commun `groupesBarre` (journal du socle) : { active (oui par défaut depuis la 0.167.0,
+ * demande du porteur du 26 décembre 2026 ; un établissement qui l'a désactivée la garde désactivée), dispositions: { '*' | <service>:
  * { ordre: [codes], masques: [codes], modules: { <module>: [places] } } } } ; l'administrateur règle tout, le cadre la
  * disposition de ses services. Préférence de l'agent `groupesBarre` : { mode: 'groupes' | 'modules', ordre, masques },
  * pour lui seul. « Aujourd'hui » reste en tête et l'administration en dernier : ni déplaçables ni masquables.
@@ -74,7 +75,7 @@
   function options(config) {
     var v = objet(config && config.groupesBarre), d = objet(v.dispositions), res = {};
     Object.keys(d).forEach(function (k) { var n = normaliser(d[k]); if (n && (k === '*' || MOTIF_SERVICE.test(k))) res[k] = n; });
-    return { active: v.active === true, dispositions: res };
+    return { active: v.active !== false, dispositions: res };
   }
   /** Préférence de l'agent, validée : { mode: '' | 'groupes' | 'modules', ordre, masques, propre (a-t-il sa disposition ?) }. */
   function preference(perso) {

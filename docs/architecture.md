@@ -536,7 +536,7 @@ Demande du porteur (« Fais les points 2 et 3 », 14 décembre 2026) : tests d'a
 
 ## 7 quindecies. Disposition par groupes (22 décembre 2026, versions 0.130.0 et 0.131.0)
 
-Disposition retenue par le porteur sur maquette. **Désactivée par défaut** : un établissement garde un bouton par module tant qu'il ne l'active pas ; les droits ne changent pas.
+Disposition retenue par le porteur sur maquette. **Activée par défaut** depuis la version 0.167.0 (demande du porteur du 26 décembre 2026) : un établissement qui l'a désactivée garde un bouton par module, et chaque agent peut y revenir pour lui seul ; les droits ne changent pas.
 
 - **Groupes de la barre** : Aujourd'hui, Agenda, Mes documents, Unité, Patient, Isolement et contention (bouton propre, aussi en partie dans Unité), Équipe, Logistique, Qualité, Paramètres. Les modules sont les onglets du groupe ; un module peut figurer dans plusieurs groupes ; un groupe vide pour l'agent n'apparaît pas. Messagerie en haut de l'écran ; « Secours du DPI », en rouge et en tête, seulement pendant un incident et sa reprise.
 - **Réglages** (`groupesBarre`) : activation et disposition par l'administrateur, disposition d'un service par son cadre, présentation et ordre propres à chaque agent.
