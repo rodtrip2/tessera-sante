@@ -169,6 +169,13 @@ Ce fichier rassemble les consignes du porteur du projet et les conventions de tr
 
 - Gardées pour plus tard, avec leur étude : `docs/evolutions-futures.md` (connexion avec la session Windows via IIS ; stockage sur un partage autre que SMB ; décisions du porteur du 2 novembre 2026 : à développer ultérieurement). Ne pas les développer sans demande du porteur.
 
+## 12 ter. Échanges avec les autres modules (0.160.0 et 0.164.0)
+
+- Isocont **fournit**, en lecture seule : `isocont.periodes` au module Information médicale, `isocont.suiviJuge` au module Documents légaux. Aucun autre module ne recalcule une échéance ou une durée.
+- Isocont **accepte** deux formulaires préremplis de Documents légaux : `isocont.tiers` (appel aux proches) et `isocont.jld` (envoi ou décision). La saisie reste celle d'Isocont, faite une seule fois.
+- Le décompte des heures peut suivre le courrier au juge dans un même PDF.
+- Le champ de la personne informée demande son nom et son lien avec le patient (0.165.0).
+
 ## 13. Points à faire valider par l'établissement
 
 - Déduire ou non les pauses (lecture des textes), portée de la déduction.

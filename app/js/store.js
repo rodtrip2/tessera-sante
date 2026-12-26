@@ -195,14 +195,16 @@
     d.nom = this.nom; d.journalNom = nom; d.prefixe = cheminJournal(nom).join('/') + '/';
     return d;
   };
+  /** Dossier absent : rien à lire. Toute autre erreur (coupure du réseau, accès refusé) remonte : elle ne vaut pas « vide ». */
+  function siAbsent(e) { if (!e || e.name !== 'NotFoundError') throw e; }
   /** Journaux présents dans ce dossier : [{ nom, prefixe: 'socle/' | 'modules/<id>/' }]. */
   Dossier.prototype.journauxPresents = async function () {
     var res = [];
-    try { await this.handle.getDirectoryHandle('socle'); res.push({ nom: 'socle', prefixe: ['socle'] }); } catch (e) { /* absent */ }
+    try { await this.handle.getDirectoryHandle('socle'); res.push({ nom: 'socle', prefixe: ['socle'] }); } catch (e) { siAbsent(e); }
     try {
       var m = await this.handle.getDirectoryHandle('modules');
       for await (var x of m.values()) if (x.kind === 'directory') res.push({ nom: x.name, prefixe: ['modules', x.name] });
-    } catch (e) { /* absent */ }
+    } catch (e) { siAbsent(e); }
     return res;
   };
 
@@ -347,12 +349,12 @@
     var liste = [], journaux = await this.journauxPresents();
     for (var j = 0; j < journaux.length; j++) {
       var pref = journaux[j].prefixe.concat(['evenements']);
-      try { await fichiers(await this.sousDossier(pref, false), pref.join('/') + '/', liste); } catch (e) { /* aucun */ }
+      try { await fichiers(await this.sousDossier(pref, false), pref.join('/') + '/', liste); } catch (e) { siAbsent(e); }
     }
     // Fichiers de clés des documents (0.34.0) et marques d'effacement : sans eux, les documents seraient illisibles après une restauration
     var docs = [], marques = [];
-    try { await fichiers(await this.sousDossier(['documents-cles'], false), '', docs); } catch (e) { /* aucun document */ }
-    try { await fichiers(await this.sousDossier(['effacements'], false), '', marques); } catch (e) { /* aucun effacement */ }
+    try { await fichiers(await this.sousDossier(['documents-cles'], false), '', docs); } catch (e) { siAbsent(e); }
+    try { await fichiers(await this.sousDossier(['effacements'], false), '', marques); } catch (e) { siAbsent(e); }
     // Comptes provisoires : sans leurs fichiers, leurs saisies ne seraient plus vérifiables après une restauration
     var prov = [], idsP = await this.nomsProvisoires();
     for (var p0 = 0; p0 < idsP.length; p0++) { var op = await this.lireProvisoire(idsP[p0]); if (op) prov.push(op); }
@@ -379,10 +381,12 @@
       }
     }
     for (var p1 = 0; p1 < (copie.comptesProvisoires || []).length; p1++) if (copie.comptesProvisoires[p1]) await this.ecrireProvisoire(copie.comptesProvisoires[p1]);
+    var remis = 0;
     for (var i = 0; i < copie.fichiers.length; i++) {
       var f = copie.fichiers[i], c = cheminSur(f.chemin);
       if (!c) continue;
       if (effaces.has(c.parties[c.parties.length - 1])) continue;
+      remis++;
       var dir = await this.sousDossier(c.journal.concat(c.parties.slice(0, -1)), true);
       await this.ecrireFichier(dir, c.parties[c.parties.length - 1], C.deb64(f.contenu));
     }
@@ -393,7 +397,7 @@
     // Coffre restauré : l'administrateur renouvellera les clés avant toute saisie (trousseau, 0.5.0)
     var coffre = copie.coffre.version === 2 ? Object.assign({}, copie.coffre, { restaureLe: new Date().toISOString() }) : copie.coffre;
     await this.ecrireFichier(this.handle, 'coffre.json', new TextEncoder().encode(JSON.stringify(coffre, null, 1)));
-    return copie.fichiers.length;
+    return remis;
   };
 
   /**
@@ -564,7 +568,7 @@
     if (!parties.length || parties.some(function (x) { return x === '.' || x === '..' || !/^[\p{L}\p{N}_ .()'-]{1,60}$/u.test(x); })) return null;
     return parties;
   }
-  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'consultations', 'connexions', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi'];
+  var RESERVES = ['evenements', 'instantanes', 'coffre-historique', 'comptes-provisoires', 'reperes', 'quarantaine', 'preferences', 'formation', 'socle', 'modules', 'documents-cles', 'documents-presence', 'effacements', 'pieces', 'consultations', 'connexions', 'tri-copies', 'echange-gardien', 'sauvegarde-dpi'];
 
   /**
    * Enregistre un fichier exporté (PDF, CSV…) dans le dossier des exports, sous-dossier `categorie`.
@@ -936,7 +940,7 @@
    */
   Dossier.prototype.nomsEffaces = async function (filtre, refusees) {
     var noms = new Set(), dir;
-    try { dir = await this.sousDossier(['effacements'], false); } catch (e) { return noms; }
+    try { dir = await this.sousDossier(['effacements'], false); } catch (e) { siAbsent(e); return noms; }
     for await (var f of dir.values()) {
       if (f.kind !== 'file' || !/\.json$/.test(f.name)) continue;
       var o;

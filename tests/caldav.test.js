@@ -255,3 +255,14 @@ test('CalDAV : agenda dans les deux sens (rendez-vous personnels : modification,
   assert.ok(cle('agenda-R1'), 'passé : laissé sur le serveur');
   assert.equal(plus.resume.evenements.retires, 0);
 });
+
+test('CalDAV : liste vide renvoyée par le serveur alors que plusieurs tâches étaient synchronisées : rien n’est supprimé dans Tessera', async () => {
+  const srv = D.serveurSimule({});
+  const c = D.Client({ adresse: D.adresseZimbra(srv.origine, 'agent'), identifiant: 'agent', motDePasse: 'secret', fetch: srv.fetch });
+  const L = listeLocale(['TPa1', 'TPb2', 'TPc3', 'TPd4'].map((id) => ({ id, titre: 'Tâche ' + id + ' (fictif)', echeance: '2026-11-27' })));
+  const cfg = (await D.synchroniser({ client: c, config: { taches: true }, taches: L.api, maintenant: MAINTENANT })).config;
+  Object.keys(srv.elements).forEach((k) => { delete srv.elements[k]; });   // boîte recréée par la messagerie
+  const r = await D.synchroniser({ client: c, config: cfg, taches: L.api, maintenant: MAINTENANT });
+  assert.equal(Object.keys(L.t).length, 4);
+  assert.deepEqual([r.resume.taches.retireesIci, r.resume.taches.envoyees], [0, 4]);
+});

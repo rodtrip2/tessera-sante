@@ -1,6 +1,6 @@
 # Écrire un module pour Tessera Santé
 
-*Guide du développeur de modules — version 0.121.0 (19 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+*Guide du développeur de modules — version 0.165.0 (26 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
 
 Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
 
@@ -64,6 +64,7 @@ Le fichier de logique déclare un objet au registre : `SIC.modules.declarer(cont
 | `droits` | oui | `SIC.droits.creer({ roles, droits, acces, typesAdmin, rolesFournis, module, lireAcces, … })` |
 | `saisies` | oui | `{ types, reduire(evts), controler(type, data, ctx), cibles(etat, e), champ(e) }` |
 | `saisies.sansAnnulation`, `saisies.droitSaisie` | non | types qui ne s'annulent pas depuis le journal (`[types]`) ; droit qui dépend du contenu d'une saisie, vérifié à la lecture du journal : `droitSaisie(type, data, roles, config, trouver)` (0.132.0) |
+| `saisiesRetirees` | non | réservé au module Secours du DPI : `saisiesRetirees(evts)` désigne les saisies d'un poste retiré, que le socle exclut du calcul de tous les modules jusqu'à leur relecture (0.158.0) |
 | `reglages` | oui | `{ defaut, groupes, exclus }` : valeurs par défaut et export des réglages |
 | `vues` | oui | `{ onglets: [{ code, libelle }] }` ; les écrans sont fournis par l'interface |
 | `formation` | oui | `{ generer(config) }` : saisies fictives `[{ at, type, data }]` |
@@ -132,6 +133,7 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 
 - **Lire** chez un autre module : déclarer le besoin (`besoins`), puis `SIC.modules.lire('equipe.referents', etatDuFournisseur, options)`. Besoin obligatoire absent : le module ne peut pas fonctionner ; besoin facultatif absent : la fonction qui en dépend est masquée.
 - **Fournir** : déclarer la fourniture avec sa version et ses champs ; ne jamais changer le sens d'une version publiée.
+  - Isocont fournit `isocont.echeancesJLD`, `isocont.periodes` (périodes d'isolement et de contention sans les pauses, avec le type de lieu, 0.160.0) et `isocont.suiviJuge` (cycles, envois et information des proches de chaque mesure, 0.164.0), et accepte les formulaires `isocont.tiers` et `isocont.jld` (0.164.0).
 - **Agir** chez un autre module (0.124.0) : jamais directement (un module n'écrit jamais dans le journal d'un autre), mais en lui **proposant un formulaire prérempli**, que l'agent voit, complète et valide lui-même :
   - le module visé déclare le formulaire dans son contrat : `formulaires: [{ nom: 'travaux.demande', version: 1, libelle, niveau, champs: [{ cle, libelle }] }]` (et `"formulaires": [{ "nom", "version" }]` dans sa fiche), et l'ouvre par son interface : `interface.formulaires['travaux.demande'] = function (valeurs, ctx) { … }` ;
   - le module qui propose le déclare dans ses dépendances : `actions: [{ formulaire: 'travaux.demande', version: 1, obligatoire: false, raison }]`, ce qui demande la permission « proposer:travaux.demande » (niveau du formulaire, ordinaire par défaut) ;

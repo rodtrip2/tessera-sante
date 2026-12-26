@@ -151,7 +151,7 @@ L'échange ne contient que des saisies chiffrées des 62 derniers jours et le no
 - La règle « un patient, un poste » est appliquée par l'écran du plan de soins ; deux infirmiers qui attribuent en même temps, sur deux postes séparés, un patient encore sans poste ne se voient pas avant l'échange. La dernière attribution l'emporte et le patient est signalé jusqu'à vérification.
 - Une prise validée deux fois est gardée deux fois et signalée ; Tessera ne tranche pas.
 - Une pièce jointe ajoutée sans réseau n'arrive aux autres postes qu'au retour du réseau.
-- Un poste retiré : ses patients sont à attribuer de nouveau ; ses saisies suivantes ne sont pas encore mises à l'écart.
+- Un poste retiré : ses patients sont à attribuer de nouveau ; ce qui y est saisi ensuite est mis à l'écart jusqu'à sa relecture par un IDE ou le cadre (accepter ou écarter, avec un motif). Tant qu'une administration d'un patient est à relire, ses traitements ne se valident pas. Un poste retiré ne se remet pas lui-même en service.
 - **Tous les postes doivent avoir la même version** (0.147.0 au moins).
 
 ## 6. Vérifications

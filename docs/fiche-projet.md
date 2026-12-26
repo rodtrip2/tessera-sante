@@ -2,12 +2,12 @@
 
 *Plateforme de suivi et d'organisation d'un service de soins : patients, mesures d'isolement et de contention, agenda du service. Logiciel libre (licence EUPL-1.2), gratuit. Document présenté au cadre supérieur de santé et au directeur des soins.*
 
-*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 25 décembre 2026.*
+*Porteur : Roddy Ricart, faisant fonction cadre de santé (pôle santé mentale, UHP). Version du 26 décembre 2026.*
 
 | En bref | |
 | --- | --- |
 | **Objet** | Réunir dans un seul outil, avec **une seule connexion**, ce dont un service a besoin au quotidien et que le dossier patient informatisé (DPI) ne couvre pas : le suivi légal des mesures d'isolement et de contention et l'agenda du service. Ces modules s'appuient sur une **fiche patient commune** : la liste des patients du service est disponible dans le DPI, mais Tessera en a besoin pour relier ses modules entre eux. |
-| **Modules** | **Patients** (fiche commune), **Isolement et contention** (Isocont), **Agenda du service**, **Véhicules**, **Suivi médical**, **Vue d'ensemble** ; pour l'organisation : **Demandes de travaux**, **Messagerie**, **Salles et bureaux**, **Informations du service**, **Équipe**, **Documents**, **Congés**, **Contrôles** des chambres de soins intensifs et contrôles périodiques, **Audits internes**, **Formations**, **Heures supplémentaires**, **Retours sur Tessera** ; **Données cliniques** du séjour (désactivées par défaut) ; pour prendre le relais pendant une panne du DPI, et désactivés eux aussi par défaut : **Prescriptions et surveillance**, **Transmissions**, **Observations médicales**, **Suivi social** et **Secours du DPI**. L'établissement choisit ce qu'il ouvre, service par service. |
+| **Modules** | **Patients** (fiche commune), **Isolement et contention** (Isocont), **Agenda du service**, **Véhicules**, **Suivi médical**, **Vue d'ensemble** ; pour l'organisation : **Demandes de travaux**, **Messagerie**, **Salles et bureaux**, **Informations du service**, **Équipe**, **Documents**, **Congés**, **Contrôles** des chambres de soins intensifs et contrôles périodiques, **Audits internes**, **Formations**, **Heures supplémentaires**, **Retours sur Tessera** ; **Données cliniques** du séjour (désactivées par défaut) ; pour prendre le relais pendant une panne du DPI, et désactivés eux aussi par défaut : **Prescriptions et surveillance**, **Transmissions**, **Observations médicales**, **Suivi social** et **Secours du DPI** ; pour les obligations de la psychiatrie, désactivés aussi : **Documents légaux** et **Information médicale**. L'établissement choisit ce qu'il ouvre, service par service. |
 | **Pour qui** | Infirmiers, aides-soignants, secrétariat médical, cadres de santé ; direction des soins pour le pilotage et le rapport annuel. |
 | **Coût** | Aucun coût de licence. Développement réalisé par le porteur sur son temps personnel. Mise en place : quelques heures du service informatique (DSI ou direction du numérique, selon l'établissement), une formation courte des équipes. |
 | **Où sont les données** | Dans un dossier du réseau de l'établissement, chiffrées. Rien n'est envoyé à l'extérieur. |
@@ -157,6 +157,15 @@ Quand le dossier patient informatisé est indisponible, les équipes travaillent
 
 Dans les services qui le souhaitent, la page des **chambres** permet de déplacer un patient, de noter une permission et d'enregistrer une admission ; la **barre par groupes** range les modules par usage (Unité, Patient, Équipe, Logistique, Qualité).
 
+## 5 octies. Documents légaux et information médicale (décembre 2026)
+
+Deux modules propres à la psychiatrie, **livrés désactivés** et soumis à avis. Tessera prépare et rappelle ; il n'envoie et ne transmet rien.
+
+| Module | Pour les équipes |
+| --- | --- |
+| Documents légaux | Certificats, décisions et saisines des soins sans consentement, de l'isolement et de la contention. Échéances calculées, documents préparés d'après les modèles de l'établissement : la secrétaire prépare, le médecin complète et signe, puis le directeur. Destinataires et envois notés. |
+| Information médicale | Prépare le recueil d'informations médicalisé en psychiatrie (RIM-P) pour le département d'information médicale : séquences calculées, dépendance, diagnostics, isolement et contention ; hôpital de jour et actes ambulatoires au choix de chaque service. Peut être limité à l'isolement et à la contention. |
+
 ## 5 ter. Groupes d'agents
 
 En plus de leur affectation aux services, les agents peuvent être réunis par le cadre en groupes (équipe de jour, équipe de nuit, groupe de travail), y compris avec des agents d'autres services, dont le cadre est alors informé ; une tâche ou une alerte de l'agenda peut être adressée à un groupe.
@@ -207,7 +216,7 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 
 ## 9. État d'avancement
 
-- **Socle commun et vingt-quatre modules** : développés et vérifiés par près de 900 tests automatiques et un parcours complet des écrans (version 0.157.1 du 25 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour. L'installation sur les postes et le gardien restent à essayer sur de vrais postes.
+- **Socle commun et vingt-six modules** : développés et vérifiés par environ 950 tests automatiques et un parcours complet des écrans (version 0.165.0 du 26 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour. L'installation sur les postes et le gardien restent à essayer sur de vrais postes.
 - **Préparation du pilote** : une page de Tessera rassemble ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction.
 - **Documents pour chaque décideur** : délégué à la protection des données, responsable de la sécurité informatique, service informatique, ressources humaines, direction des soins et commission médicale, direction juridique, représentants du personnel (`kit/`).
 - **Kit de déploiement** : guide d'installation, procédures de secours, éléments RGPD (un traitement par module), guides utilisateur et guide pratique illustré, imports (dossier `kit/` du dépôt).

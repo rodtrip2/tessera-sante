@@ -141,7 +141,7 @@ test('Copie complète : les deux journaux, restaurée à l’identique ; copie a
   const piege = JSON.parse(JSON.stringify(copie));
   piege.fichiers.push({ chemin: 'modules/../coffre.json', contenu: piege.fichiers[0].contenu });
   const vide3 = new Repertoire('Piège');
-  assert.equal(await new Dossier(vide3, 'reseau').restaurerCopie(piege), piege.fichiers.length);
+  assert.equal(await new Dossier(vide3, 'reseau').restaurerCopie(piege), piege.fichiers.length - 1, 'seuls les fichiers réellement remis sont comptés');
   assert.ok(!vide3.e.has('..'));
 });
 

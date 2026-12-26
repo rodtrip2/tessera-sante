@@ -76,3 +76,21 @@ test('J1 — « JLD » en tête de texte : majuscule (onglet, titre de colonne)'
   assert.equal(M.texteJuge('JLD', {}), 'Juge');
   assert.equal(M.texteJuge('JLD : saisine', {}), 'Juge : saisine');
 });
+
+test('Identifiants réservés à toute profondeur (0.165.0) : service, poste, sous-objet, saisie d’un lot', () => {
+  const N = require('../app/js/noyau-journal.js'), PO = require('../app/js/postes-service.js');
+  const base = { at: '2026-12-26T08:00:00.000Z', by: 'u1' };
+  const cree = (id, type, texte) => Object.assign({ id, type, data: JSON.parse(texte) }, base);
+  const mauvaises = [
+    cree('b1', 'SECOURS_POSTE', '{"service":"__proto__","poste":"PB01","etat":"ajoute"}'),
+    cree('b2', 'SECOURS_POSTE', '{"service":"constructor","poste":"PB01","etat":"ajoute"}'),
+    cree('b3', 'X', '{"a":{"b":[{"__proto__":{"pollue":1}}]}}'),
+    cree('b4', 'X', '{"liste":[{"agent":"__proto__"}]}')
+  ];
+  mauvaises.forEach((e) => assert.equal(N.saisieSure(e), false, e.id));
+  const st = PO.etatInitial(); N.deplier(mauvaises).forEach((e) => PO.appliquer(st, e));
+  assert.equal({}.PB01, undefined); assert.equal(Object.PB01, undefined);
+  const lot = cree('b5', 'LOT', '{"evenements":[{"type":"X","data":{"service":"__proto__"}},{"type":"X","data":{"service":"U1"}}]}');
+  assert.equal(N.deplier([lot]).length, 2, 'le lot reste, seule sa saisie dangereuse est écartée');
+  assert.equal(N.saisieSure(cree('b6', 'X', '{"texte":"Un prototype de constructor et __proto__ (fictif)","champ":"prototype"}')), true, 'un texte ordinaire passe');
+});

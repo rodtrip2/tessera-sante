@@ -1,6 +1,6 @@
 # Fiche pour la direction des soins et la commission médicale — Tessera Santé
 
-*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 25 décembre 2026 (Tessera 0.157.1).*
+*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 26 décembre 2026 (Tessera 0.165.0).*
 
 | En bref | |
 | --- | --- |
@@ -70,6 +70,16 @@ Lors d'une panne du dossier patient informatisé, le mode **Secours du DPI** ouv
 
 **Unité** : déplacement d'un patient sur la vue des chambres, permissions, admission saisie dans Tessera (en double avec le logiciel d'admission, faute de lien pour l'instant) ; ouverts aux IDE, secrétaires et cadres.
 
+## 4 ter. Documents légaux et information médicale (décembre 2026, livrés désactivés)
+
+**Documents légaux** (guide : document 23). Tessera calcule les échéances des certificats, décisions et saisines, et prépare les documents d'après vos modèles. Il n'envoie rien : l'envoi est noté.
+
+- La secrétaire prépare ; le médecin écrit la partie médicale, ou la relit si elle a été tapée sous sa dictée ; le psychiatre signe avant le directeur.
+- Le signataire est réglable pour chaque document (psychiatre, tout médecin, contreseing).
+- Les décisions et réévaluations médicales de l'isolement et de la contention restent à prendre dans le dossier informatisé. Rappel : au-delà des 12 premières heures d'isolement, le texte demande deux évaluations par vingt-quatre heures.
+
+**Information médicale** (guide : document 24). Tessera prépare le recueil pour le département d'information médicale : dépendance cotée par les infirmiers, diagnostics codés par les médecins, séquences calculées. Il peut être limité à l'isolement et à la contention. Les fichiers officiels n'ont pas encore été essayés avec les logiciels de contrôle de l'Agence technique de l'information sur l'hospitalisation (ATIH).
+
 ## 5. Démarche proposée
 
 Présentation, avis du service informatique, du responsable de la sécurité informatique et du délégué à la protection des données, installation, pilote de un à deux mois dans une unité en parallèle des outils actuels (comparaison des échéances), bilan, puis extension module par module.
@@ -86,6 +96,9 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 - [ ] **Copie de la sauvegarde du DPI** : activation, rôles lecteurs (aides-soignants compris ou non).
 - [ ] **Prescriptions et surveillance**, avec le pharmacien et la commission médicale : qui prescrit quoi (rôle propre, liste IDE, protocoles) ; listes à importer (livret de la pharmacie, dispositifs médicaux) ; soins ouverts aux aides-soignants ; fenêtre de validation et délai de retard (1 heure) ; règles bloquantes d'intervalle et de maximum ; conversions de débit ; unité de la glycémie ; lignes de la pancarte et correction de la température selon le lieu de prise (désactivée).
 - [ ] **Transmissions, observations, suivi social** : listes (cibles, actions, natures, motifs, démarches), heures des équipes, circuit des bons somatiques avec le médecin de garde, partage des informations sociales avec l'équipe, double saisie avec le DPI.
+- [ ] **Documents légaux**, avec le bureau des soins sans consentement : circuit des signatures et des envois, signataire de chaque document, certificat joint à la saisine en isolement et en contention, valeur d'un certificat signé par un interne (avec la direction juridique).
+- [ ] **Information médicale**, avec le médecin de l'information médicale : périmètre (tout, ou isolement et contention seulement), qui code les diagnostics, correspondances des modes légaux et de sortie, double saisie avec le DPI.
+- [ ] **Saisies d'un poste retiré** : relecture par l'IDE ou le cadre.
 - [ ] **Bris de glace** : liste des motifs proposés.
 - [ ] **Unité**, avec le bureau des entrées : admission et sorties saisies dans Tessera, modes de sortie, traits d'identité obligatoires.
 - [ ] Agenda : identité des patients affichée par défaut (proposé : initiales) ; délais de validation des permissions pour les soins sans consentement (proposé : 24 h).

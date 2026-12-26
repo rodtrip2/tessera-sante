@@ -394,6 +394,12 @@
   var NOMS = { taches: ['tessera-taches', 'Tessera — tâches', 'VTODO'], evenements: ['tessera-agenda', 'Tessera — agenda', 'VEVENT'] };
   function minuit(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
   /**
+   * Liste vide alors que plusieurs éléments étaient synchronisés (0.165.0) : bien plus souvent un serveur en maintenance
+   * ou une boîte recréée qu'un agent qui a tout effacé. Rien n'est alors retiré de Tessera ; les éléments sont renvoyés.
+   */
+  var VIDE_SUSPECT = 3;
+  function videSuspect(items, memoire) { return !items.length && Object.keys(memoire || {}).length >= VIDE_SUSPECT; }
+  /**
    * Une synchronisation. `o` : { client, config (réglages de l'agent : taches, agenda, afficher, agendas, memTaches,
    * memEvts), taches: { lister() → [{ id, le, … }], enregistrer(id, contenu), creer(contenu) → id, retirer(id) },
    * evenements(debut, fin) → [{ cle, debut, fin, titre, lieu, journee }], nomAgent, maintenant }.
@@ -423,7 +429,7 @@
     }
     if (cfg.taches) {
       var lt = await lister('taches', 'VTODO'), dist = lt.items.map(function (r) { return { href: r.href, etag: r.etag, tache: lireTache(r.ics) }; });
-      var loc = await o.taches.lister(), parId = {}, ancienne = cfg.memTaches || {}, mem = {};
+      var loc = await o.taches.lister(), parId = {}, ancienne = videSuspect(lt.items, cfg.memTaches) ? {} : cfg.memTaches || {}, mem = {};
       loc.forEach(function (l) { parId[l.id] = l; if (ancienne[l.id]) mem[l.id] = ancienne[l.id]; });
       var plan = planTaches(loc, dist, ancienne, lt.href);
       for (var i = 0; i < plan.envoyer.length; i++) {
@@ -453,7 +459,7 @@
     if (cfg.agenda && o.agenda) {
       var debut = minuit(maintenant) - 7 * JOUR, fin = minuit(maintenant) + 61 * JOUR;
       var le = await lister('evenements', 'VEVENT'), dE = le.items.map(function (r) { return { href: r.href, etag: r.etag, evt: lireEvenement(r.ics) }; });
-      var locE = (await o.agenda.lister(debut, fin)) || [], parCle = {}, memE = {}, ancE = cfg.memEvts || {};
+      var locE = (await o.agenda.lister(debut, fin)) || [], parCle = {}, memE = {}, ancE = videSuspect(le.items, cfg.memEvts) ? {} : cfg.memEvts || {};
       locE.forEach(function (e) { parCle[e.cle] = e; if (ancE[e.cle]) memE[e.cle] = ancE[e.cle]; });
       var pe = planEvenements(locE, dE, ancE, le.href, debut);
       Object.keys(pe.garder).forEach(function (k) { memE[k] = pe.garder[k]; });

@@ -115,3 +115,36 @@ test('Marque « document effacé » glissée sur le partage : la clé du documen
   await d.synchroniserAvec(m, { documentEfface: () => true });
   assert.ok(!racine.e.get('documents-cles').e.has('DC0000000a.json') && !secours.e.get('documents-cles').e.has('DC0000000a.json'));
 });
+
+test('Effacement en mémoire forgé par un agent (saisie signée, sans le droit) : sans effet sur les autres postes', async () => {
+  const { racine, admin } = await equipe();
+  const cible = admin.evts.find((e) => e.type === 'PATIENT' && e.data.patientId === 'P2').id;
+  const ide = await co(racine, 'ide', 'mot de passe ide solide');
+  // Écran contourné : mêmes clés, contrôle d'écriture sauté
+  const peut = ide.peut; ide.peut = () => true;
+  ide.controler = () => {};
+  for (const [type, data, o] of [
+    ['INTEGRITE', { motif: 'forgé (fictif)', effacement: { id: 'EFabcdef012345', fichiers: [{ journal: 'patients', id: cible }] } }, {}],
+    ['LOT', { evenements: [], libelle: 'forgé (fictif)', reecritDe: cible }, { journalLot: 'patients', sansControle: true }]
+  ]) await ide.enregistrer(type, data, undefined, o);
+  ide.peut = peut;
+  await admin.synchroniser();
+  assert.ok(admin.evts.some((e) => e.type === 'LOT' && e.data.reecritDe === cible), 'saisies forgées bien lues');
+  assert.ok(admin.evts.some((e) => e.id === cible), 'saisie gardée sur un poste déjà ouvert');
+  assert.ok(admin.etat.patients.P2, 'patient toujours affiché');
+  const autre = await co(racine, 'admin', 'mot de passe solide');
+  assert.ok(autre.etat.patients.P2, 'patient toujours affiché sur un poste qui s’ouvre');
+});
+
+test('Copie de sauvegarde : une coupure du partage pendant la lecture la refuse, jamais une copie partielle', async () => {
+  const { racine, admin } = await equipe();
+  const complete = await admin.copieComplete();
+  const modules = racine.e.get('modules'), lire = modules.values;
+  modules.values = async function* () { throw Object.assign(new Error('réseau coupé (fictif)'), { name: 'NotReadableError' }); };
+  await assert.rejects(admin.copieComplete(), /réseau coupé/);
+  // Coupure que le navigateur présente comme un dossier vide : la session connaît les saisies qui manquent
+  modules.values = async function* () {};
+  await assert.rejects(admin.copieComplete(), /incomplète/);
+  modules.values = lire;
+  assert.ok((await admin.copieComplete()).fichiers.length >= complete.fichiers.length);
+});

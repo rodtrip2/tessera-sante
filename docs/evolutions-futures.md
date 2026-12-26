@@ -14,7 +14,7 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 
 **État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
 
-**Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q) ; échéances des certificats légaux (fin du document). Elles restent décrites ci-dessous.
+**Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q). Elles restent décrites ci-dessous.
 
 | Lot | Reste à faire | Avis préalable | Ampleur |
 | --- | --- | --- | --- |
@@ -387,21 +387,22 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 ### Secours du DPI, suite
 
 - **Import de la sauvegarde du DPI** : reprendre dans Tessera, au début d'une panne, le plan de soins et les prescriptions de la sauvegarde. Fichier lu dans le navigateur, structure à étudier sur un exemple sans donnée réelle.
-- **Plusieurs postes sans réseau, gardien des postes** : faits (0.144.0 à 0.154.0). Restent : signature des scripts, saisies d'un poste retiré mises à l'écart, enveloppe post-quantique de la copie du DPI.
-- **Historique des connexions** (idée du porteur, 23 décembre 2026) : postes et agents connectés, pour le cadre et l'administrateur. Suivi des agents : fonction à livrer désactivée, soumise à l'avis du délégué à la protection des données, du responsable de la sécurité informatique et des représentants du personnel.
+- **Plusieurs postes sans réseau, gardien des postes** : faits (0.144.0 à 0.154.0). Saisies d'un poste retiré mises à l'écart : fait (0.158.0). Restent : signature des scripts, enveloppe post-quantique de la copie du DPI.
 - **Signature d'un médecin ayant un numéro RPPS** (répertoire partagé des professionnels de santé ; porteur, 25 décembre 2026) : pour certains actes non développés (certificats des 24 et 72 heures, contre-signature de prescriptions…), distinguer la qualité du signataire de ses droits. Pour le moment, un interne ou un praticien à diplôme hors Union européenne a les mêmes droits qu'un médecin. Règles exactes à demander au porteur avant tout développement.
 
-### Recueil pour l'information médicale
+### Information médicale, suite
 
-Préparer, à partir des séjours et des soins saisis, un fichier destiné au département d'information médicale, selon les règles de l'Agence technique de l'information sur l'hospitalisation (ATIH). Tessera ne transmettrait rien lui-même.
+*Réalisé (0.160.0 à 0.163.0) : psychiatrie à temps complet, à temps partiel et ambulatoire, module livré désactivé.* Restent : médecine, chirurgie, obstétrique ; séances des établissements privés ; ateliers thérapeutiques ; unités et formes d'activité datées.
+
+### Documents légaux, suite
+
+*Réalisé (0.164.0) : certificats, décisions et saisines, module livré désactivé.* Restent, à concevoir avec le porteur :
+
+- **Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont** (option), pour les joindre à la saisine : la Cour de cassation exige que les décisions accompagnent la requête.
+- **Expertise ordonnée par le juge** : prolongation de 14 jours au plus du délai de décision (art. L. 3211-12-1).
+- **Permissions de l'Agenda** : étape « préfet informé 48 heures avant » pour une sortie non accompagnée en demande d'un tiers ou péril imminent, réglable comme dans Documents légaux.
 
 ### Lien avec le logiciel d'admission de l'établissement
 
 - **Besoin** (demande du porteur du 22 décembre 2026) : depuis la version 0.137.0, une admission peut être saisie dans Tessera (*Unité → Chambres → + Admission*), en double avec le logiciel d'admission. À terme, reprendre de ce logiciel l'identité, le statut de l'identité et les mouvements (entrées, changements de service, sorties).
 - **À étudier** avec le service informatique et le bureau des entrées : fichier déposé régulièrement ou messages d'échange entre logiciels hospitaliers (HL7, FHIR) ; règle à garder : aucune sortie appliquée sans validation, matricule INS non conservé.
-
-## Écartée pour l'instant
-
-### Agenda : échéances des certificats légaux
-
-Calcul des échéances des certificats médicaux des soins sans consentement (24 heures, 72 heures, huitième jour, mensuels…) à partir du mode d'hospitalisation, affichées dans les alertes « à voir par le médecin ». Écarté pour l'instant (décision du porteur du 7 novembre 2026 : alertes saisies par l'équipe) ; règles à valider avec la direction des affaires juridiques avant tout développement.

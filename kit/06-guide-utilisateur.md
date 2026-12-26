@@ -226,6 +226,13 @@ Certaines fonctions (formations, heures supplémentaires, entretiens, données c
 
 Conduite détaillée : document 10.
 
+## 5 septies. Documents légaux et information médicale (psychiatrie)
+
+*Modules livrés désactivés ; ils n'apparaissent que si l'établissement les a activés.*
+
+- **Documents légaux** : certificats, décisions et saisines, avec leurs échéances. La secrétaire prépare, le médecin complète et signe. Tessera n'envoie rien : notez chaque envoi. Guide : document 23.
+- **Information médicale** : dépendance, diagnostics, séquences, venues et actes, pour le département d'information médicale. Guide : document 24.
+
 ## 6. Isolement et contention
 
 Voir le guide du module (document 12) et le guide pratique des IDE et AS (document 08).
@@ -292,7 +299,11 @@ Sur l'écran de connexion, choisissez **Mode formation** au lieu de *Données r�
 - **Données cliniques** (*Administration → Patients → Données cliniques*) : rôles limités aux patients présents, rôles et durée du bris de glace ; relecture mensuelle des bris de glace dans la fenêtre Patients, onglet *Bris de glace* (export pour le délégué à la protection des données).
 - **Réglages par service ouverts au cadre** : organisation de l'agenda, demandes de travaux, messagerie, salles, chambres et plan du service, tableau de transmissions, formalités, contrôles (dont les contrôles périodiques : modèles, rythme, contrôle après utilisation, seuils, alerte avant péremption), grilles d'audit et auditeurs désignés, délais du Suivi médical (aussi pour les médecins chefs).
 
+- **Postes et connexions** (*Réglages généraux* pour l'administrateur ; onglet des Paramètres pour les rôles lecteurs ; fonction soumise à avis, livrée désactivée) : qui s'est connecté, quand, sur quel poste. Donnez le même nom aux repères d'un même ordinateur.
+- **Analyse de la sauvegarde du DPI** (*Options pour les développeurs*, administrateur) : page à part qui décrit la structure des fichiers, noms, dates et numéros masqués. Relisez le rapport avant de le transmettre.
+- **Saisies d'un poste retiré** (Secours du DPI, IDE et cadre) : à accepter ou à écarter avec un motif ; elles ne comptent pas avant.
 - **Exercices de panne** (*Administration → Secours du DPI* ; cadre : menu des Paramètres) : rappel réglable (180 jours par défaut), bilan proposé à la fin de l'exercice.
+- **Copie complète** (*Sauvegardes et exports*, administrateur) : elle ne contient pas les fichiers joints, les préférences et « Mes tâches », ni les historiques des connexions et des consultations ; ils sont dans la copie de secours du dossier. Si le réseau se coupe pendant la copie, Tessera l'arrête : recommencez.
 - **Copie de secours** (*Sauvegardes et exports*, administrateur) : *Vérifier la copie de secours…*, *Restaurer depuis un dossier de secours…*, *Services…* pour limiter la copie d'un poste (documents 04 et 09).
 - **Gardien des postes** (même page, administrateur) : copies et alertes sur les postes Windows (document 22).
 - **Prêt pour le pilote** (*Réglages généraux*, administrateur) : liste de ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction.

@@ -1,5 +1,53 @@
 # Journal des modifications — Tessera Santé
 
+## 0.165.0 — 26 décembre 2026
+
+**Revue générale** (sécurité, stabilité, droit, documentation). Corrections :
+- une déclaration d'effacement ne compte que si un administrateur l'a signée ;
+- une copie complète faite pendant une coupure du réseau est arrêtée au lieu d'être incomplète sans le dire ;
+- identifiants réservés refusés à toute profondeur du contenu d'une saisie ;
+- agenda de la messagerie rendu vide par le serveur : plus rien n'est supprimé dans Tessera ;
+- notification des droits : consultation du règlement intérieur ajoutée au modèle fourni ;
+- information des proches : le champ demande le nom et le lien avec le patient.
+
+**Documentation à jour** pour les versions 0.158.0 à 0.165.0 ; nouveaux guides du kit : documents légaux (23) et information médicale (24).
+
+## 0.164.0 — 26 décembre 2026
+
+**Documents légaux de psychiatrie** (module `legaux`, **livré désactivé**) : échéances des certificats, décisions et saisines ; modèles, destinataires, signatures ; envois notés. Tessera n'envoie rien.
+
+## 0.163.0 — 25 décembre 2026
+
+**Information médicale** : réglage « isolement et contention seulement », désactivé par défaut.
+
+## 0.162.1 — 25 décembre 2026
+
+**Information médicale** : accessibilité d'un bouton.
+
+## 0.162.0 — 25 décembre 2026
+
+**Information médicale : hospitalisation à temps partiel**, activée service par service.
+
+## 0.161.1 — 25 décembre 2026
+
+**Information médicale** : les secrétaires relèvent et codent les actes ambulatoires.
+
+## 0.161.0 — 25 décembre 2026
+
+**Information médicale : actes ambulatoires**, activés service par service. « Sortie contre avis médical » codée 4 par défaut.
+
+## 0.160.0 — 25 décembre 2026
+
+**Information médicale** (module `recueil`, **livré désactivé**) : prépare le recueil de psychiatrie (RIM-P) pour le département d'information médicale, sans rien transmettre.
+
+## 0.159.0 — 25 décembre 2026
+
+**Analyse de la sauvegarde du DPI** : page à part, sur le poste et sans réseau, qui en décrit la structure avec les noms, dates et numéros masqués.
+
+## 0.158.0 — 25 décembre 2026
+
+**Saisies d'un poste retiré** mises à l'écart jusqu'à leur relecture. **Historique des connexions** (fonction soumise à avis `historique-connexions`, **livrée désactivée**).
+
 ## 0.157.2 — 25 décembre 2026
 
 **Documentation à jour** pour les versions 0.142.0 à 0.157.1 : nouveau document 22 du kit (gardien des postes) ; guides, fiches par interlocuteur, architecture, fiche technique et inventaire cryptographique complétés ; `docs/a-documenter.md` vidé dans `docs/historique-decisions.md`. Essai automatique ajouté : un médecin provisoire prescrit et écrit une observation. Documents PDF : un mot en italique ne passe plus à la ligne.

@@ -890,7 +890,7 @@
   function modaleTiers(m) {
     var base = m.version;
     var statut = h('select', {}, Object.keys(LIB_TIERS).map(function (k) { return h('option', { value: k, text: LIB_TIERS[k] }); }));
-    var personne = h('input', { type: 'text', placeholder: 'ex. Mère, personne de confiance, curateur' });
+    var personne = h('input', { type: 'text', placeholder: 'Nom et lien, ex. Mme X. (mère), curateur' });
     var motif = h('input', { type: 'text', placeholder: 'Précision (facultatif)' });
     var fonctions = M.informateursTiers(config());
     var informateur = h('select', {}, fonctions.map(function (f) { return h('option', { value: f.code, text: f.psychiatre ? 'Le psychiatre' : f.libelle }); }));
@@ -908,7 +908,7 @@
       h('p', { class: 'muted' }, h('small', { text: 'L’article L. 3222-5-1 confie cette information au médecin ; l’établissement précise qui la réalise selon son organisation. Elle doit être renouvelée à chaque cycle, en même temps que l’information ou la saisine du juge.' })),
       patient(m.patientId).protection ? h('div', { class: 'alerte-etab information' }, h('b', { text: 'Patient sous ' + patient(m.patientId).protection.toLowerCase() + ' : à chaque renouvellement, informer aussi la personne chargée de la mesure de protection (tuteur, curateur…), en plus de la famille. Voir « À savoir » sous le texte de loi.' })) : null,
       extraitLoiTiers(false),
-      h('div', { class: 'grille-2' }, h('label', {}, 'Résultat', statut), h('label', {}, 'Tiers (qualité)', personne)),
+      h('div', { class: 'grille-2' }, h('label', {}, 'Résultat', statut), h('label', {}, 'Tiers (nom et lien)', personne)),
       h('div', { class: 'grille-2' }, h('label', {}, 'Information faite par', informateur), h('label', {}, 'Date et heure', quand)),
       blocPsy, blocNom, h('label', {}, 'Précision', motif)), [
       { texte: 'Annuler' },

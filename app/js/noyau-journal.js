@@ -66,16 +66,30 @@
   var RESERVES = { __proto__: null };
   ['__proto__', 'constructor', 'prototype'].forEach(function (k) { RESERVES[k] = true; });
   function identifiantSur(v) { return typeof v !== 'string' || RESERVES[v] !== true; }
+  /**
+   * Contenu sûr à toute profondeur (0.165.0, revue du 26 décembre 2026) : les modules rangent aussi par service, par
+   * poste, par agent ou par document, et par les clés de sous-objets. « __proto__ » (clé ou valeur entière) et la valeur
+   * entière « constructor » ne sont jamais acceptés, où qu'ils soient ; un texte qui les contient parmi d'autres mots l'est.
+   */
+  function contenuSur(v, n) {
+    if (typeof v === 'string') return v !== '__proto__' && v !== 'constructor';
+    if (!v || typeof v !== 'object') return true;
+    if (n > 60) return false;
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) if (!contenuSur(v[i], n + 1)) return false; return true; }
+    for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k) && (k === '__proto__' || !contenuSur(v[k], n + 1))) return false;
+    return true;
+  }
   function saisieSure(e) {
-    if (!e || typeof e !== 'object' || !identifiantSur(e.id) || !identifiantSur(e.type) || !identifiantSur(e.by)) return false;
+    if (!e || typeof e !== 'object' || !identifiantSur(e.id) || !identifiantSur(e.type) || !identifiantSur(e.by) || !identifiantSur(e.poste)) return false;
     var d = e.data;
     if (!d || typeof d !== 'object') return true;
     for (var k in d) {
       if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
       if (RESERVES[k] === true) return false;
-      var v = d[k];
-      if (typeof v !== 'string' || RESERVES[v] !== true) continue;   // valeur ordinaire : rien à vérifier (cas courant)
-      if (k === 'id' || k === 'cle' || k === 'cible' || /Id$/.test(k)) return false;
+      // Saisies d'un lot : contrôlées une à une à son dépliage
+      if (e.type === 'LOT' && k === 'evenements') continue;
+      if (d[k] === 'prototype' && (k === 'id' || k === 'cle' || k === 'cible' || /Id$/.test(k))) return false;
+      if (!contenuSur(d[k], 0)) return false;
     }
     return true;
   }

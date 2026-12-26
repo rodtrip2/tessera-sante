@@ -3221,10 +3221,13 @@
    * (effacements/<id>.json) que le dossier de secours, la réparation et la restauration respectent.
    */
   /** Saisies que la session ne doit plus garder en mémoire : effacées (prises d'acte), lots remplacés par une réécriture. */
-  function idsEffaces(evts) {
+  // `ctx` (contexte de signature, null sans signature) : seul un administrateur attesté efface (0.165.0) ; sans ce contrôle,
+  // la saisie signée d'un agent sans ce droit aurait fait disparaître de l'écran de tous une saisie toujours présente
+  function idsEffaces(evts, ctx) {
     var r = {};
     evts.forEach(function (e) {
       var d = e.data || {};
+      if ((e.type !== 'INTEGRITE' && e.type !== 'LOT') || (ctx && ctx.attestees && ctx.admins.indexOf(e.sg || e.by) < 0)) return;
       if (e.type === 'INTEGRITE' && d.effacement && Array.isArray(d.effacement.fichiers)) d.effacement.fichiers.forEach(function (f) { if (f && f.id) r[f.id] = true; });
       if (e.type === 'LOT' && typeof d.reecritDe === 'string' && d.reecritDe) r[d.reecritDe] = true;
     });
@@ -3454,7 +3457,13 @@
 
   /** Copie de sauvegarde complète (coffre et saisies chiffrées), tracée au journal. */
   Session.prototype.copieComplete = async function () {
-    var copie = await this.dossier.copieComplete();
+    var copie = await this.dossier.copieComplete(), js = journaux(this), dedans = new Set();
+    // Coupure pendant la copie (0.165.0) : une saisie connue, absente de la copie mais lisible sur le partage, la rend incomplète
+    copie.fichiers.forEach(function (f) { dedans.add(f.chemin.split('/').pop()); });
+    for (var i = 0; i < js.length; i++) {
+      var absents = Array.from(js[i].connus || []).filter(function (n) { return !dedans.has(n); }), d = absents.length ? await dossierJournal(this, js[i], false) : null;
+      for (var k = 0; d && k < absents.length; k++) if (await d.octetsEvenement(absents[k])) throw new Error('La copie est incomplète (lecture du partage interrompue) : rien n’a été enregistré. Recommencez.');
+    }
     await this.tracer('SAUVEGARDE', { libelle: copie.fichiers.length + ' fichiers de saisie' });
     return copie;
   };
@@ -3898,7 +3907,7 @@
       js.forEach(function (j, i) { s.chronoEnCours.journaux[j.nom] = (s.chronoEnCours.journaux[j.nom] || 0) + parJournal[i].duree; });
     }
     // Effacement fait sur un autre poste (ANS-5, 0.103.0) : les saisies effacées et les lots réécrits sortent de la mémoire
-    var effaces = idsEffaces(nouveaux);
+    var effaces = idsEffaces(nouveaux, v2(this) && !this.formation && SG() && this.coffre ? (await contexteSignatures(this)).ctx : null);
     if (Object.keys(effaces).length) {
       var avant = this.evts.length;
       oublierSaisies(this, effaces);
