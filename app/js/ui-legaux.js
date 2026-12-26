@@ -124,11 +124,25 @@
         U.toast('Enregistré.'); if (V.doc && V.doc.cle === e.cle) fermer();
       } }]);
   }
+  /** Expertise ordonnée par le juge : la date limite de sa décision est prolongée (art. L. 3211-12-1). */
+  function modaleExpertise(x) {
+    var e = x.e, q = h('input', { type: 'date', max: local(Date.now()).slice(0, 10) }), lim = h('input', { type: 'date' }), motif = h('input', { type: 'text', maxlength: 300 }), res = h('p', { class: 'info', 'aria-live': 'polite', hidden: true });
+    function apercu() { res.hidden = !L.ms(q.value); if (!res.hidden) res.textContent = L.prolonger(e.due, { date: q.value, limite: lim.value }).expl; }
+    q.addEventListener('change', apercu); lim.addEventListener('change', apercu);
+    return U.modale('Expertise ordonnée par le juge', h('div', { class: 'pile' }, h('p', { class: 'muted', text: RX.nomP(x.f) }),
+      h('label', {}, 'Date de l’ordonnance', q), h('label', {}, 'Date limite fixée par le juge (facultatif)', lim), h('label', {}, 'Précision (facultatif)', motif), res,
+      h('small', { class: 'muted', text: 'Le délai est prolongé de 14 jours au plus à compter de l’ordonnance. N’écrivez ici aucun élément médical.' })),
+      [{ texte: 'Annuler' }, { texte: 'Enregistrer', classe: 'primaire', action: async function () {
+        await s().enregistrer('LEGAUX_FAIT', Object.assign(base(x.f, e), { cle: e.cle, ty: 'juge', etat: 'expertise', date: L.dateHeure(q.value), limite: L.dateHeure(lim.value), motif: motif.value }));
+        U.toast('Enregistré. L’échéance est recalculée.');
+      } }], { focus: q });
+  }
+  /** `fait` : pièce, document noté ou expertise à retirer ; absent pour un document de Tessera. */
   function modaleAnnuler(x, fait) {
     var signe = !fait && x.e.doc.signature, motif = h('input', { type: 'text', maxlength: 300 });
-    return U.modale((fait ? 'Retirer cette saisie : ' : signe ? 'Remplacer : ' : 'Abandonner : ') + x.e.libelle, h('div', { class: 'pile' }, h('p', { text: signe ? 'Un document signé ne se modifie pas. Il est écarté, reste au journal, et un nouveau document est à établir. S’il est déjà parti, prévenez ses destinataires.' : 'La saisie est écartée et reste au journal.' }), h('label', {}, 'Motif (obligatoire)', motif)),
+    return U.modale((fait ? 'Retirer cette saisie : ' + (fait === x.e.expertise ? 'expertise, ' : '') : signe ? 'Remplacer : ' : 'Abandonner : ') + x.e.libelle, h('div', { class: 'pile' }, h('p', { text: signe ? 'Un document signé ne se modifie pas. Il est écarté, reste au journal, et un nouveau document est à établir. S’il est déjà parti, prévenez ses destinataires.' : 'La saisie est écartée et reste au journal.' }), h('label', {}, 'Motif (obligatoire)', motif)),
       [{ texte: 'Annuler' }, { texte: signe ? 'Remplacer' : 'Écarter', classe: 'danger', action: async function () {
-        var d = base(x.f, x.e); if (fait) { d.fait = x.e.fait.id; d.patientId = x.e.fait.patientId; } else d.doc = x.e.doc.id;
+        var d = base(x.f, x.e); if (fait) { d.fait = fait.id; d.patientId = fait.patientId; } else d.doc = x.e.doc.id;
         d.motif = motif.value; await s().enregistrer('LEGAUX_ANNULATION', d); U.toast('Enregistré.'); V.b = null; if (!signe) fermer();
       } }], { focus: motif });
   }
@@ -180,9 +194,12 @@
       h('div', { class: 'lg-date' }, h('span', { class: 'badge ' + (NIVEAUX[e.niveau] || ''), text: echeance(e) }), h('small', { text: reste(e) })),
       h('div', { class: 'lg-quoi' }, h('b', { text: e.libelle }), o && o.patient ? h('small', { text: [RX.nomP(x.f), libMode(e.mode), e.base].filter(Boolean).join(' · ') }) : null,
         o && o.pourquoi && e.expl ? h('details', {}, h('summary', { text: 'Pourquoi cette date ?' }), h('p', { text: e.expl }), h('p', { text: 'Texte : ' + e.type.art + ' du code de la santé publique.' })) : null,
+        e.expertise ? h('small', { text: 'Expertise ordonnée le ' + L.fr(L.ms(e.expertise.date)) + (e.due > e.initiale ? ' : délai prolongé.' : ' : échéance inchangée.') + (e.expertise.motif ? ' ' + e.expertise.motif : '') }) : null,
         e.statut === 'sansobjet' && e.fait ? h('small', { text: e.fait.motif }) : null,
         !e.fini && (e.type.appel || e.ty === 'ijuge') && !geste(x) ? h('small', { text: 'À noter dans Isocont par un agent qui en a le droit.' }) : null),
-      badgeStatut(e), h('div', { class: 'rx-actions' }, bouton(x), o && o.pourquoi && e.fait && peut(x.f, 'LEGAUX_ANNULATION') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer : ' + e.libelle, onclick: function () { modaleAnnuler(x, true); } }, 'Retirer') : null));
+      badgeStatut(e), h('div', { class: 'rx-actions' }, bouton(x), o && o.pourquoi && e.fait && peut(x.f, 'LEGAUX_ANNULATION') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer : ' + e.libelle, onclick: function () { modaleAnnuler(x, e.fait); } }, 'Retirer') : null,
+        e.ty === 'juge' && !e.fini && !e.expertise && peut(x.f, 'LEGAUX_FAIT') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Expertise ordonnée par le juge, ' + RX.nomP(x.f), onclick: function () { modaleExpertise(x); } }, 'Expertise ordonnée') : null,
+        o && o.pourquoi && e.expertise && !e.fini && peut(x.f, 'LEGAUX_ANNULATION') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer l’expertise ordonnée le ' + L.fr(L.ms(e.expertise.date)), onclick: function () { modaleAnnuler(x, e.expertise); } }, 'Retirer l’expertise') : null));
   }
   var FILTRES = [['tout', 'Tout', function () { return true; }], ['prep', 'À préparer', function (e) { return e.statut === 'prep' && !!e.type.sig; }], ['sign', 'À signer', function (e) { return (e.statut === 'sign' || e.statut === 'contre' || e.statut === 'prep') && !!e.type.sig && !e.attend; }],
     ['juge', 'Juge', function (e) { return !!e.type.juge || e.ty === 'avis'; }], ['iso', 'Isolement et contention', function (e) { return !!e.type.iso; }]];
@@ -266,8 +283,8 @@
     journal: {
       // Ni texte médical ni nom du demandeur
       resume: function (e) {
-        var d = e.data || {}, f = RX.fiches()[d.patientId], x = st().docs[d.doc] || st().faits[d.fait] || {}, ty = L.DOCUMENTS[d.ty || x.ty];
-        return (f ? RX.nomP(f) : d.patientId) + (ty ? ' — ' + ty.l : '') + (e.type === 'LEGAUX_FAIT' ? ' : ' + (d.etat === 'sansobjet' ? 'sans objet' : 'fait ou reçu') : e.type === 'LEGAUX_ANNULATION' ? ' : ' + (d.motif || '') : d.contre ? ' : contreseing' : '');
+        var d = e.data || {}, f = RX.fiches()[d.patientId], x = st().docs[d.doc] || st().faits[d.fait] || st().expertises[d.fait] || {}, ty = L.DOCUMENTS[d.ty || x.ty];
+        return (f ? RX.nomP(f) : d.patientId) + (ty ? ' — ' + ty.l : '') + (e.type === 'LEGAUX_FAIT' ? ' : ' + (d.etat === 'expertise' ? 'expertise ordonnée le ' + L.fr(L.ms(d.date)) : d.etat === 'sansobjet' ? 'sans objet' : 'fait ou reçu') : e.type === 'LEGAUX_ANNULATION' ? ' : ' + (d.motif || '') : d.contre ? ' : contreseing' : '');
       },
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }

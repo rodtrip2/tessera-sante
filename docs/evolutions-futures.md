@@ -396,10 +396,9 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 
 ### Documents légaux, suite
 
-*Réalisé (0.164.0) : certificats, décisions et saisines, module livré désactivé.* Restent, à concevoir avec le porteur :
+*Réalisé (0.164.0) : certificats, décisions et saisines, module livré désactivé ; (0.166.0) prolongation en cas d'expertise ordonnée par le juge.* Restent, à concevoir avec le porteur :
 
 - **Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont** (option), pour les joindre à la saisine : la Cour de cassation exige que les décisions accompagnent la requête.
-- **Expertise ordonnée par le juge** : prolongation de 14 jours au plus du délai de décision (art. L. 3211-12-1).
 - **Permissions de l'Agenda** : étape « préfet informé 48 heures avant » pour une sortie non accompagnée en demande d'un tiers ou péril imminent, réglable comme dans Documents légaux.
 
 ### Lien avec le logiciel d'admission de l'établissement
