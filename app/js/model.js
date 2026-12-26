@@ -293,7 +293,7 @@
     barreModules: {},
     // Disposition de la page « Aujourd'hui » (disposition.js, 0.126.0) : { '*' | service: { ordre, masques } }
     aujourdhui: {},
-    // Barre par groupes (groupes-barre.js, 0.130.0) : { active (désactivée par défaut), dispositions: { '*' | service: { ordre, masques, modules } } }
+    // Barre par groupes (groupes-barre.js, 0.130.0) : { active (oui par défaut), dispositions: { '*' | service: { ordre, masques, modules } } }
     groupesBarre: {},
     // Messageries du service sans connexion (messageries.js, 14 novembre 2026) : { '*': [boîtes], <service>: [boîtes] }
     boitesMail: {},

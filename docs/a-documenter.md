@@ -14,3 +14,7 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Choix de Claude, à confirmer** : 14 jours comptés du lendemain de l'ordonnance, jusqu'à la fin du quatorzième jour ; délai jamais raccourci si l'ordonnance est ancienne ; ordonnance postérieure au délai sans effet.
 - **À reprendre dans** : `docs/historique-decisions.md`, `docs/architecture.md` § 7 octodecies.
 - **À valider** (direction juridique) : cette lecture de l'article (`kit/18` § 4 bis).
+
+## 0.167.0 — Barre et Paramètres par groupes activés par défaut
+
+Demande du porteur du 26 décembre 2026. `groupesBarre.active` vaut oui quand il n'a jamais été réglé (`app/js/groupes-barre.js`) ; un « non » enregistré par l'établissement et le choix de chaque agent sont gardés. Textes déjà corrigés : `CLAUDE.md` § 3, `docs/architecture.md` § 7 quindecies, `kit/03`, `kit/06`, `kit/08`. Reste à faire : PDF de ces documents, captures du guide IDE / AS (elles montrent un bouton par module), entrée du `CHANGELOG.md`, renvois « Administration → … » des guides à compléter par « Paramètres ».

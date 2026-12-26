@@ -19,18 +19,22 @@ const barre = (o) => G.construire(Object.assign({ disposition: G.retenue({}, '*'
 const codes = (b) => b.groupes.map((g) => g.code);
 const cles = (b, c) => b.groupes.filter((g) => g.code === c)[0].entrees.map((e) => e.cle);
 
-test('Désactivée par défaut ; l’agent peut choisir pour lui', () => {
-  assert.equal(G.active({}, null), false);
+test('Activée par défaut (0.167.0) ; l’établissement peut la désactiver, l’agent choisir pour lui', () => {
+  assert.equal(G.active({}, null), true);
+  assert.equal(G.active({ groupesBarre: { dispositions: {} } }, null), true);
+  assert.equal(G.active({ groupesBarre: { active: false } }, null), false, 'choix de l’établissement gardé');
+  assert.equal(G.active({ groupesBarre: { active: false } }, { mode: 'groupes' }), true);
+  assert.equal(G.active({}, { mode: 'modules' }), false);
   assert.equal(G.active({ groupesBarre: { active: true } }, null), true);
   assert.equal(G.active({ groupesBarre: { active: true } }, { mode: 'modules' }), false);
   assert.equal(G.active({}, { mode: 'groupes' }), true);
-  assert.equal(G.active({}, { mode: 'autre' }), false, 'valeur inconnue écartée');
+  assert.equal(G.active({ groupesBarre: { active: false } }, { mode: 'autre' }), false, 'valeur inconnue écartée');
 });
 
 test('Réglage lu et validé : groupes et places connus, sans doublon', () => {
-  const o = G.options({ groupesBarre: { active: 'oui', dispositions: { '*': { ordre: ['equipe', 'equipe', 'inconnu', 'seul:isocont', 'seul:X y'], masques: ['qualite'], modules: { salles: ['agenda', 'cave'], 'Mauvais!': ['unite'], infos: [] } }, U1: { ordre: [] }, 'mauvais/service': { ordre: ['agenda'] } } } });
+  const o = G.options({ groupesBarre: { active: false, dispositions: { '*': { ordre: ['equipe', 'equipe', 'inconnu', 'seul:isocont', 'seul:X y'], masques: ['qualite'], modules: { salles: ['agenda', 'cave'], 'Mauvais!': ['unite'], infos: [] } }, U1: { ordre: [] }, 'mauvais/service': { ordre: ['agenda'] } } } });
   assert.deepEqual(o, { active: false, dispositions: { '*': { ordre: ['equipe', 'seul:isocont'], masques: ['qualite'], modules: { salles: ['agenda'] } } } });
-  assert.deepEqual(G.options({ groupesBarre: [] }), { active: false, dispositions: {} });
+  assert.deepEqual(G.options({ groupesBarre: [] }), { active: true, dispositions: {} });
 });
 
 test('Barre de Tessera : groupes déclarés par les modules, Aujourd’hui en tête, administration en dernier, groupes vides absents', () => {
