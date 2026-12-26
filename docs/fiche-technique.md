@@ -2,7 +2,7 @@
 
 *Destinataires : le service informatique (DSI ou direction du numérique, selon l'établissement) et le responsable de la sécurité informatique (RSSI).*
 
-*Tessera Santé — document de travail du 5 novembre 2026. Application web statique, données chiffrées sur un partage réseau de l'établissement. Licence EUPL-1.2. Code source : https://github.com/rodtrip2/tessera-sante*
+*Tessera Santé — document de travail du 5 novembre 2026. Application web statique, données chiffrées sur un partage réseau de l'établissement. Licence EUPL-1.2. Code source : https://github.com/tessera-sante/tessera-sante*
 
 **À lire d'abord.** Ce document décrit l'**architecture cible** de la plateforme. La colonne ou la mention **« existant »** désigne un mécanisme déjà développé et testé dans le module Isolement et contention (application Suivi-mesures-isocont), repris tel quel par le socle. La mention **« à construire »** désigne un mécanisme défini mais pas encore développé. Les paramètres annoncés pour les éléments à construire pourront être précisés au développement ; la fiche sera alors mise à jour.
 
@@ -79,7 +79,7 @@ Une clé de sécurité est liée au nom de domaine du site : elle doit être enr
 
 ### Phase pilote : version publiée sur GitHub
 
-Pendant le pilote, l'établissement peut utiliser **la version publiée par le porteur du projet sur GitHub Pages** (`https://rodtrip2.github.io/tessera-sante/`), puis passer à l'hébergement sur l'intranet une fois les modules mûrs.
+Pendant le pilote, l'établissement peut utiliser **la version publiée par le porteur du projet sur GitHub Pages** (`https://tessera-sante.github.io/tessera-sante/`), puis passer à l'hébergement sur l'intranet une fois les modules mûrs.
 
 **Ce que GitHub héberge, et ce qu'il n'héberge pas.** GitHub sert uniquement les fichiers de l'application (le code). **Les données restent sur le partage de l'établissement**, chiffrées sur le poste ; aucune donnée n'est envoyée à GitHub ni ailleurs (`connect-src 'none'`). En revanche, comme tout site consulté, **GitHub voit l'adresse IP du poste, l'heure de connexion et le navigateur** de chaque ouverture de Tessera : ce sont des données de connexion des agents, traitées par une société établie aux États-Unis (à inscrire au registre comme transfert hors de l'Union européenne pendant le pilote). Hébergé sur l'intranet, Tessera ne laisse plus cette trace. Le mode d'hébergement ne change ni le dossier de données, ni les droits NTFS, ni les sauvegardes.
 
@@ -93,8 +93,8 @@ Pendant le pilote, l'établissement peut utiliser **la version publiée par le p
 
 | Risque propre à ce mode | Parade |
 | --- | --- |
-| Compte GitHub du porteur compromis : une version malveillante pourrait être publiée, avec une politique de sécurité modifiée | **Double authentification activée sur le compte GitHub** (clé de sécurité ou application d'authentification), branche principale protégée, aucun autre contributeur avec droit de publication ; historique public des modifications ; bandeau signalant toute nouvelle version |
-| Postes sans accès Internet, ou GitHub indisponible | Le proxy de l'établissement doit autoriser `https://rodtrip2.github.io` pour les postes concernés ; mise en cache de l'outil sur les postes désignés (travail hors réseau) ; copie de repli prête sur l'intranet ou le partage |
+| Compte GitHub du porteur compromis : une version malveillante pourrait être publiée, avec une politique de sécurité modifiée | **Double authentification activée sur le compte GitHub** (clé de sécurité ou application d'authentification), à exiger aussi de tout futur membre de l'organisation GitHub `tessera-sante` qui détient le dépôt, branche principale protégée, aucun autre contributeur avec droit de publication ; historique public des modifications ; bandeau signalant toute nouvelle version |
+| Postes sans accès Internet, ou GitHub indisponible | Le proxy de l'établissement doit autoriser `https://tessera-sante.github.io` pour les postes concernés ; mise en cache de l'outil sur les postes désignés (travail hors réseau) ; copie de repli prête sur l'intranet ou le partage |
 | Version modifiée sans validation de l'établissement | Journal des versions publié ; possibilité pour l'établissement de figer une version vérifiée en la copiant sur l'intranet |
 
 **Passage à l'intranet**, une fois les modules mûrs : copier le dossier `app` d'une version étiquetée sur le serveur web, vérifier ses empreintes, puis faire réenregistrer les clés de sécurité (liées au nom de domaine). Mots de passe, code de secours et données ne changent pas.
@@ -473,7 +473,7 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 ## 14. Recette technique — liste de contrôle
 
 - [ ] Empreintes SHA-256 des fichiers vérifiées.
-- [ ] Phase pilote : `https://rodtrip2.github.io` autorisé par le proxy pour les postes concernés ; double authentification du compte GitHub du porteur confirmée.
+- [ ] Phase pilote : `https://tessera-sante.github.io` autorisé par le proxy pour les postes concernés ; double authentification du compte GitHub du porteur confirmée.
 - [ ] Production : application servie en HTTPS sur l'intranet ; certificat reconnu par les postes.
 - [ ] Dossier de données créé ; droits NTFS limités au groupe des utilisateurs.
 - [ ] Poste type : ouverture du dossier, initialisation, saisie, relecture depuis un second poste.

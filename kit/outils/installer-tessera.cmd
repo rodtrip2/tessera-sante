@@ -9,7 +9,7 @@ rem Parametres facultatifs : les memes que mettre-a-jour-tessera.cmd, par exempl
 rem -Archive "C:\...\tessera.zip" si le telechargement est bloque.
 chcp 65001 >nul
 setlocal
-set "ADRESSE=https://rodtrip2.github.io/tessera-sante/kit/outils/"
+set "ADRESSE=https://tessera-sante.github.io/tessera-sante/kit/outils/"
 set "SCRIPT=%~dp0mettre-a-jour-outil.ps1"
 echo.
 echo === Tessera Santé : installation du dossier réseau, téléchargement du script ===

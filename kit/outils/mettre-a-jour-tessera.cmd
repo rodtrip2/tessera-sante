@@ -11,7 +11,7 @@ rem -Zimbra https://zimbra.etablissement.fr, -Donnees \\serveur\partage\Tessera\
 rem Adresse des outils (miroir interne, version beta : remplacer ci-dessous, par exemple .../tessera-sante/beta/kit/outils/).
 chcp 65001 >nul
 setlocal
-set "ADRESSE=https://rodtrip2.github.io/tessera-sante/kit/outils/"
+set "ADRESSE=https://tessera-sante.github.io/tessera-sante/kit/outils/"
 set "SCRIPT=%~dp0mettre-a-jour-outil.ps1"
 echo.
 echo === Tessera Santé : téléchargement du script de mise à jour ===

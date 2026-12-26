@@ -2,7 +2,7 @@
   "format": 1,
   "nom": "Catalogue des modules de Tessera Santé",
   "misAJour": "2026-12-20",
-  "regles": "https://github.com/rodtrip2/tessera-sante/blob/main/docs/modules.md#9-bis-catalogue-des-modules",
+  "regles": "https://github.com/tessera-sante/tessera-sante/blob/main/docs/modules.md#9-bis-catalogue-des-modules",
   "modules": [
     {
       "id": "pharmacie",
@@ -11,7 +11,7 @@
       "description": "Module d’exemple fictif : commandes de produits par service, encarts, formulaire proposé aux Demandes de travaux. Sert de modèle aux développeurs ; ne pas l’installer pour un usage réel.",
       "auteur": "Projet Tessera Santé (exemple fictif)",
       "licence": "EUPL-1.2",
-      "depot": "https://github.com/rodtrip2/tessera-sante/tree/main/exemples/module-pharmacie",
+      "depot": "https://github.com/tessera-sante/tessera-sante/tree/main/exemples/module-pharmacie",
       "gratuit": true,
       "exemple": true,
       "versions": [

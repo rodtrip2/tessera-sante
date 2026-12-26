@@ -40,9 +40,9 @@ Projet en cours de présentation :
 - [Fiche projet](docs/fiche-projet.md) ([PDF](docs/fiche-projet.pdf)), pour la direction des soins ;
 - [Fiche technique](docs/fiche-technique.md) ([PDF](docs/fiche-technique.pdf)), pour le service informatique et le responsable de la sécurité informatique.
 
-Pour déployer : [kit de déploiement](kit/README.md) (guide d'installation, procédures de secours, éléments RGPD, guides utilisateur, imports ; PDF dans `kit/pdf/`). Démonstration (données fictives) : https://rodtrip2.github.io/tessera-sante/.
+Pour déployer : [kit de déploiement](kit/README.md) (guide d'installation, procédures de secours, éléments RGPD, guides utilisateur, imports ; PDF dans `kit/pdf/`). Démonstration (données fictives) : https://tessera-sante.github.io/tessera-sante/.
 
-Pour le développement : [architecture](docs/architecture.md) ([PDF](docs/architecture.pdf)) et consignes du projet (`CLAUDE.md`). Pour écrire un module : [guide du développeur](docs/modules.md) et [catalogue des modules gratuits](https://rodtrip2.github.io/tessera-sante/catalogue/).
+Pour le développement : [architecture](docs/architecture.md) ([PDF](docs/architecture.pdf)) et consignes du projet (`CLAUDE.md`). Pour écrire un module : [guide du développeur](docs/modules.md) et [catalogue des modules gratuits](https://tessera-sante.github.io/tessera-sante/catalogue/).
 
 Pour contribuer ou reprendre le projet : [guide des contributeurs](CONTRIBUTING.md). Continuité du projet et reprise des données par un établissement : [document 21 du kit](kit/21-continuite-reversibilite.md).
 
