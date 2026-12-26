@@ -2,7 +2,7 @@
 /*
  * Jeu de démonstration — Documents légaux (0.164.0), tout est fictif : admission de ce matin (certificat des 24 heures à
  * faire), saisine à 8 jours avec avis motivé tapé sous la dictée, certificat mensuel d'un suivi repris, décision du préfet,
- * programme de soins poursuivi après la sortie, suivi à reprendre, document signé à envoyer. Chargé à la demande.
+ * contrôle des six mois prolongé par une expertise, programme de soins poursuivi après la sortie, suivi à reprendre, document signé à envoyer. Chargé à la demande.
  */
 (function (root) {
   'use strict';
@@ -34,8 +34,11 @@
     // P02 : suivi repris, certificat mensuel dans ses trois derniers jours
     var d = new Date(t(24)), m0 = new Date(d.getFullYear(), d.getMonth() - 1, Math.min(d.getDate(), 28), 10).getTime();
     ajouter(-24 * 20, 'LEGAUX_SUIVI', 'P02', { admission: T.local(m0 - 72 * 36e5), certificateur: '', demandeur: {}, reprise: { au: local(-24 * 20), maintien: T.local(m0), juge: T.local(m0 + 8 * 864e5 < t(-24 * 20) ? m0 + 8 * 864e5 : t(-24 * 20)), forme: 'HC' } });
-    // P04 : décision du préfet, dernier examen il y a quatre semaines ; P01 et P06 : suivis à reprendre
-    ajouter(-24 * 19, 'LEGAUX_SUIVI', 'P04', { admission: '', certificateur: '', demandeur: {}, reprise: { au: local(-24 * 19), examen: local(-24 * 28), juge: local(-24 * 60), forme: 'HC' } });
+    // P04 : décision du préfet, dernier examen il y a quatre semaines ; expertise ordonnée peu avant la fin des six mois ; P01 et P06 : suivis à reprendre
+    ajouter(-24 * 19, 'LEGAUX_SUIVI', 'P04', { admission: '', certificateur: '', demandeur: {}, reprise: { au: local(-24 * 19), examen: local(-24 * 28), juge: local(-24 * 178), forme: 'HC' } });
+    signer('DL-DEMO08', 'P04', 'avis', 'avis:repris:1', -24 * 14, 'Dr Benoît (fictif)', { mode: 'SDRE', textes: { 'État mental et évolution': TEXTE, 'Motifs qui rendent nécessaire l’hospitalisation complète': TEXTE, 'Le patient peut-il être entendu par le juge ?': 'Oui (fictif)' } });
+    ajouter(-24 * 13, 'LEGAUX_FAIT', 'P04', { cle: 'reqp:repris:1', ty: 'reqp', etat: 'fait', date: local(-24 * 13), motif: '' });
+    ajouter(-24 * 2, 'LEGAUX_FAIT', 'P04', { cle: 'juge:repris:1', ty: 'juge', etat: 'expertise', date: local(-24 * 2), limite: '', motif: '' });
     // P08 : programme de soins, suivi après la sortie
     ajouter(-24 * 49, 'LEGAUX_SUIVI', 'P08', { admission: '', certificateur: '', demandeur: { nom: 'HOTEL Lou (fictif)', lien: 'Parent', contact: '' }, reprise: { au: local(-24 * 24), maintien: local(-24 * 47), juge: local(-24 * 40), forme: 'HC' } });
     signer('DL-DEMO07', 'P08', 'prog', 'prog:DL-DEMO07', -24 * 22, 'Dr Arnaud (fictif)', { mode: 'SDT', textes: { 'Types de soins': 'Consultations (fictif)', 'Lieux et périodicité': 'Centre médico-psychologique, une fois par semaine (fictif)', 'Avis du patient recueilli pendant l’entretien': TEXTE } });

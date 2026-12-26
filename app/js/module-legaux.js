@@ -12,10 +12,11 @@
  *     mensuel, demande d'un tiers ou péril imminent : trois derniers jours de chaque période d'un mois (L. 3212-7), comptée
  *     depuis la décision de maintien ou l'admission (réglage) ;
  *     mensuel, décision du préfet : même quantième du mois suivant, sans report (Cass. 1re civ., 21 novembre 2018, n° 17-21.184) ;
- *     juge : saisine à 8 jours, décision à 12 jours, puis tous les 6 mois avec saisine 15 jours avant (L. 3211-12-1).
+ *     juge : saisine à 8 jours, décision à 12 jours, puis tous les 6 mois avec saisine 15 jours avant (L. 3211-12-1) ;
+ *     expertise ordonnée avant la fin de ce délai : prolongé jusqu'à 14 jours au plus après l'ordonnance (0.166.0).
  * - Saisies : préparation (`LEGAUX_DOC`), signature d'un médecin (`LEGAUX_SIGNATURE`) ou du directeur (`LEGAUX_DECISION`),
  *   signature sur papier notée (`LEGAUX_PAPIER`), envoi (`LEGAUX_ENVOI`), pièce reçue, faite hors de Tessera ou sans objet
- *   (`LEGAUX_FAIT`), renseignements de la mesure (`LEGAUX_SUIVI`), remplacement (`LEGAUX_ANNULATION`).
+ *   (`LEGAUX_FAIT`, qui porte aussi l'expertise ordonnée par le juge), renseignements de la mesure (`LEGAUX_SUIVI`), remplacement (`LEGAUX_ANNULATION`).
  *   Un document signé ne se modifie plus : sa signature en garde le contenu ; une erreur se corrige par un nouveau document.
  * - Ordre : le psychiatre signe avant le directeur (avis motivé avant la saisine, certificat avant le maintien).
  * - Le préfet ne reçoit jamais de certificat pour les soins à la demande d'un tiers ou en péril imminent (Cons. const.,
@@ -37,6 +38,7 @@
   var DEFAUT = { portee: 'tout', mois: 'maintien', avance: 2, prefet: false, certSaisine: true, decompte: true, unPdf: true, sansDelai: 4 };
   // Pièce que le psychiatre signe avant le directeur : même suffixe de clé
   var AVANT = { req: 'avis', isais: 'icert' };
+  var EXPERTISE = 14;        // jours, au plus, à compter de l'ordonnance (art. L. 3211-12-1, I)
   var MARGE = 3 * JOUR;      // saisies d'une même mesure dont l'heure d'admission a été corrigée entre-temps
   var HORIZON = 60 * JOUR;   // au-delà, une échéance n'est montrée que dans le parcours du patient
   var TIERS_FAIT = ['INFORME', 'PAS_DE_TIERS', 'REFUS_PATIENT', 'AUTRE'];
@@ -115,13 +117,19 @@
         reprise: r.au ? { au: dateHeure(r.au), maintien: dateHeure(r.maintien), examen: dateHeure(r.examen), juge: dateHeure(r.juge), arrete: dateHeure(r.arrete), forme: r.forme === 'PS' ? 'PS' : 'HC' } : null }, qui));
       return;
     }
+    if (e.type === 'LEGAUX_FAIT' && d.etat === 'expertise') {
+      // Rangée à part : la décision du juge reste attendue
+      if (!d.cle || d.ty !== 'juge' || !dateHeure(d.date)) return;
+      st.expertises[e.id] = Object.assign({ id: e.id, patientId: d.patientId, adm: +d.adm || 0, cle: texte(d.cle, 200), ty: 'juge', date: dateHeure(d.date), limite: dateHeure(d.limite), motif: texte(d.motif, 300), annule: null }, qui);
+      return;
+    }
     if (e.type === 'LEGAUX_FAIT') {
       if (!d.cle || !TY[d.ty] || ['fait', 'sansobjet'].indexOf(d.etat) < 0) return;
       st.faits[e.id] = Object.assign({ id: e.id, patientId: d.patientId, adm: +d.adm || 0, cle: texte(d.cle, 200), ty: d.ty, etat: d.etat, date: dateHeure(d.date), auteur: texte(d.auteur, 80), motif: texte(d.motif, 300), sens: d.sens === 'mainlevee' ? 'mainlevee' : 'maintien', annule: null }, qui);
       return;
     }
     if (e.type === 'LEGAUX_ANNULATION') {
-      x = st.docs[d.doc] || st.faits[d.fait];
+      x = st.docs[d.doc] || st.faits[d.fait] || st.expertises[d.fait];
       if (x && x.patientId === d.patientId && !x.annule) x.annule = Object.assign({ motif: texte(d.motif, 300) }, qui);
       return;
     }
@@ -149,7 +157,7 @@
     var f = objet(d.fige);
     x.signature = Object.assign(g, { aContresigner: d.aContresigner === true, fige: { modele: long(f.modele, 20000), valeurs: lireTextes(f.valeurs) } });
   }
-  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { docs: {}, faits: {}, suivis: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { docs: {}, faits: {}, suivis: {}, expertises: {} }; }, appliquer: appliquer }); }
   /** Document signé, contreseing compris. */
   function pret(x) { return !!(x && x.signature && (!x.signature.aContresigner || x.contreseing)); }
 
@@ -179,6 +187,7 @@
       var d0 = new Date(p.debut); p.heureConnue = d0.getHours() !== 0 || d0.getMinutes() !== 0 || !!(p.suivi && p.suivi.admission);
       p.docs = docs.filter(function (x) { return !TY[x.ty].iso && plusProche(l, x.adm) === p; });
       p.faits = tous(st.faits, ids).filter(function (x) { return !TY[x.ty].iso && plusProche(l, x.adm) === p; });
+      p.expertises = tous(st.expertises, ids).filter(function (x) { return plusProche(l, x.adm) === p; });
       p.forme = p.reprise ? p.reprise.forme : 'HC'; p.formes = [];
       p.docs.filter(function (x) { return (x.ty === 'prog' || x.ty === 'reint') && !x.annule && pret(x); }).sort(function (a, b) { return a.signature.examen < b.signature.examen ? -1 : 1; })
         .forEach(function (x) { p.forme = x.ty === 'prog' ? 'PS' : 'HC'; p.formes.push(x); });
@@ -186,13 +195,24 @@
       if (p.levee) { p.fin = ms(p.levee.signature.examen); p.motifFin = 'levee'; }
       // Un programme de soins continue après la sortie ; une hospitalisation complète s'arrête avec le séjour
       else if (p.fin === null && !ouvert && dernier && p.forme === 'HC') { p.fin = Math.max(fin(new Date(dernier.sortie + 'T12:00').getTime()), p.debut); p.motifFin = 'sortie'; }
-      p.aReprendre = p.fin === null && !p.reprise && maintenant - p.debut > 4 * JOUR && !p.docs.length && !p.faits.length;
+      p.aReprendre = p.fin === null && !p.reprise && maintenant - p.debut > 4 * JOUR && !p.docs.length && !p.faits.length && !p.expertises.length;
     });
     return l;
   }
   function tous(o, ids) { return Object.keys(o || {}).map(function (k) { return o[k]; }).filter(function (x) { return ids.indexOf(x.patientId) >= 0; }); }
 
   // ------------------------------------------------------------ Échéances
+  /**
+   * Échéance de la décision du juge quand il a ordonné une expertise : le délai est prolongé jusqu'à 14 jours au plus après
+   * l'ordonnance, ou jusqu'à la date qu'il a fixée. Il n'est jamais raccourci ; une ordonnance postérieure au délai ne le
+   * prolonge pas. `x` : { date, limite } ; `due` : échéance de départ. Rend { due, prolonge, expl }.
+   */
+  function prolonger(due, x) {
+    var t = ms(x.date), f = fin(x.limite ? ms(x.limite) : jours(t, EXPERTISE)), debut = 'Expertise ordonnée par le juge le ' + fr(t);
+    if (t > due) return { due: due, prolonge: false, expl: debut + ', après la fin du délai (' + fr(due) + ') : il n’est pas prolongé.' };
+    if (f <= due) return { due: due, prolonge: false, expl: debut + ' : la prolongation se terminerait le ' + fr(f) + ', avant la fin du délai. L’échéance ne change pas.' };
+    return { due: f, prolonge: true, expl: debut + ' : le délai, qui finissait le ' + fr(due) + ', est prolongé jusqu’au ' + fr(f) + (x.limite ? ', date fixée par le juge' : ', soit 14 jours après l’ordonnance. C’est un maximum : si le juge a fixé une date plus proche, elle fait foi') + '. L’hospitalisation complète est maintenue jusqu’à sa décision, sauf si les soins sont levés avant.' };
+  }
   /**
    * Documents attendus pour une mesure : [{ cle, ty, due (ms, null : sans échéance calculée), ouv, base, expl, dep }].
    * `connu(cle)` : date (ms) d'un document signé, reçu ou fait ailleurs ; undefined s'il reste à faire.
@@ -207,7 +227,8 @@
     function controle(suffixe, t0, base, saisine, decision, expl) {
       a('avis:' + suffixe, 'avis', saisine, s ? 'remis au préfet, qui saisit le juge' : 'joint à la saisine', 'À signer par le psychiatre avant la saisine, qui part avec cet avis.');
       a((s ? 'reqp:' : 'req:') + suffixe, s ? 'reqp' : 'req', saisine, base[0], expl[0] + (s ? ' La saisine revient ici au préfet ; l’établissement lui fournit l’avis motivé.' : ''), s ? {} : { dep: 'avis:' + suffixe });
-      a('juge:' + suffixe, 'juge', decision, base[1], expl[1]);
+      var x = p.expertises.filter(function (y) { return y.cle === 'juge:' + suffixe && !y.annule; }).pop(), r = x && prolonger(decision, x);
+      a('juge:' + suffixe, 'juge', r ? r.due : decision, r && r.prolonge ? 'délai prolongé, expertise ordonnée le ' + fr(ms(x.date)) : base[1], (r ? r.expl + ' ' : '') + expl[1], r ? { expertise: x, initiale: decision } : {});
     }
     if (p.fin !== null) {
       // Mesure terminée : il ne reste que l'information de la levée
@@ -259,7 +280,7 @@
     // Contrôle du juge : hospitalisation complète seulement ; une réintégration le relance
     var re = p.formes.filter(function (y) { return y.ty === 'reint'; }).pop(), anc = re ? re.id : 'adm', t0 = re ? ms(re.signature.examen) : A, quoi = re ? 'la réintégration' : 'l’admission', J = null, rang = 1;
     if (p.forme === 'HC' && !(R && R.juge && !re)) {
-      controle(anc, t0, ['8 jours après ' + quoi, '12 jours après ' + quoi], fin(jours(t0, 8)), fin(jours(t0, 12)), [(re ? 'Réintégration le ' : 'Admission le ') + fr(t0) + ', plus 8 jours. Le juge statue avant le ' + fr(jours(t0, 12)) + '.', 'Sans décision dans les 12 jours, l’hospitalisation complète est levée.']);
+      controle(anc, t0, ['8 jours après ' + quoi, '12 jours après ' + quoi], fin(jours(t0, 8)), fin(jours(t0, 12)), [(re ? 'Réintégration le ' : 'Admission le ') + fr(t0) + ', plus 8 jours. Le juge statue avant le ' + fr(jours(t0, 12)) + '.', 'Sans décision dans ce délai, l’hospitalisation complète est levée.']);
       J = connu('juge:' + anc) || null;
     } else if (p.forme === 'HC') { anc = 'repris'; J = ms(R.juge); }
     while (J && !o.mainlevee('juge:' + (rang > 1 ? anc + ':' + (rang - 1) : anc)) && rang < 60) {
@@ -503,6 +524,13 @@
       if (d.reprise) ['au', 'maintien', 'examen', 'juge', 'arrete'].forEach(function (k) { if (d.reprise[k] && (!dateHeure(d.reprise[k]) || ms(d.reprise[k]) > t + 60000)) throw new Error('Une date de la reprise n’est pas valide, ou est à venir.'); });
       return;
     }
+    if (type === 'LEGAUX_FAIT' && d.etat === 'expertise') {
+      if (d.ty !== 'juge' || !/^juge:/.test(d.cle || '')) throw new Error('Document inconnu.');
+      if (!dateHeure(d.date) || ms(d.date) > t + 60000) throw new Error('Indiquez la date de l’ordonnance, déjà passée.');
+      if (d.limite && (!dateHeure(d.limite) || ms(d.limite) < jours(ms(d.date), 0) || ms(d.limite) > fin(jours(ms(d.date), EXPERTISE)))) throw new Error('La date fixée par le juge se situe dans les 14 jours qui suivent l’ordonnance.');
+      if (tous(st.expertises, [d.patientId]).some(function (y) { return y.cle === d.cle && !y.annule && Math.abs(y.adm - (+d.adm || 0)) < MARGE; })) throw new Error('Une expertise est déjà notée pour cette décision : retirez-la d’abord.');
+      return;
+    }
     if (type === 'LEGAUX_FAIT') {
       if (!TY[d.ty] || !d.cle || ['fait', 'sansobjet'].indexOf(d.etat) < 0) throw new Error('Document inconnu.');
       if (d.etat === 'fait' && (!dateHeure(d.date) || ms(d.date) > t + 60000)) throw new Error('Indiquez la date et l’heure, déjà passées.');
@@ -511,7 +539,7 @@
       return;
     }
     if (type === 'LEGAUX_ANNULATION') {
-      x = x || st.faits[d.fait];
+      x = x || st.faits[d.fait] || st.expertises[d.fait];
       if (!x || x.patientId !== d.patientId || x.annule) throw new Error('Document introuvable, ou déjà remplacé.');
       if (!texte(d.motif)) throw new Error('Indiquez le motif.');
       return;
@@ -585,6 +613,6 @@
   };
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, DOCUMENTS: TY, MOYENS: X.MOYENS, PLEX: X.PLEX, FOURNIS: X.DESTINATAIRES, CHAMPS: X.CHAMPS, MODELES: X.MODELES, QUALITES: QUALITES, QUI: QUI, OU: OU, STATUTS: STATUTS, DEFAUT: DEFAUT, HORIZON: HORIZON,
-    options: options, reglageQui: reglageQui, reglageOu: reglageOu, modele: modele, suivi: suivi, interdit: interdit, proposes: proposes, destinataires: destinataires, fonctionActive: fonctionActive, reduire: reduire, pret: pret, mesures: mesures, documents: documents, identifiant: identifiant, ranger: ranger,
+    options: options, reglageQui: reglageQui, reglageOu: reglageOu, modele: modele, suivi: suivi, interdit: interdit, proposes: proposes, destinataires: destinataires, fonctionActive: fonctionActive, reduire: reduire, pret: pret, mesures: mesures, prolonger: prolonger, documents: documents, identifiant: identifiant, ranger: ranger,
     verifier: verifier, contexte: contexte, vides: vides, champsDe: champsDe, nature: nature, depuisWord: depuisWord, fusion: fusion, valeurs: valeurs, signer: signer, avecDestinataire: avecDestinataire, pieces: pieces, peut: peut, controler: controler, ms: ms, mois: mois, jours: jours, fin: fin, aHeure: aHeure, fr: fr, frH: frH, dateHeure: dateHeure, trouver: trouver, memePersonne: memePersonne };
 });

@@ -1,5 +1,9 @@
 # Journal des modifications — Tessera Santé
 
+## 0.166.0 — 26 décembre 2026
+
+**Documents légaux** : expertise ordonnée par le juge. Une fois notée, la date limite de sa décision est prolongée de 14 jours au plus à compter de l'ordonnance (art. L. 3211-12-1), pour la première décision comme pour le contrôle des 6 mois.
+
 ## 0.165.0 — 26 décembre 2026
 
 **Revue générale** (sécurité, stabilité, droit, documentation). Corrections :

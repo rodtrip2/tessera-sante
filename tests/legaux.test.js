@@ -74,6 +74,35 @@ test('juge : six mois après sa décision, saisine 15 jours avant ; une mainlev�
   const r = lire(f, j2.etat(), '2026-12-11T12:00'); assert.equal(parCle(r)['juge:adm:1'], undefined); assert.equal(r.mesures[0].mainlevee, true);
 });
 
+test('expertise ordonnée par le juge : 14 jours au plus après l’ordonnance, jamais raccourci (0.166.0)', () => {
+  const f = fiche('SDT', '2026-12-01T10:00'), j = journal(CFG(), f), ex = (o) => Object.assign({ ty: 'juge', cle: 'juge:adm', etat: 'expertise', date: '2026-12-11T00:00' }, o);
+  assert.throws(() => j.ecrire('LEGAUX_FAIT', ex({ date: '2026-12-20' }), '2026-12-11T12:00'), /déjà passée/);
+  assert.throws(() => j.ecrire('LEGAUX_FAIT', ex({ limite: '2026-12-26' }), '2026-12-11T12:00'), /14 jours/);
+  assert.throws(() => j.ecrire('LEGAUX_FAIT', ex({ ty: 'arrete', cle: 'arrete:0' }), '2026-12-11T12:00'), /inconnu/);
+  assert.throws(() => j.ecrire('LEGAUX_FAIT', ex(), '2026-12-11T12:00', ['IDE']), /rôle/);
+  const id = j.ecrire('LEGAUX_FAIT', ex(), '2026-12-11T12:00');
+  assert.throws(() => j.ecrire('LEGAUX_FAIT', ex(), '2026-12-11T12:00'), /déjà notée/);
+  let d = parCle(lire(f, j.etat(), '2026-12-15T12:00')), n = lire(f, j.etat(), '2026-12-15T12:00').documents.filter((x) => x.ty === 'juge').length;
+  assert.equal(L.fr(d['juge:adm'].due), '25/12/2026'); assert.equal(L.fr(d['juge:adm'].initiale), '13/12/2026');
+  assert.equal(d['juge:adm'].statut, 'attente', 'la décision reste attendue'); assert.equal(d['juge:adm'].niveau, 'ok'); assert.equal(n, 1);
+  assert.match(d['juge:adm'].expl, /maintenue jusqu’à sa décision/); assert.equal(L.fr(d['req:adm'].due), '09/12/2026', 'la saisine ne change pas');
+  // Retrait avec motif : retour à l'échéance de départ
+  j.ecrire('LEGAUX_ANNULATION', { fait: id, motif: 'Erreur de patient (fictif)' }, '2026-12-11T13:00');
+  assert.equal(L.fr(parCle(lire(f, j.etat(), '2026-12-15T12:00'))['juge:adm'].due), '13/12/2026');
+  // Date fixée par le juge, puis décision reçue : les six mois partent de la décision
+  j.ecrire('LEGAUX_FAIT', ex({ limite: '2026-12-20' }), '2026-12-11T14:00');
+  assert.equal(L.fr(parCle(lire(f, j.etat(), '2026-12-15T12:00'))['juge:adm'].due), '20/12/2026');
+  j.ecrire('LEGAUX_FAIT', { ty: 'juge', cle: 'juge:adm', etat: 'fait', date: '2026-12-18T11:00' }, '2026-12-18T12:00');
+  d = parCle(lire(f, j.etat(), '2026-12-18T13:00')); assert.equal(d['juge:adm'].statut, 'recu'); assert.equal(L.fr(d['juge:adm:1'].due), '18/06/2027');
+  // Contrôle des six mois : trop tôt, l'échéance ne change pas ; dans les 14 derniers jours, elle est prolongée
+  const x = j.ecrire('LEGAUX_FAIT', ex({ cle: 'juge:adm:1', date: '2027-05-28' }), '2027-05-28T12:00');
+  assert.equal(L.fr(parCle(lire(f, j.etat(), '2027-05-29T12:00'))['juge:adm:1'].due), '18/06/2027');
+  j.ecrire('LEGAUX_ANNULATION', { fait: x, motif: 'Autre date (fictif)' }, '2027-05-29T12:00'); j.ecrire('LEGAUX_FAIT', ex({ cle: 'juge:adm:1', date: '2027-06-15' }), '2027-06-15T12:00');
+  assert.equal(L.fr(parCle(lire(f, j.etat(), '2027-06-16T12:00'))['juge:adm:1'].due), '29/06/2027');
+  // Ordonnance postérieure à la fin du délai : pas de prolongation
+  const r = L.prolonger(ms('2026-12-13T23:59'), { date: '2026-12-14', limite: '' }); assert.equal(r.prolonge, false); assert.equal(L.fr(r.due), '13/12/2026');
+});
+
 test('programme de soins, réintégration, levée', () => {
   const f = fiche('SDT', '2026-12-01T10:00'), j = journal(CFG(), f);
   j.signer('pg', 'prog', 'prog:pg', '2026-12-05T10:00');

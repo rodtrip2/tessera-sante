@@ -599,7 +599,7 @@ Détail des saisies, réglages, limites et points à valider : `docs/historique-
 
 **Revue générale du 26 décembre 2026** (0.165.0, demande du porteur) : sécurité, stabilité, droit, documentation. Défauts corrigés : déclarations d'effacement acceptées d'un agent sans droit, copie complète incomplète pendant une coupure, identifiants réservés dans le contenu d'une saisie, suppression en bloc quand l'agenda de la messagerie revient vide, droit manquant dans le modèle de notification.
 
-**Reste à faire** : essai des fichiers officiels avec les logiciels de l'ATIH ; prolongation de 14 jours en cas d'expertise ordonnée par le juge ; information du préfet dans le circuit des permissions de l'Agenda ; décisions et réévaluations médicales dans Isocont (à concevoir avec le porteur).
+**Reste à faire** : essai des fichiers officiels avec les logiciels de l'ATIH ; information du préfet dans le circuit des permissions de l'Agenda ; décisions et réévaluations médicales dans Isocont (à concevoir avec le porteur).
 
 ## 8. Imports
 
