@@ -63,7 +63,7 @@
 - 0.141.0 : documentation à jour.
 
 **Lots suivants, avec l'accord du porteur pour chacun**
-- Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont ; prolongation de 14 jours en cas d'expertise.
+- Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont.
 - Signature des scripts ; enveloppe post-quantique de la copie du DPI.
 - Import de la sauvegarde du DPI, une fois sa structure connue.
 - Isolement des modules du dépôt dans le cadre isolé : reporté.

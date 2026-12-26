@@ -67,7 +67,9 @@ Un document signé ne se modifie pas. En cas d'erreur, *Remplacer ce document*, 
 | Information de la levée | 24 heures |
 | Isolement et contention | Calcul du module Isolement et contention (documents 12 et 20) |
 
-**Limites** : si le juge ordonne une expertise, le délai de sa décision peut être prolongé de 14 jours ; Tessera ne le calcule pas. Une **sortie non accompagnée** se crée à la main : elle n'est pas reprise de l'Agenda.
+**Expertise ordonnée par le juge** : dans *Par patient*, sur la ligne « Décision du juge », cliquez sur *Expertise ordonnée* et indiquez la date de l'ordonnance, puis la date limite si le juge en a fixé une. L'échéance passe à 14 jours au plus après l'ordonnance. La décision du juge reste attendue. Une erreur se corrige par *Retirer l'expertise*, avec un motif.
+
+**Limites** : une **sortie non accompagnée** se crée à la main : elle n'est pas reprise de l'Agenda.
 
 ## 7. Isolement et contention
 
