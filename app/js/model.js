@@ -2279,6 +2279,7 @@
     { code: 'transmissions', libelle: 'Transmissions ciblées : cibles, équipes, lecture', cles: ['transmissions'] },
     { code: 'observations', libelle: 'Observations médicales : natures, bons somatiques', cles: ['observations'] },
     { code: 'social', libelle: 'Suivi social : natures, démarches, listes de la situation', cles: ['social'] },
+    { code: 'legaux', libelle: 'Documents légaux : documents suivis, signatures, modèles, destinataires', cles: ['legaux'] },
     { code: 'recueil', libelle: 'Information médicale : unités, formes d’activité, correspondances, délais', cles: ['recueil'] },
     { code: 'secours', libelle: 'Secours du DPI : modules ouverts pendant un incident, plusieurs postes sans réseau, textes, exercice de panne, comptes provisoires', cles: ['secours', 'comptesProvisoires'] },
     { code: 'travaux', libelle: 'Demandes de travaux : types, lieux, gravités, urgences, délai d’affichage, numéro des services techniques', cles: ['travaux'] },

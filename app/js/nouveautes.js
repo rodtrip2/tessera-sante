@@ -12,6 +12,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.164.0', date: '2026-12-26', lignes: [
+      { roles: ['SECRETAIRE', 'CADRE', 'MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'], module: 'legaux', onglet: 'echeances', fonction: 'documents-legaux', texte: 'Nouvelle fenêtre « Documents légaux » : certificats, décisions et saisines, avec leurs échéances calculées. La secrétaire prépare, le médecin complète et signe.' },
+      { roles: ['IDE'], module: 'legaux', onglet: 'echeances', fonction: 'documents-legaux', texte: 'Nouvelle fenêtre « Documents légaux » : les échéances en lecture. L’appel aux proches se note avec le même formulaire que dans Isocont.' },
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'validations', texte: 'Le module « Documents légaux » calcule les échéances des soins sans consentement et prépare les documents, sans rien envoyer. Il est livré désactivé, dans l’onglet Validations.' }
+    ] },
     { version: '0.163.0', date: '2026-12-25', lignes: [
       { roles: ['ADMIN', 'CADRE'], module: 'recueil', fonction: 'information-medicale', texte: 'Information médicale : un réglage permet de fournir seulement l’isolement et la contention. Le reste du recueil n’est alors plus demandé.' }
     ] },

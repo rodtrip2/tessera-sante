@@ -227,15 +227,17 @@
   /**
    * Décompte en PDF, sans passer par l'impression : même contenu et même masque que le document imprimé
    * (papier à en-tête, marges, sections, mise en évidence), numéros de page en bas à droite.
+   * `options.doc` (module Documents légaux, 0.164.0) : décompte ajouté à la suite de ce document, sans en rendre les octets.
    */
   function pdf(etat, m, reference, masque, options) {
     options = options || {};
     var c = contenu(etat, m, reference, masque), s = masque.sections;
     var images = options.images || etat.config.imagesDecompte || {};
     var fond = masque.fond && images[masque.fond];
-    var doc = new SIC.pdf.Document({ titre: c.titre, auteur: options.auteur || '', marges: masque.marges, fond: fond ? fond.donnees : null, fondPages: masque.fondPages,
+    var doc = options.doc || new SIC.pdf.Document({ titre: c.titre, auteur: options.auteur || '', marges: masque.marges, fond: fond ? fond.donnees : null, fondPages: masque.fondPages,
       nb: options.nb !== undefined ? !!options.nb : !!(SIC.ui && SIC.ui.impressionNB && SIC.ui.impressionNB()),
       piedDePage: function (n, total) { return 'Page ' + n + ' / ' + total; } });
+    if (options.doc) doc.nouvellePage();
     var G = doc.mg.g, L = doc.largeurUtile;
     if (masque.confidentiel) doc.paragraphe('DOCUMENT CONFIDENTIEL — DONNÉES PERSONNELLES DE SANTÉ', { taille: 8.5, style: 'gras', aligne: 'centre', cadre: true, apres: 8 });
     if (masque.entete || masque.destinataire) {
@@ -293,8 +295,14 @@
     if (s.mentionLegale) mentions.push('Décompte calculé selon l’article L. 3222-5-1 du code de la santé publique (périodes qui se chevauchent comptées une seule fois' + (c.d.pausesRetranchees ? ' ; durée des levées temporaires déduite du cumul' : '') + ').');
     mentions = mentions.filter(Boolean);
     if (mentions.length) { doc.y -= 4; doc.filet(G, doc.y, G + L, doc.y); doc.y -= 3; doc.paragraphe(mentions.join(' '), { taille: 7, rgb: [0.35, 0.35, 0.35] }); }
-    return doc.octets();
+    return options.doc ? null : doc.octets();
   }
+  /** Décompte d'une mesure arrêté à `reference` : ajouté au document `doc`, ou rendu seul (octets) sans lui. */
+  U.decomptePdf = function (mesureId, reference, doc) {
+    var etat = U.App.session.etatModule('isocont'), m = etat && etat.mesures[mesureId];
+    if (!m) throw new Error('Mesure introuvable dans Isocont.');
+    return pdf(etat, m, Math.min(reference, typeof m.fin === 'number' ? m.fin : reference), M.masqueDecompte(etat.config, m.service), { auteur: U.App.session.utilisateur.nom, doc: doc });
+  };
 
   U.actions.decompte = function (m) {
     var etat = U.st(), masque = M.masqueDecompte(etat.config, m.service);

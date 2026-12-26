@@ -145,6 +145,13 @@ with sync_playwright() as p:
         for bouton, nom in (('Venues du jour', 'Venues du jour'), ('+ Prise en charge', 'Prise en charge à temps partiel')): a.get_by_role('button', name=bouton).click(); time.sleep(0.6); analyser(a, nom + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'dependance')"); time.sleep(0.9)
         a.get_by_role('button', name=re.compile('^(Coter|Réévaluer)')).first.click(); time.sleep(0.6); analyser(a, 'Cotation de la dépendance' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Documents légaux de psychiatrie (0.164.0)
+        for o, l in (('echeances', 'Échéances légales'), ('envois', 'Envois des documents légaux'), ('patient', 'Parcours légal du patient')):
+            a.evaluate("SIC.ui.ouvrirFenetre('legaux', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
+        a.locator('.rx-choix-patient').select_option('P05'); time.sleep(0.8); a.locator('[data-document="avis:adm"] button').first.click(); time.sleep(0.8); analyser(a, 'Document légal' + t, releve)
+        a.get_by_role('button', name='Noter une signature sur papier').click(); time.sleep(0.6); analyser(a, 'Signature sur papier' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        a.get_by_role('button', name='‹ Retour').click(); time.sleep(0.5)
+        a.evaluate("SIC.ui.ouvrirFenetre('admin'); SIC.ui.App.onglet = 'admin-legaux'; SIC.ui.App.sousOngletAdmin = 'legaux-reglages'; SIC.ui.rendreContenu()"); time.sleep(1.2); analyser(a, 'Réglages des documents légaux' + t, releve)
         a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'plan')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
         # Secours du DPI (0.135.0) : aperçu du plan imprimé, activation, incident, reprise
         a.get_by_role('button', name='Imprimer sur 24 h').click(); time.sleep(0.8); analyser(a, 'Plan imprimé' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)

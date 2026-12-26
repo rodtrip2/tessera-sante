@@ -115,6 +115,25 @@
     return res.sort(function (a, b) { return a.debut - b.debut; });
   }
 
+  /**
+   * Contrôle du juge de chaque mesure en cours, ou terminée depuis moins de sept jours (0.164.0, module Documents légaux) :
+   * échéances du moteur d'Isocont, ce qui est déjà tracé, et dernière information des proches du contrôle en cours.
+   * [{ mesure, patientId, service, type, debut, fin, cycle, info, saisine, decision, tiers }]. options : { maintenant, services }.
+   */
+  function suiviJuge(st, options) {
+    var o = options || {}, maintenant = o.maintenant || Date.now(), res = [];
+    if (!st || !st.mesures || !M) return res;
+    Object.keys(st.mesures).forEach(function (k) {
+      var m = st.mesures[k];
+      if (m.annulee || (typeof m.fin === 'number' && m.fin < maintenant - 7 * 864e5) || (o.services && o.services.indexOf(m.service) < 0)) return;
+      var j = M.suiviJLD(st, m, maintenant), t = M.tiersCycle(m, j.cycle);
+      function e(n) { return { echeance: j[n].echeance, effective: typeof j[n].effective === 'number' ? j[n].effective : null }; }
+      res.push({ mesure: m.id, patientId: m.patientId, service: m.service, type: m.type, debut: j.suite ? j.suite.debut : m.debut, fin: typeof m.fin === 'number' ? m.fin : null, cycle: j.cycle, info: e('info'), saisine: e('saisine'), decision: e('decision'),
+        tiers: t ? { statut: t.statut, personne: t.personne || '', date: t.date, par: M.libInformateur(st.config, t) } : null });
+    });
+    return res;
+  }
+
   var contrat = {
     // Identité
     id: 'isocont',
@@ -168,12 +187,16 @@
         champs: ['date', 'nature', 'typeMesure', 'service', 'mesure', 'patientId', 'statut'] },
       { nom: 'isocont.enCours', version: 1, libelle: 'les mesures d’isolement et de contention en cours', niveau: 'clinique', acces: 'lecture', lire: enCours, champs: ['patientId', 'service', 'lieu', 'csi', 'type', 'debut'] },
       { nom: 'isocont.periodes', version: 1, libelle: 'les périodes d’isolement et de contention', niveau: 'clinique', acces: 'lecture', lire: periodes, champs: ['mesure', 'patientId', 'service', 'nature', 'dedie', 'debut', 'fin', 'motif'] },
+      { nom: 'isocont.suiviJuge', version: 1, libelle: 'les contrôles du juge des mesures d’isolement et de contention', niveau: 'clinique', acces: 'jld', lire: suiviJuge, champs: ['mesure', 'patientId', 'service', 'type', 'debut', 'fin', 'cycle', 'info', 'saisine', 'decision', 'tiers'] },
       { nom: 'isocont.occupationsCSI', version: 1, libelle: 'l’occupation des chambres d’isolement', niveau: 'ordinaire', acces: 'lecture', lire: occupationsCSI, champs: ['service', 'lieu', 'debut', 'fin'] }
     ],
 
     // Besoins : la fiche commune du module Patients (étape 5), indispensable
     // Nouvelle mesure proposée par un autre module (Chambres, 0.137.0) : l'agent complète et valide lui-même
-    formulaires: [{ nom: 'isocont.mesure', version: 1, libelle: 'Nouvelle mesure d’isolement ou de contention', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'service', libelle: 'Service' }, { cle: 'lieu', libelle: 'Lieu' }] }],
+    formulaires: [{ nom: 'isocont.mesure', version: 1, libelle: 'Nouvelle mesure d’isolement ou de contention', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'service', libelle: 'Service' }, { cle: 'lieu', libelle: 'Lieu' }] },
+      // Documents légaux (0.164.0) : l'appel aux proches et l'envoi au juge se notent une seule fois, ici
+      { nom: 'isocont.tiers', version: 1, libelle: 'Information des proches', niveau: 'clinique', champs: [{ cle: 'mesure', libelle: 'Mesure' }] },
+      { nom: 'isocont.jld', version: 1, libelle: 'Envoi au juge ou décision reçue', niveau: 'clinique', champs: [{ cle: 'mesure', libelle: 'Mesure' }, { cle: 'nature', libelle: 'Nature' }, { cle: 'date', libelle: 'Date et heure' }] }],
     besoins: [{ fourniture: 'patients.fiches', version: 1, obligatoire: true }]
   };
 
