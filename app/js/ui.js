@@ -2062,7 +2062,7 @@
         h('div', { text: 'Saisies dans le journal : ' + s.evts.length + (s.rejetes.length ? ' — ' + s.rejetes.length + ' fichier(s) illisible(s)' : '') }),
         h('div', { text: 'Coffre : révision ' + s.coffre.rev + ', ' + embs.length + ' moyen(s) de déblocage' }),
         h('div', { text: 'Adresse : ' + location.protocol + '//' + (location.host || '(fichier local)') }),
-        h('div', { text: 'Licence : EUPL-1.2 — code source : github.com/rodtrip2/tessera-sante' })));
+        h('div', { text: 'Licence : EUPL-1.2 — code source : github.com/tessera-sante/tessera-sante' })));
 
     var note = s.formation ? h('section', { class: 'panneau' }, h('h2', { text: 'Administration en mode formation' }),
       h('p', { text: 'Le paramétrage ci-dessous ne concerne que le jeu de formation. Les comptes, les clés de sécurité et l’import se gèrent depuis les données réelles.' })) : null;

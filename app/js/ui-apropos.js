@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h;
-  var DEPOT = 'https://github.com/rodtrip2/tessera-sante';
+  var DEPOT = 'https://github.com/tessera-sante/tessera-sante';
   var EUPL_FR = 'https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12';
 
   function lien(url, texte, classe) {
@@ -41,7 +41,7 @@
           h('li', {}, h('b', { text: 'Composants tiers : ' }), 'aucun. L’application est écrite en HTML, CSS et JavaScript, sans bibliothèque externe ni service en ligne.'))),
 
       h('section', { class: 'panneau' }, h('h2', { text: 'Code source, signalements et suggestions' }),
-        h('p', {}, 'Le code source, la documentation et le kit de déploiement sont publics : ', lien(DEPOT, 'github.com/rodtrip2/tessera-sante'), '.'),
+        h('p', {}, 'Le code source, la documentation et le kit de déploiement sont publics : ', lien(DEPOT, 'github.com/tessera-sante/tessera-sante'), '.'),
         h('div', { class: 'alerte' }, h('b', { text: 'Aucune donnée réelle dans un signalement. ' }),
           'Les signalements sont publics : n’y mettez jamais de nom, d’IPP, de date de naissance, de capture d’écran de données réelles ni de nom d’agent. Reproduisez le problème en mode démonstration ou formation, avec des données fictives.'),
         h('div', { class: 'actions gauche' },

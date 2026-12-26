@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.167.1', date: '2026-12-26', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', texte: 'Le site du projet a changé d’adresse : tessera-sante.github.io/tessera-sante. Faites-la autoriser pour les mises à jour. Une clé de sécurité enregistrée à l’ancienne adresse est à réenregistrer.' }
+    ] },
     { version: '0.167.0', date: '2026-12-26', lignes: [
       { texte: 'La barre range maintenant les modules par groupes : Agenda, Unité, Équipe, Logistique… Pour retrouver un bouton par module, ouvrez le menu « Plus », puis « Disposer la barre… ».' },
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'affichage', texte: 'La barre et les Paramètres par groupes deviennent la présentation de départ. Pour garder l’ancienne : Paramètres, Disposition et affichage.' }

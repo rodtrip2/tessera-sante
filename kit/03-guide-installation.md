@@ -4,7 +4,7 @@
 
 ## 1. Récupérer et vérifier l'application (service informatique)
 
-1. Télécharger la version voulue depuis https://github.com/rodtrip2/tessera-sante (bouton *Code → Download ZIP*, ou page des versions).
+1. Télécharger la version voulue depuis https://github.com/tessera-sante/tessera-sante (bouton *Code → Download ZIP*, ou page des versions).
 2. Seul le dossier `app/` est nécessaire au fonctionnement. Il contient tous les modules : leur ouverture se règle ensuite service par service, sans autre installation.
 3. Vérifier les empreintes en PowerShell, depuis le dossier décompressé :
 
@@ -44,7 +44,7 @@
 
 **Travail hors réseau** (facultatif, postes désignés) : voir le document 10.
 
-**Démonstration** — https://rodtrip2.github.io/tessera-sante/, en *mode démonstration* uniquement, sans aucune donnée réelle. Ouverte depuis cette page, l'application vérifie qu'il s'agit de la dernière version publiée et propose de recharger la page sinon. Sur l'intranet ou un partage, la mise à jour reste faite par le service informatique, après contrôle des empreintes (script du § 3 bis).
+**Démonstration** — https://tessera-sante.github.io/tessera-sante/, en *mode démonstration* uniquement, sans aucune donnée réelle. Ouverte depuis cette page, l'application vérifie qu'il s'agit de la dernière version publiée et propose de recharger la page sinon. Sur l'intranet ou un partage, la mise à jour reste faite par le service informatique, après contrôle des empreintes (script du § 3 bis).
 
 Test sur un poste type : ouvrir le lien, cliquer *Ouvrir le dossier réseau du service*, choisir le dossier créé à l'étape 2. L'écran *Initialiser le dossier* doit s'afficher.
 
@@ -85,7 +85,7 @@ Pour un pilote sur le partage, application et données peuvent tenir dans **un s
 
 *Autre organisation : application et données dans deux dossiers séparés.*
 
-**Le plus simple : un seul fichier, en un double-clic** (26 novembre 2026). Télécharger `mettre-a-jour-tessera.cmd` (dossier `kit/outils` du site publié : `https://rodtrip2.github.io/tessera-sante/kit/outils/mettre-a-jour-tessera.cmd`) et le déposer **seul** dans le dossier qui recevra Tessera. Avec le compte de mise à jour (Maj + clic droit → *Exécuter en tant qu'autre utilisateur*), le lancer :
+**Le plus simple : un seul fichier, en un double-clic** (26 novembre 2026). Télécharger `mettre-a-jour-tessera.cmd` (dossier `kit/outils` du site publié : `https://tessera-sante.github.io/tessera-sante/kit/outils/mettre-a-jour-tessera.cmd`) et le déposer **seul** dans le dossier qui recevra Tessera. Avec le compte de mise à jour (Maj + clic droit → *Exécuter en tant qu'autre utilisateur*), le lancer :
 
 1. il **télécharge le script** `mettre-a-jour-outil.ps1`, le **contrôle** par son empreinte (liste `EMPREINTES-OUTILS.txt`, publiée avec chaque version) et le range à côté de lui ; si le téléchargement échoue, le script déjà présent est utilisé ;
 2. il **vérifie la version** à installer sans rien remplacer et affiche le résultat ;
@@ -104,6 +104,14 @@ Après la première installation, le dossier contient :
 ```
 
 Les **outils sont mis à jour à chaque mise à jour** de Tessera, de la même source et après contrôle de leurs empreintes ; au moindre écart, les outils en place sont gardés, sans toucher à l'application (`-SansOutils` pour ne pas les mettre à jour). Paramètres facultatifs (canal bêta, proxy, archive, `-Zimbra`, `-Donnees`) : les ajouter à la fin de la cible d'un raccourci vers `mettre-a-jour-tessera.cmd`, par exemple `mettre-a-jour-tessera.cmd -Proxy http://proxy:8080`. Miroir interne ou version bêta : modifier la ligne `set "ADRESSE=…"` en tête du fichier. **Fichier bloqué par Windows** (téléchargé d'Internet) : *Propriétés → Débloquer*, ou accepter l'avertissement au premier lancement.
+
+**Copie installée avant la version 0.167.1 : nouvelle adresse du projet.** Le site publié est passé de `https://rodtrip2.github.io/tessera-sante/` à `https://tessera-sante.github.io/tessera-sante/`, et l'ancienne adresse ne renvoie pas vers la nouvelle. À faire une seule fois :
+
+1. faire autoriser `https://tessera-sante.github.io` par le proxy, à la place de l'ancienne adresse ;
+2. avec le compte de mise à jour, lancer dans le dossier de Tessera `mettre-a-jour-tessera.cmd -Adresse https://tessera-sante.github.io/tessera-sante/` (ou `installer-tessera.cmd` suivi du même paramètre). Le message « Téléchargement du script impossible » est normal : le script déjà présent est utilisé. Il met à jour Tessera et les outils, qui connaissent ensuite la nouvelle adresse ; en cas de tâche planifiée avec `-Adresse`, corriger aussi cette tâche ;
+3. si ces fichiers ne sont plus dans le dossier, télécharger `mettre-a-jour-tessera.cmd` à la nouvelle adresse.
+
+**Postes qui ouvraient Tessera depuis le site** (pilote, démonstration) : avant le changement, synchroniser les saisies faites hors réseau. Ensuite, ouvrir la nouvelle adresse, désigner de nouveau le dossier des données, réenregistrer les clés de sécurité (liées à l'adresse), remettre les réglages propres au poste (raccourci, travail hors réseau, copie locale), puis désinstaller l'ancienne application : un poste où Tessera était gardé hors réseau continuerait d'ouvrir l'ancienne version, sans avertissement. Mots de passe et données ne changent pas.
 
 Les droits Windows (agents en lecture seule sur ce dossier, écriture réservée au compte de mise à jour : ci-dessus) restent posés par le service informatique.
 

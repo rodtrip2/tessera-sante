@@ -64,7 +64,7 @@ param(
   [string]$Source = '',
   # Sans -Archive ni -Source : version téléchargée depuis le site publié du projet
   [ValidateSet('stable', 'beta')][string]$Canal = 'stable',
-  [string]$Adresse = 'https://rodtrip2.github.io/tessera-sante/',
+  [string]$Adresse = 'https://tessera-sante.github.io/tessera-sante/',
   # Proxy de l'établissement pour le téléchargement (vide = réglage du poste)
   [string]$Proxy = '',
   # Empreinte SHA-256 attendue du fichier EMPREINTES-SHA256.txt (vérifiée si renseignée)

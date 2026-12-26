@@ -81,7 +81,7 @@ Tessera est un logiciel libre fourni **sans garantie** (licence EUPL-1.2, articl
 
 Ces pistes dépendent du porteur et des établissements utilisateurs ; elles sont indiquées pour information :
 
-- confier la publication à **plusieurs mainteneurs** (organisation GitHub du projet, co-mainteneur ayant le droit de publier) ;
+- confier la publication à **plusieurs mainteneurs** : le dépôt appartient à l'organisation GitHub `tessera-sante`, et non plus au compte personnel du porteur (décision du 26 décembre 2026) ; reste à nommer un co-mainteneur ayant le droit de publier ;
 - nommer dans l'établissement des **référents fonctionnels** par module (Isolement et contention en premier) et un petit comité qui tranche les choix fonctionnels ;
 - **mutualiser** la maintenance entre établissements (groupement hospitalier de territoire, référencement dans les catalogues de logiciels libres du secteur public) ;
 - prévoir, dans l'annexe à la fiche projet sur les conditions de création, une **clause de continuité** : usage sans limite de durée, copie du code détenue par l'établissement, droit de le faire maintenir.

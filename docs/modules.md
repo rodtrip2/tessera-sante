@@ -8,7 +8,7 @@ Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, dro
 
 | Voie | Qui relit le code | État |
 | --- | --- | --- |
-| **Contribution au dépôt** : demande de fusion sur `rodtrip2/tessera-sante`, relue par le porteur du projet | le porteur du projet, aidé du contrôle automatique et des tests sur GitHub | ouverte (0.114.0) |
+| **Contribution au dépôt** : demande de fusion sur `tessera-sante/tessera-sante`, relue par le porteur du projet | le porteur du projet, aidé du contrôle automatique et des tests sur GitHub | ouverte (0.114.0) |
 | **Module ajouté par l'établissement** : fichiers posés à part dans l'installation de l'établissement, chargés seulement si leur empreinte a été approuvée par l'administrateur, livrés désactivés | le service informatique et le responsable de la sécurité informatique (RSSI) de l'établissement | ouverte (0.115.0, § 8) ; fonction soumise à avis, livrée désactivée |
 
 **Cadre isolé (0.121.0)** : un module ajouté par l'établissement s'exécute par défaut dans un cadre isolé (§ 9), où le navigateur lui impose ses permissions. Les modules officiels du dépôt, relus par le projet, s'exécutent dans la page.

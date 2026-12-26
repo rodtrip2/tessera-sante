@@ -670,7 +670,7 @@ TesseraSante\
 
 ## 10. Hébergement
 
-- **Phase pilote** : version publiée par le porteur sur GitHub Pages (`https://rodtrip2.github.io/tessera-sante/`) ; seul le code y est hébergé ; pour le moment, une seule version publiée, depuis `main`, à chaque demande de fusion validée par le porteur (décision du 12 décembre 2026, § 7 undecies) ; le porteur maîtrise les évolutions jusqu'à maturité des modules ; **double authentification activée sur le compte GitHub**, branche principale protégée. Usage avec des données réelles soumis à l'accord du service informatique, du responsable de la sécurité informatique et du délégué à la protection des données.
+- **Phase pilote** : version publiée par le porteur sur GitHub Pages (`https://tessera-sante.github.io/tessera-sante/`) ; seul le code y est hébergé ; pour le moment, une seule version publiée, depuis `main`, à chaque demande de fusion validée par le porteur (décision du 12 décembre 2026, § 7 undecies) ; le porteur maîtrise les évolutions jusqu'à maturité des modules ; **double authentification activée sur le compte GitHub**, branche principale protégée. Usage avec des données réelles soumis à l'accord du service informatique, du responsable de la sécurité informatique et du délégué à la protection des données.
 - **Sur le partage réseau** (23 au 26 novembre 2026) : copie de la version stable installée et tenue à jour par `mettre-a-jour-tessera.cmd`, agents en lecture seule, contrôle quotidien des empreintes ; adaptations propres à l'établissement (serveur d'agenda, dossier des données fixé) faites sur place, jamais dans le dépôt public (§ 7 decies ; guide d'installation, § 3 bis à 3 quater).
 - **À maturité** : copie d'une version étiquetée sur l'intranet HTTPS de l'établissement ; clés de sécurité à réenregistrer (liées au nom de domaine) ; données inchangées.
 
@@ -731,7 +731,7 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 
 | Question | Décision | Date |
 | --- | --- | --- |
-| Nom et dépôt | Tessera Santé, dépôt `rodtrip2/tessera-sante` (aucun résultat à l'INPI) | 4–5 nov. 2026 |
+| Nom et dépôt | Tessera Santé (aucun résultat à l'INPI) ; dépôt créé sous `rodtrip2`, transféré à l'organisation GitHub `tessera-sante` (dépôt `tessera-sante/tessera-sante`) pour la continuité du projet | 4–5 nov. et 26 déc. 2026 |
 | Retrait d'un droit | Nouvelle génération de clé ; les autres agents et les nouveaux gardent tout l'historique | 4 nov. 2026 |
 | Rôles et réglages | Administration unique : onglet général + un onglet par module | 4 nov. 2026 |
 | Données d'Isocont | Déplacées sous `modules\isocont\` (outil non déployé) | 4 nov. 2026 |
